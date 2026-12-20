@@ -76,3 +76,66 @@ describe("each attempt completes once", () => {
     expect(drill.completed("done", 100, 900)).toBe(true);
   });
 });
+
+describe("moving on after a completion", () => {
+  /** A clock you advance by hand. */
+  function fakeClock() {
+    let now = 0;
+    let timers: Array<{ at: number; fn: () => void; id: number }> = [];
+    let next = 1;
+    return {
+      clock: {
+        setTimeout: (fn: () => void, ms: number) => (timers.push({ at: now + ms, fn, id: next }), next++),
+        clearTimeout: (id: number) => void (timers = timers.filter((t) => t.id !== id)),
+      },
+      tick(ms: number) {
+        now += ms;
+        const due = timers.filter((t) => t.at <= now);
+        timers = timers.filter((t) => t.at > now);
+        due.forEach((t) => t.fn());
+      },
+    };
+  }
+
+  it("happens after the delay", () => {
+    const { clock, tick } = fakeClock();
+    const drill = createCaseDrill(clock);
+    let advanced = 0;
+    drill.advanceAfter(350, () => advanced++);
+    tick(349);
+    expect(advanced).toBe(0);
+    tick(1);
+    expect(advanced).toBe(1);
+  });
+
+  it("is called off when another case is armed meanwhile (the selection changed)", () => {
+    const { clock, tick } = fakeClock();
+    const drill = createCaseDrill(clock);
+    let advanced = 0;
+    drill.advanceAfter(350, () => advanced++);
+    drill.armed();
+    tick(1000);
+    expect(advanced).toBe(0);
+  });
+
+  it("is called off by a manual jump", () => {
+    const { clock, tick } = fakeClock();
+    const drill = createCaseDrill(clock);
+    let advanced = 0;
+    drill.advanceAfter(350, () => advanced++);
+    drill.clear();
+    tick(1000);
+    expect(advanced).toBe(0);
+  });
+
+  it("a second completion replaces the first's pending advance", () => {
+    const { clock, tick } = fakeClock();
+    const drill = createCaseDrill(clock);
+    const log: string[] = [];
+    drill.advanceAfter(350, () => log.push("first"));
+    tick(100);
+    drill.advanceAfter(350, () => log.push("second"));
+    tick(1000);
+    expect(log).toEqual(["second"]);
+  });
+});

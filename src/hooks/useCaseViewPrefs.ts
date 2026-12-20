@@ -19,7 +19,8 @@ import { useCallback, useEffect, useState } from "react";
 
 type Pref = "backStickers" | "flatView";
 type Bucket = "f2l" | "other";
-export type CaseViewScope = "solve" | "practice" | "attack" | "academy" | "trainer";
+export const CASE_VIEW_SCOPES = ["solve", "practice", "attack", "academy", "trainer"] as const;
+export type CaseViewScope = (typeof CASE_VIEW_SCOPES)[number];
 
 const KEY_STEMS: Record<Pref, string> = {
   backStickers: "nact_view_back_stickers",
@@ -66,7 +67,7 @@ function loadElevation(): number {
 export type BackView = "none" | "top-right" | "side-by-side";
 const BACK_VIEWS: readonly BackView[] = ["none", "top-right", "side-by-side"];
 const BACK_MODES = ["none", "stickers", "side-by-side", "top-right"] as const;
-const backViewKey = (scope: CaseViewScope, bucket: Bucket) => `nact_view_back_view_${scope}_${bucket}`;
+const backViewKey = (scope: CaseViewScope, bucket: Bucket): string => `nact_view_back_view_${scope}_${bucket}`;
 
 function loadBackView(scope: CaseViewScope, bucket: Bucket): BackView {
   const stored = localStorage.getItem(backViewKey(scope, bucket));
@@ -151,4 +152,12 @@ export function useCaseViewPrefs(isF2l: boolean, scope: CaseViewScope): CaseView
   // Stored values from before these became exclusive: the back view wins.
   const shownBackStickers = backStickers && backView === "none";
   return { backStickers: shownBackStickers, flatView, hintElevation, backView, cycleBackMode, toggleFlatView, setHintElevation };
+}
+
+/** Every storage key this hook can write — for the backup's declarations (services/storageKeys) to be checked against. */
+export function caseViewPrefKeys(): string[] {
+  const keys = [ELEVATION_KEY];
+  for (const scope of CASE_VIEW_SCOPES)
+    for (const bucket of ["f2l", "other"] as const) keys.push(key("backStickers", scope, bucket), key("flatView", scope, bucket), backViewKey(scope, bucket));
+  return keys;
 }

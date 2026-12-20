@@ -68,12 +68,15 @@ describe("when a stored solve's stages are stale", () => {
     expect(isStale({ ...fresh, rouxDetailVersion: ROUX_DETAIL_VERSION - 1 })).toBe(true);
   });
 
-  it("saved before LBL was tracked", () => {
-    expect(isStale({ ...fresh, lbl: undefined as unknown as SolveRecord["lbl"] })).toBe(true);
+  it("saved before LBL was tracked, or with a cross without its colour: by their older stamp", () => {
+    expect(isStale({ ...fresh, lbl: undefined as unknown as SolveRecord["lbl"], stagesVersion: undefined })).toBe(true);
+    const noColour = fresh.cfop.map((b) => (b.stage === "cross" ? { ...b, detail: undefined } : b));
+    expect(isStale({ ...fresh, cfop: noColour, stagesVersion: 1 })).toBe(true);
   });
 
-  it("a cross without its colour", () => {
-    expect(isStale({ ...fresh, cfop: fresh.cfop.map((b) => (b.stage === "cross" ? { ...b, detail: undefined } : b)) })).toBe(true);
+  it("current once stamped, even when the detection found no cross colour — else it's healed on every start", () => {
+    const noColour = fresh.cfop.map((b) => (b.stage === "cross" ? { ...b, detail: undefined } : b));
+    expect(isStale({ ...fresh, cfop: noColour })).toBe(false);
   });
 
   it("a solve without moves (typed in, timer only) is current once stamped, whatever its boundaries", () => {

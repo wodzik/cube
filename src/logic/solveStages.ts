@@ -10,7 +10,6 @@
  */
 
 import type { SolveRecord } from "../types/solve";
-import type { StageBoundary } from "./stageDetection/types";
 import { STAGES_VERSION } from "./stageDetection/lastLayerShared";
 import { computeStageBoundaries, startStateOf, type TimedMove } from "./stageDetection/methodTracker";
 import { cfopStageDetector } from "./stageDetection/cfopStages";
@@ -33,28 +32,21 @@ export function stagesOf(scramble: string, moves: readonly TimedMove[]): SolveSt
 }
 
 /**
- * Whether a stored solve's stages were computed by an older detection.
- *
- * Besides the version stamp: records from before a field existed (no `lbl`,
- * a cross without its colour) and an older Roux detail encoding — that one is
- * versioned because older details look real and can't be told apart by shape.
- * A solve without moves has nothing to recompute: current once stamped.
+ * Whether a stored solve's stages were computed by an older detection: its
+ * stamp, and the Roux detail encoding (versioned on its own — older details
+ * look real and can't be told apart by shape). Trust a current stamp: a
+ * record's shape (no `lbl`, a cross without its colour) is no sign, since
+ * the detection itself can leave the cross colour out, and such a record
+ * would be recomputed on every start. A solve without moves has nothing to
+ * recompute.
  */
 export function isStale(record: SolveRecord): boolean {
   if (record.stagesVersion !== STAGES_VERSION) return true;
-  if (record.moves.length === 0) return false;
-  // Typed as always present, but missing on records saved before LBL was tracked.
-  const lbl = record.lbl as StageBoundary[] | undefined;
-  return lbl === undefined || crossLacksColour(record.cfop) || crossLacksColour(lbl) || record.rouxDetailVersion !== ROUX_DETAIL_VERSION;
+  return record.moves.length > 0 && record.rouxDetailVersion !== ROUX_DETAIL_VERSION;
 }
 
 /** What to patch onto a stored solve to bring its stages up to date. Without moves: only the stamp. */
 export function healedStages(record: SolveRecord): Partial<SolveStages> & Pick<SolveStages, "stagesVersion"> {
   if (record.moves.length === 0) return { stagesVersion: STAGES_VERSION };
   return stagesOf(record.scramble, record.moves);
-}
-
-function crossLacksColour(boundaries: readonly StageBoundary[] | undefined): boolean {
-  const cross = boundaries?.find((b) => b.stage === "cross");
-  return cross !== undefined && cross.detail === undefined;
 }

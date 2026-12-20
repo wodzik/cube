@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import "../testSetup";
 import { exportBackup, importBackup, isBackedUp, isDeclared } from "./storageKeys";
+import { caseViewPrefKeys } from "../hooks/useCaseViewPrefs";
 
 describe("backup", () => {
   beforeEach(() => localStorage.clear());
@@ -60,6 +61,12 @@ describe("backup", () => {
     expect(isBackedUp("nact_next_scramble")).toBe(false);
     expect(isDeclared("nact_next_scramble")).toBe(true);
     expect(isDeclared("nact_typo")).toBe(false);
+  });
+});
+
+describe("keys built at runtime are backed up", () => {
+  it("every view preference the case views write (per page and bucket)", () => {
+    expect(caseViewPrefKeys().filter((k) => !isBackedUp(k))).toEqual([]);
   });
 });
 

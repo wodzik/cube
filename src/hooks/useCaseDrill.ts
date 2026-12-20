@@ -37,7 +37,7 @@ export interface CaseDrillOptions {
   mirrorMoves?: boolean;
   /** Once per finished attempt. */
   onComplete: (attempt: { timeMs: number; state: SessionState }) => void;
-  /** After a completion, this many ms later: `onAdvance` (cancelled by `clear`). Omit for no advance. */
+  /** After a completion, this many ms later: `onAdvance` — called off by `clear` or by another case being armed meanwhile. Omit for no advance. */
   advanceAfterMs?: number;
   onAdvance?: () => void;
 }
@@ -56,17 +56,13 @@ export function useCaseDrill(options: CaseDrillOptions): CaseDrillHandle {
   const phaseRef = useRef(state.phase);
   phaseRef.current = state.phase;
   const drill = useRef(createCaseDrill()).current;
-  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const cancelAdvance = () => {
-    if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
-    advanceTimer.current = null;
-  };
-  useEffect(() => cancelAdvance, []);
+  useEffect(() => () => drill.armed(), [drill]); // unmount: no advance afterwards
 
   // Arm the case, then replay what arrived early (stopping if it completes it).
   useEffect(() => {
     const { arm, view, mirrorMoves = true } = optionsRef.current;
+    // Another case armed (or the same again): an advance pending for the one before is off.
+    drill.armed();
     const c = arm();
     if (!c) return;
     reset();
@@ -88,11 +84,7 @@ export function useCaseDrill(options: CaseDrillOptions): CaseDrillHandle {
     const { onComplete, advanceAfterMs } = optionsRef.current;
     onComplete({ timeMs: state.endTime! - state.startTime!, state });
     if (advanceAfterMs === undefined) return;
-    cancelAdvance();
-    advanceTimer.current = setTimeout(() => {
-      advanceTimer.current = null;
-      optionsRef.current.onAdvance?.();
-    }, advanceAfterMs);
+    drill.advanceAfter(advanceAfterMs, () => optionsRef.current.onAdvance?.());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase, state.startTime, state.endTime]);
 
@@ -104,10 +96,7 @@ export function useCaseDrill(options: CaseDrillOptions): CaseDrillHandle {
         submitCubeMove(move, timestamp);
         if (optionsRef.current.mirrorMoves ?? true) optionsRef.current.view.addMove(move);
       },
-      clear: () => {
-        drill.clear();
-        cancelAdvance();
-      },
+      clear: () => drill.clear(),
     };
   }
   return handle.current;
