@@ -19,6 +19,7 @@
  * user hasn't physically scrambled anything, we're showing them the case.
  */
 
+import { timerStateOf } from "../logic/timerState";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, ChevronLeft, ListChecks, RotateCcw, Compass } from "lucide-react";
@@ -434,8 +435,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveProgress?.done]);
 
-  const timerState: "idle" | "solving" | "solved" =
-    state.phase === "active" ? "solving" : state.phase === "done" ? "solved" : "idle";
+  const timerState = timerStateOf(state.phase);
 
   const hintText = !currentCase
     ? "Select cases below to begin practicing"

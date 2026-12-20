@@ -18,6 +18,7 @@
  * where you are.
  */
 
+import { timerStateOf } from "../logic/timerState";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "@wodzik/cubecore/element";
 import type { CubeBld } from "@wodzik/cubecore/element";
@@ -295,7 +296,7 @@ function BldInner({ modeSwitch }: { modeSwitch: ReactNode }) {
 
   const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
   const firstMoveAt = state.moveLog[0]?.timestamp;
-  const timerState = state.phase === "active" ? "solving" : state.phase === "done" ? "solved" : pressState === "armed" ? "armed" : pressState === "holding" ? "holding" : "idle";
+  const timerState = timerStateOf(state.phase, { press: pressState });
   const hintText =
     state.phase === "setup"
       ? "Perform the scramble shown above"

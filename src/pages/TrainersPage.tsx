@@ -24,6 +24,7 @@
  * you hold it. Scrambles stay physical moves (white up, green front).
  */
 
+import { timerStateOf } from "../logic/timerState";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Lightbulb, Repeat2, Trash2, TrendingUp, RefreshCw } from "lucide-react";
@@ -574,7 +575,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const moveCount = selectMoveCount(state);
   const progress = selectCurrentProgress(state);
   const targetTokens = state.targetNotation.trim().split(/\s+/).filter(Boolean);
-  const timerState: "idle" | "solving" | "solved" = state.phase === "active" ? "solving" : state.phase === "done" ? "solved" : "idle";
+  const timerState = timerStateOf(state.phase);
   const hintText =
     state.phase === "setup"
       ? summary

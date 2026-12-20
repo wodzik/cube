@@ -17,6 +17,7 @@
  * pieces; "last-layer" is the classic OLL look.
  */
 
+import { timerStateOf } from "../logic/timerState";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GraduationCap, Video, BookOpen } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
@@ -208,8 +209,7 @@ function AcademyInner() {
   const algTimes = alg ? (attemptsMs[alg.id] ?? []) : [];
   const bestMs = algTimes.length > 0 ? Math.min(...algTimes) : null;
 
-  const timerState: "idle" | "solving" | "solved" =
-    state.phase === "active" ? "solving" : state.phase === "done" ? "solved" : "idle";
+  const timerState = timerStateOf(state.phase);
   const hintText = !alg
     ? "Select algorithms below to practice"
     : state.phase === "setup"

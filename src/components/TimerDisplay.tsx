@@ -4,8 +4,7 @@
  */
 
 import { formatTimeMs } from "../logic/statistics";
-
-type TimerState = "idle" | "ready" | "holding" | "armed" | "inspecting" | "solving" | "solved" | "dnf";
+import type { TimerState } from "../logic/timerState";
 
 interface TimerDisplayProps {
   timeMs: number;

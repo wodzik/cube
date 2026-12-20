@@ -13,6 +13,7 @@
  * is what makes isSolved() detection valid during free solving.
  */
 
+import { timerStateOf } from "../logic/timerState";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ClipboardPaste, CheckCircle2, FolderInput, Info, Plus, Trash2 } from "lucide-react";
@@ -673,20 +674,8 @@ function SolvePageInner({
     }
   }, [summaryRecord, analysisRecord, state.phase, state.moveLog.length]);
 
-  const timerState: "idle" | "ready" | "holding" | "armed" | "inspecting" | "solving" | "solved" =
-    holdingLastResult
-      ? "solved"
-      : state.phase === "ready" && pressState !== "idle"
-        ? pressState
-        : state.phase === "ready"
-          ? "ready" // scrambled: the next move (or press) starts the timer
-          : state.phase === "inspecting"
-          ? "inspecting"
-          : state.phase === "active"
-            ? "solving"
-            : state.phase === "done"
-              ? "solved"
-              : "idle";
+  // Scrambled and waiting shows ready: the next move (or press) starts the timer.
+  const timerState = timerStateOf(state.phase, { press: pressState, heldResult: holdingLastResult, showReady: true });
 
   const hintText =
     state.phase === "setup"
