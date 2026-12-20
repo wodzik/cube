@@ -3,8 +3,9 @@
  *
  * Thin controller over the shared session reducer + TrainerPanel: wires
  * hardware/spacebar/solved-detection hooks to the session, and maps session
- * state to TrainerPanel props. No business logic lives here — matching,
- * timing, and error tracking all come from sessionReducer (cubecore's SequenceTracker).
+ * state to TrainerPanel props. Matching, timing and error tracking come from
+ * sessionReducer (cubecore's SequenceTracker); the saved record and the
+ * scramble's reactions to the cube from logic/solveAttempt.
  *
  * The 3D cube is a live mirror of physical moves: every move from hardware
  * is applied to it via addMove(), unconditionally, regardless of phase. This
@@ -17,7 +18,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ClipboardPaste, CheckCircle2, FolderInput, Info, Plus, Trash2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectSolveTimeMs, selectTPS, selectTracking } from "../state/sessionSelectors";
-import { collapseIdenticalMoves } from "../logic/moveReduction";
 import { parseMove } from "../logic/moveParser";
 import { sessionMethodsForInput } from "../logic/inputMethod";
 import { useSmartCube } from "../hooks/useSmartCube";
@@ -46,7 +46,7 @@ import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import type { SessionConfig, StartMethod } from "../types/session";
 import type { SolveRecord, StoredSession } from "../types/solve";
-import { stagesOf } from "../logic/solveStages";
+import { type AttemptSnapshot, type ScrambleEvent, scrambleReactions, solveRecordOf } from "../logic/solveAttempt";
 import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
 import { formatTimeMs, formatRelativeTime } from "../logic/statistics";
 import {
@@ -453,38 +453,43 @@ function SolvePageInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A cube disconnect mid-attempt resets the session back to "idle" (see
-  // sessionContext's abort-on-disconnect effect), which wipes the scramble
-  // off the screen — reconnecting doesn't undo that on its own, so without
-  // this the solver is left staring at a blank scramble bar until they
-  // manually refresh or switch tabs. Regenerate the next attempt the moment
-  // the cube comes back, but only if nothing else already claimed "idle" in
-  // the meantime (i.e. this reconnect is the reason we're here).
+  // The scramble follows the cube (logic/solveAttempt's scrambleReactions):
+  // a reconnect after a disconnect wiped the attempt, a resync (Mark solved),
+  // a cube connected while a scramble waits untouched, scrambling done.
+  const snapshot = (): AttemptSnapshot => ({
+    phase: state.phase,
+    moves: state.moveLog.length,
+    hasTarget: state.targetNotation !== "",
+    useInspection: state.config.useInspection,
+  });
+  const react = (event: ScrambleEvent) => {
+    for (const reaction of scrambleReactions(event, snapshot())) {
+      if (reaction === "start-next") startNextAttempt();
+      else if (reaction === "rearm") void rearm();
+      else if (reaction === "settle") void settle(state.targetNotation);
+      else startInspection();
+    }
+  };
+
   const wasCubeConnectedRef = useRef(cube.connected);
   useEffect(() => {
-    if (!wasCubeConnectedRef.current && cube.connected && state.phase === "idle") {
-      startNextAttempt();
-    }
+    if (!wasCubeConnectedRef.current && cube.connected) react("reconnected");
     wasCubeConnectedRef.current = cube.connected;
-  }, [cube.connected, state.phase, startNextAttempt]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cube.connected, state.phase]);
 
-  // "Mark as solved" (or the state a cube reports after connecting): the
-  // scramble in progress is planned again from the cube's new state.
   const resyncs = cube.resyncs;
   const firstResyncRef = useRef(resyncs);
   useEffect(() => {
-    if (resyncs === firstResyncRef.current) return;
-    if (state.phase === "setup" || state.phase === "idle") void rearm();
+    if (resyncs !== firstResyncRef.current) react("resync");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resyncs]);
 
-  // A cube connected while a scramble waits untouched: it was set up for a
-  // solved cube — take the same scramble from wherever this cube really is.
   const lastSessionRef = useRef(cube.session);
   useEffect(() => {
     const connectedNow = cube.session && cube.session !== lastSessionRef.current;
     lastSessionRef.current = cube.session;
-    if (connectedNow && state.phase === "setup" && state.moveLog.length === 0 && state.targetNotation) void rearm();
+    if (connectedNow) react("cube-connected");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cube.session]);
 
@@ -531,19 +536,12 @@ function SolvePageInner({
   }
 
   // Scrambling done: the official scramble for the state the cube is in
-  // (unchanged when the shown one was followed; found by the solver when
-  // it was scrambled by hand).
+  // (unchanged when the shown one was followed; found by the solver when it
+  // was scrambled by hand), then inspection when it's on.
   useEffect(() => {
-    if (state.phase === "ready") void settle(state.targetNotation);
+    if (state.phase === "ready") react("ready");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase]);
-
-  // Auto-enter inspection the moment the scramble is completed, if configured.
-  useEffect(() => {
-    if (state.phase === "ready" && state.config.useInspection) {
-      startInspection();
-    }
-  }, [state.phase, state.config.useInspection, startInspection]);
 
   // Live-ticking display values. useAnimationTimer already returns the
   // correct final value once both start/end are set (the "done" case), so
@@ -623,58 +621,25 @@ function SolvePageInner({
     if (notifiedRef.current || solveTimeMs === null || state.startTime === null || state.endTime === null) return;
     notifiedRef.current = true;
 
-    const method = session.solveMethod;
-    // Which of the several enabled methods actually triggered THIS attempt
-    // — startedBy/endedBy are set by the reducer per-attempt (see
-    // ActionType.START_SIGNAL / STOP_SIGNAL / CUBE_SOLVED), since
-    // config.startMethod/stopMethod are now the whole enabled SET, not a
-    // single value. Falls back to the config's first entry defensively —
-    // should never actually be needed once a "done" solve has been reached.
-    const startMethod = state.startedBy ?? state.config.startMethod[0] ?? "cube-move";
-    const stopMethod = state.endedBy ?? state.config.stopMethod[0] ?? "cube-solved";
-
-    // Every method's stages recomputed here from the exact moveLog that
-    // becomes record.moves — not the live view (liveBoundaries tracks only
-    // the session's method, and once lagged a render behind a fast trailing
-    // AUF, dropping the last stage from the saved record).
-    const stages = stagesOf(scramble, state.moveLog);
-
-    // Pasted/reused scrambles route into the Custom Scrambles session
-    // regardless of whichever session is otherwise active — a one-off
-    // reroute for THIS attempt only, consumed and reset right here.
-    const wasCustomScramble = isCustomScrambleRef.current;
+    // Pasted / reused scrambles: this one attempt goes to Custom Scrambles.
+    const customScramble = isCustomScrambleRef.current;
     isCustomScrambleRef.current = false;
-    const targetSessionId = wasCustomScramble ? customScramblesSessionId : session.id;
-
-    const record: SolveRecord = {
+    // The rotations among the solve's moves in the cube's stream (cubecore GripRecorder).
+    const rec = countRotations && state.moveLog.length > 0 ? gripRecorder(countRotations) : null;
+    const firstMove = rec ? rec.moveNumberAt(state.moveLog[0].timestamp) : null;
+    const record = solveRecordOf(state, {
       id: crypto.randomUUID(),
-      sessionId: targetSessionId,
-      method,
-      startMethod,
-      stopMethod,
-      timerStartedAt: state.startTime,
-      firstMoveAt: state.moveLog[0]?.timestamp ?? null,
-      timeToFirstMoveMs: state.moveLog[0] ? state.moveLog[0].timestamp - state.startTime : null,
-      // A date (the timestamps above are the page clock, performance.now()).
       endedAt: Date.now(),
-      timeMs: solveTimeMs,
       scramble,
-      scrambleMoves: scramble.trim().split(/\s+/).filter(Boolean),
-      moves: state.moveLog,
-      reducedMoves: collapseIdenticalMoves(state.moveLog.map((m) => m.move)),
-      moveCount,
-      tps: tps ?? 0,
-      ...stages,
-      isDNF: false,
+      method: session.solveMethod,
+      sessionId: session.id,
+      customScramblesSessionId,
+      customScramble,
       cube: activeCubeId(),
-    };
-    if (countRotations && state.moveLog.length > 0) {
-      // The solve's moves in the session's stream: the rotations among them (cubecore GripRecorder).
-      const rec = gripRecorder(countRotations);
-      const first = rec.moveNumberAt(state.moveLog[0].timestamp);
-      const r = first !== null ? rec.forMoves(first, state.moveLog.length, state.startTime) : null;
-      if (r) Object.assign(record, r);
-    }
+      rotations: rec && firstMove !== null ? rec.forMoves(firstMove, state.moveLog.length, state.startTime) : null,
+    });
+    if (!record) return;
+    const targetSessionId = record.sessionId;
 
     saveSolve(record);
     // Only mirror into the visible "this session" list/stats if it actually
@@ -692,7 +657,7 @@ function SolvePageInner({
     // until the user actually starts performing that scramble (see the
     // dismissing effect below).
     startNextAttempt();
-  }, [state.phase, solveTimeMs, state.startTime, state.endTime, state.moveLog, scramble, state.startedBy, state.endedBy, state.config.startMethod, state.config.stopMethod, moveCount, tps, session.id, session.solveMethod, customScramblesSessionId, onSolved, startNextAttempt, countRotations]);
+  }, [state, solveTimeMs, scramble, session.id, session.solveMethod, customScramblesSessionId, onSolved, startNextAttempt, countRotations]);
 
   // Dismiss the inline summary (and any open analysis modal, and the held
   // timer display above) the moment the user moves on to the next attempt —
