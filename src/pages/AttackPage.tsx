@@ -38,15 +38,16 @@ import {
   resolveDisplayConfig,
   resolveStickeringProps,
   getSubgroupCases,
-  recordSubgroupAttempt,
-  updateSubgroupCase,
 } from "../services/algGroupRegistry";
-import { loadAlgGroup, recordAttempt, updateCase } from "../services/algorithmStore";
+import {
+  loadAlgGroup,
+} from "../services/algorithmStore";
 import { saveAttackSession, getAttackSessions, type AttackSession } from "../services/attackStore";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
 import { useCaseDrill } from "../hooks/useCaseDrill";
+import { caseList } from "../services/caseList";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -142,7 +143,7 @@ function AttackPageInner() {
   // uses this as an opaque localStorage key suffix, no registry lookup.
   const sessionKey = activeSubgroupId ? `${group}:${activeSubgroupId}` : group;
   // Hidden built-in cases stay out of the queue.
-  const loadCases = () => (activeSubgroupId ? getSubgroupCases(group, activeSubgroupId) : loadAlgGroup(group)).filter((c) => !c.hidden);
+  const loadCases = () => caseList(group, activeSubgroupId).cases().filter((c) => !c.hidden);
   const [cases, setCases] = useState<AlgorithmCase[]>(() => loadCases());
   const [queue, setQueue] = useState<string[]>(() => applyStoredOrder(sessionKey, cases.map((c) => c.name)));
   const [completed, setCompleted] = useState<{ caseName: string; timeMs: number }[]>([]);
@@ -234,8 +235,7 @@ function AttackPageInner() {
       if (!currentCase || !variant) return;
       const endTime = done.endTime!;
       const attempt = { time: timeMs / 1000, hadErrors: false, source: "attack" as const, cube: activeCubeId() };
-      if (activeSubgroupId) recordSubgroupAttempt(group, activeSubgroupId, currentCase.name, variant.id, attempt);
-      else recordAttempt(group, currentCase.name, variant.id, attempt);
+      caseList(group, activeSubgroupId).recordAttempt(currentCase.name, variant.id, attempt);
       const loadedCases = loadCases();
       setCases(loadedCases);
 
@@ -672,15 +672,13 @@ function AttackPageInner() {
             group={group}
             groupDisplayConfig={displayConfig}
             onSave={(updated) => {
-              if (activeSubgroupId) updateSubgroupCase(group, activeSubgroupId, updated);
-              else updateCase(group, updated);
+              caseList(group, activeSubgroupId).update(updated);
               setEditingCase(null);
               setCases(loadCases());
             }}
             onClose={() => setEditingCase(null)}
             onAutoSave={(updated) => {
-              if (activeSubgroupId) updateSubgroupCase(group, activeSubgroupId, updated);
-              else updateCase(group, updated);
+              caseList(group, activeSubgroupId).update(updated);
               setCases(loadCases());
             }}
             position={editIdx >= 0 ? { index: editIdx, total: cases.length } : undefined}

@@ -53,6 +53,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Subgroup** — a folder inside a group (a ZBLL pattern, an F2L slot).
 - **Case** — a named position to recognise and solve; belongs to a group or
   subgroup.
+- **Case list** — the cases of a group, or of one of its subgroups; the same
+  operations either way (`services/caseList.ts`).
 - **Variant** — one algorithm for a case, with a stable id, times and learning
   status.
 - **Overlay** — the user's sparse data (times, status, selection, own variants,

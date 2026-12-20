@@ -31,35 +31,18 @@ import { getDefaultVariant } from "../logic/algGroupConfig";
 import { attemptsForSource } from "../logic/statistics";
 import {
   loadAlgGroup,
-  recordAttempt,
-  setLearningStatus,
-  setCaseSelected,
-  setSelectedBatch,
-  updateCase,
-  addCase,
-  deleteCase,
-  setCaseHidden,
-  isBuiltInGroup,
 } from "../services/algorithmStore";
 import {
   getGroupMeta,
   resolveDisplayConfig,
   resolveStickeringProps,
   getSubgroupCases,
-  recordSubgroupAttempt,
-  setSubgroupLearningStatus,
-  updateSubgroupCase,
-  addSubgroupCase,
-  deleteSubgroupCase,
-  setSubgroupCaseHidden,
-  isBuiltInSubgroup,
-  setSubgroupCaseSelected,
-  setSubgroupSelectedBatch,
 } from "../services/algGroupRegistry";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
 import { useCaseDrill } from "../hooks/useCaseDrill";
+import { caseList } from "../services/caseList";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -191,9 +174,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   };
 
   const reload = () => {
-    if (activeSubgroupId) setCases(getSubgroupCases(group, activeSubgroupId));
-    else if (groupMeta?.hasSubgroups) setCases([]);
-    else setCases(loadAlgGroup(group));
+    // A group of folders with none open has no list of its own.
+    setCases(activeSubgroupId || !groupMeta?.hasSubgroups ? caseList(group, activeSubgroupId).cases() : []);
   };
 
   // Switching to a DIFFERENT group leaves any open folder (a restored folder on
@@ -255,7 +237,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     [cases, focusCase]
   );
   // Built-in sets are fixed: no new cases there (your own groups / subgroups take them).
-  const builtInList = activeSubgroupId ? isBuiltInSubgroup(group, activeSubgroupId) : isBuiltInGroup(group);
+  const builtInList = caseList(group, activeSubgroupId).isBuiltIn();
 
   // Clamp when the selected set shrinks (e.g. a case gets deselected mid-practice).
   useEffect(() => {
@@ -271,8 +253,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     if (!target) return;
     setFocusCase(null); // back to your selection
     if (!target.selected) {
-      if (activeSubgroupId) setSubgroupCaseSelected(group, activeSubgroupId, caseName, true);
-      else setCaseSelected(group, caseName, true);
+      caseList(group, activeSubgroupId).setSelected(caseName, true);
       reload();
     }
     drill.clear(); // manual jump — drop moves aimed at the auto-advanced case
@@ -364,8 +345,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         source: "training" as const,
         cube: activeCubeId(),
       };
-      if (activeSubgroupId) recordSubgroupAttempt(group, activeSubgroupId, currentCase.name, variant.id, attempt);
-      else recordAttempt(group, currentCase.name, variant.id, attempt);
+      caseList(group, activeSubgroupId).recordAttempt(currentCase.name, variant.id, attempt);
       reload();
 
       // Carry the completed algorithm's own net frame shift forward, for the
@@ -673,18 +653,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
             onToggleHidden={() => setShowHidden((v) => !v)}
             displayConfigOverride={activeSubgroup?.displayConfig}
             onStatusChange={(caseName, variantId, status) => {
-              if (activeSubgroupId) setSubgroupLearningStatus(group, activeSubgroupId, caseName, variantId, status);
-              else setLearningStatus(group, caseName, variantId, status);
+              caseList(group, activeSubgroupId).setLearningStatus(caseName, variantId, status);
               reload();
             }}
             onSelectedChange={(caseName, selected) => {
-              if (activeSubgroupId) setSubgroupCaseSelected(group, activeSubgroupId, caseName, selected);
-              else setCaseSelected(group, caseName, selected);
+              caseList(group, activeSubgroupId).setSelected(caseName, selected);
               reload();
             }}
             onSelectAll={(selected, caseNames) => {
-              if (activeSubgroupId) setSubgroupSelectedBatch(group, activeSubgroupId, selected, caseNames);
-              else setSelectedBatch(group, selected, caseNames);
+              caseList(group, activeSubgroupId).setSelectedBatch(selected, caseNames);
               reload();
             }}
             onEdit={(case_) => setEditingCase(case_)}
@@ -709,7 +686,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           groupId={group}
           existingCategories={Array.from(new Set(cases.map((c) => c.category)))}
           onSave={(newCase) => {
-            const added = activeSubgroupId ? addSubgroupCase(group, activeSubgroupId, newCase) : addCase(group, newCase);
+            const added = caseList(group, activeSubgroupId).add(newCase);
             if (!added) return;
             reload();
             setShowCaseAdd(false);
@@ -731,26 +708,22 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               group={group}
               groupDisplayConfig={resolveDisplayConfig(groupMeta, activeSubgroup?.displayConfig)}
               onSave={(updated) => {
-                if (activeSubgroupId) updateSubgroupCase(group, activeSubgroupId, updated);
-                else updateCase(group, updated);
+                caseList(group, activeSubgroupId).update(updated);
                 setEditingCase(null);
                 reload();
               }}
               onClose={() => setEditingCase(null)}
               onAutoSave={(updated) => {
-                if (activeSubgroupId) updateSubgroupCase(group, activeSubgroupId, updated);
-                else updateCase(group, updated);
+                caseList(group, activeSubgroupId).update(updated);
                 reload();
               }}
               onDelete={() => {
-                if (activeSubgroupId) deleteSubgroupCase(group, activeSubgroupId, editingCase.name);
-                else deleteCase(group, editingCase.name);
+                caseList(group, activeSubgroupId).remove(editingCase.name);
                 setEditingCase(null);
                 reload();
               }}
               onShow={() => {
-                if (activeSubgroupId) setSubgroupCaseHidden(group, activeSubgroupId, editingCase.name, false);
-                else setCaseHidden(group, editingCase.name, false);
+                caseList(group, activeSubgroupId).setHidden(editingCase.name, false);
                 setEditingCase(null);
                 reload();
               }}

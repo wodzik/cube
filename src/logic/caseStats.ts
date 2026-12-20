@@ -11,9 +11,8 @@ import { METHOD_DETECTORS } from "./stageDetection/methodRegistry";
 import { computeStageTimings } from "./stageDetection/stageTiming";
 import { type CaseKind, type StageCase, caseLocation, isRealCase, solveCases } from "./solveCases";
 import { computeVariantStatsForSource, formatTime } from "./statistics";
-import { loadAlgGroup } from "../services/algorithmStore";
+import { caseList } from "../services/caseList";
 import { solveEndedAt } from "../services/solveStore";
-import { getSubgroupCases } from "../services/algGroupRegistry";
 
 // ─── from solves ───
 
@@ -105,7 +104,7 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
 /** The case as stored in Drill Algorithms (its algorithms and their attempts), or undefined if that set has no such case. */
 export function drillCase(kind: CaseKind, name: string): AlgorithmCase | undefined {
   const { group, subgroup } = caseLocation(kind);
-  const cases = subgroup ? getSubgroupCases(group, subgroup) : loadAlgGroup(group);
+  const cases = caseList(group, subgroup).cases();
   return cases.find((c) => c.name === name);
 }
 
@@ -166,7 +165,7 @@ export interface CaseDrillStats {
 
 export function drillStats(kind: CaseKind): CaseDrillStats[] {
   const { group, subgroup } = caseLocation(kind);
-  const cases = subgroup ? getSubgroupCases(group, subgroup) : loadAlgGroup(group);
+  const cases = caseList(group, subgroup).cases();
   const min = (xs: (number | null)[]) => {
     const v = xs.filter((x): x is number => x !== null);
     return v.length ? Math.min(...v) : null;

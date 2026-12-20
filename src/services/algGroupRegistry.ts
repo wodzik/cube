@@ -29,19 +29,11 @@
 
 import type { AlgGroupMeta, AlgSubgroup, AlgorithmCase, AlgorithmAttempt, DisplayConfig, LearningStatus, StickeringConfig, AlgCategory } from "../types/algorithm";
 import type { StickeringMaskOrbits, VisualizationMode } from "../types/cube";
+import type { CaseSource } from "./caseList";
 import { loadAlgGroup, saveAlgGroupStructural, resetAlgGroup, hydrateCasesFromRaw, bundledCases, type RawCase } from "./algorithmStore";
 import { type BuiltInOverlay, type CasesOverlay, loadOverlayed, migrateToBuiltIn, readRawOverlay, saveOverlay, saveOverlayStructural, takeOrphanCases, writeOverlayWithQuotaFallback } from "./algOverlayStore";
 import { buildMaskFromPieceGroups } from "../logic/maskPieceGroups";
 import { rouxBlocksStickeringMask } from "../logic/trainer/trainerMasks";
-import {
-  applyRecordAttempt,
-  applySetLearningStatus,
-  applyUpdateCase,
-  applyAddCase,
-  applyDeleteCase,
-  applySetCaseSelected,
-  applySetSelectedBatch,
-} from "../logic/caseMutations";
 import zbllJson from "../algs/zbll.json";
 import advancedF2lJson from "../algs/advanced-f2l.json";
 import vlsJson from "../algs/vls.json";
@@ -817,71 +809,16 @@ export function saveSubgroupCases(groupId: string, subgroupId: string, cases: Al
 }
 
 /** A built-in subgroup (bundled cases, read-only structure) — vs a subgroup of your own. */
-export const isBuiltInSubgroup = (groupId: string, subgroupId: string): boolean => !!subgroupBase(groupId, subgroupId)[0]?.builtIn;
+const isBuiltInSubgroup = (groupId: string, subgroupId: string): boolean => !!subgroupBase(groupId, subgroupId)[0]?.builtIn;
 
-/** Hide / show a case in a subgroup (built-in cases are hidden rather than deleted). */
-export function setSubgroupCaseHidden(groupId: string, subgroupId: string, caseName: string, hidden: boolean): void {
-  saveSubgroupCases(groupId, subgroupId, getSubgroupCases(groupId, subgroupId).map((c) => (c.name === caseName ? { ...c, hidden: hidden || undefined } : c)));
+/** Where a subgroup's case list lives — for services/caseList, which holds the operations on it. */
+export function subgroupCaseSource(groupId: string, subgroupId: string): CaseSource {
+  return { key: subgroupKey(groupId, subgroupId), base: () => subgroupBase(groupId, subgroupId), isBuiltIn: () => isBuiltInSubgroup(groupId, subgroupId) };
 }
 
 /** For structural subgroup mutations (case added/updated/deleted) — see algorithmStore's saveAlgGroupStructural. */
 export function saveSubgroupCasesStructural(groupId: string, subgroupId: string, cases: AlgorithmCase[]): void {
   saveOverlayStructural(subgroupKey(groupId, subgroupId), cases, subgroupBase(groupId, subgroupId));
-}
-
-// ─── Subgroup case mutations — same transforms as algorithmStore.ts's
-// alg_group_{id}-backed API, applied to a subgroup's own case list instead. ───
-
-export function recordSubgroupAttempt(
-  groupId: string,
-  subgroupId: string,
-  caseName: string,
-  variantId: string,
-  attempt: AlgorithmAttempt
-): void {
-  saveSubgroupCases(groupId, subgroupId, applyRecordAttempt(getSubgroupCases(groupId, subgroupId), caseName, variantId, attempt));
-}
-
-export function setSubgroupLearningStatus(
-  groupId: string,
-  subgroupId: string,
-  caseName: string,
-  variantId: string,
-  status: LearningStatus
-): void {
-  saveSubgroupCases(
-    groupId,
-    subgroupId,
-    applySetLearningStatus(getSubgroupCases(groupId, subgroupId), caseName, variantId, status)
-  );
-}
-
-/** Structural (see saveSubgroupCasesStructural): the edited case's variant set/algs no longer necessarily matches the bundled base. */
-export function updateSubgroupCase(groupId: string, subgroupId: string, updated: AlgorithmCase): void {
-  saveSubgroupCasesStructural(groupId, subgroupId, applyUpdateCase(getSubgroupCases(groupId, subgroupId), updated));
-}
-
-/** Rejects a duplicate name (same semantics as algorithmStore's addCase). Structural (see updateSubgroupCase). */
-export function addSubgroupCase(groupId: string, subgroupId: string, newCase: AlgorithmCase): boolean {
-  if (isBuiltInSubgroup(groupId, subgroupId)) return false; // built-in sets are fixed
-  const next = applyAddCase(getSubgroupCases(groupId, subgroupId), newCase);
-  if (!next) return false;
-  saveSubgroupCasesStructural(groupId, subgroupId, next);
-  return true;
-}
-
-/** Structural (see updateSubgroupCase). */
-export function deleteSubgroupCase(groupId: string, subgroupId: string, caseName: string): void {
-  if (isBuiltInSubgroup(groupId, subgroupId)) return setSubgroupCaseHidden(groupId, subgroupId, caseName, true);
-  saveSubgroupCasesStructural(groupId, subgroupId, applyDeleteCase(getSubgroupCases(groupId, subgroupId), caseName));
-}
-
-export function setSubgroupCaseSelected(groupId: string, subgroupId: string, caseName: string, selected: boolean): void {
-  saveSubgroupCases(groupId, subgroupId, applySetCaseSelected(getSubgroupCases(groupId, subgroupId), caseName, selected));
-}
-
-export function setSubgroupSelectedBatch(groupId: string, subgroupId: string, selected: boolean, caseNames?: string[]): void {
-  saveSubgroupCases(groupId, subgroupId, applySetSelectedBatch(getSubgroupCases(groupId, subgroupId), selected, caseNames));
 }
 
 // ─── Display config resolution ───

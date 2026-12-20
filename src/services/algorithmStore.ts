@@ -13,16 +13,7 @@
 
 import type { AlgGroup, AlgorithmCase, AlgorithmVariant, AlgorithmAttempt, LearningStatus, DisplayConfig } from "../types/algorithm";
 import { loadOverlayed, saveOverlay, saveOverlayStructural } from "./algOverlayStore";
-import {
-  applyRecordAttempt,
-  applySetLearningStatus,
-  applyClearVariantTimes,
-  applyUpdateCase,
-  applyAddCase,
-  applyDeleteCase,
-  applySetCaseSelected,
-  applySetSelectedBatch,
-} from "../logic/caseMutations";
+import type { CaseSource } from "./caseList";
 
 import ollJson from "../algs/formatted_oll.json";
 import pllJson from "../algs/formatted_pll.json";
@@ -175,7 +166,7 @@ export function saveAlgGroup(group: AlgGroup, cases: AlgorithmCase[]): void {
 }
 
 /** A built-in group (bundled cases, read-only structure) — vs one of your own. */
-export const isBuiltInGroup = (group: AlgGroup): boolean => loadFromJson(group).length > 0;
+const isBuiltInGroup = (group: AlgGroup): boolean => loadFromJson(group).length > 0;
 
 /**
  * For structural mutations — the case/variant SET itself changed (added,
@@ -192,50 +183,7 @@ export function resetAlgGroup(group: AlgGroup): void {
   localStorage.removeItem(storageKey(group));
 }
 
-// ─── Mutations ───
-
-export function recordAttempt(group: AlgGroup, caseName: string, variantId: string, attempt: AlgorithmAttempt): void {
-  saveAlgGroup(group, applyRecordAttempt(loadAlgGroup(group), caseName, variantId, attempt));
-}
-
-export function setLearningStatus(group: AlgGroup, caseName: string, variantId: string, status: LearningStatus): void {
-  saveAlgGroup(group, applySetLearningStatus(loadAlgGroup(group), caseName, variantId, status));
-}
-
-export function clearVariantTimes(group: AlgGroup, caseName: string, variantId: string): void {
-  saveAlgGroup(group, applyClearVariantTimes(loadAlgGroup(group), caseName, variantId));
-}
-
-/** Replace a full case (used by CaseEdit after editing variants) — structural: the edited case's variant set/algs no longer necessarily matches the bundled JSON. */
-export function updateCase(group: AlgGroup, updated: AlgorithmCase): void {
-  saveAlgGroupStructural(group, applyUpdateCase(loadAlgGroup(group), updated));
-}
-
-/** Append a brand-new case — the "add algorithm" primitive. Rejects a duplicate name. Structural (see updateCase). */
-export function addCase(group: AlgGroup, newCase: AlgorithmCase): boolean {
-  if (isBuiltInGroup(group)) return false; // built-in sets are fixed — add cases to a group of your own
-  const next = applyAddCase(loadAlgGroup(group), newCase);
-  if (!next) return false;
-  saveAlgGroupStructural(group, next);
-  return true;
-}
-
-/** Remove a whole case (all its variants) from a group of your own — a built-in case is hidden instead. */
-export function deleteCase(group: AlgGroup, caseName: string): void {
-  if (isBuiltInGroup(group)) return setCaseHidden(group, caseName, true);
-  saveAlgGroupStructural(group, applyDeleteCase(loadAlgGroup(group), caseName));
-}
-
-/** Hide / show a case in its list (built-in cases are hidden rather than deleted). */
-export function setCaseHidden(group: AlgGroup, caseName: string, hidden: boolean): void {
-  saveAlgGroup(group, loadAlgGroup(group).map((c) => (c.name === caseName ? { ...c, hidden: hidden || undefined } : c)));
-}
-
-export function setCaseSelected(group: AlgGroup, caseName: string, selected: boolean): void {
-  saveAlgGroup(group, applySetCaseSelected(loadAlgGroup(group), caseName, selected));
-}
-
-/** Bulk-set selected on multiple cases (all cases if caseNames is omitted). */
-export function setSelectedBatch(group: AlgGroup, selected: boolean, caseNames?: string[]): void {
-  saveAlgGroup(group, applySetSelectedBatch(loadAlgGroup(group), selected, caseNames));
+/** Where a group's case list lives — for services/caseList, which holds the operations on it. */
+export function groupCaseSource(group: AlgGroup): CaseSource {
+  return { key: storageKey(group), base: () => loadFromJson(group), isBuiltIn: () => isBuiltInGroup(group) };
 }

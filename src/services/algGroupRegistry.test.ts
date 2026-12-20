@@ -1,16 +1,11 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import "../testSetup";
+import { caseList } from "./caseList";
 import {
   listGroups,
   getGroupMeta,
   getSubgroupCases,
   saveSubgroupCases,
-  recordSubgroupAttempt,
-  setSubgroupLearningStatus,
-  setSubgroupCaseSelected,
-  updateSubgroupCase,
-  addSubgroupCase,
-  deleteSubgroupCase,
   addSubgroup,
   deleteSubgroup,
   createGroup,
@@ -21,7 +16,9 @@ import {
   migrateAlgorithmStorage,
   duplicateGroup,
 } from "./algGroupRegistry";
-import { loadAlgGroup, recordAttempt, deleteCase } from "./algorithmStore";
+import {
+  loadAlgGroup,
+} from "./algorithmStore";
 import type { AlgorithmCase } from "../types/algorithm";
 import type { StickeringMaskOrbits } from "../types/cube";
 
@@ -90,7 +87,7 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
     const cases = getSubgroupCases("zbll", "zbll-u");
     const caseName = cases[0].name;
     const variantId = cases[0].algList[0].id;
-    recordSubgroupAttempt("zbll", "zbll-u", caseName, variantId, { time: 4.2, hadErrors: false });
+    caseList("zbll", "zbll-u").recordAttempt(caseName, variantId, { time: 4.2, hadErrors: false });
 
     const raw = rawStored("alg_subgroup_zbll_zbll-u") as { variants?: Record<string, unknown>; full?: unknown };
     expect(raw.full).toBeUndefined();
@@ -115,8 +112,8 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
     const cases = getSubgroupCases("vls", "ub");
     const caseName = cases[0].name;
     const variantId = cases[0].algList[0].id;
-    setSubgroupLearningStatus("vls", "ub", caseName, variantId, "learned");
-    setSubgroupCaseSelected("vls", "ub", cases[1].name, true);
+    caseList("vls", "ub").setLearningStatus(caseName, variantId, "learned");
+    caseList("vls", "ub").setSelected(cases[1].name, true);
 
     const reloaded = getSubgroupCases("vls", "ub");
     expect(reloaded.find((c) => c.name === caseName)!.algList[0].learningStatus).toBe("learned");
@@ -127,14 +124,14 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
     const cases = getSubgroupCases("zbll", "zbll-l");
     const bundled = cases[0].algList[0].alg;
     const mine = { ...cases[0].algList[0], id: "u-mine", name: "Mine", alg: "EDITED ALG", isDefault: false, builtIn: undefined };
-    updateSubgroupCase("zbll", "zbll-l", { ...cases[0], algList: [{ ...cases[0].algList[0], alg: "NOT KEPT" }, ...cases[0].algList.slice(1), mine] });
+    caseList("zbll", "zbll-l").update({ ...cases[0], algList: [{ ...cases[0].algList[0], alg: "NOT KEPT" }, ...cases[0].algList.slice(1), mine] });
 
     expect((rawStored("alg_subgroup_zbll_zbll-l") as { full?: unknown }).full).toBeUndefined();
     const reloaded = getSubgroupCases("zbll", "zbll-l")[0];
     expect(reloaded.algList[0].alg).toBe(bundled);
     expect(reloaded.algList.find((v) => v.id === "u-mine")!.alg).toBe("EDITED ALG");
 
-    recordSubgroupAttempt("zbll", "zbll-l", cases[0].name, "u-mine", { time: 3, hadErrors: false });
+    caseList("zbll", "zbll-l").recordAttempt(cases[0].name, "u-mine", { time: 3, hadErrors: false });
     expect(getSubgroupCases("zbll", "zbll-l")[0].algList.find((v) => v.id === "u-mine")!.times).toHaveLength(1);
 
     // A DIFFERENT ZBLL subgroup is completely unaffected.
@@ -142,15 +139,15 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
   });
 
   it("a built-in subgroup refuses new cases and hides instead of deleting; a subgroup of your own in a built-in group takes new cases", () => {
-    expect(addSubgroupCase("vls", "uf", makeCase("My Custom VLS Case"))).toBe(false);
+    expect(caseList("vls", "uf").add(makeCase("My Custom VLS Case"))).toBe(false);
     const name = getSubgroupCases("vls", "uf")[0].name;
-    deleteSubgroupCase("vls", "uf", name);
+    caseList("vls", "uf").remove(name);
     expect(getSubgroupCases("vls", "uf").find((c) => c.name === name)!.hidden).toBe(true);
 
     addSubgroup("zbll", { id: "mine", name: "Mine", previewAlg: "" });
-    expect(addSubgroupCase("zbll", "mine", makeCase("My ZBLL"))).toBe(true);
+    expect(caseList("zbll", "mine").add(makeCase("My ZBLL"))).toBe(true);
     expect(getSubgroupCases("zbll", "mine").map((c) => c.name)).toEqual(["My ZBLL"]);
-    deleteSubgroupCase("zbll", "mine", "My ZBLL");
+    caseList("zbll", "mine").remove("My ZBLL");
     expect(getSubgroupCases("zbll", "mine")).toEqual([]);
   });
 
@@ -163,7 +160,7 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
 
     it("recording an F2L subgroup attempt does NOT touch the old flat alg_group_f2l-front-right key — it's a separate overlay layered on top", () => {
       const cases = getSubgroupCases("f2l", "front-right");
-      recordSubgroupAttempt("f2l", "front-right", cases[0].name, cases[0].algList[0].id, { time: 2, hadErrors: false });
+      caseList("f2l", "front-right").recordAttempt(cases[0].name, cases[0].algList[0].id, { time: 2, hadErrors: false });
 
       expect(localStorage.getItem("alg_group_f2l-front-right")).toBeNull();
       expect(rawStored("alg_subgroup_f2l_front-right")).toBeDefined();
@@ -184,7 +181,7 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
   describe("resetBuiltInGroup", () => {
     it("clears every subgroup's overlay for a bundled subgroup group (ZBLL)", () => {
       const cases = getSubgroupCases("zbll", "zbll-u");
-      recordSubgroupAttempt("zbll", "zbll-u", cases[0].name, cases[0].algList[0].id, { time: 5, hadErrors: false });
+      caseList("zbll", "zbll-u").recordAttempt(cases[0].name, cases[0].algList[0].id, { time: 5, hadErrors: false });
       expect(localStorage.getItem("alg_subgroup_zbll_zbll-u")).not.toBeNull();
 
       resetBuiltInGroup("zbll");
@@ -193,7 +190,7 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
     });
 
     it("also clears the pre-merge flat groups' own data for F2L", () => {
-      recordAttempt("f2l-back-right", loadAlgGroup("f2l-back-right")[0].name, loadAlgGroup("f2l-back-right")[0].algList[0].id, {
+      caseList("f2l-back-right").recordAttempt(loadAlgGroup("f2l-back-right")[0].name, loadAlgGroup("f2l-back-right")[0].algList[0].id, {
         time: 1,
         hadErrors: false,
       });
@@ -207,12 +204,12 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
     it("a freshly created subgroup + case persists correctly and cleans up on delete", () => {
       const groupId = createGroup("My ZBLL-like Set", undefined, true);
       addSubgroup(groupId, { id: "pattern-1", name: "Pattern 1", previewAlg: "" });
-      const added = addSubgroupCase(groupId, "pattern-1", makeCase("Case A"));
+      const added = caseList(groupId, "pattern-1").add(makeCase("Case A"));
       expect(added).toBe(true);
 
       const cases = getSubgroupCases(groupId, "pattern-1");
       expect(cases).toHaveLength(1);
-      recordSubgroupAttempt(groupId, "pattern-1", "Case A", cases[0].algList[0].id, { time: 6, hadErrors: false });
+      caseList(groupId, "pattern-1").recordAttempt("Case A", cases[0].algList[0].id, { time: 6, hadErrors: false });
       expect(getSubgroupCases(groupId, "pattern-1")[0].algList[0].times).toHaveLength(1);
 
       deleteSubgroup(groupId, "pattern-1");
@@ -227,8 +224,8 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
     it("exporting and reimporting a subgroup-based group preserves case data (in the new group's own overlay keys, not the registry)", () => {
       const groupId = createGroup("Export Test", undefined, true);
       addSubgroup(groupId, { id: "p1", name: "P1", previewAlg: "" });
-      addSubgroupCase(groupId, "p1", makeCase("Exported Case"));
-      recordSubgroupAttempt(groupId, "p1", "Exported Case", getSubgroupCases(groupId, "p1")[0].algList[0].id, {
+      caseList(groupId, "p1").add(makeCase("Exported Case"));
+      caseList(groupId, "p1").recordAttempt("Exported Case", getSubgroupCases(groupId, "p1")[0].algList[0].id, {
         time: 3.3,
         hadErrors: false,
       });
@@ -337,7 +334,7 @@ describe("duplicateGroup", () => {
 
   it("copies a built-in set as a group of your own — editable, with your progress", () => {
     const pll = loadAlgGroup("pll");
-    recordAttempt("pll", pll[0].name, pll[0].algList[0].id, { time: 2, hadErrors: false });
+    caseList("pll").recordAttempt(pll[0].name, pll[0].algList[0].id, { time: 2, hadErrors: false });
     const id = duplicateGroup("pll");
     const meta = listGroups().find((g) => g.id === id)!;
     expect(meta.isBuiltIn).toBe(false);
@@ -348,7 +345,7 @@ describe("duplicateGroup", () => {
     expect(copy[0].algList.every((v) => !v.builtIn)).toBe(true);
     expect(copy[0].algList[0].times).toHaveLength(1);
     // Editable: a case can be deleted in the copy (the built-in set is untouched).
-    deleteCase(id, copy[0].name);
+    caseList(id).remove(copy[0].name);
     expect(loadAlgGroup(id)).toHaveLength(pll.length - 1);
     expect(loadAlgGroup("pll")).toHaveLength(pll.length);
   });

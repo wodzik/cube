@@ -1,16 +1,10 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import "../testSetup";
+import { caseList } from "./caseList";
 import {
   loadAlgGroup,
   saveAlgGroupStructural,
-  recordAttempt,
-  setLearningStatus,
-  setCaseSelected,
-  updateCase,
-  addCase,
-  deleteCase,
   resetAlgGroup,
-  setCaseHidden,
 } from "./algorithmStore";
 import { takeOrphanCases } from "./algOverlayStore";
 import type { AlgorithmCase } from "../types/algorithm";
@@ -64,7 +58,7 @@ describe("algorithmStore", () => {
       const cases = loadAlgGroup("pll");
       const caseName = cases[0].name;
       const variantId = cases[0].algList[0].id;
-      recordAttempt("pll", caseName, variantId, { time: 2.5, hadErrors: false });
+      caseList("pll").recordAttempt(caseName, variantId, { time: 2.5, hadErrors: false });
 
       const raw = rawStored("pll") as { variants?: Record<string, unknown>; cases?: unknown; full?: unknown };
       expect(raw.full).toBeUndefined();
@@ -77,7 +71,7 @@ describe("algorithmStore", () => {
     it("recomputes bestTime/ao5/ao12/ao100 from the persisted times on reload, without storing them", () => {
       const cases = loadAlgGroup("pll");
       const variantId = cases[0].algList[0].id;
-      recordAttempt("pll", cases[0].name, variantId, { time: 2.5, hadErrors: false });
+      caseList("pll").recordAttempt(cases[0].name, variantId, { time: 2.5, hadErrors: false });
 
       const raw = rawStored("pll") as { variants: Record<string, { times: unknown[]; bestTime?: number }> };
       expect(raw.variants[variantId].bestTime).toBeUndefined(); // not stored — recomputed on read
@@ -92,14 +86,14 @@ describe("algorithmStore", () => {
     it("persists learning status", () => {
       const cases = loadAlgGroup("oll");
       const variantId = cases[0].algList[0].id;
-      setLearningStatus("oll", cases[0].name, variantId, "learned");
+      caseList("oll").setLearningStatus(cases[0].name, variantId, "learned");
       expect(loadAlgGroup("oll")[0].algList[0].learningStatus).toBe("learned");
     });
 
     it("persists case selection independently of any variant's times/learningStatus", () => {
       const cases = loadAlgGroup("oll");
       const caseName = cases[1].name;
-      setCaseSelected("oll", caseName, true);
+      caseList("oll").setSelected(caseName, true);
 
       const reloaded = loadAlgGroup("oll");
       expect(reloaded[1].selected).toBe(true);
@@ -114,9 +108,9 @@ describe("algorithmStore", () => {
       const cases = loadAlgGroup("pll");
       const caseA = cases[0];
       const caseB = cases[1];
-      recordAttempt("pll", caseA.name, caseA.algList[0].id, { time: 3, hadErrors: false });
-      setLearningStatus("pll", caseA.name, caseA.algList[0].id, "learning");
-      setCaseSelected("pll", caseB.name, true);
+      caseList("pll").recordAttempt(caseA.name, caseA.algList[0].id, { time: 3, hadErrors: false });
+      caseList("pll").setLearningStatus(caseA.name, caseA.algList[0].id, "learning");
+      caseList("pll").setSelected(caseB.name, true);
 
       const reloaded = loadAlgGroup("pll");
       expect(reloaded.find((c) => c.name === caseA.name)!.algList[0].times).toHaveLength(1);
@@ -126,7 +120,7 @@ describe("algorithmStore", () => {
 
     it("resetAlgGroup wipes localStorage and reloads from JSON", () => {
       const cases = loadAlgGroup("pll");
-      recordAttempt("pll", cases[0].name, cases[0].algList[0].id, { time: 1, hadErrors: false });
+      caseList("pll").recordAttempt(cases[0].name, cases[0].algList[0].id, { time: 1, hadErrors: false });
       resetAlgGroup("pll");
       expect(localStorage.getItem("alg_group_pll")).toBeNull();
       expect(loadAlgGroup("pll")[0].algList[0].times).toEqual([]);
@@ -141,7 +135,7 @@ describe("algorithmStore", () => {
       expect(c.algList.every((v) => v.builtIn && v.id.startsWith("b-"))).toBe(true);
       const bundledAlg = c.algList[0].alg;
       const mine = { ...c.algList[0], id: "u-mine", name: "Mine", alg: "R U R' U' R U R' U'", isDefault: true, builtIn: undefined };
-      updateCase("pll", { ...c, algList: [{ ...c.algList[0], alg: "D D D D", isDefault: false }, ...c.algList.slice(1).map((v) => ({ ...v, isDefault: false })), mine] });
+      caseList("pll").update({ ...c, algList: [{ ...c.algList[0], alg: "D D D D", isDefault: false }, ...c.algList.slice(1).map((v) => ({ ...v, isDefault: false })), mine] });
 
       const raw = rawStored("pll") as { v?: number; full?: unknown };
       expect(raw.full).toBeUndefined();
@@ -153,18 +147,18 @@ describe("algorithmStore", () => {
       expect(own.isDefault).toBe(true);
       expect(reloaded.algList.filter((v) => v.isDefault)).toHaveLength(1);
 
-      recordAttempt("pll", c.name, "u-mine", { time: 5, hadErrors: false });
+      caseList("pll").recordAttempt(c.name, "u-mine", { time: 5, hadErrors: false });
       expect(loadAlgGroup("pll")[0].algList.find((v) => v.id === "u-mine")!.times).toHaveLength(1);
     });
 
     it("addCase to a built-in group is refused; deleteCase hides the case (and it can be shown again)", () => {
-      expect(addCase("oll", makeCase("My Custom OLL"))).toBe(false);
+      expect(caseList("oll").add(makeCase("My Custom OLL"))).toBe(false);
       expect(loadAlgGroup("oll").some((c) => c.name === "My Custom OLL")).toBe(false);
 
       const name = loadAlgGroup("oll")[3].name;
-      deleteCase("oll", name);
+      caseList("oll").remove(name);
       expect(loadAlgGroup("oll").find((c) => c.name === name)!.hidden).toBe(true);
-      setCaseHidden("oll", name, false);
+      caseList("oll").setHidden(name, false);
       expect(loadAlgGroup("oll").find((c) => c.name === name)!.hidden).toBeUndefined();
     });
   });
@@ -208,14 +202,14 @@ describe("algorithmStore", () => {
     it("a freshly created custom group starts empty and addCase persists correctly (not silently dropped by the sparse/base-merge path)", () => {
       expect(loadAlgGroup("my-custom-group")).toEqual([]);
 
-      const ok = addCase("my-custom-group", makeCase("Case 1"));
+      const ok = caseList("my-custom-group").add(makeCase("Case 1"));
       expect(ok).toBe(true);
 
       const reloaded = loadAlgGroup("my-custom-group");
       expect(reloaded).toHaveLength(1);
       expect(reloaded[0].name).toBe("Case 1");
 
-      recordAttempt("my-custom-group", "Case 1", reloaded[0].algList[0].id, { time: 4, hadErrors: false });
+      caseList("my-custom-group").recordAttempt("Case 1", reloaded[0].algList[0].id, { time: 4, hadErrors: false });
       expect(loadAlgGroup("my-custom-group")[0].algList[0].times).toHaveLength(1);
     });
   });
@@ -230,7 +224,7 @@ describe("algorithmStore", () => {
       expect(loaded).toHaveLength(1);
       expect(loaded[0].algList[0].times).toEqual([{ time: 9, hadErrors: false }]);
 
-      recordAttempt("legacy-group", "Legacy Case", "legacy-v0", { time: 8, hadErrors: false });
+      caseList("legacy-group").recordAttempt("Legacy Case", "legacy-v0", { time: 8, hadErrors: false });
       const raw = rawStored("legacy-group") as { full?: AlgorithmCase[] };
       expect(raw.full).toBeDefined(); // still an array under `full`, not reinterpreted as {variants:...}
       expect(raw.full![0].algList[0].times).toHaveLength(2);
@@ -241,7 +235,7 @@ describe("algorithmStore", () => {
     const cases = loadAlgGroup("pll");
     const caseName = cases[0].name;
     const variantId = cases[0].algList[0].id;
-    for (let i = 0; i < 5; i++) recordAttempt("pll", caseName, variantId, { time: 10 + i, hadErrors: false });
+    for (let i = 0; i < 5; i++) caseList("pll").recordAttempt(caseName, variantId, { time: 10 + i, hadErrors: false });
     expect(loadAlgGroup("pll")[0].algList[0].times).toHaveLength(5);
 
     const realSetItem = localStorage.setItem.bind(localStorage);
@@ -259,7 +253,7 @@ describe("algorithmStore", () => {
     };
 
     try {
-      expect(() => recordAttempt("pll", caseName, variantId, { time: 99, hadErrors: false })).not.toThrow();
+      expect(() => caseList("pll").recordAttempt(caseName, variantId, { time: 99, hadErrors: false })).not.toThrow();
     } finally {
       localStorage.setItem = realSetItem;
       console.warn = originalWarn;
@@ -271,9 +265,9 @@ describe("algorithmStore", () => {
   });
 
   it("also trims a group of your own (stored in full) the same way", () => {
-    addCase("mine", makeCase("Case 1"));
+    caseList("mine").add(makeCase("Case 1"));
     const variantId = loadAlgGroup("mine")[0].algList[0].id;
-    for (let i = 0; i < 5; i++) recordAttempt("mine", "Case 1", variantId, { time: 10 + i, hadErrors: false });
+    for (let i = 0; i < 5; i++) caseList("mine").recordAttempt("Case 1", variantId, { time: 10 + i, hadErrors: false });
 
     const realSetItem = localStorage.setItem.bind(localStorage);
     const originalWarn = console.warn;
@@ -288,7 +282,7 @@ describe("algorithmStore", () => {
     };
 
     try {
-      expect(() => recordAttempt("mine", "Case 1", variantId, { time: 99, hadErrors: false })).not.toThrow();
+      expect(() => caseList("mine").recordAttempt("Case 1", variantId, { time: 99, hadErrors: false })).not.toThrow();
     } finally {
       localStorage.setItem = realSetItem;
       console.warn = originalWarn;
@@ -319,7 +313,7 @@ describe("algorithmStore", () => {
     };
 
     try {
-      expect(() => recordAttempt("pll", caseName, variantId, { time: 1, hadErrors: false })).not.toThrow();
+      expect(() => caseList("pll").recordAttempt(caseName, variantId, { time: 1, hadErrors: false })).not.toThrow();
     } finally {
       localStorage.setItem = realSetItem;
       console.error = originalError;

@@ -26,8 +26,7 @@ import { type Face, FRAMES, type Frame, type Move, type State, applyMove, applyM
 import { AlgMatcher } from "@wodzik/cubecore/core";
 import { F2LCaseTable, type F2LSlot, isTrappedF2L, recognizeF2L, recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
 import advancedF2lJson from "../algs/advanced-f2l.json";
-import { loadAlgGroup } from "../services/algorithmStore";
-import { getSubgroupCases } from "../services/algGroupRegistry";
+import { caseList } from "../services/caseList";
 import type { AlgorithmCase } from "../types/algorithm";
 import { recognizeCmllAnywhere, secondBlock } from "@wodzik/cubecore/roux";
 import type { SolveRecord } from "../types/solve";
@@ -265,7 +264,7 @@ function f2lCase(record: SolveRecord, frame: Frame, before: State, slot: F2LSlot
 /** The algorithms a case has in its set (yours included). */
 function algorithmsOf(c: StageCase): AlgorithmCase | undefined {
   const { group, subgroup } = caseLocation(c.kind, c.kind === "f2l" && c.slot ? SLOT_SUBGROUP[c.slot] : c.subgroup);
-  const cases = subgroup ? getSubgroupCases(group, subgroup) : loadAlgGroup(group);
+  const cases = caseList(group, subgroup).cases();
   return cases.find((x) => x.name === c.name);
 }
 

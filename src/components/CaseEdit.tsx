@@ -9,7 +9,7 @@
  * variant's algorithm is edited.
  *
  * onSave receives the fully updated AlgorithmCase — the caller persists it
- * via algorithmStore.updateCase().
+ * via caseList(…).update().
  *
  * Prev/next navigation (header chevrons + ←/→ keys) jumps to the adjacent
  * case in the caller's list. Like Cancel, it DISCARDS unsaved edits — the

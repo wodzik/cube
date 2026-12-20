@@ -15,8 +15,8 @@ import { type ReactNode, useMemo, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import { getSolves } from "../services/solveStore";
 import { getTrainerAttempts } from "../services/trainerStore";
-import { getGroupMeta, getSubgroupCases, resolveDisplayConfig, resolveStickeringProps } from "../services/algGroupRegistry";
-import { loadAlgGroup } from "../services/algorithmStore";
+import { getGroupMeta, resolveDisplayConfig, resolveStickeringProps } from "../services/algGroupRegistry";
+import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { type CaseKind, CASE_KIND_LABEL, caseLocation, caseTitle } from "../logic/solveCases";
 import { caseKey, collectCaseStats, drillBest, drillStats, fmtMs, fmtSec, recognizeStats } from "../logic/caseStats";
@@ -95,7 +95,7 @@ const COLUMNS: Record<Source, Column[]> = {
 
 function casesOfSet(kind: CaseKind): AlgorithmCase[] {
   const { group, subgroup } = caseLocation(kind);
-  return subgroup ? getSubgroupCases(group, subgroup) : loadAlgGroup(group);
+  return caseList(group, subgroup).cases();
 }
 
 /** "OLL 9" < "OLL 10": numbers compared as numbers. */
