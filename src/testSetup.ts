@@ -33,6 +33,6 @@ class MemoryStorage {
   }
 }
 
-if (typeof globalThis.localStorage === "undefined") {
-  (globalThis as unknown as { localStorage: MemoryStorage }).localStorage = new MemoryStorage();
-}
+// Always ours: newer Bun releases define a global localStorage of their own
+// (without clear()), which a "only if missing" check would leave in place.
+Object.defineProperty(globalThis, "localStorage", { value: new MemoryStorage(), configurable: true, writable: true });
