@@ -58,7 +58,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Overlay** — the user's sparse data (times, status, selection, own variants,
   hidden cases) layered over the bundled case JSON.
 - **Drill** — repeated execution of selected cases from a set-up position
-  (Practice → Algorithms).
+  (Practice → Algorithms). The mechanics shared with Time Attack, the Academy
+  and the variant try-out — arm a case, hold moves made before the next one is
+  armed, complete each attempt once — are the **case drill**
+  (`hooks/useCaseDrill.ts`).
 - **Attack** — timing a run through a whole group in one go (Time Attack).
 
 ## Trainers
@@ -68,8 +71,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   scramble on the cube) or _Recognize_ (case on screen only).
 - **Level** — a trainer's optimal move-count target.
 - **Ladder** — auto level-up after a window of optimal attempts.
-- **Verdict** — the judgement of a trainer attempt: optimal or not, wasted
-  moves.
+- **Trainer case** — the case drawn for one trainer attempt: its state, the
+  scramble to it, the level and frame (`logic/trainerSession.ts`).
+- **Verdict** — the judgement of a trainer attempt: overhead over the optimum,
+  and which moves were wasted (didn't bring the step closer).
 
 ## View
 

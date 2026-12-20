@@ -68,6 +68,7 @@ import {
   trainerById,
 } from "../logic/trainerCatalog";
 import { heldAlg } from "../logic/frameView";
+import { LADDER_THRESHOLD, LADDER_WINDOW, type TrainerCase, drawCase, earnsLevelUp, judgeAttempt, solutionsFrom as solutionsOf } from "../logic/trainerSession";
 import { cubecoreSolver } from "../services/cubecoreSolver";
 import { getTrainerAttempts, saveTrainerAttempt, deleteTrainerAttempt } from "../services/trainerStore";
 import { formatTimeMs } from "../logic/statistics";
@@ -88,9 +89,6 @@ import type { Face } from "@wodzik/cubecore/core";
 
 const STORAGE_KEY = "nact_trainers";
 const LADDER_STORAGE_KEY = "nact_trainer_ladder";
-/** Ladder mode: bump the level after this many attempts at it with at least this optimal rate. */
-const LADDER_WINDOW = 10;
-const LADDER_THRESHOLD = 0.8;
 const OPTIMAL_SOLUTIONS_SHOWN = 8;
 
 const TRAINER_CONFIG: SessionConfig = {
@@ -154,21 +152,8 @@ function goalText(def: TrainerDef, variant: string, slots: readonly string[]): s
 
 // ─── the attempt in play ───
 
-interface Attempt {
-  def: TrainerDef;
-  variant: string;
-  slots: F2LSlot[];
-  frame: Frame;
-  bottom: Face;
-  /** Optimal length it was drawn at (null: no level). */
-  level: number | null;
-  /** The case: the cube's physical state once the scramble is done. */
-  caseState: State;
-  /** The scramble, physical moves (empty in case mode). */
-  scramble: Move[];
-  virtual: boolean;
-  cmllCase?: string;
-}
+/** The case being trained (logic/trainerSession). */
+type Attempt = TrainerCase;
 
 interface Summary {
   attempt: TrainerAttempt;
@@ -268,7 +253,6 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     const slots = retry ? ((retry.attempt.slots as F2LSlot[] | undefined) ?? s.slots) : s.slots;
     const lvl = retry ? (retry.attempt.targetLength || null) : levelOf(d, s);
     const frame = retry && retry.attempt.frameId !== undefined ? FRAMES[retry.attempt.frameId] : frameForBottom(s.bottom[fam]);
-    const bottomFace = frame.face.D;
     const virtual = s.virtual;
     setIsGenerating(true);
     setGenError(null);
@@ -277,45 +261,21 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       for (let tries = 0; tries < 3; tries++) {
         const from = virtual ? solvedState() : (sessionRef.current?.state ?? solvedState());
         const movesAtStart = moveCounterRef.current;
-        let caseState: State;
-        let scramble: Move[];
-        let cmllCase: string | undefined = retry?.attempt.caseName;
-        if (retry) {
-          caseState = retry.caseState;
-          scramble = virtual ? [] : ((await solver.solveBetween(from, caseState)) ?? []);
-        } else if (d.id === "cmll") {
-          const pool = CMLL_CASES.filter((c) => v === "all" || c.group === v).filter((c) => c.group !== "Solved");
-          const kase = pool[Math.floor(Math.random() * pool.length)];
-          cmllCase = kase.id;
-          caseState = unreframe(cmllCaseState(kase.id), frame);
-          scramble = virtual ? [] : ((await solver.solveBetween(from, caseState)) ?? []);
-        } else if (d.id === "oll" || d.id === "pll") {
-          const ll = llCase(d.id, v, frame);
-          cmllCase = ll.caseId;
-          caseState = ll.state;
-          scramble = virtual ? [] : ((await solver.solveBetween(from, caseState)) ?? []);
-        } else if (d.id === "f2l") {
-          const r = await solver.randomScramble({ preset: "f2l", keep: f2lKeep(slots, v === "free"), frame, from });
-          caseState = r.state;
-          scramble = r.moves;
-        } else {
-          const stage = d.stage(v, slots)!;
-          const r = await solver.stageScramble({ stage, length: lvl!, frame, from });
-          if (!r) throw new Error(`No ${d.label} case at ${lvl} moves`);
-          caseState = r.state;
-          scramble = r.moves;
-        }
+        const attempt = await drawCase(
+          { def: d, variant: v, slots, level: lvl, frame, virtual, retry: retry && { caseState: retry.caseState, caseName: retry.attempt.caseName } },
+          from,
+          solver,
+        );
         if (generationSeqRef.current !== seq) return;
         // The scramble is only good from the state it was made for: the cube moved meanwhile → again.
         if (!virtual && moveCounterRef.current !== movesAtStart) continue;
         if (!virtual && sessionRef.current && !statesEqual(sessionRef.current.state, from)) continue;
-        const attempt: Attempt = { def: d, variant: v, slots, frame, bottom: bottomFace, level: lvl, caseState, scramble: virtual ? [] : scramble, virtual, cmllCase };
         setCurrent(attempt);
         setHint(null);
         setRevealed(null);
         hintUsedRef.current = false;
         if (virtual) {
-          view.setState(caseState);
+          view.setState(attempt.caseState);
           setTargetRef.current("");
           confirmRef.current();
         } else {
@@ -436,32 +396,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
 
   // ─── hint / solution ───
 
-  const solutionsFrom = useCallback(async (a: Attempt, from: State, limit: number): Promise<string[]> => {
-    if (a.def.id === "cmll" || a.def.id === "oll" || a.def.id === "pll") {
-      // The case's algorithm (after the AUF it needs), as held.
-      try {
-        const held = viewOf(from, a.frame);
-        const m = a.def.id === "cmll" ? recognizeCmll(held) : a.def.id === "oll" ? recognizeOll(held) : recognizePll(held);
-        if (m) {
-          const alg = `${m.preAuf} ${m.alg}`.trim();
-          if (a.def.id !== "pll") return [alg];
-          // PLL ends with the cube solved: the last AUF too.
-          const after = applyMoves(held, toFaceTurns(alg).moves);
-          const auf = ["", "U", "U2", "U'"].find((u) => isSolved(u ? applyMoves(after, u) : after)) ?? "";
-          return [`${alg} ${auf}`.trim()];
-        }
-        // Solved but for the AUF.
-        for (const auf of ["U", "U2", "U'"]) if (a.def.id === "pll" && isSolved(applyMoves(held, auf))) return [auf];
-        return [];
-      } catch {
-        return []; // not that step any more (e.g. F2L broken)
-      }
-    }
-    const stage = a.def.stage(a.variant, a.slots);
-    if (!stage) return [];
-    const sols = await cubecoreSolver().stageSolve(stage, from, { frame: a.frame, all: limit > 1, limit });
-    return sols.map((s) => heldAlg(s, a.frame));
-  }, []);
+  const solutionsFrom = useCallback((a: Attempt, from: State, limit: number) => solutionsOf(a, from, limit, cubecoreSolver()), []);
 
   const requestHint = async () => {
     if (!current || isHintLoading) return;
@@ -519,69 +454,29 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     if (notifiedRef.current || !a || solveTimeMs === null) return;
     notifiedRef.current = true;
 
-    const solveMoves = state.moveLog.map((m) => m.move);
-    const collapsed = collapseIdenticalMoves(solveMoves);
-    const counted = a.def.stm ? collapseToStm(solveMoves) : collapsed;
-    const moveLog = state.moveLog;
-    const timeMs = solveTimeMs;
+    const facts = {
+      id: crypto.randomUUID(),
+      endedAt: Date.now(),
+      timeMs: solveTimeMs,
+      moves: state.moveLog,
+      hintUsed: hintUsedRef.current,
+      recognitionMs: state.moveLog[0] && readyAtRef.current !== null ? Math.max(0, state.moveLog[0].timestamp - readyAtRef.current) : undefined,
+      cube: activeCubeId(),
+    };
 
     void (async () => {
-      const optimal = await solutionsFrom(a, a.caseState, OPTIMAL_SOLUTIONS_SHOWN).catch(() => []);
-      // Cases solved by algorithm (CMLL, OLL, PLL): no optimum to measure against.
-      const optimalLength = a.level ?? (["cmll", "oll", "pll"].includes(a.def.id) ? 0 : (optimal[0]?.split(" ").filter(Boolean).length ?? 0));
-      // Which moves didn't bring the step closer: the solver's distance after each.
-      const analysis: CrossMoveAnalysis[] = [];
-      const stage = a.def.stage(a.variant, a.slots);
-      if (stage && collapsed.length <= 40) {
-        let s = a.caseState;
-        let before = await cubecoreSolver().stageDistance(stage, s, { frame: a.frame });
-        for (const move of collapsed) {
-          s = applyMoves(s, move);
-          const after = await cubecoreSolver().stageDistance(stage, s, { frame: a.frame });
-          analysis.push({ move: heldAlg(parseAlg(move), a.frame), distBefore: before, distAfter: after, wasted: after >= before });
-          before = after;
-        }
-      }
-      const attempt: TrainerAttempt = {
-        id: crypto.randomUUID(),
-        endedAt: Date.now(),
-        type: a.def.id,
-        face: a.bottom as TrainerAttempt["face"],
-        slot: a.variant || undefined,
-        slots: a.def.id === "f2l" ? a.slots : undefined,
-        targetLength: a.level ?? 0,
-        scramble: a.virtual ? "" : formatAlg(a.scramble),
-        timeMs,
-        moves: moveLog,
-        moveCount: counted.length,
-        optimalLength,
-        overhead: optimalLength ? counted.length - optimalLength : 0,
-        wastedMoveCount: analysis.length ? analysis.filter((x) => x.wasted).length : undefined,
-        hintUsed: hintUsedRef.current || undefined,
-        caseState: encodeState(a.caseState) ?? undefined,
-        frameId: a.frame.id,
-        virtual: a.virtual || undefined,
-        recognitionMs: moveLog[0] && readyAtRef.current !== null ? Math.max(0, moveLog[0].timestamp - readyAtRef.current) : undefined,
-        caseName: a.cmllCase,
-        isDNF: false,
-        cube: activeCubeId(),
-      };
+      const { attempt, analysis, optimalSolutions } = await judgeAttempt(a, facts, cubecoreSolver(), OPTIMAL_SOLUTIONS_SHOWN);
       saveTrainerAttempt(attempt);
       setAttempts(getTrainerAttempts());
-      setSummary({ attempt, analysis, optimalSolutions: optimal });
+      setSummary({ attempt, analysis, optimalSolutions });
 
       // Ladder: level up after LADDER_WINDOW attempts at this level ≥ LADDER_THRESHOLD optimal.
       const s = settingsRef.current;
       const d = a.def;
-      if (ladderRef.current && d.levels && a.level !== null && d.id === s.type && a.level === levelOf(d, s) && a.level < d.levels.max) {
-        const recent = getTrainerAttempts()
-          .filter((x) => x.type === d.id && x.targetLength === a.level)
-          .slice(-LADDER_WINDOW);
-        if (recent.length >= LADDER_WINDOW && recent.filter((x) => x.overhead <= 0).length / recent.length >= LADDER_THRESHOLD) {
-          setInfo(`Level up! ≥${LADDER_THRESHOLD * 100}% optimal over ${LADDER_WINDOW} attempts — optimal ${a.level + 1}`);
-          setSettings({ levels: { ...s.levels, [d.id]: a.level + 1 } });
-          return; // the level change starts the next case
-        }
+      if (ladderRef.current && d.levels && a.level !== null && d.id === s.type && a.level === levelOf(d, s) && earnsLevelUp(getTrainerAttempts(), d.id, a.level, d.levels.max)) {
+        setInfo(`Level up! ≥${LADDER_THRESHOLD * 100}% optimal over ${LADDER_WINDOW} attempts — optimal ${a.level + 1}`);
+        setSettings({ levels: { ...s.levels, [d.id]: a.level + 1 } });
+        return; // the level change starts the next case
       }
       void startNextAttempt();
     })();
