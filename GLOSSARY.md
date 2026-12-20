@@ -37,8 +37,11 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Stage** — a step of a method (cross, F2L 1–4, OLL, PLL; FB, SB, CMLL, LSE…).
 - **Stage boundary** — the move index where a stage completes, with an optional
   `detail` (the case, the cross colour…). Stored per method on the solve.
-- **Heal** — recomputing a stored solve's stage boundaries after detection
-  changed (`STAGES_VERSION`).
+- **Solve stages** — every method's stage boundaries for a solve plus the
+  detection versions they were computed with (`logic/solveStages.ts`). A stored
+  solve's stages are **stale** when computed by an older detection.
+- **Heal** — recomputing a stored solve's stale stages (on open, and in the
+  background after start).
 - **Fluency** — a score for the pauses between stages.
 - **Rotations** — whole-cube rotations read from the gyro during a solve; only
   y rotations (regrips) are counted.

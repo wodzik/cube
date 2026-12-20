@@ -6,44 +6,20 @@
  * opening each one.
  */
 
-import type { StageBoundary } from "../logic/stageDetection/types";
-import { STAGES_VERSION } from "../logic/stageDetection/lastLayerShared";
-import { computeStageBoundaries, startStateOf } from "../logic/stageDetection/methodTracker";
-import { cfopStageDetector } from "../logic/stageDetection/cfopStages";
-import { lblStageDetector } from "../logic/stageDetection/lblStages";
-import { ROUX_DETAIL_VERSION, rouxStageDetector } from "../logic/stageDetection/rouxStages";
+import { healedStages, isStale, type SolveStages } from "../logic/solveStages";
 import { getSolves, patchSolves } from "./solveStore";
 
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
-interface Patch {
-  cfop?: StageBoundary[];
-  lbl?: StageBoundary[];
-  roux?: StageBoundary[];
-  rouxDetailVersion?: number;
-  stagesVersion: number;
-}
-
-/** Recompute every solve still on an older detection; returns how many were recomputed. */
+/** Recompute every solve with stale stages (logic/solveStages); returns how many were recomputed. */
 export async function healStageBoundaries(): Promise<number> {
-  const stale = getSolves().filter((s) => s.stagesVersion !== STAGES_VERSION);
+  const stale = getSolves().filter(isStale);
   if (stale.length === 0) return 0;
-  const patches = new Map<string, Patch>();
+  const patches = new Map<string, Partial<SolveStages>>();
   let recomputed = 0;
   for (const [i, s] of stale.entries()) {
-    if (s.moves.length === 0) {
-      patches.set(s.id, { stagesVersion: STAGES_VERSION });
-      continue;
-    }
-    const start = startStateOf(s.scramble);
-    const moves = s.moves.map((m) => ({ move: m.move, relativeMs: m.relativeMs }));
-    patches.set(s.id, {
-      cfop: computeStageBoundaries(cfopStageDetector, moves, start),
-      lbl: computeStageBoundaries(lblStageDetector, moves, start),
-      roux: computeStageBoundaries(rouxStageDetector, moves, start),
-      rouxDetailVersion: ROUX_DETAIL_VERSION,
-      stagesVersion: STAGES_VERSION,
-    });
+    patches.set(s.id, healedStages(s));
+    if (s.moves.length === 0) continue;
     recomputed++;
     // Don't hold the page up: a breather after every solve.
     if (i % 2 === 1) await pause();

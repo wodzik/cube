@@ -40,10 +40,7 @@ import { SolveReplay, type SolveReplayRef } from "./SolveReplay";
 import { StageProgress } from "./StageProgress";
 import { SolveTimingBar } from "./SolveTimingBar";
 import { METHOD_DETECTORS } from "../logic/stageDetection/methodRegistry";
-import { lblStageDetector } from "../logic/stageDetection/lblStages";
-import { cfopStageDetector, rouxStageDetector, computeStageBoundaries, startStateOf } from "../logic/stageDetection/methodTracker";
-import { ROUX_DETAIL_VERSION } from "../logic/stageDetection/rouxStages";
-import { STAGES_VERSION } from "../logic/stageDetection/lastLayerShared";
+import { healedStages, isStale } from "../logic/solveStages";
 import { fluencyPercent, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
 import { computeStageTimings, type StageTiming } from "../logic/stageDetection/stageTiming";
 import { formatTimeMs } from "../logic/statistics";
@@ -85,7 +82,7 @@ const METHODS: DisplayMethod[] = ["CFOP", "LBL", "Roux"];
 // Return type is `| undefined` deliberately: solves recorded by a build
 // older than a method's tracking lack that field in localStorage, whatever
 // the (present-tense) SolveRecord type claims — currently only `lbl`, which
-// shipped later than cfop/roux. See the healing effect in the component.
+// shipped later than cfop/roux. Healed on open (logic/solveStages).
 const BOUNDARIES_BY_METHOD: Record<DisplayMethod, (record: SolveRecord) => StageBoundary[] | undefined> = {
   CFOP: (record) => record.cfop,
   Roux: (record) => record.roux,
@@ -333,47 +330,15 @@ export function SolveAnalysis({
   const [method, setMethod] = useState<DisplayMethod>(record.method !== "unknown" ? record.method : "CFOP");
   const cubeRef = useRef<SolveReplayRef>(null);
 
-  // Self-heal solves recorded by older builds: no `lbl` field at all (which
-  // used to white-screen this modal — undefined.map in computeStageTimings),
-  // or CFOP/LBL boundaries without the face/slot details the timing bar
-  // colors by (see cubeColors.ts). Roux's own stageDetail encoding is
-  // versioned separately (ROUX_DETAIL_VERSION) rather than presence-checked
-  // like cfop/lbl: it has already changed shape twice (detail added, then
-  // sb/cmll's exact letters redefined) since the `roux` field itself
-  // shipped, and each time, a record already healed under the OLDER shape
-  // has real-looking detail strings that a bare "is detail present" check
-  // can't tell apart from current data — it would stay stuck on the stale
-  // colors forever instead of healing on next open. The full move log +
-  // scramble are on the record, so the boundaries are recomputed exactly,
-  // shown, and written back to storage (re-stamped with the current
-  // version) — a one-time cost per record each time this needs re-running.
-  const [healed, setHealed] = useState<{ cfop: StageBoundary[]; lbl: StageBoundary[]; roux: StageBoundary[] } | null>(null);
+  // A solve saved by an older detection (logic/solveStages): shown with its
+  // stages recomputed, and the record brought up to date in storage.
+  const healed = useMemo(() => (isStale(record) ? healedStages(record) : null), [record]);
   useEffect(() => {
-    setHealed(null);
-    const lacksDetail = (bs: StageBoundary[] | undefined, stage: string) => {
-      const b = bs?.find((x) => x.stage === stage);
-      return b !== undefined && b.detail === undefined;
-    };
-    if (
-      record.lbl !== undefined &&
-      !lacksDetail(record.cfop, "cross") &&
-      !lacksDetail(record.lbl, "cross") &&
-      record.rouxDetailVersion === ROUX_DETAIL_VERSION &&
-      record.stagesVersion === STAGES_VERSION
-    )
-      return;
-    const startState = startStateOf(record.scramble);
-    const timedMoves = record.moves.map((m) => ({ move: m.move, relativeMs: m.relativeMs }));
-    const cfop = computeStageBoundaries(cfopStageDetector, timedMoves, startState);
-    const lbl = computeStageBoundaries(lblStageDetector, timedMoves, startState);
-    const roux = computeStageBoundaries(rouxStageDetector, timedMoves, startState);
-    setHealed({ cfop, lbl, roux });
-    if (!readOnly) patchSolve(record.id, { cfop, lbl, roux, rouxDetailVersion: ROUX_DETAIL_VERSION, stagesVersion: STAGES_VERSION });
-  }, [record, readOnly]);
+    if (healed && !readOnly) patchSolve(record.id, healed);
+  }, [healed, record.id, readOnly]);
 
   const detector = METHOD_DETECTORS[method];
-  const HEALED_KEY: Record<DisplayMethod, keyof NonNullable<typeof healed>> = { CFOP: "cfop", LBL: "lbl", Roux: "roux" };
-  const boundaries = healed?.[HEALED_KEY[method]] ?? BOUNDARIES_BY_METHOD[method](record) ?? [];
+  const boundaries = BOUNDARIES_BY_METHOD[method]({ ...record, ...healed }) ?? [];
   const timings = computeStageTimings(detector.stages, boundaries, record.moves);
   // Which algorithm case each stage started from (CFOP: F2L / OLL / PLL; Roux: CMLL).
   const cases = solveCases(record, method, boundaries);

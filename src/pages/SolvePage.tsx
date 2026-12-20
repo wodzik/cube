@@ -46,11 +46,7 @@ import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import type { SessionConfig, StartMethod } from "../types/session";
 import type { SolveRecord, StoredSession } from "../types/solve";
-import { cfopStageDetector } from "../logic/stageDetection/cfopStages";
-import { rouxStageDetector, ROUX_DETAIL_VERSION } from "../logic/stageDetection/rouxStages";
-import { STAGES_VERSION } from "../logic/stageDetection/lastLayerShared";
-import { lblStageDetector } from "../logic/stageDetection/lblStages";
-import { computeStageBoundaries } from "../logic/stageDetection/methodTracker";
+import { stagesOf } from "../logic/solveStages";
 import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
 import { formatTimeMs, formatRelativeTime } from "../logic/statistics";
 import {
@@ -601,7 +597,7 @@ function SolvePageInner({
   const trackMethod = state.phase === "active" || state.phase === "done";
   const activeDetector = detectorForMethod(session.solveMethod);
   const scramble = official || state.targetNotation;
-  const { boundaries: liveBoundaries, startState } = useMethodProgress(
+  const { boundaries: liveBoundaries } = useMethodProgress(
     scramble,
     trackMethod ? state.moveLog : [],
     activeDetector
@@ -637,23 +633,11 @@ function SolvePageInner({
     const startMethod = state.startedBy ?? state.config.startMethod[0] ?? "cube-move";
     const stopMethod = state.endedBy ?? state.config.stopMethod[0] ?? "cube-solved";
 
-    // Recompute cfop/roux/lbl boundaries fresh from state.moveLog RIGHT
-    // HERE, in one batch call each, rather than relying on any live-tracked
-    // value — the live view (liveBoundaries above) only tracks whichever
-    // method the session is configured for, not all three, and even the
-    // old always-both live tracking was observed to lag one render behind
-    // state.moveLog for a fast (<50ms) trailing double-turn (e.g. a quick
-    // AUF), silently dropping the final stage from the saved record even
-    // though the move itself was captured correctly. Recomputing
-    // synchronously here, from the exact same state.moveLog that becomes
-    // record.moves below, makes the two impossible to diverge. startState
-    // is loaded once at mount, long before any solve can finish, so the
-    // empty-array fallback is defensive only — it should never actually be
-    // hit.
-    const timedMoves = state.moveLog.map((m) => ({ move: m.move, relativeMs: m.relativeMs }));
-    const freshCfop = startState ? computeStageBoundaries(cfopStageDetector, timedMoves, startState) : [];
-    const freshRoux = startState ? computeStageBoundaries(rouxStageDetector, timedMoves, startState) : [];
-    const freshLbl = startState ? computeStageBoundaries(lblStageDetector, timedMoves, startState) : [];
+    // Every method's stages recomputed here from the exact moveLog that
+    // becomes record.moves — not the live view (liveBoundaries tracks only
+    // the session's method, and once lagged a render behind a fast trailing
+    // AUF, dropping the last stage from the saved record).
+    const stages = stagesOf(scramble, state.moveLog);
 
     // Pasted/reused scrambles route into the Custom Scrambles session
     // regardless of whichever session is otherwise active — a one-off
@@ -680,11 +664,7 @@ function SolvePageInner({
       reducedMoves: collapseIdenticalMoves(state.moveLog.map((m) => m.move)),
       moveCount,
       tps: tps ?? 0,
-      cfop: freshCfop,
-      roux: freshRoux,
-      rouxDetailVersion: ROUX_DETAIL_VERSION,
-      stagesVersion: STAGES_VERSION,
-      lbl: freshLbl,
+      ...stages,
       isDNF: false,
       cube: activeCubeId(),
     };
@@ -712,7 +692,7 @@ function SolvePageInner({
     // until the user actually starts performing that scramble (see the
     // dismissing effect below).
     startNextAttempt();
-  }, [state.phase, solveTimeMs, state.startTime, state.endTime, state.moveLog, scramble, state.startedBy, state.endedBy, state.config.startMethod, state.config.stopMethod, moveCount, tps, startState, session.id, session.solveMethod, customScramblesSessionId, onSolved, startNextAttempt, countRotations]);
+  }, [state.phase, solveTimeMs, state.startTime, state.endTime, state.moveLog, scramble, state.startedBy, state.endedBy, state.config.startMethod, state.config.stopMethod, moveCount, tps, session.id, session.solveMethod, customScramblesSessionId, onSolved, startNextAttempt, countRotations]);
 
   // Dismiss the inline summary (and any open analysis modal, and the held
   // timer display above) the moment the user moves on to the next attempt —
