@@ -1,0 +1,76 @@
+# Glossary
+
+The domain language of act. Use these words in code, commits and reviews; the
+Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
+
+## Attempts and timing
+
+- **Attempt** — one pass through the phases, of any mode. Persisted as a
+  `SolveRecord` (solve), `AlgorithmAttempt` (drill, attack) or `TrainerAttempt`.
+- **Mode** — what the attempt reducer runs: `solve` | `algorithm` | `attack`.
+- **Phase** — where an attempt is: idle → setup → ready → inspecting → active →
+  done (`types/session.ts` documents each).
+- **Attempt state** — the reducer's `SessionState`. _Say_ attempt state; the
+  type name predates the glossary.
+- **Session** — a named group of solves with its config (method, starting stage,
+  start / stop methods, inspection): `StoredSession`. _Only this_ is a session.
+- **Cube connection** — the Bluetooth link to a smart cube (`SmartCubeSession`
+  in cubecore). _Avoid_: session.
+- **Solve** — a timed full-cube attempt in Solve mode.
+- **Starting stage** — where a session's attempts begin (`scratch`, or a manual
+  setup to cross / F2L / OLL / PLL).
+
+## Scrambles and targets
+
+- **Scramble** — the official random-state scramble from solved.
+- **Path** — the moves from the cube's current state to the scramble's state;
+  what the user actually turns.
+- **Target** — the move sequence the reducer tracks progress against (a path or
+  an algorithm).
+- **Resync** — the cube's state changes other than by a move (Mark solved, the
+  state reported after connecting); pages re-plan the target.
+
+## Methods and stages
+
+- **Method** — CFOP, Roux or LBL. Each has a **stage detector** (cubecore's
+  MethodTracker).
+- **Stage** — a step of a method (cross, F2L 1–4, OLL, PLL; FB, SB, CMLL, LSE…).
+- **Stage boundary** — the move index where a stage completes, with an optional
+  `detail` (the case, the cross colour…). Stored per method on the solve.
+- **Heal** — recomputing a stored solve's stage boundaries after detection
+  changed (`STAGES_VERSION`).
+- **Fluency** — a score for the pauses between stages.
+- **Rotations** — whole-cube rotations read from the gyro during a solve; only
+  y rotations (regrips) are counted.
+
+## Algorithms
+
+- **Group** — an algorithm set (OLL, PLL, ZBLL, a user's own). Built-in groups
+  are read-only.
+- **Subgroup** — a folder inside a group (a ZBLL pattern, an F2L slot).
+- **Case** — a named position to recognise and solve; belongs to a group or
+  subgroup.
+- **Variant** — one algorithm for a case, with a stable id, times and learning
+  status.
+- **Overlay** — the user's sparse data (times, status, selection, own variants,
+  hidden cases) layered over the bundled case JSON.
+- **Drill** — repeated execution of selected cases from a set-up position
+  (Practice → Algorithms).
+- **Attack** — timing a run through a whole group in one go (Time Attack).
+
+## Trainers
+
+- **Trainer** — a skill trainer (cross, XCross, F2L slot, Roux blocks, CMLL,
+  EOLine…) defined in `logic/trainerCatalog.ts`. Runs as _Scramble_ (turn the
+  scramble on the cube) or _Recognize_ (case on screen only).
+- **Level** — a trainer's optimal move-count target.
+- **Ladder** — auto level-up after a window of optimal attempts.
+- **Verdict** — the judgement of a trainer attempt: optimal or not, wasted
+  moves.
+
+## View
+
+- **Frame / bottom colour** — the cube orientation used for colour neutrality.
+- **Mask** — which stickers a view hides or dims (stickering).
+- **Versus** — 2–4 smart cubes racing.
+- **BLD** — blindfolded: letter pairs, setups, the swaps drill.
