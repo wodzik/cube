@@ -174,6 +174,12 @@ export function clearSolvesForSession(sessionId: string): void {
   writeSolvesWithQuotaFallback(getSolves().filter((s) => s.sessionId !== sessionId));
 }
 
+/** Settings → Clear all solve history: every solve and session. */
+export function clearSolveHistory(): void {
+  localStorage.removeItem(SOLVES_KEY);
+  localStorage.removeItem(SESSIONS_KEY);
+}
+
 // ─── Sessions ───
 
 /**

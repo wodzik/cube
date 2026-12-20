@@ -13,7 +13,8 @@ import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDo
 import { SKINS } from "@wodzik/cubecore/render";
 import { skinForCube } from "@wodzik/cubecore/bluetooth";
 import { type KnownCube, cubeName, forgetCube, listCubes, onCubesChange, updateCube } from "../services/cubeRegistry";
-import { getSolves } from "../services/solveStore";
+import { clearSolveHistory, getSolves } from "../services/solveStore";
+import { exportBackup, importBackup } from "../services/storageKeys";
 import { APP_LOGO, type StoredLogo, addLogo, listLogos, onLogosChange, removeLogo } from "../services/logoStore";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -506,43 +507,8 @@ function KnownCubeCard({
   );
 }
 
-const ALL_KEYS_PREFIXES = [
-  "nact_solves",
-  "nact_sessions",
-  "alg_group_",
-  "alg_subgroup_",
-  "attack_sessions_",
-  "nact_alg_groups",
-  "nact_cube_look",
-  "nact_cubes",
-  "nact_trainer_attempts",
-  "nact_bld_times",
-  "nact_turn_arrows",
-  "nact_gyro",
-  "nact_rotations",
-  "nact_move_reading",
-  "nact_logos",
-];
-
-function allNactKeys(): string[] {
-  const keys: string[] = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key && ALL_KEYS_PREFIXES.some((p) => key.startsWith(p))) keys.push(key);
-  }
-  return keys;
-}
-
 function exportData(): void {
-  const data: Record<string, unknown> = {};
-  for (const key of allNactKeys()) {
-    try {
-      data[key] = JSON.parse(localStorage.getItem(key) ?? "null");
-    } catch {
-      // skip unparsable entries
-    }
-  }
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(exportBackup(), null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -553,12 +519,7 @@ function exportData(): void {
 
 async function importData(file: File): Promise<void> {
   const text = await file.text();
-  const data = JSON.parse(text) as Record<string, unknown>;
-  for (const [key, value] of Object.entries(data)) {
-    if (ALL_KEYS_PREFIXES.some((p) => key.startsWith(p))) {
-      localStorage.setItem(key, JSON.stringify(value));
-    }
-  }
+  importBackup(JSON.parse(text));
   // A backup from before built-in sets became read-only: move it to the current storage.
   resetAlgorithmStorageMigration();
   migrateAlgorithmStorage();
@@ -650,8 +611,7 @@ export default function SettingsPage() {
           action={
             <button
               onClick={() => {
-                localStorage.removeItem("nact_solves");
-                localStorage.removeItem("nact_sessions");
+                clearSolveHistory();
                 flash("Solve history cleared.");
               }}
               className="btn-danger"
@@ -665,7 +625,7 @@ export default function SettingsPage() {
       <Section title="Backup">
         <SettingsRow
           title="Export data"
-          description="Downloads solve history, sessions, and algorithm progress as a JSON file."
+          description="Downloads your solves, sessions, algorithm and trainer progress, blindfolded and Versus data, and settings as a JSON file."
           action={
             <button onClick={exportData} className="btn-secondary">
               <Download size={13} /> Export
@@ -690,7 +650,7 @@ export default function SettingsPage() {
                     await importData(file);
                     flash("Data imported — reload the page to see it.");
                   } catch {
-                    flash("Import failed — file was not valid JSON.");
+                    flash("Import failed — not an act backup file.");
                   }
                   e.target.value = "";
                 }}

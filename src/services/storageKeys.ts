@@ -1,0 +1,154 @@
+/**
+ * Every localStorage key act uses, declared once, and the backup built on them.
+ *
+ * Adding a key: declare it here (a test fails on any `nact_…` / `alg_…` /
+ * `attack_sessions_…` literal in src/ that isn't). `backup: true` for the
+ * user's data and settings, false for view state and bookkeeping that a fresh
+ * browser can rebuild. Keys keep the `nact_` prefix (ADR 2).
+ *
+ * Backup file (version 2): `{ format: "act-backup", version: 2, entries }`,
+ * each entry the key's raw stored string, so values that aren't JSON (the
+ * theme, a mode name) survive. Older backups (a flat object of parsed JSON
+ * values) still import.
+ */
+
+interface KeyDecl {
+  /** The whole key, or its fixed start when `prefix` (`alg_group_` + group id). */
+  key: string;
+  prefix?: true;
+  backup: boolean;
+}
+
+const KEYS: readonly KeyDecl[] = [
+  // ─── Solves ───
+  { key: "nact_solves", backup: true },
+  { key: "nact_sessions", backup: true },
+  { key: "nact_next_scramble", backup: false },
+  { key: "nact_solve_list_page_size", backup: false },
+
+  // ─── Algorithms (overlays over bundled sets, ADR 5) ───
+  { key: "nact_alg_groups", backup: true },
+  { key: "alg_group_", prefix: true, backup: true },
+  { key: "alg_subgroup_", prefix: true, backup: true },
+  { key: "nact_alg_orphans", backup: true },
+  { key: "nact_centers_tracking_", prefix: true, backup: true },
+  { key: "attack_sessions_", prefix: true, backup: true },
+  { key: "nact_attack_order_", prefix: true, backup: true },
+  { key: "nact_attack_history_page_size", backup: false },
+  // Migration bookkeeping: an import re-runs the migration instead.
+  { key: "nact_alg_storage_v2", backup: false },
+  { key: "nact_alg_storage_v1_backup", backup: false },
+  { key: "nact_seen_data_version", backup: false },
+
+  // ─── Trainers ───
+  { key: "nact_trainers", backup: true },
+  { key: "nact_trainer_attempts", backup: true },
+  { key: "nact_trainer_ladder", backup: true },
+
+  // ─── Blindfolded ───
+  { key: "nact_bld", backup: true },
+  { key: "nact_bld_mode", backup: true },
+  { key: "nact_bld_times", backup: true },
+  { key: "nact_bld_letters", backup: true },
+  { key: "nact_bld_letter_times", backup: true },
+  { key: "nact_bld_setups", backup: true },
+  { key: "nact_bld_setup_times", backup: true },
+
+  // ─── Versus ───
+  { key: "nact_versus_names", backup: true },
+  { key: "nact_versus_players", backup: true },
+  { key: "nact_versus_mode", backup: true },
+  { key: "nact_versus_cases", backup: true },
+
+  // ─── Cubes and settings ───
+  { key: "nact_cubes", backup: true },
+  { key: "nact_cube_look", backup: true },
+  { key: "nact_logos", backup: true },
+  { key: "nact_theme", backup: true },
+  { key: "nact_turn_arrows", backup: true },
+  { key: "nact_turn_arrows_shape", backup: true },
+  { key: "nact_gyro", backup: true },
+  { key: "nact_rotations", backup: true },
+  { key: "nact_move_reading", backup: true },
+  { key: "nact_mask_moves", backup: true },
+  { key: "nact_chart_shown", backup: true },
+  { key: "nact_view_back_stickers", backup: true },
+  { key: "nact_view_back_stickers_f2l", backup: true },
+  { key: "nact_view_back_stickers_other", backup: true },
+  { key: "nact_view_flat_view", backup: true },
+  { key: "nact_view_flat_view_f2l", backup: true },
+  { key: "nact_view_flat_view_other", backup: true },
+  { key: "nact_view_back_view_", prefix: true, backup: true },
+  { key: "nact_view_hint_elevation", backup: true },
+  { key: "nact_trainer_back_stickers", backup: true },
+  { key: "nact_trainer_flat_view", backup: true },
+
+  // ─── View state ───
+  { key: "nact_last_view_practice", backup: false },
+  { key: "nact_last_view_attack", backup: false },
+  { key: "nact_last_view_academy", backup: false },
+  { key: "nact_academy_selected", backup: false },
+  { key: "nact_academy_onboarding_seen", backup: false },
+  { key: "nact_solve_chart_width", backup: false },
+  { key: "nact_side_chart_width", backup: false },
+];
+
+function declOf(key: string): KeyDecl | undefined {
+  return KEYS.find((d) => (d.prefix ? key.startsWith(d.key) : key === d.key));
+}
+
+export function isDeclared(key: string): boolean {
+  return declOf(key) !== undefined;
+}
+
+export function isBackedUp(key: string): boolean {
+  return declOf(key)?.backup ?? false;
+}
+
+export interface BackupFile {
+  format: "act-backup";
+  version: 2;
+  entries: Record<string, string>;
+}
+
+export function exportBackup(storage: Storage = localStorage): BackupFile {
+  const entries: Record<string, string> = {};
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (key === null || !isBackedUp(key)) continue;
+    const value = storage.getItem(key);
+    if (value !== null) entries[key] = value;
+  }
+  return { format: "act-backup", version: 2, entries };
+}
+
+/**
+ * Writes a backup's backed-up keys into storage (keys not in the file are left
+ * alone). Accepts a version-2 file or an older flat backup; throws on anything
+ * else. Returns how many keys were written.
+ */
+export function importBackup(data: unknown, storage: Storage = localStorage): number {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Error("Not an act backup");
+  const obj = data as Record<string, unknown>;
+
+  let entries: [string, string][];
+  if (obj.format === "act-backup") {
+    if (obj.version !== 2 || obj.entries === null || typeof obj.entries !== "object") {
+      throw new Error(`Unsupported act backup version: ${String(obj.version)}`);
+    }
+    entries = Object.entries(obj.entries as Record<string, unknown>).filter(
+      (e): e is [string, string] => typeof e[1] === "string",
+    );
+  } else {
+    // Before version 2: each value was stored parsed (unparsable ones were dropped).
+    entries = Object.entries(obj).map(([k, v]) => [k, JSON.stringify(v)]);
+  }
+
+  let written = 0;
+  for (const [key, value] of entries) {
+    if (!isBackedUp(key)) continue;
+    storage.setItem(key, value);
+    written++;
+  }
+  return written;
+}
