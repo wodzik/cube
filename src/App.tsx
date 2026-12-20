@@ -12,8 +12,9 @@ import { useSharedSolve } from "./hooks/useSharedSolve";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { AlgorithmDataUpdateNotice } from "./components/AlgorithmDataUpdateNotice";
 import { AppLogo } from "./components/AppLogo";
-import { ThemeToggle } from "./components/ThemeToggle";
-import { AcademyIcon, NavBar, type NavEntry, SettingsIcon } from "./components/NavBar";
+import { AcademyIcon, NavBar, type NavEntry } from "./components/NavBar";
+import { Settings } from "lucide-react";
+import { useTheme } from "./hooks/useTheme";
 
 // Lazy-loaded per tab: Training/Attack pull in the (large) OLL/PLL/F2L JSON
 // data via algorithmStore, which Solve never needs — code-splitting here
@@ -27,12 +28,12 @@ const VersusPage = lazy(() => import("./pages/VersusPage"));
 const AnalyzePage = lazy(() => import("./pages/AnalyzePage"));
 const CaseStatsPage = lazy(() => import("./pages/CaseStatsPage"));
 const AcademyPage = lazy(() => import("./pages/AcademyPage"));
-const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
 const DebugPage = lazy(() => import("./pages/DebugPage"));
 // The read-only preview a share link opens (#s=…) — loaded only when there is one.
 const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
 
-type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "versus" | "analyze" | "stats" | "academy" | "settings" | "debug";
+type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "versus" | "analyze" | "stats" | "academy" | "debug";
 
 const NAV: NavEntry<Tab>[] = [
   { item: { id: "solve", label: "Solve" } },
@@ -58,21 +59,27 @@ const NAV: NavEntry<Tab>[] = [
     },
   },
   { item: { id: "academy", label: "Academy", icon: <AcademyIcon /> } },
-  {
-    menu: {
-      label: <SettingsIcon />,
-      title: "Settings",
-      iconOnly: true,
-      items: [
-        { id: "settings", label: "Settings" },
-        { id: "debug", label: "Debug" },
-      ],
-    },
-  },
 ];
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("solve");
+  // Settings: a panel over the page, from the header's top-right corner.
+  // Opening it adds a history entry, so the phone's Back closes it.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = () => {
+    history.pushState({ actSettings: true }, "");
+    setSettingsOpen(true);
+  };
+  const closeSettings = () => {
+    if ((history.state as { actSettings?: boolean } | null)?.actSettings) history.back(); // popstate closes it
+    else setSettingsOpen(false);
+  };
+  useEffect(() => {
+    const onPop = () => setSettingsOpen(Boolean((history.state as { actSettings?: boolean } | null)?.actSettings));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const theme = useTheme();
   // Analyze a scramble from anywhere (a solve's analysis…): switch to the tab with it filled in.
   const [analyzeRequest, setAnalyzeRequest] = useState<AnalyzeRequest | null>(null);
   useEffect(
@@ -128,7 +135,16 @@ export default function App() {
               <NavBar entries={NAV} tab={tab} onSelect={setTab} />
             </div>
             <div className="flex items-center justify-end shrink-0">
-              <ThemeToggle />
+              <button
+                onClick={openSettings}
+                title="Settings"
+                aria-label="Settings"
+                aria-haspopup="dialog"
+                aria-expanded={settingsOpen}
+                className={`shrink-0 p-2 rounded-xl transition-colors ${settingsOpen ? "text-gray-200 bg-white/5" : "text-gray-500 hover:text-gray-200 hover:bg-white/5"}`}
+              >
+                <Settings size={18} />
+              </button>
             </div>
           </div>
         </header>
@@ -142,9 +158,21 @@ export default function App() {
           {tab === "analyze" && <AnalyzePage request={analyzeRequest} />}
           {tab === "stats" && <CaseStatsPage />}
           {tab === "academy" && <AcademyPage />}
-          {tab === "settings" && <SettingsPage />}
           {tab === "debug" && <DebugPage />}
         </Suspense>
+
+        {settingsOpen && (
+          <Suspense fallback={null}>
+            <SettingsPanel
+              theme={theme}
+              onClose={closeSettings}
+              onOpenDebug={() => {
+                closeSettings();
+                setTab("debug");
+              }}
+            />
+          </Suspense>
+        )}
 
         {sharedSolve && (
           <Suspense fallback={null}>

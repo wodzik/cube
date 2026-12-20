@@ -1,15 +1,17 @@
 /**
- * SettingsPage — defaults, data reset, export/import.
+ * Settings — a panel over whatever page you're on (opened from the header's
+ * top-right corner), so a change shows on the cube behind it: appearance,
+ * cube look, smart cube, my cubes, data reset, backup. Debug is linked at
+ * the bottom.
  *
- * localStorage-only app (no backend), so "backup" is just a JSON export of
- * every key this app writes — kept in one place here rather than scattered
- * across services, since it's the only thing that needs to know about all
- * of them at once.
+ * localStorage-only app (no backend): the backup is every declared key
+ * (services/storageKeys).
  */
 
-import { PageLabel } from "../components/PageLabel";
+import { OverlayModal } from "./OverlayModal";
+import type { ThemePreference, UseThemeReturn } from "../hooks/useTheme";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDown } from "lucide-react";
+import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDown, Bug, Moon, Sun, Monitor } from "lucide-react";
 import { SKINS } from "@wodzik/cubecore/render";
 import { skinForCube } from "@wodzik/cubecore/bluetooth";
 import { type KnownCube, cubeName, forgetCube, listCubes, onCubesChange, updateCube } from "../services/cubeRegistry";
@@ -24,7 +26,7 @@ import { SLICE_MOVES, WIDE_MOVES, setMoveReading, useMoveReading } from "../hook
 import { useRotationCounting } from "../hooks/useRotationCounting";
 import { listGroups, migrateAlgorithmStorage, resetAlgorithmStorageMigration, resetBuiltInGroup } from "../services/algGroupRegistry";
 import { lookForCube, resolveSkin, useCubeLook, type CubeLook, type SkinName } from "../hooks/useCubeLook";
-import { CubeVisualisation } from "../components/CubeVisualisation";
+import { CubeVisualisation } from "./CubeVisualisation";
 
 /** Names for the skins (cubecore presets). */
 const SKIN_LABELS: Record<SkinName, string> = {
@@ -556,7 +558,43 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export default function SettingsPage() {
+const THEMES: Array<{ value: ThemePreference; label: string; icon: React.ReactNode }> = [
+  { value: "dark", label: "Dark", icon: <Moon size={14} /> },
+  { value: "light", label: "Light", icon: <Sun size={14} /> },
+  { value: "system", label: "System", icon: <Monitor size={14} /> },
+];
+
+function AppearanceSection({ theme }: { theme: UseThemeReturn }) {
+  return (
+    <Section title="Appearance">
+      <SettingsRow
+        title="Theme"
+        description="System follows your device's light / dark setting."
+        last
+        action={
+          <div role="radiogroup" aria-label="Theme" className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06]">
+            {THEMES.map((t) => (
+              <button
+                key={t.value}
+                role="radio"
+                aria-checked={theme.preference === t.value}
+                onClick={() => theme.setPreference(t.value)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  theme.preference === t.value ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                {t.icon}
+                {t.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+    </Section>
+  );
+}
+
+export default function SettingsPanel({ onClose, onOpenDebug, theme }: { onClose: () => void; onOpenDebug: () => void; theme: UseThemeReturn }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -566,10 +604,14 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="px-4 sm:px-6 py-3 pb-24">
-      <PageLabel className="block pt-1.5">Settings</PageLabel>
-      <div className="max-w-2xl mx-auto pt-6">
-      <p className="text-sm text-gray-500 mb-8">Data is stored locally in this browser only — no account, no backend.</p>
+    <OverlayModal
+      onClose={onClose}
+      placement="right"
+      className="sm:w-[42rem]"
+      bodyClassName="px-4 sm:px-5 pb-8 overflow-y-auto overscroll-contain"
+      header={<h2 className="text-sm font-semibold text-white">Settings</h2>}
+    >
+      <p className="text-xs text-gray-500 mb-5 px-1">Data is stored locally in this browser only — no account, no backend.</p>
 
       {message && (
         <div className="mb-5 flex items-center gap-2 px-4 py-2.5 text-sm text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl">
@@ -578,6 +620,7 @@ export default function SettingsPage() {
         </div>
       )}
 
+      <AppearanceSection theme={theme} />
       <CubeLookSection />
       <TurnArrowsSection />
       <MyCubesSection />
@@ -662,7 +705,13 @@ export default function SettingsPage() {
           }
         />
       </Section>
-      </div>
-    </div>
+
+      <button
+        onClick={onOpenDebug}
+        className="mt-8 mx-auto flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-300 transition-colors"
+      >
+        <Bug size={13} /> Debug
+      </button>
+    </OverlayModal>
   );
 }

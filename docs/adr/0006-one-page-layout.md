@@ -11,3 +11,4 @@ Every page uses `TrainLayout` in its "side" arrangement (cube and panel side by 
 ## Consequences
 - A new page starts from TrainLayout. Don't build a bespoke shell.
 - Visual changes stay within the flat theme unless this ADR is revisited.
+- Settings is not a page: it's an `OverlayModal` panel (placement "right", full screen on phones) opened by the gear at the right end of the header, on every page, so a change shows on the cube behind it. Back closes it. The theme (dark / light / system) is chosen there. Session settings use a sliders icon, so there is only one gear.

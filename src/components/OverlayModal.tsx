@@ -4,6 +4,9 @@
  * popup looks and behaves the same: centered card over a dimmed backdrop,
  * a header row (caller-provided content + close button), closed by the
  * close button, the Escape key, or clicking the backdrop.
+ *
+ * placement "right": a panel along the right edge, full height (Settings —
+ * opened from the header's top-right corner); full screen on phones.
  */
 
 import { useEffect } from "react";
@@ -20,10 +23,13 @@ interface OverlayModalProps {
   bodyClassName?: string;
   /** Stacking layer — raise it for a modal opened from another modal (e.g. "z-[90]" over SolveAnalysis's z-[80]). */
   layerClassName?: string;
+  /** "center" (default): a card. "right": a full-height panel on the right, full screen on phones. */
+  placement?: "center" | "right";
   children: ReactNode;
 }
 
-export function OverlayModal({ onClose, header, className = "", bodyClassName = "p-5 overflow-y-auto", layerClassName = "z-[70]", children }: OverlayModalProps) {
+export function OverlayModal({ onClose, header, className = "", bodyClassName = "p-5 overflow-y-auto", layerClassName = "z-[70]", placement = "center", children }: OverlayModalProps) {
+  const right = placement === "right";
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -33,9 +39,14 @@ export function OverlayModal({ onClose, header, className = "", bodyClassName = 
   }, [onClose]);
 
   return (
-    <div className={`fixed inset-0 ${layerClassName} flex items-center justify-center bg-black/70 backdrop-blur-sm p-3`} onClick={onClose}>
+    <div
+      className={`fixed inset-0 ${layerClassName} flex bg-black/70 backdrop-blur-sm ${right ? "items-stretch justify-end sm:p-3" : "items-center justify-center p-3"}`}
+      onClick={onClose}
+    >
       <div
-        className={`bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 flex flex-col overflow-hidden max-h-full ${className}`}
+        className={`bg-gray-900/95 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/60 flex flex-col overflow-hidden max-h-full ${
+          right ? "overlay-panel-right w-full h-full sm:rounded-2xl" : "rounded-2xl"
+        } ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 shrink-0">

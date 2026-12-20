@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Box, Check, ChevronDown, Keyboard, Pencil, Plus, Settings, Timer, Trash2, X } from "lucide-react";
+import { Box, Check, ChevronDown, Keyboard, Pencil, Plus, SlidersHorizontal, Timer, Trash2, X } from "lucide-react";
 import type { SolveMethod, StartingStage, StoredSession } from "../types/solve";
 import type { InputMethod } from "../types/session";
 import { CUSTOM_SCRAMBLES_SESSION_NAME } from "../services/solveStore";
@@ -103,7 +103,7 @@ export function SessionPicker({ sessions, activeSessionId, onSwitch, onCreate, o
           className="p-1.5 rounded-lg text-gray-500 hover:text-gray-200 hover:bg-white/5 transition-colors"
           title="Session settings"
         >
-          <Settings size={14} />
+          <SlidersHorizontal size={14} />
         </button>
       )}
 

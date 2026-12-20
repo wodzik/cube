@@ -1,47 +1,75 @@
 /**
- * Persisted dark/light theme preference. Default is dark — matches every
- * returning user with nothing stored, and matches the app's un-attributed
- * `:root` CSS values (see style.css's `[data-theme="light"]` override block,
- * the only place the light palette is actually defined). index.html carries
- * a tiny inline script that applies a stored "light" choice before first
- * paint, so this hook's job on mount is just to read the same value back
- * into React state — the DOM attribute is already correct by then.
+ * The theme: dark, light, or the system's (following the device as it
+ * changes). Default is dark — every returning user with nothing stored, and
+ * the app's un-attributed `:root` CSS values (style.css's
+ * `[data-theme="light"]` block is the only light palette). index.html
+ * applies the stored choice before first paint with the same rule
+ * (resolveTheme), so there's no flash; this hook keeps it in step.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "nact_theme";
 
+export type ThemePreference = "dark" | "light" | "system";
 export type Theme = "dark" | "light";
 
-function readStored(): Theme {
+const LIGHT_QUERY = "(prefers-color-scheme: light)";
+
+function readStored(): ThemePreference {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "light" ? "light" : "dark";
+    const v = localStorage.getItem(STORAGE_KEY);
+    return v === "light" || v === "system" ? v : "dark";
   } catch {
     return "dark";
   }
 }
 
+/** The theme shown for a preference (index.html inlines the same rule). */
+export function resolveTheme(preference: ThemePreference, systemIsLight: boolean): Theme {
+  if (preference === "system") return systemIsLight ? "light" : "dark";
+  return preference;
+}
+
+function systemIsLight(): boolean {
+  return typeof matchMedia === "function" && matchMedia(LIGHT_QUERY).matches;
+}
+
+function apply(theme: Theme) {
+  if (theme === "light") document.documentElement.setAttribute("data-theme", "light");
+  else document.documentElement.removeAttribute("data-theme");
+}
+
 export interface UseThemeReturn {
+  preference: ThemePreference;
   theme: Theme;
-  toggleTheme: () => void;
+  setPreference: (p: ThemePreference) => void;
 }
 
 export function useTheme(): UseThemeReturn {
-  const [theme, setTheme] = useState<Theme>(readStored);
+  const [preference, setPref] = useState<ThemePreference>(readStored);
+  const [systemLight, setSystemLight] = useState(systemIsLight);
+  const theme = resolveTheme(preference, systemLight);
 
-  const toggleTheme = () => {
-    setTheme((prev) => {
-      const next: Theme = prev === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      try {
-        localStorage.setItem(STORAGE_KEY, next);
-      } catch {
-        // localStorage unavailable — preference just won't persist across reloads.
-      }
-      return next;
-    });
+  useEffect(() => {
+    if (preference !== "system" || typeof matchMedia !== "function") return;
+    const mq = matchMedia(LIGHT_QUERY);
+    const onChange = () => setSystemLight(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [preference]);
+
+  useEffect(() => apply(theme), [theme]);
+
+  const setPreference = (p: ThemePreference) => {
+    setPref(p);
+    try {
+      localStorage.setItem(STORAGE_KEY, p);
+    } catch {
+      // localStorage unavailable — the choice just won't persist across reloads.
+    }
   };
 
-  return { theme, toggleTheme };
+  return { preference, theme, setPreference };
 }

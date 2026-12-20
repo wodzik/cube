@@ -8,7 +8,7 @@
  */
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, GraduationCap, Settings } from "lucide-react";
+import { ChevronDown, GraduationCap } from "lucide-react";
 
 export interface NavItem<T extends string> {
   id: T;
@@ -125,5 +125,4 @@ export function NavBar<T extends string>({ entries, tab, onSelect }: { entries: 
   );
 }
 
-export const SettingsIcon = () => <Settings size={16} />;
 export const AcademyIcon = () => <GraduationCap size={17} />;
