@@ -18,6 +18,7 @@
  * where you are.
  */
 
+import { isPageKey } from "../services/modalStack";
 import { timerStateOf } from "../logic/timerState";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "@wodzik/cubecore/element";
@@ -236,7 +237,7 @@ function BldInner({ modeSwitch }: { modeSwitch: ReactNode }) {
   phaseRef.current = phase;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || !speakRef.current || phaseRef.current !== "active") return;
+      if (e.code !== "Space" || !isPageKey(e) || !speakRef.current || phaseRef.current !== "active") return;
       e.preventDefault();
       const p = bld.progress;
       if (!p || p.complete) return;

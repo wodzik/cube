@@ -594,7 +594,18 @@ function AppearanceSection({ theme }: { theme: UseThemeReturn }) {
   );
 }
 
-export default function SettingsPanel({ onClose, onOpenDebug, theme }: { onClose: () => void; onOpenDebug: () => void; theme: UseThemeReturn }) {
+export default function SettingsPanel({
+  onClose,
+  onOpenDebug,
+  onDataChanged,
+  theme,
+}: {
+  onClose: () => void;
+  onOpenDebug: () => void;
+  /** Stored data changed under the page behind (history cleared, progress reset, a backup imported): it re-reads on close. */
+  onDataChanged: () => void;
+  theme: UseThemeReturn;
+}) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -636,6 +647,7 @@ export default function SettingsPanel({ onClose, onOpenDebug, theme }: { onClose
                 listGroups()
                   .filter((g) => g.isBuiltIn)
                   .forEach((g) => resetBuiltInGroup(g.id));
+                onDataChanged();
                 flash("Algorithm progress reset.");
               }}
               className="btn-danger"
@@ -655,6 +667,7 @@ export default function SettingsPanel({ onClose, onOpenDebug, theme }: { onClose
             <button
               onClick={() => {
                 clearSolveHistory();
+                onDataChanged();
                 flash("Solve history cleared.");
               }}
               className="btn-danger"
@@ -691,7 +704,8 @@ export default function SettingsPanel({ onClose, onOpenDebug, theme }: { onClose
                   if (!file) return;
                   try {
                     await importData(file);
-                    flash("Data imported — reload the page to see it.");
+                    // Everything may have changed — theme, cube look, sessions: start the app afresh on it.
+                    location.reload();
                   } catch {
                     flash("Import failed — not an act backup file.");
                   }

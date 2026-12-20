@@ -20,6 +20,7 @@
  * Inactive unless spacebar is configured as the start or stop method.
  */
 
+import { isPageKey } from "../services/modalStack";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "../state/sessionContext";
 
@@ -58,7 +59,7 @@ export function useSpacebar(options: UseSpacebarOptions = {}): UseSpacebarReturn
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || e.repeat) return;
+      if (e.code !== "Space" || e.repeat || !isPageKey(e)) return;
       e.preventDefault();
 
       const phase = stateRef.current.phase;
@@ -88,7 +89,7 @@ export function useSpacebar(options: UseSpacebarOptions = {}): UseSpacebarReturn
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.code !== "Space") return;
+      if (e.code !== "Space" || !isPageKey(e)) return;
       e.preventDefault();
 
       const phase = stateRef.current.phase;

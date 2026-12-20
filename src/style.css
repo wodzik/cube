@@ -25,24 +25,28 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* A tap is a tap: no double-tap-zoom wait. */
-button,
-a,
-select,
-label,
-[role="button"],
-[role="radio"],
-[role="tab"] {
-  touch-action: manipulation;
-}
+/* In the base layer, so a utility on an element (touch-none on a drag
+   grip, select-text) still overrides these defaults. */
+@layer base {
+  /* A tap is a tap: no double-tap-zoom wait. */
+  button,
+  a,
+  select,
+  label,
+  [role="button"],
+  [role="radio"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
 
-/* A control's label isn't content: a long press doesn't select it. */
-button,
-[role="button"],
-[role="radio"],
-[role="tab"] {
-  -webkit-user-select: none;
-  user-select: none;
+  /* A control's label isn't content: a long press doesn't select it. */
+  button,
+  [role="button"],
+  [role="radio"],
+  [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }
 
 /* iOS zooms the page into a field under 16px and doesn't zoom back. Touch only — desktop keeps the compact sizes. */

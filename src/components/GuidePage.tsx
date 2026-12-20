@@ -13,6 +13,7 @@
  * and buttons that jump into the Academy drill or to another guide.
  */
 
+import { isPageKey } from "../services/modalStack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, CheckCircle2, Clock, Dumbbell, Info, Lightbulb, TriangleAlert, X } from "lucide-react";
 import { GuideCubeDemo } from "./GuideCubeDemo";
@@ -275,7 +276,7 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: G
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onBack();
+      if (e.key === "Escape" && isPageKey(e)) onBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -384,7 +385,7 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: G
 
           <div className="space-y-14">
             {guide.sections.map((s) => (
-              <section key={s.id} id={`guide-${s.id}`} className="scroll-mt-28">
+              <section key={s.id} id={`guide-${s.id}`} className="scroll-mt-[calc(var(--header-h)+3rem)]">
                 {s.eyebrow && <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">{s.eyebrow}</p>}
                 <h2 className="text-2xl font-bold text-white tracking-tight mb-5">{s.title}</h2>
                 <div className="space-y-5">

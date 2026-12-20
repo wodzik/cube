@@ -9,7 +9,8 @@
  * opened from the header's top-right corner); full screen on phones.
  */
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { isTop, modalOpened } from "../services/modalStack";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 
@@ -30,13 +31,21 @@ interface OverlayModalProps {
 
 export function OverlayModal({ onClose, header, className = "", bodyClassName = "p-5 overflow-y-auto overscroll-contain", layerClassName = "z-[70]", placement = "center", children }: OverlayModalProps) {
   const right = placement === "right";
+  // On the modal stack while open: the page's keys pause, and Escape closes only the top modal.
+  // (In an effect, not a state initializer: StrictMode runs those twice and one would never close.)
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
+    const layer = modalOpened();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && isTop(layer.id)) onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      layer.closed();
+    };
+  }, []);
 
   return (
     <div

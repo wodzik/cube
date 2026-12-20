@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { type AnalyzeRequest, onOpenAnalyze } from "./services/analyzeNav";
 import { type DrillRequest, onOpenDrill } from "./services/drillNav";
 import { onOpenTab } from "./services/tabNav";
@@ -15,6 +15,7 @@ import { AppLogo } from "./components/AppLogo";
 import { AcademyIcon, NavBar, type NavEntry } from "./components/NavBar";
 import { Settings } from "lucide-react";
 import { useTheme } from "./hooks/useTheme";
+import { useBackClosable } from "./hooks/useBackClosable";
 
 // Lazy-loaded per tab: Training/Attack pull in the (large) OLL/PLL/F2L JSON
 // data via algorithmStore, which Solve never needs — code-splitting here
@@ -63,22 +64,19 @@ const NAV: NavEntry<Tab>[] = [
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("solve");
-  // Settings: a panel over the page, from the header's top-right corner.
-  // Opening it adds a history entry, so the phone's Back closes it.
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const openSettings = () => {
-    history.pushState({ actSettings: true }, "");
-    setSettingsOpen(true);
-  };
+  // Settings: a panel over the page, from the header's top-right corner; Back closes it.
+  const { open: settingsOpen, show: openSettings, close: closeSettingsPanel } = useBackClosable("actSettings");
+  // A data action in Settings (clear history, reset progress, import) changed storage under
+  // the page, which still holds the old data and would write it back: re-read it on close.
+  const [pageEpoch, setPageEpoch] = useState(0);
+  const dataChanged = useRef(false);
   const closeSettings = () => {
-    if ((history.state as { actSettings?: boolean } | null)?.actSettings) history.back(); // popstate closes it
-    else setSettingsOpen(false);
+    closeSettingsPanel();
+    if (dataChanged.current) {
+      dataChanged.current = false;
+      setPageEpoch((n) => n + 1);
+    }
   };
-  useEffect(() => {
-    const onPop = () => setSettingsOpen(Boolean((history.state as { actSettings?: boolean } | null)?.actSettings));
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
   const theme = useTheme();
   // Analyze a scramble from anywhere (a solve's analysis…): switch to the tab with it filled in.
   const [analyzeRequest, setAnalyzeRequest] = useState<AnalyzeRequest | null>(null);
@@ -148,7 +146,7 @@ export default function App() {
             </div>
           </div>
         </header>
-        <Suspense fallback={null}>
+        <Suspense key={pageEpoch} fallback={null}>
           {tab === "solve" && <SolvePage />}
           {tab === "training" && <TrainingPage request={drillRequest} />}
           {tab === "attack" && <AttackPage />}
@@ -166,6 +164,7 @@ export default function App() {
             <SettingsPanel
               theme={theme}
               onClose={closeSettings}
+              onDataChanged={() => (dataChanged.current = true)}
               onOpenDebug={() => {
                 closeSettings();
                 setTab("debug");
