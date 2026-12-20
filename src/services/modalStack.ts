@@ -26,9 +26,10 @@ export function isTop(id: symbol): boolean {
   return stack[stack.length - 1] === id;
 }
 
+/** (By shape, not `instanceof HTMLElement`: the tests run without a DOM.) */
 function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+  const el = target as Partial<HTMLElement> | null;
+  return Boolean(el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName ?? "")));
 }
 
 /** Whether a key press is the page's: no modal over it, and not typed into a field. */

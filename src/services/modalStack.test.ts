@@ -8,6 +8,12 @@ describe("which layer a key press belongs to", () => {
     expect(isPageKey(key())).toBe(true);
   });
 
+  it("not the page's while typing in a field", () => {
+    expect(isPageKey(key({ tagName: "INPUT" } as unknown as EventTarget))).toBe(false);
+    expect(isPageKey(key({ tagName: "DIV", isContentEditable: true } as unknown as EventTarget))).toBe(false);
+    expect(isPageKey(key({ tagName: "BUTTON" } as unknown as EventTarget))).toBe(true);
+  });
+
   it("not the page's while a modal is open, the page's again once it closes", () => {
     const o = modalOpened();
     expect(isPageKey(key())).toBe(false);
