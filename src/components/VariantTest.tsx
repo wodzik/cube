@@ -25,7 +25,7 @@ import { resolveStickeringProps } from "../services/algGroupRegistry";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useAnimationTimer } from "../hooks/useAnimationTimer";
-import { usePendingMoveBuffer } from "../hooks/usePendingMoveBuffer";
+import { useCaseDrill } from "../hooks/useCaseDrill";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { CubeVisualisation, type CubeVisualisationRef } from "./CubeVisualisation";
 import { ConnectionPanel } from "./ConnectionPanel";
@@ -58,64 +58,30 @@ export function VariantTest(props: VariantTestProps) {
 }
 
 function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }: VariantTestProps) {
-  const { state, submitCubeMove, setTarget, targetProgress, reset } = useSession();
+  const { state } = useSession();
   const cubeRef = useRef<CubeVisualisationRef>(null);
   const [attemptsMs, setAttemptsMs] = useState<number[]>([]);
-  const moveBuffer = usePendingMoveBuffer(state.phase);
+  const [round, setRound] = useState(0);
 
-  const loadTarget = () => {
-    reset();
-    setTarget(alg);
-    cubeRef.current?.reset();
-    const setupAlg = buildCaseSetupAlg(alg);
-    if (setupAlg) cubeRef.current?.setSetupAlgorithm(setupAlg, "");
-    // Replay moves made while the previous attempt was wrapping up — lets
-    // the variant be executed several times back-to-back without waiting
-    // for the reset delay. Stop at completion; any tail waits for the next
-    // reload.
-    const delivered: string[] = [];
-    moveBuffer.flush((move, timestamp) => {
-      submitCubeMove(move, timestamp);
-      cubeRef.current?.addMove(move);
-      delivered.push(move);
-      return !targetProgress(delivered)?.complete;
-    });
-  };
-
-  // Depend on `alg` only — reset/setTarget get a NEW identity from
-  // useSession's context memo after every dispatch, so listing them (or a
-  // useCallback built on them) as deps re-runs this effect after each of
-  // its own dispatches: an infinite loop. Same pattern as TrainingPage's
-  // case-loading effect.
-  useEffect(() => {
-    loadTarget();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alg]);
-
-  const cube = useSmartCube({
-    onMove: (move, timestamp) => {
-      if (moveBuffer.capture(move, timestamp)) return;
-      submitCubeMove(move, timestamp);
-      cubeRef.current?.addMove(move);
+  // Another go at the variant after each attempt (hooks/useCaseDrill): moves
+  // made while one wraps up are held for the next, so it can be executed
+  // several times back to back. Times stay local (never persisted).
+  const drill = useCaseDrill({
+    view: {
+      reset: () => cubeRef.current?.reset(),
+      setSetupAlgorithm: (setup, a = "") => cubeRef.current?.setSetupAlgorithm(setup, a),
+      addMove: (move) => cubeRef.current?.addMove(move),
     },
+    armKey: `${alg}|${round}`,
+    arm: () => ({ alg, setup: buildCaseSetupAlg(alg) }),
+    onComplete: ({ timeMs }) => setAttemptsMs((a) => [...a, timeMs]),
+    advanceAfterMs: 1200,
+    onAdvance: () => setRound((r) => r + 1),
   });
 
-  const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
+  const cube = useSmartCube({ onMove: drill.onMove });
 
-  // Record the attempt locally (never persisted) and reload for another go.
-  // Guarded by attempt identity (endTime) — see TrainingPage's comment: a
-  // buffered replay can complete an attempt within one batched render.
-  const lastRecordedEndRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (state.phase !== "done") return;
-    if (state.startTime === null || state.endTime === null) return;
-    if (lastRecordedEndRef.current === state.endTime) return;
-    lastRecordedEndRef.current = state.endTime;
-    setAttemptsMs((a) => [...a, state.endTime! - state.startTime!]);
-    const timer = setTimeout(loadTarget, 1200);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.phase, state.startTime, state.endTime]);
+  const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

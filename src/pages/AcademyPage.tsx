@@ -26,7 +26,7 @@ import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
-import { usePendingMoveBuffer } from "../hooks/usePendingMoveBuffer";
+import { useCaseDrill } from "../hooks/useCaseDrill";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -89,11 +89,10 @@ export default function AcademyPage() {
 }
 
 function AcademyInner() {
-  const { state, submitCubeMove, setTarget, targetProgress, reset } = useSession();
+  const { state } = useSession();
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
   const viewPrefs = useCaseViewPrefs(false, "academy");
   const { maskMoves, toggleMaskMoves } = useMaskMoves();
-  const moveBuffer = usePendingMoveBuffer(state.phase);
 
   // Where you were when you last left this tab (validated against the lessons that exist).
   const [restoredView] = useState(loadAcademyView);
@@ -141,7 +140,7 @@ function AcademyInner() {
   };
 
   const switchStep = (id: string) => {
-    moveBuffer.clear();
+    drill.clear();
     setStepId(id);
     setDrillIdx(0);
   };
@@ -149,40 +148,46 @@ function AcademyInner() {
   const switchLesson = (id: string) => {
     const next = ACADEMY_LESSONS.find((l) => l.id === id);
     if (!next || next.id === lessonId) return;
-    moveBuffer.clear();
+    drill.clear();
     setLessonId(next.id);
     setStepId(next.steps[0].id);
     setDrillIdx(0);
   };
 
   const practiceNow = (algId: string) => {
-    moveBuffer.clear();
+    drill.clear();
     if (!selectedIds.includes(algId)) setSelection(algId, true);
     // Index within the (possibly just-extended) selection, in curriculum order.
     const ids = step.algs.map((a) => a.id).filter((id) => selectedIds.includes(id) || id === algId);
     setDrillIdx(Math.max(0, ids.indexOf(algId)));
   };
 
-  // Arm the drilled algorithm (and re-arm after each completed round).
+  // The drill (hooks/useCaseDrill): arm the drilled algorithm, re-arm after
+  // each round, record the time (this session only) and move to the next
+  // selected algorithm.
   const algIdKey = alg?.id;
-  useEffect(() => {
-    if (!decorated || decorated.tokens.length === 0) return;
-    reset();
-    const plain = decorated.tokens.join(" ");
-    setTarget(plain);
-    view.reset();
-    view.setSetupAlgorithm(buildCaseSetupAlg(decorated.tokens.join(" ")), "");
-    // Replay moves chained straight out of the previous round — stop at
-    // completion, tail waits a round (see usePendingMoveBuffer).
-    const delivered: string[] = [];
-    moveBuffer.flush((move, timestamp) => {
-      submitCubeMove(move, timestamp);
-      view.addMove(move);
-      delivered.push(move);
-      return !targetProgress(delivered)?.complete;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [algIdKey, drillRound]);
+  const drill = useCaseDrill({
+    view,
+    armKey: `${algIdKey}|${drillRound}`,
+    arm: () => {
+      if (!decorated || decorated.tokens.length === 0) return null;
+      const plain = decorated.tokens.join(" ");
+      return { alg: plain, setup: buildCaseSetupAlg(plain) };
+    },
+    onComplete: ({ timeMs }) => {
+      if (!alg) return;
+      setAttemptsMs((prev) => {
+        const next = { ...prev, [alg.id]: [...(prev[alg.id] ?? []), timeMs] };
+        sessionAttemptsCache = next;
+        return next;
+      });
+    },
+    advanceAfterMs: 1200,
+    onAdvance: () => {
+      setDrillIdx((i) => (i + 1) % Math.max(selectedAlgs.length, 1));
+      setDrillRound((r) => r + 1);
+    },
+  });
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
@@ -193,36 +198,11 @@ function AcademyInner() {
       // complete from moves meant for the popup (same reason TrainingPage
       // suppresses its onMove while CaseEdit is open).
       if (academyView !== "drill") return;
-      if (moveBuffer.capture(move, timestamp)) return;
-      submitCubeMove(move, timestamp);
-      view.addMove(move);
+      drill.onMove(move, timestamp);
     },
   });
 
   const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
-
-  // Record (session-only) + auto-advance to the next selected alg. Guarded
-  // by attempt identity — buffered replays complete within one batched
-  // render (see TrainingPage's comment).
-  const lastRecordedEndRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (state.phase !== "done") return;
-    if (!alg || state.startTime === null || state.endTime === null) return;
-    if (lastRecordedEndRef.current === state.endTime) return;
-    lastRecordedEndRef.current = state.endTime;
-    const timeMs = state.endTime - state.startTime;
-    setAttemptsMs((prev) => {
-      const next = { ...prev, [alg.id]: [...(prev[alg.id] ?? []), timeMs] };
-      sessionAttemptsCache = next;
-      return next;
-    });
-    const timer = setTimeout(() => {
-      setDrillIdx((i) => (i + 1) % Math.max(selectedAlgs.length, 1));
-      setDrillRound((r) => r + 1);
-    }, 1200);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.phase, state.startTime, state.endTime]);
 
   const progress = selectCurrentProgress(state);
   const algTimes = alg ? (attemptsMs[alg.id] ?? []) : [];

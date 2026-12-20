@@ -46,7 +46,7 @@ import { saveAttackSession, getAttackSessions, type AttackSession } from "../ser
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
-import { usePendingMoveBuffer } from "../hooks/usePendingMoveBuffer";
+import { useCaseDrill } from "../hooks/useCaseDrill";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -124,7 +124,7 @@ export default function AttackPage() {
 }
 
 function AttackPageInner() {
-  const { state, submitCubeMove, setTarget, targetProgress, reset } = useSession();
+  const { state } = useSession();
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
   const { maskMoves, toggleMaskMoves } = useMaskMoves();
 
@@ -178,7 +178,6 @@ function AttackPageInner() {
     totalMs: number;
     caseTimes: { caseName: string; timeMs: number }[];
   } | null>(null);
-  const moveBuffer = usePendingMoveBuffer(state.phase);
 
   const armSession = (key: string, loaded: AlgorithmCase[]) => {
     setCases(loaded);
@@ -189,7 +188,7 @@ function AttackPageInner() {
     setHistory(getAttackSessions(key));
     setExpandedSessionId(null);
     setHistoryPage(1);
-    moveBuffer.clear(); // manual navigation — buffered moves belonged to the old queue
+    drill.clear(); // manual navigation — held moves belonged to the old queue
   };
 
   // Switching to a DIFFERENT group leaves any open folder (a restored folder on
@@ -225,26 +224,49 @@ function AttackPageInner() {
   const currentCase = useMemo(() => cases.find((c) => c.name === queue[0]) ?? null, [cases, queue]);
   const variant = currentCase ? getDefaultVariant(currentCase) : undefined;
 
-  useEffect(() => {
-    if (!variant) return;
-    reset();
-    setTarget(variant.alg);
-    view.reset();
-    const inv = buildCaseSetupAlg(variant.alg);
-    if (inv) view.setSetupAlgorithm(inv, "");
-    // Moves that arrived while the previous case was completing (the queue
-    // advances over a render — a fast solver's first moves of the NEXT case
-    // can land in that gap) belong to this case: replay them, stopping if
-    // they complete it (any tail waits for the case after).
-    const delivered: string[] = [];
-    moveBuffer.flush((move, timestamp) => {
-      submitCubeMove(move, timestamp);
-      view.addMove(move);
-      delivered.push(move);
-      return !targetProgress(delivered)?.complete;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variant?.id, restartToken]);
+  // Arm the case at the head of the queue; record each completed case and
+  // move the queue on (hooks/useCaseDrill holds moves made in between).
+  const drill = useCaseDrill({
+    view,
+    armKey: `${variant?.id}|${restartToken}`,
+    arm: () => (variant ? { alg: variant.alg, setup: buildCaseSetupAlg(variant.alg) } : null),
+    onComplete: ({ timeMs, state: done }) => {
+      if (!currentCase || !variant) return;
+      const endTime = done.endTime!;
+      const attempt = { time: timeMs / 1000, hadErrors: false, source: "attack" as const, cube: activeCubeId() };
+      if (activeSubgroupId) recordSubgroupAttempt(group, activeSubgroupId, currentCase.name, variant.id, attempt);
+      else recordAttempt(group, currentCase.name, variant.id, attempt);
+      const loadedCases = loadCases();
+      setCases(loadedCases);
+
+      const newCompleted = [...completed, { caseName: currentCase.name, timeMs }];
+      const newQueue = queue.slice(1);
+
+      if (newQueue.length > 0 || sessionStartTime === null) {
+        setCompleted(newCompleted);
+        setQueue(newQueue);
+        return;
+      }
+
+      // Last case of the session just landed — save it, then immediately
+      // requeue so the next attack is armed right away (no manual Restart).
+      // The just-finished summary is shown separately and self-dismisses on
+      // the first move of the new attempt.
+      saveAttackSession({
+        id: crypto.randomUUID(),
+        date: Date.now(),
+        group: sessionKey,
+        totalMs: endTime - sessionStartTime,
+        caseTimes: newCompleted,
+      });
+      setHistory(getAttackSessions(sessionKey));
+      setJustFinished({ totalMs: endTime - sessionStartTime, caseTimes: newCompleted });
+      setQueue(applyStoredOrder(sessionKey, loadedCases.map((c) => c.name)));
+      setCompleted([]);
+      setSessionStartTime(null);
+      drill.clear(); // fiddling right after completion doesn't belong to the fresh queue
+    },
+  });
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
@@ -253,11 +275,7 @@ function AttackPageInner() {
       // underneath would advance it (or even start the session timer) unnoticed.
       if (editingCase) return;
       if (sessionStartTime === null) setSessionStartTime(timestamp);
-      // Between a case completing and the next target arming, the session
-      // would DROP moves — capture them for replay instead.
-      if (moveBuffer.capture(move, timestamp)) return;
-      submitCubeMove(move, timestamp);
-      view.addMove(move);
+      drill.onMove(move, timestamp);
     },
   });
 
@@ -270,52 +288,6 @@ function AttackPageInner() {
   // the results list below) until they actually move on.
   const rawSessionElapsedSec = useAnimationTimer(sessionStartTime, null, sessionStartTime !== null);
   const sessionElapsedSec = justFinished ? justFinished.totalMs / 1000 : rawSessionElapsedSec;
-
-  // Guarded by attempt identity (endTime) — see TrainingPage's comment: a
-  // buffered replay can complete a case within one batched render, so a
-  // boolean re-armed by a non-"done" phase would miss it.
-  const lastRecordedEndRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (state.phase !== "done") return;
-    if (!currentCase || !variant || state.startTime === null || state.endTime === null) return;
-    if (lastRecordedEndRef.current === state.endTime) return;
-    lastRecordedEndRef.current = state.endTime;
-
-    const timeMs = state.endTime - state.startTime;
-    const attempt = { time: timeMs / 1000, hadErrors: false, source: "attack" as const, cube: activeCubeId() };
-    if (activeSubgroupId) recordSubgroupAttempt(group, activeSubgroupId, currentCase.name, variant.id, attempt);
-    else recordAttempt(group, currentCase.name, variant.id, attempt);
-    const loadedCases = loadCases();
-    setCases(loadedCases);
-
-    const newCompleted = [...completed, { caseName: currentCase.name, timeMs }];
-    const newQueue = queue.slice(1);
-
-    if (newQueue.length > 0 || sessionStartTime === null) {
-      setCompleted(newCompleted);
-      setQueue(newQueue);
-      return;
-    }
-
-    // Last case of the session just landed — save it, then immediately
-    // requeue so the next attack is armed right away (no manual Restart).
-    // The just-finished summary is shown separately and self-dismisses on
-    // the first move of the new attempt.
-    saveAttackSession({
-      id: crypto.randomUUID(),
-      date: Date.now(),
-      group: sessionKey,
-      totalMs: state.endTime - sessionStartTime,
-      caseTimes: newCompleted,
-    });
-    setHistory(getAttackSessions(sessionKey));
-    setJustFinished({ totalMs: state.endTime - sessionStartTime, caseTimes: newCompleted });
-    setQueue(applyStoredOrder(sessionKey, loadedCases.map((c) => c.name)));
-    setCompleted([]);
-    setSessionStartTime(null);
-    moveBuffer.clear(); // fiddling right after completion doesn't belong to the fresh queue
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.phase, state.startTime, state.endTime]);
 
   // Dismiss the completion banner the moment the user actually starts the
   // next attempt (attack/algorithm mode jumps straight setup -> active on

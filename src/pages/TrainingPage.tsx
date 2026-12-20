@@ -59,7 +59,7 @@ import {
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
-import { usePendingMoveBuffer } from "../hooks/usePendingMoveBuffer";
+import { useCaseDrill } from "../hooks/useCaseDrill";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -110,7 +110,7 @@ export default function TrainingPage({ request }: { request?: DrillRequest | nul
 }
 
 function TrainingPageInner({ request }: { request: DrillRequest | null }) {
-  const { state, submitCubeMove, setTarget, targetProgress, reset } = useSession();
+  const { state } = useSession();
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
   const { maskMoves, toggleMaskMoves } = useMaskMoves();
 
@@ -135,7 +135,6 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const groupMeta = getGroupMeta(group);
   const activeSubgroup = groupMeta?.hasSubgroups ? groupMeta.subgroups?.find((s) => s.id === activeSubgroupId) : undefined;
   const isSubgroupHome = Boolean(groupMeta?.hasSubgroups) && !activeSubgroup;
-  const moveBuffer = usePendingMoveBuffer(state.phase);
 
   // Center-orientation tracking (M/E/S-heavy Roux algorithms rotate U/F/D/B
   // as a group even when correctly performed). Computed PURELY from
@@ -182,12 +181,12 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
    * bumping drillRound re-runs the case-loading effect below exactly as it
    * does on auto-advance (reset() the session, re-arm setTarget, view.reset()
    * + re-apply the setup algorithm), just without moving to the next case.
-   * Clearing moveBuffer first covers the edge case of resetting right as a
+   * Clearing the drill first covers the edge case of resetting right as a
    * just-completed attempt's moves are still in its "done"-phase capture
    * window — those belong to the abandoned attempt, not the fresh one.
    */
   const resetAttempt = () => {
-    moveBuffer.clear();
+    drill.clear();
     setDrillRound((r) => r + 1);
   };
 
@@ -220,16 +219,16 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     setAccumulatedOrientation(identityOrientation());
     // A manual navigation — moves buffered toward the auto-advanced case
     // don't belong to the group the user just switched to.
-    moveBuffer.clear();
+    drill.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group, moveBuffer]);
+  }, [group]);
 
   const openSubgroup = (subgroupId: string) => {
     setFocusCase(null);
     setActiveSubgroupId(subgroupId);
     setCases(getSubgroupCases(group, subgroupId));
     setCaseIdx(0);
-    moveBuffer.clear();
+    drill.clear();
   };
 
   const backToFolders = () => {
@@ -237,7 +236,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     setActiveSubgroupId(null);
     setCases([]);
     setCaseIdx(0);
-    moveBuffer.clear();
+    drill.clear();
   };
 
   // Hidden built-in cases stay out of the list and the drill (the list can show them, to bring one back).
@@ -276,7 +275,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       else setCaseSelected(group, caseName, true);
       reload();
     }
-    moveBuffer.clear(); // manual jump — drop moves aimed at the auto-advanced case
+    drill.clear(); // manual jump — drop moves aimed at the auto-advanced case
     setJumpToCaseName(caseName);
   };
 
@@ -304,7 +303,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     setActiveSubgroupId(folder);
     setCases(folder ? getSubgroupCases(request.group, folder) : loadAlgGroup(request.group));
     setVariantOverride(request.variantId ? { caseName: request.caseName, variantId: request.variantId } : null);
-    moveBuffer.clear();
+    drill.clear();
     setJumpToCaseName(request.caseName);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
@@ -333,41 +332,60 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   /** Highest completed-token index already animated onto the view this attempt. */
   const animatedTokenIndexRef = useRef(-1);
 
-  // Load the case's algorithm as the target, and pre-set the cube to its
-  // scrambled state, whenever the case (or its variant) changes — or the
-  // drill advances to another round of the SAME case (drillRound).
-  useEffect(() => {
-    if (!variant) return;
-    reset();
-    const initialOrientation = trackingEnabled ? accumulatedOrientation : undefined;
-    setTarget(variant.alg, initialOrientation);
-    view.reset();
-    animatedTokenIndexRef.current = -1;
-    // Always the case's own canonical setup, matching the case card and
-    // giving the user a CONSISTENT picture to recognize the pattern from —
-    // never rotated by accumulated drift. That drift is real (the user's
-    // physical cube's centers may not be canonical), but it belongs ONLY in
-    // setTarget's initialOrientation above (recognizing their un-regripped
-    // moves correctly); rotating the SETUP too made the mask overlay (which
-    // assumes a canonical setup — see trainerMasks.ts) render misaligned,
-    // and the drill's whole point is recognizing the pattern, not mirroring
-    // whatever orientation the physical cube happens to be in right now.
-    const inv = buildCaseSetupAlg(variant.alg);
-    if (inv) view.setSetupAlgorithm(inv, "");
-    // Moves made while the previous attempt was finishing up (phase "done",
-    // e.g. chaining the next execution immediately) belong to THIS attempt —
-    // replay them now that the target is armed, stopping if they complete it
-    // (any tail beyond completion waits for the round after). Must use the
-    // SAME initialOrientation as the real target above, or this check would
-    // silently disagree with what the session actually armed.
-    const delivered: string[] = [];
-    moveBuffer.flush((move, timestamp) => {
-      submitCubeMove(move, timestamp);
-      delivered.push(move);
-      return !targetProgress(delivered)?.complete;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variant?.id, drillRound]);
+  // The drill (hooks/useCaseDrill): arm the case — its algorithm as the
+  // target, the cube shown in the case's scrambled state — whenever the case
+  // (or its variant) changes or the drill goes round the same case again
+  // (drillRound); record each completed attempt and advance.
+  //
+  // The setup is always the case's own canonical one, matching the case card,
+  // never rotated by accumulated drift: that drift belongs only in the
+  // target's orientation (recognising un-regripped moves); rotating the setup
+  // too misaligned the mask overlay (trainerMasks.ts assumes a canonical setup).
+  const drill = useCaseDrill({
+    view,
+    armKey: `${variant?.id}|${drillRound}`,
+    // The view is driven by completed tokens (the effect below), not raw moves.
+    mirrorMoves: false,
+    arm: () => {
+      if (!variant) return null;
+      animatedTokenIndexRef.current = -1;
+      return {
+        alg: variant.alg,
+        orientation: trackingEnabled ? accumulatedOrientation : undefined,
+        setup: buildCaseSetupAlg(variant.alg),
+      };
+    },
+    onComplete: ({ state: done }) => {
+      if (!currentCase || !variant) return;
+      const finalProgress = done.target ? sequenceProgress(done.targetNotation, done.target, done.moveLog.map((m) => m.move)) : null;
+      const attempt = {
+        time: (done.endTime! - done.startTime!) / 1000,
+        hadErrors: finalProgress?.hadErrors ?? false,
+        source: "training" as const,
+        cube: activeCubeId(),
+      };
+      if (activeSubgroupId) recordSubgroupAttempt(group, activeSubgroupId, currentCase.name, variant.id, attempt);
+      else recordAttempt(group, currentCase.name, variant.id, attempt);
+      reload();
+
+      // Carry the completed algorithm's own net frame shift forward, for the
+      // next case's target orientation — from variant.alg's text, never the
+      // raw moveLog (wrong-move detours cancel with their corrections, so a
+      // completed attempt's net effect is always variant.alg's).
+      if (trackingEnabledRef.current) {
+        accumulatedOrientationRef.current = finalOrientationAfterAlg(variant.alg, accumulatedOrientationRef.current);
+        setAccumulatedOrientation(accumulatedOrientationRef.current);
+      }
+    },
+    // Short, not zero: the final move's animation finishes before the view
+    // resets for the next case; moves made meanwhile are held, not lost.
+    advanceAfterMs: 350,
+    onAdvance: () => {
+      setCaseIdx((i) => (i + 1) % Math.max(selectedCases.length, 1));
+      // Re-arm even when the next case is the same one (single-case drills).
+      setDrillRound((r) => r + 1);
+    },
+  });
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
@@ -375,85 +393,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       // popup runs its own listener/session) — feeding them into the drill
       // underneath would advance/record the background case unnoticed.
       if (editingCase) return;
-      // Between an attempt completing and the next target arming, the
-      // session would DROP moves — capture them for replay instead (fast
-      // back-to-back executions used to desync here).
-      if (moveBuffer.capture(move, timestamp)) return;
-      submitCubeMove(move, timestamp);
-      // The VISUAL cube is driven separately, by logical token completion
-      // (see the effect below) — NOT by forwarding this raw hardware move
-      // directly. See that effect's comment for why.
+      drill.onMove(move, timestamp);
     },
   });
 
   const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
-
-  // Record the attempt and auto-advance once the algorithm is completed.
-  //
-  // BUG FIXED: this used to depend on the full `currentCase`/`variant`
-  // objects. `reload()` below re-fetches cases from localStorage, which
-  // creates NEW object references for the same logical case — that alone
-  // made this effect re-run (cleanup + re-invoke), which cancelled the
-  // just-scheduled advance timer via its own cleanup before it ever fired.
-  // With several cases selected, practice silently stalled after the first
-  // one. Depending on stable primitive keys (name/id) instead of the
-  // objects avoids the spurious re-run.
-  const currentCaseName = currentCase?.name;
-  const variantId = variant?.id;
-
-  // Guard by the attempt's IDENTITY (its endTime), not a boolean armed by a
-  // pass through a non-"done" phase: when a buffered replay completes a
-  // whole attempt inside one effect, React batches reset→setTarget→moves
-  // into a single render — the intermediate phases never render, so a
-  // boolean guard would swallow the second attempt entirely.
-  const lastRecordedEndRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (state.phase !== "done") return;
-    if (!currentCase || !variant || state.startTime === null || state.endTime === null) return;
-    if (lastRecordedEndRef.current === state.endTime) return;
-    lastRecordedEndRef.current = state.endTime;
-
-    const finalProgress = state.target ? sequenceProgress(state.targetNotation, state.target, state.moveLog.map((m) => m.move)) : null;
-    const attempt = {
-      time: (state.endTime - state.startTime) / 1000,
-      hadErrors: finalProgress?.hadErrors ?? false,
-      source: "training" as const,
-      cube: activeCubeId(),
-    };
-    if (activeSubgroupId) recordSubgroupAttempt(group, activeSubgroupId, currentCase.name, variant.id, attempt);
-    else recordAttempt(group, currentCase.name, variant.id, attempt);
-    reload();
-
-    // Carry the just-completed algorithm's OWN net hardware-frame shift
-    // forward — both for the next case's setup display AND (critically) for
-    // setTarget's initialOrientation, so the next algorithm's own letters
-    // are resolved against wherever this one left the frame, not a fresh
-    // identity assumption. Derived purely from variant.alg's known text
-    // (never from the raw moveLog — any wrong-move detours cancel with
-    // their own corrections, so a completed attempt's net effect always
-    // matches variant.alg's exactly, error or not) — deterministic, no
-    // dependency on live hardware-move accumulation.
-    if (trackingEnabledRef.current) {
-      accumulatedOrientationRef.current = finalOrientationAfterAlg(variant.alg, accumulatedOrientationRef.current);
-      setAccumulatedOrientation(accumulatedOrientationRef.current);
-    }
-
-    // Short, not zero: long enough for the final move's cube animation to
-    // actually finish playing (tempoScale=5 on CubeVisualisation puts a
-    // single-move animation at roughly this order of magnitude) before
-    // view.reset() cuts it off for the next case — any moves the user
-    // fires during this window are still captured by moveBuffer and
-    // replayed once the next target arms, so shortening this further
-    // couldn't drop anything even for a very fast chained solver.
-    const timer = setTimeout(() => {
-      setCaseIdx((i) => (i + 1) % Math.max(selectedCases.length, 1));
-      // Force the loading effect even when the next case is the same one
-      // (single-case drills / repeats in a short rotation).
-      setDrillRound((r) => r + 1);
-    }, 350);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.phase, state.startTime, state.endTime, currentCaseName, variantId, group, activeSubgroupId]);
 
   const progress = selectCurrentProgress(state);
   const moveCount = selectMoveCount(state);
@@ -651,7 +595,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
                   setFocusCase(null);
                   setVariantOverride(null);
                   setCaseIdx(0);
-                  moveBuffer.clear();
+                  drill.clear();
                 }}
                 className="text-[11px] font-semibold text-gray-400 hover:text-white transition-colors"
                 title="Back to the cases you selected (your selection was left as it was)"
