@@ -28,7 +28,7 @@ interface OverlayModalProps {
   children: ReactNode;
 }
 
-export function OverlayModal({ onClose, header, className = "", bodyClassName = "p-5 overflow-y-auto", layerClassName = "z-[70]", placement = "center", children }: OverlayModalProps) {
+export function OverlayModal({ onClose, header, className = "", bodyClassName = "p-5 overflow-y-auto overscroll-contain", layerClassName = "z-[70]", placement = "center", children }: OverlayModalProps) {
   const right = placement === "right";
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,7 +40,7 @@ export function OverlayModal({ onClose, header, className = "", bodyClassName = 
 
   return (
     <div
-      className={`fixed inset-0 ${layerClassName} flex bg-black/70 backdrop-blur-sm ${right ? "items-stretch justify-end sm:p-3" : "items-center justify-center p-3"}`}
+      className={`fixed inset-0 ${layerClassName} flex bg-black/70 backdrop-blur-sm ${right ? "items-stretch justify-end overlay-pad-right" : "items-center justify-center overlay-pad"}`}
       onClick={onClose}
     >
       <div

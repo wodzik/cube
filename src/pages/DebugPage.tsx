@@ -86,7 +86,7 @@ export default function DebugPage() {
   }
 
   return (
-    <div className="flex flex-col" style={{ height: "calc(100vh - 4rem)" }}>
+    <div className="flex flex-col" style={{ height: "calc(100dvh - var(--header-h))" }}>
       <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-white/[0.06]">
         <div className="flex items-center gap-1">
           {TABS.map((t) => (

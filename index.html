@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- The status bar / browser chrome: the header's colour, kept in step with the theme (here and in useTheme). -->
+    <meta name="theme-color" content="#0a0a0a" />
     <script>
       // Runs before first paint so a returning light-theme user never sees a
       // dark flash — the same rule as useTheme's resolveTheme: "light", or
@@ -11,6 +13,7 @@
         var t = localStorage.getItem("nact_theme");
         if (t === "light" || (t === "system" && matchMedia("(prefers-color-scheme: light)").matches)) {
           document.documentElement.setAttribute("data-theme", "light");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#fafafa");
         }
       } catch {}
     </script>

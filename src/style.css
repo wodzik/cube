@@ -1,5 +1,59 @@
 @import "tailwindcss";
 
+/* ── Phones: the platform layer (see .claude/skills/mobile-native) ───────── */
+
+:root {
+  /* The app header's height, with the status bar / notch above it when the
+     page runs edge to edge (viewport-fit=cover; an installed web app). Sticky
+     page headers sit below it. */
+  --header-h: calc(4rem + env(safe-area-inset-top, 0px));
+}
+
+html {
+  /* No gray flash over a tapped control — the controls have their own press states. */
+  -webkit-tap-highlight-color: transparent;
+  /* No font inflation in landscape. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* An app, not a document: no pull-to-refresh mid-solve, no page bounce behind scrolled panels. */
+  overscroll-behavior: none;
+}
+
+body {
+  /* Landscape on a notched phone: content clear of the notch and the rounded corners. */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* A tap is a tap: no double-tap-zoom wait. */
+button,
+a,
+select,
+label,
+[role="button"],
+[role="radio"],
+[role="tab"] {
+  touch-action: manipulation;
+}
+
+/* A control's label isn't content: a long press doesn't select it. */
+button,
+[role="button"],
+[role="radio"],
+[role="tab"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* iOS zooms the page into a field under 16px and doesn't zoom back. Touch only — desktop keeps the compact sizes. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
+
 :root {
   /* native controls (selects, scrollbars) and system colours follow the theme */
   color-scheme: dark;
@@ -357,4 +411,22 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .overlay-panel-right { animation: none; }
+}
+
+/* An overlay's margin around its card / panel — at least clear of the
+   status bar, notch and home indicator (0 outside an edge-to-edge page). */
+.overlay-pad {
+  padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
+    max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+}
+/* The right-hand panel: full screen on phones (its content padded clear instead), a margin from sm up. */
+.overlay-pad-right {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+}
+@media (min-width: 40rem) {
+  .overlay-pad-right {
+    padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
+      max(0.75rem, env(safe-area-inset-bottom, 0px)) 0.75rem;
+  }
 }

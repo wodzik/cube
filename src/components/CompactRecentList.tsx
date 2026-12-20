@@ -48,7 +48,7 @@ export function CompactRecentList<T>({
           the rows below would otherwise have no bound to scroll against and
           this list's own height would drag the whole row (and the cube/timer
           centered within it) off the bottom of the screen. */}
-      <div className={`flex flex-col min-h-0 h-full max-h-[calc(100vh-8rem)] ${className}`}>
+      <div className={`flex flex-col min-h-0 h-full max-h-[calc(100dvh-8rem)] ${className}`}>
         <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
           <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">{title}</h3>
           <button

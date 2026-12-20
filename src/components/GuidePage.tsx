@@ -291,7 +291,7 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: G
       {/* Sticky guide bar, right under the app header: where you are, and
           the two ways out (up to the index, or out of the guides
           entirely). Stays put while the long page scrolls. */}
-      <div className="sticky top-16 z-40 -mx-4 sm:-mx-8 px-4 sm:px-8 py-2 mb-4 bg-gray-950/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center gap-2">
+      <div className="sticky top-(--header-h) z-40 -mx-4 sm:-mx-8 px-4 sm:px-8 py-2 mb-4 bg-gray-950/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center gap-2">
         <button onClick={onBack} className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-white transition-colors shrink-0" title="All guides (Esc)">
           <ArrowLeft size={14} /> Guides
         </button>
@@ -318,7 +318,7 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: G
 
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
         <aside className="hidden lg:block">
-          <nav className="sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto pr-2">
+          <nav className="sticky top-[calc(var(--header-h)+3rem)] max-h-[calc(100dvh-var(--header-h)-4rem)] overflow-y-auto pr-2">
             <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-2">Contents</p>
             <ol className="space-y-0.5">
               {guide.sections.map((s) => (

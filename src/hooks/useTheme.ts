@@ -35,9 +35,13 @@ function systemIsLight(): boolean {
   return typeof matchMedia === "function" && matchMedia(LIGHT_QUERY).matches;
 }
 
+/** The status bar / browser chrome colour: the header's (gray-950) in each theme — index.html sets the same before first paint. */
+const CHROME_COLOUR: Record<Theme, string> = { dark: "#0a0a0a", light: "#fafafa" };
+
 function apply(theme: Theme) {
   if (theme === "light") document.documentElement.setAttribute("data-theme", "light");
   else document.documentElement.removeAttribute("data-theme");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", CHROME_COLOUR[theme]);
 }
 
 export interface UseThemeReturn {
