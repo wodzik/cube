@@ -24,7 +24,7 @@ export function StageProgress({ label, stages, boundaries }: StageProgressProps)
           <span
             key={stage}
             title={stage}
-            className={`w-2 h-2 rounded-full transition-all ${
+            className={`w-2 h-2 rounded-full transition ${
               completed.has(stage)
                 ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]"
                 : i === nextIdx

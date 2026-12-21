@@ -51,7 +51,10 @@ const MODE_KEY = "nact_versus_mode";
 const POOL_KEY = "nact_versus_cases";
 const COUNTDOWN_MS = 3000;
 const MAX_PLAYERS = 4;
-const COLOURS = ["#38bdf8", "#fb923c", "#34d399", "#e879f9"] as const; // players 1–4 (sky / orange / emerald / fuchsia)
+// Players 1–4 (sky / orange / emerald / fuchsia) — CSS variables: darker shades in the light theme, for contrast.
+const COLOURS = ["var(--player-1)", "var(--player-2)", "var(--player-3)", "var(--player-4)"] as const;
+/** A player colour at `pct`% over transparent (a tint behind their text). */
+const tint = (colour: string, pct: number) => `color-mix(in srgb, ${colour} ${pct}%, transparent)`;
 
 type Phase = "idle" | "loading" | "scrambling" | "countdown" | "running" | "done";
 /** Solve: a full scramble, solve the cube. Cases: a step case on the screen (Recognize). */
@@ -555,6 +558,10 @@ function PlayerSide({
     p.style.minWidth = "0";
     p.style.minHeight = "0";
     p.setAttribute("controls", "none");
+    // Only a picture: no keyboard stop.
+    p.tabIndex = -1;
+    p.setAttribute("role", "img");
+    p.setAttribute("aria-label", "Cube");
     p.style.width = "100%";
     p.style.height = "100%";
     playerHost.current?.append(p);
@@ -695,7 +702,7 @@ function PlayerSide({
         <RoundTimer running={phase === "running" || phase === "done"} startAt={startAt} result={result} countdown={countdown} colour={isWinner ? colour : "#9ca3af"} />
         <p className="text-xs md:text-sm text-gray-500 min-h-5 mt-1 text-center">{status}</p>
         {isWinner && (
-          <div className="absolute -top-9 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest" style={{ color: colour, background: `${colour}1f` }}>
+          <div className="absolute -top-9 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest" style={{ color: colour, background: tint(colour, 12) }}>
             <Trophy size={13} /> Winner
           </div>
         )}
@@ -705,14 +712,14 @@ function PlayerSide({
         <div ref={playerHost} className="size-full" />
       </div>
       {!session && (
-        <button onClick={onConnect} className="btn-secondary text-xs" style={{ color: colour, borderColor: `${colour}55` }} title="Connect this player's cube">
+        <button onClick={onConnect} className="btn-secondary text-xs" style={{ color: colour, borderColor: tint(colour, 33) }} title="Connect this player's cube">
           <Bluetooth size={13} /> Connect cube
         </button>
       )}
 
       {session && (
         <div className="flex flex-wrap items-center justify-center gap-1 md:gap-2">
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold max-w-full truncate" style={{ color: colour, background: `${colour}14` }}>
+          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold max-w-full truncate" style={{ color: colour, background: tint(colour, 8) }}>
             <BluetoothConnected size={12} /> {session.info.name}
             {battery !== null && <span className="text-gray-400 font-normal">· {battery}%</span>}
           </span>
@@ -755,9 +762,15 @@ function CasePoolPicker({
             key={face}
             onClick={() => onChange({ ...pool, bottom: face })}
             title={`${name} down`}
-            className={`size-4 rounded border transition-all ${pool.bottom === face ? "border-white/80 scale-110" : "border-white/10 opacity-50 hover:opacity-100"}`}
-            style={{ background: colour }}
-          />
+            aria-pressed={pool.bottom === face}
+            // The swatch drawn inside a 24px hit area.
+            className={`icon-hit ${pool.bottom === face ? "" : "opacity-50 hover:opacity-100"} transition-opacity`}
+          >
+            <span
+              className={`size-4 rounded border transition-transform ${pool.bottom === face ? "border-white/80 scale-110" : "border-white/10"}`}
+              style={{ background: colour }}
+            />
+          </button>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-0.5" title="Cross cases of these optimal lengths (any of them)">

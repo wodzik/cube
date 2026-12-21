@@ -599,7 +599,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const canHint = shown && (["cmll", "oll", "pll"].includes(shown.def.id) || shown.def.stage(shown.variant, shown.slots) !== null);
 
   const chip = (active: boolean) =>
-    `px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
+    `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
   const chipStyle = (active: boolean) => (active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined);
 
   return (
@@ -613,7 +613,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                 <button
                   key={f.id}
                   onClick={() => changeFamily(f.id)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-[10px] transition-all ${family === f.id ? "text-white bg-white/[0.1]" : "text-gray-500 hover:text-gray-300"}`}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-[10px] transition ${family === f.id ? "text-white bg-white/[0.1]" : "text-gray-500 hover:text-gray-300"}`}
                   style={family === f.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
                 >
                   {f.label}
@@ -627,9 +627,15 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                   key={face}
                   onClick={() => changeBottom(face)}
                   title={`${name} down`}
-                  className={`size-5 rounded-md border transition-all ${bottom === face ? "border-white/80 scale-110" : "border-white/10 opacity-50 hover:opacity-100"}`}
-                  style={{ background: colour }}
-                />
+                  aria-pressed={bottom === face}
+                  // The swatch drawn inside a 24px hit area.
+                  className={`icon-hit ${bottom === face ? "" : "opacity-50 hover:opacity-100"} transition-opacity`}
+                >
+                  <span
+                    className={`size-5 rounded-md border transition-transform ${bottom === face ? "border-white/80 scale-110" : "border-white/10"}`}
+                    style={{ background: colour }}
+                  />
+                </button>
               ))}
             </div>
             <div className="flex items-center gap-0.5 shrink-0 rounded-xl bg-white/[0.03] p-0.5" title="Scramble: the case scrambled on your cube. Recognize: the case on the screen — recognise it and solve it from there (the time to your first turn is measured).">
@@ -640,7 +646,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                 <button
                   key={label}
                   onClick={() => setSettings({ virtual })}
-                  className={`px-2.5 py-1 text-[11px] font-bold rounded-[10px] transition-all ${settings.virtual === virtual ? "text-white bg-white/[0.1]" : "text-gray-500 hover:text-gray-300"}`}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-[10px] transition ${settings.virtual === virtual ? "text-white bg-white/[0.1]" : "text-gray-500 hover:text-gray-300"}`}
                   style={settings.virtual === virtual ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
                 >
                   {label}
@@ -668,7 +674,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                 <button
                   key={t.id}
                   onClick={() => changeType(t.id)}
-                  className={`flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-semibold rounded-xl transition-all ${
+                  className={`flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-semibold rounded-xl transition ${
                     def.id === t.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
                   }`}
                   style={chipStyle(def.id === t.id)}

@@ -14,7 +14,8 @@
  * variant row.
  */
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import { X } from "lucide-react";
 import { CubeVisualisation } from "./CubeVisualisation";
 import { stripLeadingRotations, invertSequence } from "../logic/moveParser";
@@ -52,13 +53,9 @@ export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringM
     };
   }, [alg]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // On the modal stack (page keys pause, Escape closes it when on top), focus kept in its card.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(onClose, cardRef);
 
   return (
     <div
@@ -66,7 +63,11 @@ export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringM
       onClick={onClose}
     >
       <div
-        className="bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
+        ref={cardRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        className="outline-none bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] shrink-0">

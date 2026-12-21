@@ -178,7 +178,13 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     useEffect(() => {
       if (!containerRef.current) return;
       const p = document.createElement("cube-player") as CubePlayer;
-      if (controlPanel === "none") p.setAttribute("controls", "none");
+      if (controlPanel === "none") {
+        p.setAttribute("controls", "none");
+        // Only a picture then — no keyboard stop (its own keys would play/step a hidden timeline).
+        p.tabIndex = -1;
+        p.setAttribute("role", "img");
+        p.setAttribute("aria-label", "Cube");
+      } else p.setAttribute("aria-label", "Cube player");
       p.setAttribute("visualization", VIEW[visualization] ?? "3d");
       p.setAttribute("anchor", setupAnchor);
       p.setAttribute("tempo", String(Math.max(1, tempoScale * 2)));

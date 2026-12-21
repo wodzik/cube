@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import { Box, Check, ChevronDown, Keyboard, Pencil, Plus, SlidersHorizontal, Timer, Trash2, X } from "lucide-react";
 import type { SolveMethod, StartingStage, StoredSession } from "../types/solve";
 import type { InputMethod } from "../types/session";
@@ -249,17 +250,13 @@ export function SessionEditModal({ session, onClose, onSave }: SessionEditModalP
     });
   }
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // On the modal stack (page keys pause, Escape closes it when on top), focus kept in its card.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(onClose, cardRef);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-md max-h-full flex flex-col overflow-hidden">
+      <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-md max-h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <h2 className="text-white font-semibold text-base">{session ? "Edit session" : "New session"}</h2>
           <button onClick={onClose} className="p-1.5 text-gray-500 hover:text-gray-200 transition-colors">

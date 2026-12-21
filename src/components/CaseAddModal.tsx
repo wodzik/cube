@@ -6,7 +6,8 @@
  * display override, …).
  */
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { AlgorithmCase } from "../types/algorithm";
@@ -28,13 +29,9 @@ export function CaseAddModal({ groupId, existingCategories, onSave, onClose }: C
   const [alg, setAlg] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // On the modal stack: the page's keys pause under it, Escape closes it when it's on top.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(onClose, cardRef);
 
   const canSave = name.trim().length > 0 && alg.trim().length > 0;
 
@@ -68,8 +65,12 @@ export function CaseAddModal({ groupId, existingCategories, onSave, onClose }: C
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
       <div
-        className="bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-md max-h-full flex flex-col overflow-hidden"
+        className="bg-gray-900/95 backdrop-blur-xl outline-none border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-md max-h-full flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        ref={cardRef}
+        tabIndex={-1}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] shrink-0">
           <h2 className="text-white font-semibold text-base">New case</h2>

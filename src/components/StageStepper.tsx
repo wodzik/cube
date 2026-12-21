@@ -76,7 +76,7 @@ export function StageStepper({ stages, boundaries }: StageStepperProps) {
           <div key={stage} className="flex items-start flex-1 min-w-14 last:flex-none">
             <div className="flex flex-col items-center gap-1.5 shrink-0">
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold border transition-all ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold border transition ${
                   isDone
                     ? "bg-emerald-500 border-emerald-400 text-white"
                     : isCurrent

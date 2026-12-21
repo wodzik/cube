@@ -90,7 +90,7 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
             e.stopPropagation();
             onSelect();
           }}
-          className="p-1 shrink-0 transition-colors opacity-0 group-hover:opacity-100"
+          className="icon-hit hover-reveal shrink-0 transition-colors"
           style={{ color: "var(--accent-bright)" }}
           title="Practice this now"
         >
@@ -104,7 +104,7 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
             e.stopPropagation();
             onEdit();
           }}
-          className="p-1 text-gray-700 hover:text-gray-300 transition-colors shrink-0 opacity-0 group-hover:opacity-100"
+          className="icon-hit hover-reveal text-gray-700 hover:text-gray-300 transition-colors shrink-0"
           title="Edit case"
         >
           <Pencil size={11} />

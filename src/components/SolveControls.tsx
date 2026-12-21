@@ -88,7 +88,7 @@ export function SolveControls({
         <button
           onClick={handleCancelClick}
           title={mode === "attempt" ? "Cancel attempt" : "Stop solve"}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-medium transition-all ${
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-medium transition ${
             menuOpen
               ? "bg-red-500/10 text-red-400 border border-red-500/30"
               : "text-gray-500 hover:text-red-400 hover:bg-red-500/10 border border-transparent"

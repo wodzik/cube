@@ -39,7 +39,7 @@ export function AcademyAlgCard({ alg, stickeringMaskOrbits, visualization = "exp
 
   return (
     <div
-      className={`group relative flex flex-col rounded-xl overflow-hidden transition-all select-none border ${
+      className={`group relative flex flex-col rounded-xl overflow-hidden transition select-none border ${
         selected
           ? "border-[var(--accent)]/50 bg-[var(--accent)]/[0.06]"
           : "border-white/[0.06] bg-gray-900/40 hover:border-white/15"
@@ -67,7 +67,7 @@ export function AcademyAlgCard({ alg, stickeringMaskOrbits, visualization = "exp
         <button
           onClick={onPractice}
           title="Practice this now"
-          className="shrink-0 p-0.5 rounded transition-colors opacity-0 group-hover:opacity-100"
+          className="icon-hit hover-reveal shrink-0 rounded transition-colors"
           style={{ color: "var(--accent-bright)" }}
         >
           <Play size={11} fill="currentColor" />

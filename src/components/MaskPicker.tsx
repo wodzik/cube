@@ -63,7 +63,7 @@ export function MaskPicker({ value, onChange }: MaskPickerProps) {
             <button
               key={g.id}
               onClick={() => toggle(g.id)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                 active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
               }`}
               style={active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
@@ -101,7 +101,7 @@ export function MaskPicker({ value, onChange }: MaskPickerProps) {
             <button
               key={g.id}
               onClick={() => toggleHiddenCenter(g.id)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                 active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
               }`}
               style={active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}

@@ -9,8 +9,8 @@
  * opened from the header's top-right corner); full screen on phones.
  */
 
-import { useEffect, useRef } from "react";
-import { isTop, modalOpened } from "../services/modalStack";
+import { useRef } from "react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 
@@ -32,20 +32,8 @@ interface OverlayModalProps {
 export function OverlayModal({ onClose, header, className = "", bodyClassName = "p-5 overflow-y-auto overscroll-contain", layerClassName = "z-[70]", placement = "center", children }: OverlayModalProps) {
   const right = placement === "right";
   // On the modal stack while open: the page's keys pause, and Escape closes only the top modal.
-  // (In an effect, not a state initializer: StrictMode runs those twice and one would never close.)
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  useEffect(() => {
-    const layer = modalOpened();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTop(layer.id)) onCloseRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      layer.closed();
-    };
-  }, []);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(onClose, cardRef);
 
   return (
     <div
@@ -53,10 +41,14 @@ export function OverlayModal({ onClose, header, className = "", bodyClassName = 
       onClick={onClose}
     >
       <div
-        className={`bg-gray-900/95 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/60 flex flex-col overflow-hidden max-h-full ${
+        className={`bg-gray-900/95 backdrop-blur-xl outline-none border border-white/10 shadow-2xl shadow-black/60 flex flex-col overflow-hidden max-h-full ${
           right ? "overlay-panel-right w-full h-full sm:rounded-2xl" : "rounded-2xl"
         } ${className}`}
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        ref={cardRef}
+        tabIndex={-1}
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 shrink-0">
           <div className="flex items-center gap-1 min-w-0">{header}</div>

@@ -261,7 +261,7 @@ function AcademyInner() {
                 key={l.id}
                 onClick={() => switchLesson(l.id)}
                 title={l.description}
-                className={`px-3 py-1 text-xs font-semibold rounded-[10px] transition-all ${
+                className={`px-3 py-1 text-xs font-semibold rounded-[10px] transition ${
                   lessonId === l.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300"
                 }`}
                 style={lessonId === l.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
@@ -275,7 +275,7 @@ function AcademyInner() {
             <button
               key={s.id}
               onClick={() => switchStep(s.id)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all shrink-0 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition shrink-0 ${
                 stepId === s.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
               }`}
               style={stepId === s.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}

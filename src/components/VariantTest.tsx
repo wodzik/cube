@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import { X } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
@@ -83,13 +84,9 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
 
   const time = timerTime(state.startTime, state.endTime, state.phase === "active");
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // On the modal stack (page keys pause, Escape closes it when on top), focus kept in its card.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(onClose, cardRef);
 
   const progress = selectCurrentProgress(state);
   const tokens = alg.trim().split(/\s+/).filter(Boolean);
@@ -107,7 +104,7 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-3xl max-h-full flex flex-col overflow-hidden">
+      <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-3xl max-h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.06]">
           <div>
             <h2 className="text-white font-semibold text-base">Test variant — {variantName}</h2>

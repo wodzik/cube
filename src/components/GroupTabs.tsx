@@ -166,7 +166,7 @@ export function GroupTabs({ activeId, onSelect, managementEnabled = false, attac
           <div key={g.id} className="relative group/tab shrink-0">
             <button
               onClick={() => onSelect(g.id)}
-              className={`flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-semibold rounded-xl transition-all ${
+              className={`flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-semibold rounded-xl transition ${
                 activeId === g.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
               } ${managementEnabled ? "pr-6" : ""}`}
               style={activeId === g.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
@@ -183,7 +183,7 @@ export function GroupTabs({ activeId, onSelect, managementEnabled = false, attac
                   setSettingsFor(g);
                 }}
                 title="Group settings (rename, camera/stickering, export, delete)"
-                className={`absolute right-0.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-600 hover:text-gray-200 transition-opacity ${
+                className={`icon-hit absolute right-0.5 top-1/2 -translate-y-1/2 rounded-md text-gray-600 hover:text-gray-200 transition-opacity ${
                   activeId === g.id ? "opacity-70 hover:opacity-100" : "opacity-0 group-hover/tab:opacity-100"
                 }`}
               >

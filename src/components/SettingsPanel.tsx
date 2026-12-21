@@ -722,7 +722,7 @@ export default function SettingsPanel({
 
       <button
         onClick={onOpenDebug}
-        className="mt-8 mx-auto flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-300 transition-colors"
+        className="mt-8 mx-auto flex items-center gap-1.5 min-h-6 px-2 text-xs text-gray-500 hover:text-gray-300 transition-colors"
       >
         <Bug size={13} /> Debug
       </button>

@@ -223,7 +223,7 @@ export function BldLettersTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
   }, [ofMethod]);
 
   const chip = (active: boolean) =>
-    `px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
+    `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
   const chipStyle = (active: boolean) => (active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined);
 
   const hintText = !session

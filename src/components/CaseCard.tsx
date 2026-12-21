@@ -67,7 +67,7 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
 
   return (
     <div
-      className={`group relative flex flex-col rounded-xl overflow-hidden transition-all select-none border ${
+      className={`group relative flex flex-col rounded-xl overflow-hidden transition select-none border ${
         case_.selected
           ? "border-[var(--accent)]/50 bg-[var(--accent)]/[0.06]"
           : "border-white/[0.06] bg-gray-900/40 hover:border-white/15"
@@ -83,7 +83,7 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
         </span>
         <div className="flex items-center gap-0.5 shrink-0">
           {onSelect && (
-            <button onClick={handleSelectClick} title="Practice this now" className="p-1 rounded transition-colors opacity-0 group-hover:opacity-100" style={{ color: "var(--accent-bright)" }}>
+            <button onClick={handleSelectClick} title="Practice this now" className="icon-hit hover-reveal rounded transition-colors" style={{ color: "var(--accent-bright)" }}>
               <Play size={12} fill="currentColor" />
             </button>
           )}
@@ -94,18 +94,18 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
                 setShowPlayback(true);
               }}
               title="Show how to perform this algorithm"
-              className="p-1 rounded text-gray-600 hover:text-white transition-colors opacity-0 group-hover:opacity-100"
+              className="icon-hit hover-reveal rounded text-gray-600 hover:text-white transition-colors"
             >
               <Video size={12} />
             </button>
           )}
-          <button onClick={handleStatusClick} title={`Status: ${meta.label} (click to advance)`} className={`p-1 rounded transition-colors ${meta.color}`}>
+          <button onClick={handleStatusClick} title={`Status: ${meta.label} (click to advance)`} className={`icon-hit rounded transition-colors ${meta.color}`}>
             {meta.icon}
           </button>
           <button
             onClick={handleEditClick}
             title="Edit variants"
-            className="p-1 text-gray-700 hover:text-gray-300 transition-colors opacity-0 group-hover:opacity-100"
+            className="icon-hit hover-reveal text-gray-700 hover:text-gray-300 transition-colors"
           >
             <Pencil size={11} />
           </button>

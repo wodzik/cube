@@ -18,7 +18,8 @@
  * (variant test / playback) is open.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import { X, Star, Trash2, Plus, Check, ChevronLeft, ChevronRight, RotateCcw, ExternalLink, Play, Video, ChevronDown, Eye, EyeOff } from "lucide-react";
 import type { AlgorithmCase, AlgorithmVariant, AlgGroup, DisplayConfig } from "../types/algorithm";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
@@ -104,26 +105,21 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onPrev, onNext, testingVariant, playbackVariant]);
 
-  // Escape closes the innermost open thing first: a sub-modal handles its
-  // own Escape (skip here so ONE press doesn't close both at once); an
-  // in-progress inline edit/add form is cancelled rather than losing the
-  // whole case's draft; only then does Escape close this modal.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (testingVariant || playbackVariant) return;
-      if (editingId) {
-        cancelEdit();
-      } else if (showAddForm) {
-        setShowAddForm(false);
-        setNewForm(EMPTY_FORM);
-      } else {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [testingVariant, playbackVariant, editingId, showAddForm, onClose]);
+  // Escape closes the innermost open thing first: a sub-modal is on the modal
+  // stack above this one (it gets the Escape); an in-progress inline edit/add
+  // form is cancelled rather than losing the whole case's draft; only then
+  // does Escape close this modal.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(() => {
+    if (editingId) {
+      cancelEdit();
+    } else if (showAddForm) {
+      setShowAddForm(false);
+      setNewForm(EMPTY_FORM);
+    } else {
+      onClose();
+    }
+  }, cardRef);
 
   const defaultVariant = variants.find((v) => v.isDefault) ?? variants[0];
   const previewAlg = editingId === defaultVariant?.id ? (editBuf.alg ?? defaultVariant.alg) : (defaultVariant?.alg ?? "");
@@ -196,7 +192,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-2xl max-h-full flex flex-col overflow-hidden">
+      <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-2xl max-h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <div>
             <h2 className="text-white font-semibold text-base">{case_.name}</h2>

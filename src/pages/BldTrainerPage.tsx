@@ -313,7 +313,7 @@ function BldInner({ modeSwitch }: { modeSwitch: ReactNode }) {
   const best = solvedTimes.length ? Math.min(...solvedTimes.map((t) => t.memoMs + t.execMs)) : null;
 
   const chip = (active: boolean) =>
-    `px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
+    `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
   const chipStyle = (active: boolean) => (active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined);
   const group = (label: string, options: readonly (readonly [string, string])[], value: string, set: (v: string) => void): ReactNode => (
     <div className="flex items-center gap-1 shrink-0">

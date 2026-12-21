@@ -6,7 +6,8 @@
  * is offered as an alternative from here.
  */
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import { createPortal } from "react-dom";
 import { X, Trash2, Download, Copy } from "lucide-react";
 import type { AlgGroupMeta, AlgCategory, DisplayConfig } from "../types/algorithm";
@@ -54,13 +55,9 @@ export function GroupSettingsModal({ group, defaultCategory, onSave, onDelete, o
   const [availableInAttack, setAvailableInAttack] = useState(group?.availableInAttack ?? true);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // On the modal stack: the page's keys pause under it, Escape closes it when it's on top.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(onClose, cardRef);
 
   const canSave = name.trim().length > 0;
 
@@ -72,8 +69,12 @@ export function GroupSettingsModal({ group, defaultCategory, onSave, onDelete, o
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
       <div
-        className="bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
+        className="bg-gray-900/95 backdrop-blur-xl outline-none border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        ref={cardRef}
+        tabIndex={-1}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] shrink-0">
           <h2 className="text-white font-semibold text-base">{group ? "Group settings" : "New group"}</h2>

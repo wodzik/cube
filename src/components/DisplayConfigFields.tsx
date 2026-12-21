@@ -106,7 +106,7 @@ export function DisplayConfigFields({ config, onChange }: DisplayConfigFieldsPro
                 setUseMask(false);
                 setStickering({ kind: "named", value: config.stickering.kind === "named" ? config.stickering.value : "full" });
               }}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all ${
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition ${
                 !useMask ? "text-white bg-white/[0.1]" : "text-gray-500 hover:text-gray-300"
               }`}
             >
@@ -117,7 +117,7 @@ export function DisplayConfigFields({ config, onChange }: DisplayConfigFieldsPro
                 setUseMask(true);
                 setStickering(config.stickering.kind === "mask" ? config.stickering : { kind: "mask", pieceGroups: [] });
               }}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all ${
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition ${
                 useMask ? "text-white bg-white/[0.1]" : "text-gray-500 hover:text-gray-300"
               }`}
             >
@@ -132,7 +132,7 @@ export function DisplayConfigFields({ config, onChange }: DisplayConfigFieldsPro
               <button
                 key={p}
                 onClick={() => setStickering({ kind: "named", value: p })}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                   config.stickering.kind === "named" && config.stickering.value === p
                     ? "text-white bg-white/[0.08]"
                     : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"

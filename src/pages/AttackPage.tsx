@@ -421,7 +421,7 @@ function AttackPageInner() {
             <div className="flex items-center gap-1 shrink-0 mt-1">
               <button
                 onClick={backToFolders}
-                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-xl text-gray-500 hover:text-gray-300 hover:bg-white/[0.03] transition-all shrink-0"
+                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-xl text-gray-500 hover:text-gray-300 hover:bg-white/[0.03] transition shrink-0"
               >
                 <ChevronLeft size={13} /> Back
               </button>
@@ -432,7 +432,7 @@ function AttackPageInner() {
                   <button
                     key={sg.id}
                     onClick={() => openSubgroup(sg.id)}
-                    className={`px-3 py-1 text-xs font-semibold rounded-xl transition-all shrink-0 ${
+                    className={`px-3 py-1 text-xs font-semibold rounded-xl transition shrink-0 ${
                       activeSubgroupId === sg.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
                     }`}
                     style={activeSubgroupId === sg.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
@@ -722,6 +722,7 @@ function SortableQueueItem({
           <button
             {...attributes}
             {...listeners}
+            aria-label={`Reorder ${case_.name}`}
             className="pl-4 py-2.5 text-gray-700 hover:text-gray-500 cursor-grab active:cursor-grabbing touch-none"
           >
             <GripVertical size={14} />

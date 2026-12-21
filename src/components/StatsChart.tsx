@@ -31,9 +31,10 @@ type Metric = "single" | "ao5" | "ao12" | "ao100";
 
 const METRIC_COLOR: Record<Metric, string> = {
   single: "var(--color-gray-400)",
-  ao5: "#818cf8",
-  ao12: "#fb923c",
-  ao100: "#c084fc",
+  // CSS variables: darker shades in the light theme, for contrast.
+  ao5: "var(--metric-ao5)",
+  ao12: "var(--metric-ao12)",
+  ao100: "var(--metric-ao100)",
 };
 const METRIC_LABEL: Record<Metric, string> = { single: "Single", ao5: "Ao5", ao12: "Ao12", ao100: "Ao100" };
 
@@ -74,7 +75,7 @@ function MetricChip({ metric, active, onClick }: { metric: Metric; active: boole
   return (
     <button
       onClick={onClick}
-      className="px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-colors border border-transparent"
+      className="px-2 py-0.5 min-h-6 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-colors border border-transparent"
       style={active ? { color, borderColor: color, background: `color-mix(in srgb, ${color} 14%, transparent)` } : { color: "var(--color-gray-600)" }}
     >
       {METRIC_LABEL[metric]}
@@ -126,7 +127,7 @@ function ChartBody({ data, visible, height, yMin, yMax, currentAo5, currentAo12,
       {showGraph && (
       <div className={fill ? "flex-1 min-h-0" : "shrink-0"}>
         <ResponsiveContainer width="100%" height={height === "fill" ? "100%" : height}>
-          <ComposedChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+          <ComposedChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} title="Solves chart — arrow keys step through the solves">
             <CartesianGrid stroke="var(--color-gray-700)" strokeDasharray="3 3" />
             <XAxis dataKey="index" tick={{ fill: "var(--color-gray-500)", fontSize: 10 }} tickLine={false} axisLine={false} />
             <YAxis
@@ -254,7 +255,7 @@ function StatsChartImpl({ values, formatValue = formatTimeMs, showAo5 = true, sh
           onClick={toggleGraph}
           title={graphShown ? "Hide the chart" : "Show the chart"}
           aria-pressed={graphShown}
-          className={`ml-auto p-1 rounded-md transition-colors hover:bg-white/[0.06] ${graphShown ? "text-gray-400 hover:text-gray-200" : "text-gray-600 hover:text-gray-200"}`}
+          className={`icon-hit ml-auto p-1 rounded-md transition-colors hover:bg-white/[0.06] ${graphShown ? "text-gray-400 hover:text-gray-200" : "text-gray-600 hover:text-gray-200"}`}
         >
           <LineChart size={14} />
         </button>
@@ -262,7 +263,7 @@ function StatsChartImpl({ values, formatValue = formatTimeMs, showAo5 = true, sh
           <button
             onClick={() => setFullscreen(true)}
             title="Open fullscreen"
-            className="p-1 rounded-md text-gray-600 hover:text-gray-200 hover:bg-white/[0.06] transition-colors"
+            className="icon-hit p-1 rounded-md text-gray-600 hover:text-gray-200 hover:bg-white/[0.06] transition-colors"
           >
             <Maximize2 size={13} />
           </button>

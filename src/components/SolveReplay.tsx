@@ -83,6 +83,7 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
       const p = document.createElement("cube-player") as CubePlayer;
       p.setAttribute("progress", "");
       p.setAttribute("markers", "");
+      p.setAttribute("aria-label", "Solve replay");
       p.setAttribute("theme", pageTheme());
       p.style.width = "100%";
       p.style.height = "100%";

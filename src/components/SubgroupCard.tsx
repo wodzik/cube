@@ -25,8 +25,17 @@ export function SubgroupCard({ subgroup, groupDisplayConfig, onOpen, onEditSetti
 
   return (
     <div
-      className="group relative flex flex-col rounded-xl overflow-hidden transition-all select-none border border-white/[0.06] bg-gray-900/40 hover:border-white/15 cursor-pointer"
+      className="group relative flex flex-col rounded-xl overflow-hidden transition-colors select-none border border-white/[0.06] bg-gray-900/40 hover:border-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
       onClick={onOpen}
+      // A card with a button inside can't itself be a <button>: a keyboard-operable one instead.
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${subgroup.name}`}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        onOpen();
+      }}
     >
       <div className="flex items-center justify-between gap-1 px-2.5 pt-2 pb-0">
         <span className="text-[11px] font-semibold text-white truncate leading-tight">{subgroup.name}</span>
@@ -37,7 +46,7 @@ export function SubgroupCard({ subgroup, groupDisplayConfig, onOpen, onEditSetti
               onEditSettings();
             }}
             title="Subgroup settings"
-            className="p-1 rounded text-gray-700 hover:text-gray-300 transition-colors opacity-0 group-hover:opacity-100 shrink-0"
+            className="icon-hit hover-reveal rounded text-gray-700 hover:text-gray-300 transition-colors shrink-0"
           >
             <Settings size={11} />
           </button>

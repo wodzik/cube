@@ -198,7 +198,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   const playAlg = line ? `${line.rotation} ${line.rows.map((r) => formatAlg(r.moves)).join(" ")}`.trim() : "";
 
   const chip = (active: boolean) =>
-    `px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
+    `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
   const chipStyle = (active: boolean) => (active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined);
   const group = <K extends keyof Options>(label: string, key: K, choices: readonly (readonly [Options[K], string])[]) => (
     <div className="flex items-center gap-1 shrink-0">
@@ -229,7 +229,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Paste a scramble, e.g. R U2 F' L2 D B2…"
           spellCheck={false}
-          className="w-full sm:w-auto sm:flex-1 min-w-0 bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 font-mono text-sm text-white outline-none focus:border-white/25"
+          className="w-full sm:w-auto sm:flex-1 min-w-0 bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 font-mono text-sm text-white outline-none focus-visible:border-[var(--accent)]"
         />
         <button type="submit" className="btn-secondary text-xs shrink-0">
           <Sparkles size={13} /> Analyze
@@ -243,7 +243,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
       {!scramble.trim() ? (
         <div className="text-sm text-gray-500 py-10 text-center flex flex-col items-center gap-2">
           <p>Paste a scramble (or take a random one) — or open a solve's analysis and press Analyze.</p>
-          <button onClick={() => openTab("solve")} className="text-xs font-semibold text-[var(--accent-bright)] hover:underline">
+          <button onClick={() => openTab("solve")} className="min-h-6 px-1 text-xs font-semibold text-[var(--accent-bright)] hover:underline">
             {hasSolves ? "Your solves are on the Solve tab →" : "No solves yet — make one on the Solve tab →"}
           </button>
         </div>

@@ -55,7 +55,7 @@ function DeviceButton({
   return (
     <button
       onClick={onDisconnect}
-      className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400 transition-all group"
+      className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400 transition group"
       title="Click to disconnect"
     >
       <BluetoothConnected size={13} className="group-hover:hidden" />

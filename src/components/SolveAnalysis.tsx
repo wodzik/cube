@@ -32,6 +32,7 @@ import { useMoveReading } from "../hooks/useMoveReading";
 import { type CurrentItem, type DisplayItem, displayItems, heldTokens, isCurrent, plainTokens, rotationCount } from "../logic/solveRotations";
 import { cubeLabel } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import { X, Play, RotateCcw, Trash2, Link2, Check, Sparkles } from "lucide-react";
 import { openAnalyze } from "../services/analyzeNav";
 import type { SolveMethod, SolveRecord } from "../types/solve";
@@ -389,19 +390,16 @@ export function SolveAnalysis({
   // For the method currently shown (its stage split defines the pauses).
   const fluency = fluencyPercent(timings, record.timeMs);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !openCase) onClose(); // Escape closes the case popup first
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, openCase]);
+  // On the modal stack: the page's keys (the timer's Space) pause under it, Escape closes it when
+  // it's on top (the case popup, itself a modal, closes first), focus stays in its card.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(onClose, cardRef);
 
   // z-[80]: above OverlayModal (z-[70]) — this opens FROM the recent-solves
   // popup, so it must stack on top of it.
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-5xl max-h-full flex flex-col overflow-hidden">
+      <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-5xl max-h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <div>
             <h2 className="text-white font-semibold text-base font-mono tabular-nums">

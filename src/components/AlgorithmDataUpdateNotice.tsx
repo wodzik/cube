@@ -4,11 +4,15 @@
  * UpdateNotice (stale bundle, mandatory), this is purely informational:
  * the user's existing progress still works fine, resetting is optional.
  */
+import { useRef } from "react";
 import { RotateCcw, X } from "lucide-react";
+import { useModalLayer } from "../hooks/useModalLayer";
 import { listGroups, resetBuiltInGroup } from "../services/algGroupRegistry";
 import { acknowledgeAlgorithmDataVersion } from "../hooks/useAlgorithmDataVersionCheck";
 
 export function AlgorithmDataUpdateNotice({ onClose }: { onClose: () => void }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(() => dismiss(), cardRef);
   const dismiss = () => {
     acknowledgeAlgorithmDataVersion();
     onClose();
@@ -24,7 +28,7 @@ export function AlgorithmDataUpdateNotice({ onClose }: { onClose: () => void }) 
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-gray-900 border border-white/15 rounded-2xl shadow-2xl shadow-black/80 p-6 max-w-sm w-full text-center relative">
+      <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900 border border-white/15 rounded-2xl shadow-2xl shadow-black/80 p-6 max-w-sm w-full text-center relative">
         <button
           onClick={dismiss}
           className="absolute top-3 right-3 p-1 rounded text-gray-600 hover:text-gray-300 transition-colors"
