@@ -31,7 +31,7 @@ import { useTimerDevice } from "../hooks/useTimerDevice";
 import { useSolvedDetection } from "../hooks/useSolvedDetection";
 import { useSolveScramble } from "../hooks/useSolveScramble";
 import { solvedState } from "@wodzik/cubecore/core";
-import { useAnimationTimer } from "../hooks/useAnimationTimer";
+import { useCountdown } from "../hooks/useCountdown";
 import { useMethodProgress } from "../hooks/useMethodProgress";
 import { useMaskMoves } from "../hooks/useMaskMoves";
 import { useInspectionBeeps } from "../hooks/useInspectionBeeps";
@@ -578,12 +578,8 @@ function SolvePageInner({
   // The attempt's time (TimerDisplay ticks it while running — the page doesn't re-render per frame);
   // timerTime gives the final value once start and end are set (the "done" case).
   const time = summaryRecord && state.phase !== "active" ? { ms: seriesTimeMs(summaryRecord) } : timerTime(state.startTime, state.endTime, state.phase === "active");
-  const inspectionElapsedSec = useAnimationTimer(
-    state.inspectionStartTime,
-    null,
-    state.phase === "inspecting"
-  );
-  const inspectionRemaining = state.config.inspectionSeconds - inspectionElapsedSec;
+  // Whole seconds: the page re-renders once a second during inspection, not every frame.
+  const inspectionRemaining = useCountdown(state.phase === "inspecting" ? state.inspectionStartTime : null, state.config.inspectionSeconds);
   // Beep at 7s and 3s remaining — for the official 15s inspection that's
   // exactly the WCA judge's "8 seconds!" / "12 seconds!" calls.
   useInspectionBeeps(state.phase === "inspecting", inspectionRemaining, state.config.inspectionSeconds);
