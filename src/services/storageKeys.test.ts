@@ -59,8 +59,9 @@ describe("backup", () => {
     expect(snapshot()).toEqual({ nact_solves_v2: "[3]" });
   });
 
-  it("an import that fails partway leaves the solve history as it was", () => {
+  it("an import that fails partway leaves everything as it was", () => {
     localStorage.setItem("nact_solves_v2", "[1]");
+    localStorage.setItem("nact_gyro", "false");
     const realSetItem = localStorage.setItem.bind(localStorage);
     localStorage.setItem = (key: string, value: string) => {
       if (key === "nact_solves") throw new DOMException("quota exceeded", "QuotaExceededError");
@@ -71,7 +72,7 @@ describe("backup", () => {
     } finally {
       localStorage.setItem = realSetItem;
     }
-    expect(localStorage.getItem("nact_solves_v2")).toBe("[1]");
+    expect(snapshot()).toEqual({ nact_solves_v2: "[1]", nact_gyro: "false" });
   });
 
   it("rejects a file that is not a backup", () => {

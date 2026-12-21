@@ -168,7 +168,8 @@ type Dropped = number | null;
 /**
  * Every solve is written under SOLVES_KEY, from a list that came from getSolves() — so it holds
  * the old key's solves too, and the old key goes first, making room (the compact shape is about a
- * third of the old one, so what fit before fits now). It's put back only if nothing was written.
+ * third of the old one, so what fit before fits now). It's put back only if nothing was written;
+ * a write that fits only by dropping the oldest solves (storage full anyway) drops them, as any does.
  */
 function writeSolvesWithQuotaFallback(solves: SolveRecord[]): Dropped {
   const oldRaw = localStorage.getItem(OLD_SOLVES_KEY);
@@ -212,6 +213,8 @@ function writeCompact(solves: SolveRecord[]): Dropped {
 
 // ─── Solves ───
 
+let healFailed = false;
+
 export function getSolves(): SolveRecord[] {
   const raw = readJson<StoredSolveRecord[]>(SOLVES_KEY, []);
   const hydrated = raw.map(hydrateSolve);
@@ -219,15 +222,18 @@ export function getSolves(): SolveRecord[] {
   if (old) {
     // Solves under the old key (an old build, an old backup restored): the ones not here yet, after these.
     const have = new Set(hydrated.map((r) => r.id));
-    hydrated.push(...old.map(hydrateSolve).filter((r) => !have.has(r.id)));
-    hydrated.sort((a, b) => (a.endedAt || 0) - (b.endedAt || 0)); // the list is oldest first; sort is stable
+    const extra = old.map(hydrateSolve).filter((r) => !have.has(r.id));
+    hydrated.push(...extra);
+    // The list is oldest first: in date order, when every solve has a date (sort is stable).
+    if (extra.length && hydrated.every((r) => r.endedAt > 0)) hydrated.sort((a, b) => a.endedAt - b.endedAt);
   }
-  if (old || raw.some(isLegacyShape)) {
+  // Tried once a page load: storage too full for even one solve doesn't get rewritten on every read.
+  if ((old || raw.some(isLegacyShape)) && !healFailed) {
     // Self-heal once: a record saved by an older build still carries the
     // bigger shape on disk — shrink everything to the compact form
     // immediately (via the same writer used for every other mutation)
     // instead of waiting for each solve to be individually re-saved.
-    writeSolvesWithQuotaFallback(hydrated);
+    healFailed = writeSolvesWithQuotaFallback(hydrated) === null;
   }
   return hydrated;
 }
