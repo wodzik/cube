@@ -13,7 +13,7 @@
  * is what makes isSolved() detection valid during free solving.
  */
 
-import { timerStateOf } from "../logic/timerState";
+import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ClipboardPaste, CheckCircle2, FolderInput, Info, Plus, Trash2 } from "lucide-react";
@@ -544,10 +544,6 @@ function SolvePageInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase]);
 
-  // Live-ticking display values. useAnimationTimer already returns the
-  // correct final value once both start/end are set (the "done" case), so
-  // no separate static branch is needed for the main timer.
-  const rawDisplaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
   // The finished solve's time keeps showing on the BIG timer across the
   // next scramble being armed (state.startTime/endTime null out the moment
   // the fresh target lands, which would otherwise snap the timer to
@@ -561,7 +557,9 @@ function SolvePageInner({
   // While no summary is up, an invisible one (the session's last solve) holds its place under the
   // scramble — so the first solve's summary doesn't push the timer and cube down.
   const reserveRecord = summaryRecord ? null : (solves.at(-1) ?? null);
-  const displaySec = summaryRecord && state.phase !== "active" ? summaryRecord.timeMs / 1000 : rawDisplaySec;
+  // The attempt's time (TimerDisplay ticks it while running — the page doesn't re-render per frame);
+  // timerTime gives the final value once start and end are set (the "done" case).
+  const time = summaryRecord && state.phase !== "active" ? { ms: summaryRecord.timeMs } : timerTime(state.startTime, state.endTime, state.phase === "active");
   const inspectionElapsedSec = useAnimationTimer(
     state.inspectionStartTime,
     null,
@@ -575,7 +573,7 @@ function SolvePageInner({
   const solveTimeMs = selectSolveTimeMs(state);
   const moveCount = selectMoveCount(state);
   const tps = selectTPS(state);
-  // Mirrors displaySec's "hold the last result" logic. Outside active/done
+  // Mirrors `time`'s "hold the last result" logic. Outside active/done
   // moveLog holds SCRAMBLE moves (it's only reset when the solve starts), so
   // the timer must not count those — show 0, exactly like the time display
   // sits at 0.000 until the solve begins.
@@ -809,7 +807,7 @@ function SolvePageInner({
       isInspecting={state.phase === "inspecting"}
       inspectionSecondsLeft={inspectionRemaining}
       inspectionMode={session.inspectionMode}
-      timeMs={displaySec * 1000}
+      time={time}
       timerState={timerState}
       moveCountOnly={session.moveCountOnly}
       moveCount={displayMoveCount}

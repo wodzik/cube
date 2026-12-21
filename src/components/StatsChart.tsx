@@ -8,7 +8,7 @@
  * closer look.
  */
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { LineChart, Maximize2 } from "lucide-react";
 import { ComposedChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { ao5, ao12, ao100, best, mean, formatTimeMs } from "../logic/statistics";
@@ -201,7 +201,7 @@ function ChartBody({ data, visible, height, yMin, yMax, currentAo5, currentAo12,
   );
 }
 
-export function StatsChart({ values, formatValue = formatTimeMs, showAo5 = true, showAo12 = true, showAo100 = false, height = 200 }: StatsChartProps) {
+function StatsChartImpl({ values, formatValue = formatTimeMs, showAo5 = true, showAo12 = true, showAo100 = false, height = 200 }: StatsChartProps) {
   const [visible, setVisible] = useState<Record<Metric, boolean>>({
     single: true,
     ao5: showAo5,
@@ -298,3 +298,20 @@ export function StatsChart({ values, formatValue = formatTimeMs, showAo5 = true,
     </div>
   );
 }
+
+/** Same values, element by element — pages build the array afresh on every render. */
+function sameProps(a: StatsChartProps, b: StatsChartProps): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof StatsChartProps>;
+  for (const k of keys) {
+    if (k === "values") {
+      if (a.values.length !== b.values.length || a.values.some((v, i) => v !== b.values[i])) return false;
+    } else if (a[k] !== b[k]) return false;
+  }
+  return true;
+}
+
+/**
+ * Re-renders only when its values (by content) or options change — not on every render of the
+ * page around it (a running solve re-renders the page on each move).
+ */
+export const StatsChart = memo(StatsChartImpl, sameProps);

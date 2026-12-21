@@ -20,6 +20,7 @@ import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import { formatTimeMs } from "../logic/statistics";
+import { timerTime } from "../logic/timerState";
 import { BLD_METHODS, type BldMethodId, letterPosition, setupDone, setupLetters, solveLetter, stickerName } from "../data/bld";
 import { holdFrame, read, readHold, write } from "./BldLettersTrainer";
 
@@ -68,7 +69,6 @@ export function BldSetupsTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
   const prompt = storedPrompt && storedPrompt.method === settings.method ? storedPrompt : null;
   const [firstMoveAt, setFirstMoveAt] = useState<number | null>(null);
   const [last, setLast] = useState<{ letter: string; recogMs: number; execMs: number } | null>(null);
-  const [now, setNow] = useState(0);
 
   const promptRef = useRef(prompt);
   promptRef.current = prompt;
@@ -121,17 +121,6 @@ export function BldSetupsTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.method, session]);
 
-  useEffect(() => {
-    if (!prompt || prompt.doneAt !== null) return;
-    let raf = 0;
-    const tick = () => {
-      setNow(performance.now());
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [prompt]);
-
   // The letter's sticker (bright, lettered) and its piece; the swap spot marked.
   const cubeMask = useMemo(() => {
     if (!prompt) return null;
@@ -147,7 +136,8 @@ export function BldSetupsTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
   const cubeSkin = useMemo(() => letterSkin(skin, { scheme: SCHEMES.speffz, rotation: hold || undefined }), [skin, hold]);
 
   const running = prompt !== null && prompt.doneAt === null && firstMoveAt !== null;
-  const timeMs = prompt ? (prompt.doneAt !== null ? (last?.execMs ?? 0) : running ? now - firstMoveAt! : 0) : 0;
+  // TimerDisplay ticks the running clock itself.
+  const time = prompt?.doneAt != null ? { ms: last?.execMs ?? 0 } : timerTime(firstMoveAt, null, running);
   const solution = prompt ? solveLetter(method, prompt.letter) : null;
 
   const ofMethod = times.filter((t) => t.method === settings.method);
@@ -230,7 +220,7 @@ export function BldSetupsTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
           </p>
         ) : undefined
       }
-      timeMs={timeMs}
+      time={time}
       timerState={running ? "solving" : prompt?.doneAt !== null && prompt ? "solved" : "idle"}
       hintText={hintText}
       controls={

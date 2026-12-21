@@ -14,7 +14,7 @@
  *   stats   slot  → StatsChart
  */
 
-import type { TimerState } from "../logic/timerState";
+import type { TimerState, TimerTime } from "../logic/timerState";
 import { PageLabel } from "./PageLabel";
 import type { ReactNode, RefObject } from "react";
 import { TrainLayout, type TrainLayoutMode } from "./TrainLayout";
@@ -103,7 +103,8 @@ export interface TrainerPanelProps {
   isInspecting?: boolean;
   inspectionSecondsLeft?: number;
   inspectionMode?: "wca" | "custom" | "unlimited";
-  timeMs: number;
+  /** The big timer's time — TimerDisplay ticks a running one itself (see timerTime). */
+  time: TimerTime;
   timerState: TimerState;
   timerClassName?: string;
   /** Show move count instead of time on the big timer, and chart `moveCounts` instead of `timesMs` — see StoredSession.moveCountOnly. */
@@ -208,7 +209,7 @@ export function TrainerPanel({
   isInspecting = false,
   inspectionSecondsLeft = 0,
   inspectionMode = "wca",
-  timeMs,
+  time,
   timerState,
   timerClassName = "text-6xl xl:text-7xl font-extrabold",
   moveCountOnly = false,
@@ -320,7 +321,7 @@ export function TrainerPanel({
                 <InspectionCountdown secondsLeft={inspectionSecondsLeft} mode={inspectionMode} />
               ) : (
                 <TimerDisplay
-                  timeMs={timeMs}
+                  time={time}
                   state={timerState}
                   className={timerClassName}
                   moveCountOnly={moveCountOnly}

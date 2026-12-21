@@ -19,7 +19,7 @@
  */
 
 import { isPageKey } from "../services/modalStack";
-import { timerStateOf } from "../logic/timerState";
+import { timerStateOf, timerTime } from "../logic/timerState";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "@wodzik/cubecore/element";
 import type { CubeBld } from "@wodzik/cubecore/element";
@@ -33,7 +33,6 @@ import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { useSolveScramble } from "../hooks/useSolveScramble";
 import { useSolvedDetection } from "../hooks/useSolvedDetection";
 import { useSpacebar } from "../hooks/useSpacebar";
-import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import { SolveControls } from "../components/SolveControls";
@@ -295,7 +294,7 @@ function BldInner({ modeSwitch }: { modeSwitch: ReactNode }) {
     [settings.view]
   );
 
-  const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
+  const time = timerTime(state.startTime, state.endTime, state.phase === "active");
   const firstMoveAt = state.moveLog[0]?.timestamp;
   const timerState = timerStateOf(state.phase, { press: pressState });
   const hintText =
@@ -389,7 +388,7 @@ function BldInner({ modeSwitch }: { modeSwitch: ReactNode }) {
           </p>
         ) : undefined
       }
-      timeMs={displaySec * 1000}
+      time={time}
       timerState={timerState}
       hintText={hintText}
       controls={

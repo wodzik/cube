@@ -24,12 +24,12 @@ import { buildCaseSetupAlg } from "../logic/moveParser";
 import { resolveStickeringProps } from "../services/algGroupRegistry";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
-import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useCaseDrill } from "../hooks/useCaseDrill";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { CubeVisualisation, type CubeVisualisationRef } from "./CubeVisualisation";
 import { ConnectionPanel } from "./ConnectionPanel";
 import { TimerDisplay } from "./TimerDisplay";
+import { timerTime } from "../logic/timerState";
 import type { SessionConfig } from "../types/session";
 import type { DisplayConfig } from "../types/algorithm";
 
@@ -81,7 +81,7 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
 
   const cube = useSmartCube({ onMove: drill.onMove });
 
-  const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
+  const time = timerTime(state.startTime, state.endTime, state.phase === "active");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -143,7 +143,7 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
           </div>
 
           <div className="flex-1 p-5 flex flex-col items-center justify-center gap-3">
-            <TimerDisplay timeMs={displaySec * 1000} state={timerState} className="text-5xl font-extrabold" />
+            <TimerDisplay time={time} state={timerState} className="text-5xl font-extrabold" />
             {hintText && <p className="text-gray-500 text-sm tracking-wide animate-pulse text-center">{hintText}</p>}
 
             {attemptsMs.length > 0 && (

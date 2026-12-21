@@ -25,3 +25,17 @@ export function timerStateOf(phase: Phase, { press = "idle", heldResult = false,
   if (phase === "ready" && showReady) return "ready";
   return "idle";
 }
+
+/**
+ * The time the big timer shows: a fixed one (a finished or held result), or a clock running
+ * since a performance.now() timestamp. Pages hand this to TimerDisplay, which alone ticks the
+ * running clock every frame — so a running solve re-renders the number, not the page.
+ */
+export type TimerTime = { ms: number } | { since: number };
+
+/** The attempt's time from its start and end timestamps: fixed once ended, running while `running`, else 0. */
+export function timerTime(startTime: number | null, endTime: number | null, running: boolean): TimerTime {
+  if (startTime !== null && endTime !== null) return { ms: endTime - startTime };
+  if (running && startTime !== null) return { since: startTime };
+  return { ms: 0 };
+}

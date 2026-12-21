@@ -44,7 +44,6 @@ import {
 } from "../services/algorithmStore";
 import { saveAttackSession, getAttackSessions, type AttackSession } from "../services/attackStore";
 import { useSmartCube } from "../hooks/useSmartCube";
-import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
 import { useCaseDrill } from "../hooks/useCaseDrill";
 import { caseList } from "../services/caseList";
@@ -62,6 +61,7 @@ import { SubgroupCard } from "../components/SubgroupCard";
 import type { SessionConfig } from "../types/session";
 import type { AlgGroup, AlgorithmCase, DisplayConfig } from "../types/algorithm";
 import { formatTimeMs } from "../logic/statistics";
+import { timerTime } from "../logic/timerState";
 import { loadGroupView, saveGroupView, ATTACK_VIEW_KEY } from "../services/lastView";
 
 const ATTACK_CONFIG: SessionConfig = {
@@ -286,8 +286,7 @@ function AttackPageInner() {
   // this straight to 0.000 before the solver has even seen their total —
   // held on the finished total instead (same lifetime as justFinished /
   // the results list below) until they actually move on.
-  const rawSessionElapsedSec = useAnimationTimer(sessionStartTime, null, sessionStartTime !== null);
-  const sessionElapsedSec = justFinished ? justFinished.totalMs / 1000 : rawSessionElapsedSec;
+  const sessionTime = justFinished ? { ms: justFinished.totalMs } : timerTime(sessionStartTime, null, sessionStartTime !== null);
 
   // Dismiss the completion banner the moment the user actually starts the
   // next attempt (attack/algorithm mode jumps straight setup -> active on
@@ -488,7 +487,7 @@ function AttackPageInner() {
           )}
         </div>
       }
-      timeMs={sessionElapsedSec * 1000}
+      time={sessionTime}
       timerState={timerState}
       hintText={state.phase === "setup" ? "Make a move to start" : null}
       controls={

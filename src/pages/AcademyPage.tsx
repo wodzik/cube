@@ -17,7 +17,7 @@
  * pieces; "last-layer" is the classic OLL look.
  */
 
-import { timerStateOf } from "../logic/timerState";
+import { timerStateOf, timerTime } from "../logic/timerState";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GraduationCap, Video, BookOpen } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
@@ -25,7 +25,6 @@ import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors
 import { buildCaseSetupAlg } from "../logic/moveParser";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
-import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
 import { useCaseDrill } from "../hooks/useCaseDrill";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
@@ -203,7 +202,7 @@ function AcademyInner() {
     },
   });
 
-  const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
+  const time = timerTime(state.startTime, state.endTime, state.phase === "active");
 
   const progress = selectCurrentProgress(state);
   const algTimes = alg ? (attemptsMs[alg.id] ?? []) : [];
@@ -327,7 +326,7 @@ function AcademyInner() {
           </div>
         ) : null
       }
-      timeMs={displaySec * 1000}
+      time={time}
       timerState={timerState}
       hintText={hintText}
       cubeRef={cubeRef}

@@ -19,7 +19,7 @@
  * user hasn't physically scrambled anything, we're showing them the case.
  */
 
-import { timerStateOf } from "../logic/timerState";
+import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, ChevronLeft, ListChecks, RotateCcw, Compass } from "lucide-react";
@@ -40,7 +40,6 @@ import {
   getSubgroupCases,
 } from "../services/algGroupRegistry";
 import { useSmartCube } from "../hooks/useSmartCube";
-import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
 import { useCaseDrill } from "../hooks/useCaseDrill";
 import { caseList } from "../services/caseList";
@@ -378,7 +377,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     },
   });
 
-  const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
+  const time = timerTime(state.startTime, state.endTime, state.phase === "active");
 
   const progress = selectCurrentProgress(state);
   const moveCount = selectMoveCount(state);
@@ -597,7 +596,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
             </div>
           ) : null
         }
-        timeMs={displaySec * 1000}
+        time={time}
         timerState={timerState}
         hintText={hintText}
         controls={

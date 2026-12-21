@@ -24,7 +24,7 @@
  * you hold it. Scrambles stay physical moves (white up, green front).
  */
 
-import { timerStateOf } from "../logic/timerState";
+import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Lightbulb, Repeat2, Trash2, TrendingUp, RefreshCw } from "lucide-react";
@@ -74,7 +74,6 @@ import { cubecoreSolver } from "../services/cubecoreSolver";
 import { getTrainerAttempts, saveTrainerAttempt, deleteTrainerAttempt } from "../services/trainerStore";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
-import { useAnimationTimer } from "../hooks/useAnimationTimer";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { CaseViewToggles } from "../components/CaseViewToggles";
@@ -571,7 +570,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   );
   const isRouxView = shownDef.family === "roux";
 
-  const displaySec = useAnimationTimer(state.startTime, state.endTime, state.phase === "active");
+  const time = timerTime(state.startTime, state.endTime, state.phase === "active");
   const moveCount = selectMoveCount(state);
   const progress = selectCurrentProgress(state);
   const targetTokens = state.targetNotation.trim().split(/\s+/).filter(Boolean);
@@ -731,7 +730,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
           </div>
         ) : undefined
       }
-      timeMs={displaySec * 1000}
+      time={time}
       timerState={timerState}
       hintText={hintText}
       controls={

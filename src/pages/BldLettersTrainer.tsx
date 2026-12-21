@@ -24,6 +24,7 @@ import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import { formatTimeMs } from "../logic/statistics";
+import { timerTime } from "../logic/timerState";
 import { BLD_METHODS, type BldMethodId, letterPosition, solvePair, targetLetters } from "../data/bld";
 
 const SETTINGS_KEY = "nact_bld_letters";
@@ -126,7 +127,6 @@ export function BldLettersTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
   const prompt = storedPrompt && storedPrompt.method === settings.method ? storedPrompt : null;
   const [firstMoveAt, setFirstMoveAt] = useState<number | null>(null);
   const [last, setLast] = useState<{ pair: string; recogMs: number; execMs: number } | null>(null);
-  const [now, setNow] = useState(0);
 
   const promptRef = useRef(prompt);
   promptRef.current = prompt;
@@ -180,18 +180,6 @@ export function BldLettersTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.method, session]);
 
-  // The clock while a pair is up.
-  useEffect(() => {
-    if (!prompt) return;
-    let raf = 0;
-    const tick = () => {
-      setNow(performance.now());
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [prompt]);
-
   // ─── the view: a solved cube, only the buffer and the two letters' stickers showing ───
 
   const positions = useMemo(
@@ -216,7 +204,8 @@ export function BldLettersTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
 
   const solution = prompt ? solvePair(method, prompt.first, prompt.second) : null;
   const running = prompt !== null && firstMoveAt !== null;
-  const timeMs = prompt ? (running ? now - firstMoveAt! : 0) : 0;
+  // TimerDisplay ticks the running clock itself.
+  const time = timerTime(firstMoveAt, null, running);
 
   const ofMethod = times.filter((t) => t.method === settings.method);
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -315,7 +304,7 @@ export function BldLettersTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
           </p>
         ) : undefined
       }
-      timeMs={timeMs}
+      time={time}
       timerState={running ? "solving" : "idle"}
       hintText={hintText}
       controls={
