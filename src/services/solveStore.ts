@@ -5,6 +5,7 @@
 
 import type { SolveRecord, StoredSession } from "../types/solve";
 import type { MoveRecord } from "../types/session";
+import type { StageBoundary } from "../logic/stageDetection/types";
 import { collapseIdenticalMoves } from "../logic/moveReduction";
 
 const SOLVES_KEY = "nact_solves";
@@ -51,36 +52,89 @@ function isQuotaExceededError(err: unknown): boolean {
 // QuotaExceededError reports, and writeSolvesWithQuotaFallback below).
 // Persisted records drop them; getSolves() reconstructs the full
 // SolveRecord shape on read, so every OTHER file keeps working unchanged.
-type StoredMoveRecord = Pick<MoveRecord, "move" | "relativeMs">;
-type StoredSolveRecord = Omit<SolveRecord, "moves" | "reducedMoves" | "scrambleMoves"> & {
-  moves: StoredMoveRecord[];
-};
+//
+// The move log itself is most of what's left: stored as one string of moves
+// ("R U R' U'") and the whole ms between them (`moveMs`; the first since the
+// timer started) — about a fifth of a list of {move, relativeMs} objects.
+// Times are rounded as absolute values before taking differences, so a long
+// solve doesn't drift (each move within 0.5 ms).
+//
+// Stage boundaries are short too: [stage, moveIndex, detail?] — the time a
+// stage ended is its move's (0 before the first move), so it's stored only
+// when it isn't ([stage, moveIndex, detail | null, timestampMs]).
+type StoredBoundary = [string, number] | [string, number, string] | [string, number, string | null, number];
+type StageList = "cfop" | "roux" | "lbl";
+const STAGE_LISTS: StageList[] = ["cfop", "roux", "lbl"];
+type StoredSolveRecord = Omit<SolveRecord, "moves" | "reducedMoves" | "scrambleMoves" | StageList> & {
+  moves: string;
+  moveMs: number[];
+} & Record<StageList, StoredBoundary[]>;
+/** Stored by older builds: a list of moves (the full MoveRecord, or {move, relativeMs}). */
+type OlderStoredMoves = { move: string; relativeMs: number }[];
+
+/** When the move at `moveIndex` was made, as stored (whole ms); 0 before the first move; null past the last. */
+const moveTime = (at: number[], moveIndex: number) => (moveIndex < 0 ? 0 : moveIndex < at.length ? at[moveIndex] : null);
+
+function compactBoundary(b: StageBoundary, at: number[]): StoredBoundary {
+  const t = moveTime(at, b.moveIndex);
+  if (t !== null && Math.abs(b.timestampMs - t) <= 0.5) return b.detail === undefined ? [b.stage, b.moveIndex] : [b.stage, b.moveIndex, b.detail];
+  return [b.stage, b.moveIndex, b.detail ?? null, b.timestampMs];
+}
+
+function hydrateBoundary(b: StoredBoundary | StageBoundary, at: number[]): StageBoundary {
+  if (!Array.isArray(b)) return b;
+  const [stage, moveIndex, detail, timestampMs] = b;
+  return { stage, moveIndex, timestampMs: timestampMs ?? moveTime(at, moveIndex) ?? 0, ...(detail != null ? { detail } : {}) };
+}
 
 function compactSolve(record: SolveRecord): StoredSolveRecord {
-  const { reducedMoves: _reducedMoves, scrambleMoves: _scrambleMoves, moves, ...rest } = record;
-  return { ...rest, moves: moves.map(({ move, relativeMs }) => ({ move, relativeMs })) };
+  const { reducedMoves: _reducedMoves, scrambleMoves: _scrambleMoves, moves, cfop, roux, lbl, ...rest } = record;
+  const at = moves.map((m) => Math.round(m.relativeMs));
+  return {
+    ...rest,
+    moves: moves.map((m) => m.move).join(" "),
+    moveMs: at.map((t, i) => t - (i === 0 ? 0 : at[i - 1])),
+    // A list a record never had (older builds — healed on open) stays missing.
+    cfop: cfop?.map((b) => compactBoundary(b, at)),
+    roux: roux?.map((b) => compactBoundary(b, at)),
+    lbl: lbl?.map((b) => compactBoundary(b, at)),
+  } as StoredSolveRecord;
+}
+
+function storedMoves(stored: { moves: string | OlderStoredMoves; moveMs?: number[] }): OlderStoredMoves {
+  if (Array.isArray(stored.moves)) return stored.moves.map(({ move, relativeMs }) => ({ move, relativeMs }));
+  const names = stored.moves ? stored.moves.split(" ") : [];
+  const gaps = stored.moveMs ?? [];
+  let t = 0;
+  return names.map((move, i) => ({ move, relativeMs: (t += gaps[i] ?? 0) }));
 }
 
 function hydrateSolve(stored: StoredSolveRecord): SolveRecord {
-  const moves: MoveRecord[] = stored.moves.map(({ move, relativeMs }) => ({
+  const { moveMs: _moveMs, cfop, roux, lbl, ...rest } = stored;
+  const listed = storedMoves(stored);
+  const at = listed.map((m) => Math.round(m.relativeMs));
+  const moves: MoveRecord[] = listed.map(({ move, relativeMs }) => ({
     move,
     relativeMs,
     timestamp: stored.timerStartedAt + relativeMs,
     phase: "active",
   }));
   return {
-    ...stored,
+    ...rest,
     moves,
+    cfop: cfop?.map((b) => hydrateBoundary(b, at)),
+    roux: roux?.map((b) => hydrateBoundary(b, at)),
+    lbl: lbl?.map((b) => hydrateBoundary(b, at)),
     reducedMoves: collapseIdenticalMoves(moves.map((m) => m.move)),
     scrambleMoves: stored.scramble.trim().split(/\s+/).filter(Boolean),
   };
 }
 
-/** True if a raw parsed record still carries the old, bigger shape (pre-compaction) — see getSolves()'s self-heal. */
+/** True if a raw parsed record is in an older, bigger shape (a list of moves, redundant fields) — see getSolves()'s self-heal. */
 function isLegacyShape(raw: unknown): boolean {
-  const r = raw as { reducedMoves?: unknown; scrambleMoves?: unknown; moves?: { phase?: unknown; timestamp?: unknown }[] };
-  if (r.reducedMoves !== undefined || r.scrambleMoves !== undefined) return true;
-  return r.moves?.some((m) => m.phase !== undefined || m.timestamp !== undefined) ?? false;
+  const r = raw as { reducedMoves?: unknown; scrambleMoves?: unknown; moves?: unknown } & Partial<Record<StageList, unknown[]>>;
+  if (r.reducedMoves !== undefined || r.scrambleMoves !== undefined || Array.isArray(r.moves)) return true;
+  return STAGE_LISTS.some((k) => r[k]?.some((b) => !Array.isArray(b)) ?? false);
 }
 
 /**
@@ -100,7 +154,10 @@ function isLegacyShape(raw: unknown): boolean {
  * one, so this logs loudly and returns instead of throwing once eviction
  * is exhausted.
  */
-function writeSolvesWithQuotaFallback(solves: SolveRecord[]): void {
+/** How many of the oldest solves a write had to drop to fit (0: none); null: nothing could be saved. */
+type Dropped = number | null;
+
+function writeSolvesWithQuotaFallback(solves: SolveRecord[]): Dropped {
   let current = solves.map(compactSolve);
   while (true) {
     try {
@@ -110,7 +167,7 @@ function writeSolvesWithQuotaFallback(solves: SolveRecord[]): void {
           `nact_solves exceeded storage quota — dropped ${solves.length - current.length} oldest solve(s) to free up space.`
         );
       }
-      return;
+      return solves.length - current.length;
     } catch (err) {
       if (!isQuotaExceededError(err)) throw err;
       if (current.length <= 1) {
@@ -119,7 +176,7 @@ function writeSolvesWithQuotaFallback(solves: SolveRecord[]): void {
             "localStorage for this site is full (not just solve history). This solve was not saved; free up " +
             "space via Settings -> Clear all solve history / Reset all algorithm progress."
         );
-        return;
+        return null;
       }
       const dropCount = Math.max(1, Math.floor(current.length * 0.1));
       current = current.slice(dropCount);
@@ -144,10 +201,24 @@ export function getSolvesForSession(sessionId: string): SolveRecord[] {
   return getSolves().filter((s) => s.sessionId === sessionId);
 }
 
-export function saveSolve(solve: SolveRecord): void {
+/** Save a new solve. Returns how many of the oldest solves had to go to make room (0: none), or null if it couldn't be saved at all. */
+export function saveSolve(solve: SolveRecord): Dropped {
   const solves = getSolves();
   solves.push(solve);
-  writeSolvesWithQuotaFallback(solves);
+  return writeSolvesWithQuotaFallback(solves);
+}
+
+/**
+ * Roughly how full this site's localStorage is (0–1): browsers allow about 5 million characters
+ * per site (Chrome, Firefox, Safari), so the share of that taken by every key.
+ */
+export function storageFullness(): number {
+  let chars = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)!;
+    chars += key.length + (localStorage.getItem(key)?.length ?? 0);
+  }
+  return chars / 5_000_000;
 }
 
 /** Merge fields into an existing stored solve — used to self-heal legacy records (e.g. backfilling boundary lists added by newer builds, see SolveAnalysis). */

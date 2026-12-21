@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import "../testSetup";
-import { getSolves, saveSolve, deleteSolve, patchSolve, getSolvesForSession, ensureDefaultSession, getSessions } from "./solveStore";
+import { getSolves, saveSolve, storageFullness, deleteSolve, patchSolve, getSolvesForSession, ensureDefaultSession, getSessions } from "./solveStore";
 import type { SolveRecord } from "../types/solve";
 
 function makeSolve(overrides: Partial<SolveRecord> = {}): SolveRecord {
@@ -32,6 +32,13 @@ function makeSolve(overrides: Partial<SolveRecord> = {}): SolveRecord {
 describe("solveStore", () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it("saving reports 0 dropped when it fits; storageFullness is the share of ~5M characters used", () => {
+    expect(saveSolve(makeSolve())).toBe(0);
+    localStorage.setItem("big", "x".repeat(1_000_000));
+    expect(storageFullness()).toBeGreaterThan(0.2);
+    expect(storageFullness()).toBeLessThan(0.21);
   });
 
   it("saves and retrieves solves", () => {
@@ -81,7 +88,7 @@ describe("solveStore", () => {
 
     try {
       const newSolve = makeSolve({ id: "new" });
-      expect(() => saveSolve(newSolve)).not.toThrow();
+      expect(saveSolve(newSolve)).toBeGreaterThanOrEqual(3); // reported: the UI says how many went
     } finally {
       localStorage.setItem = realSetItem;
       console.warn = originalWarn;
@@ -106,11 +113,13 @@ describe("solveStore", () => {
     });
     saveSolve(solve);
 
-    // What's ACTUALLY on disk drops the redundant fields entirely.
+    // What's ACTUALLY on disk drops the redundant fields entirely, and the moves are one
+    // string plus the ms between them (the first: since the timer started).
     const raw = JSON.parse(localStorage.getItem("nact_solves")!);
     expect(raw[0].reducedMoves).toBeUndefined();
     expect(raw[0].scrambleMoves).toBeUndefined();
-    expect(raw[0].moves[0]).toEqual({ move: "R", relativeMs: 100 });
+    expect(raw[0].moves).toBe("R R U'");
+    expect(raw[0].moveMs).toEqual([100, 150, 150]);
 
     // getSolves() reconstructs everything exactly.
     const [reloaded] = getSolves();
@@ -140,7 +149,66 @@ describe("solveStore", () => {
     const raw = JSON.parse(localStorage.getItem("nact_solves")!);
     expect(raw[0].reducedMoves).toBeUndefined();
     expect(raw[0].scrambleMoves).toBeUndefined();
-    expect(raw[0].moves[0]).toEqual({ move: "R", relativeMs: 100 });
+    expect(raw[0].moves).toBe("R");
+    expect(raw[0].moveMs).toEqual([100]);
+  });
+
+  it("self-heals solves stored as a list of {move, relativeMs} (the previous compact shape) too", () => {
+    const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve({ timerStartedAt: 1000 });
+    localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, moves: [{ move: "R", relativeMs: 100 }, { move: "U2", relativeMs: 340 }] }]));
+    const [hydrated] = getSolves();
+    expect(hydrated.moves).toEqual([
+      { move: "R", relativeMs: 100, timestamp: 1100, phase: "active" },
+      { move: "U2", relativeMs: 340, timestamp: 1340, phase: "active" },
+    ]);
+    const raw = JSON.parse(localStorage.getItem("nact_solves")!);
+    expect(raw[0].moves).toBe("R U2");
+    expect(raw[0].moveMs).toEqual([100, 240]);
+  });
+
+  it("move times keep to the ms, without drifting over a long solve", () => {
+    const moves = Array.from({ length: 300 }, (_, i) => ({ move: "R", relativeMs: i * 333.4, timestamp: 0, phase: "active" as const }));
+    saveSolve(makeSolve({ moves }));
+    const [reloaded] = getSolves();
+    reloaded.moves.forEach((m, i) => expect(Math.abs(m.relativeMs - i * 333.4)).toBeLessThanOrEqual(0.5));
+  });
+
+  it("stage boundaries are stored as [stage, moveIndex, detail?] — their time is their move's, kept only when it isn't", () => {
+    const moves = ["R", "U", "F"].map((move, i) => ({ move, relativeMs: 100 + i * 200.3, timestamp: 0, phase: "active" as const }));
+    const cfop = [
+      { stage: "cross", moveIndex: -1, timestampMs: 0, detail: "D" },
+      { stage: "f2l-1", moveIndex: 1, timestampMs: 300.3, detail: "FR" },
+      { stage: "oll", moveIndex: 2, timestampMs: 500.6 },
+      { stage: "pll", moveIndex: 2, timestampMs: 999 }, // not its move's time: kept
+    ];
+    saveSolve(makeSolve({ moves, cfop }));
+    const raw = JSON.parse(localStorage.getItem("nact_solves")!);
+    expect(raw[0].cfop).toEqual([["cross", -1, "D"], ["f2l-1", 1, "FR"], ["oll", 2], ["pll", 2, null, 999]]);
+    expect(getSolves()[0].cfop).toEqual([
+      { stage: "cross", moveIndex: -1, timestampMs: 0, detail: "D" },
+      { stage: "f2l-1", moveIndex: 1, timestampMs: 300, detail: "FR" },
+      { stage: "oll", moveIndex: 2, timestampMs: 501 },
+      { stage: "pll", moveIndex: 2, timestampMs: 999 },
+    ]);
+  });
+
+  it("stage boundaries stored as objects (older builds) self-heal into the short form", () => {
+    const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve({ timerStartedAt: 0 });
+    localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, moves: "R", moveMs: [100], lbl: [{ stage: "cross", moveIndex: 0, timestampMs: 100 }] }]));
+    expect(getSolves()[0].lbl).toEqual([{ stage: "cross", moveIndex: 0, timestampMs: 100 }]);
+    expect(JSON.parse(localStorage.getItem("nact_solves")!)[0].lbl).toEqual([["cross", 0]]);
+  });
+
+  it("a stage list a record never had (older builds) stays missing — it's healed on open", () => {
+    const { reducedMoves: _r, scrambleMoves: _s, lbl: _l, ...rest } = makeSolve();
+    localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, moves: [] }]));
+    expect(getSolves()[0].lbl).toBeUndefined();
+    expect("lbl" in JSON.parse(localStorage.getItem("nact_solves")!)[0]).toBe(false);
+  });
+
+  it("a solve with no moves round-trips", () => {
+    saveSolve(makeSolve({ moves: [] }));
+    expect(getSolves()[0].moves).toEqual([]);
   });
 
   it("saveSolve gives up quietly (never throws) when even the newest solve alone can't fit — origin quota is exhausted, not just this array", () => {
@@ -159,7 +227,7 @@ describe("solveStore", () => {
     };
 
     try {
-      expect(() => saveSolve(makeSolve({ id: "only" }))).not.toThrow();
+      expect(saveSolve(makeSolve({ id: "only" }))).toBeNull(); // not saved: reported, never thrown
     } finally {
       localStorage.setItem = realSetItem;
       console.error = originalError;

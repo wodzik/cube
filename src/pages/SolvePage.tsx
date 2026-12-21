@@ -63,6 +63,7 @@ import {
   patchSolve,
   saveSession,
   saveSolve,
+  storageFullness,
   solveEndedAt,
 } from "../services/solveStore";
 
@@ -166,6 +167,14 @@ function readStoredPageSize(): number | "all" {
 export interface SolvePageProps {
   /** Called once per completed (and persisted) solve. */
   onSolved?: (record: SolveRecord) => void;
+}
+
+/** What to tell the user after saving a solve, about storage: null when there's room. */
+function storageNotice(dropped: number | null): string | null {
+  if (dropped === null) return "Storage full — this solve couldn't be saved. Export a backup in Settings, then clear old solves";
+  if (dropped > 0) return `Storage full — the ${dropped} oldest solves were removed to make room. Export a backup in Settings`;
+  const full = storageFullness();
+  return full > 0.8 ? `Storage ${Math.round(full * 100)}% full — export a backup in Settings; when full, the oldest solves are removed` : null;
 }
 
 export default function SolvePage({ onSolved }: SolvePageProps) {
@@ -306,8 +315,9 @@ function SolvePageInner({
   // freshly generated next scramble stays visible — dismissed by the first
   // move of that next scramble (see the effect below the completion one).
   const [summaryRecord, setSummaryRecord] = useState<SolveRecord | null>(null);
-  // The last solve wasn't saved: its cube times couldn't be trusted (see the save effect).
-  const [untimedNotice, setUntimedNotice] = useState(false);
+  // Said in the hint line until the next attempt gets going: the last solve wasn't saved (its
+  // cube times couldn't be trusted — see the save effect), or storage is (nearly) full.
+  const [notice, setNotice] = useState<string | null>(null);
   // Per-row action state for the Recent solves list.
   const [moveMenuSolveId, setMoveMenuSolveId] = useState<string | null>(null);
   const [confirmDeleteSolveId, setConfirmDeleteSolveId] = useState<string | null>(null);
@@ -640,7 +650,7 @@ function SolvePageInner({
   // Save a finished (or given-up) attempt and move on to the next.
   const keepRecord = useCallback(
     (record: SolveRecord) => {
-      saveSolve(record);
+      setNotice(storageNotice(saveSolve(record)));
       // Only mirror into the visible "this session" list/stats if it actually
       // landed in this session — a Custom-Scrambles-routed solve is reviewed
       // by switching to that session instead.
@@ -669,7 +679,7 @@ function SolvePageInner({
     // one burst on return, so the time is the burst's, not the solve's. Not saved — say so.
     const cubeTimed = state.startedBy === "cube-move" || state.endedBy === "cube-solved";
     if (cubeTimed && cube.session && !cubeTimesTrusted({ start: state.startTime, end: state.endTime, hidden: hiddenIntervals(), cubeClock: cube.cubeClock() })) {
-      setUntimedNotice(true);
+      setNotice("Last solve not saved — the app was in the background, so its time couldn't be measured");
       startNextAttempt();
       return;
     }
@@ -705,8 +715,8 @@ function SolvePageInner({
   // timer, in case that ever fires with no scrambling move logged) —
   // returns to the plain cube + scramble view.
   useEffect(() => {
-    if (untimedNotice && (state.moveLog.length > 0 || state.phase !== "setup")) setUntimedNotice(false);
-  }, [untimedNotice, state.phase, state.moveLog.length]);
+    if (notice && ((state.phase === "setup" && state.moveLog.length > 0) || state.phase === "active")) setNotice(null);
+  }, [notice, state.phase, state.moveLog.length]);
 
   useEffect(() => {
     if (!summaryRecord && !analysisRecord) return;
@@ -723,8 +733,8 @@ function SolvePageInner({
   const timerState = timerStateOf(state.phase, { press: pressState, heldResult: holdingLastResult, showReady: true });
 
   const hintText =
-    untimedNotice && state.phase === "setup" && state.moveLog.length === 0
-      ? "Last solve not saved — the app was in the background, so its time couldn't be measured"
+    notice && state.phase === "setup" && state.moveLog.length === 0
+      ? notice
       : state.phase === "setup"
       ? session.startingStage === "scratch"
         ? "Perform the scramble shown above"
