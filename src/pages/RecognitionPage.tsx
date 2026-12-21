@@ -253,6 +253,8 @@ export default function RecognitionPage() {
 
   return (
     <TrainerPanel
+      // The PLL answer buttons are much taller than AUF's case name: keeping their height would leave a gap.
+      holdSequenceSpace={false}
       title="Recognition"
       header={
         <div className="w-full overflow-x-auto">
