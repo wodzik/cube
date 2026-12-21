@@ -8,7 +8,15 @@ import type { MoveRecord } from "../types/session";
 import type { StageBoundary } from "../logic/stageDetection/types";
 import { collapseIdenticalMoves } from "../logic/moveReduction";
 
-const SOLVES_KEY = "nact_solves";
+/**
+ * Solves in the compact shape below. Builds before it kept them under `nact_solves` as a list of
+ * move objects and would crash on the compact shape (an open old tab, a cached old build, a
+ * backup restored into one) — so it has a key of its own; `nact_solves` is merged in on read
+ * (by id) and removed. An old build then sees no solves, and anything it saves is merged in
+ * next time.
+ */
+const SOLVES_KEY = "nact_solves_v2";
+const OLD_SOLVES_KEY = "nact_solves";
 
 /**
  * When a solve ended, if that's a real date: solves saved by builds that took
@@ -189,11 +197,19 @@ function writeSolvesWithQuotaFallback(solves: SolveRecord[]): Dropped {
 export function getSolves(): SolveRecord[] {
   const raw = readJson<StoredSolveRecord[]>(SOLVES_KEY, []);
   const hydrated = raw.map(hydrateSolve);
+  const old = localStorage.getItem(OLD_SOLVES_KEY) !== null ? readJson<StoredSolveRecord[]>(OLD_SOLVES_KEY, []) : null;
+  if (old) {
+    // Solves under the old key (an old build, an old backup restored): the ones not here yet, after these.
+    const have = new Set(hydrated.map((r) => r.id));
+    hydrated.push(...old.map(hydrateSolve).filter((r) => !have.has(r.id)));
+  }
   // Self-heal once: a record saved by an older build still carries the
   // bigger shape on disk — shrink everything to the compact form
   // immediately (via the same writer used for every other mutation)
   // instead of waiting for each solve to be individually re-saved.
-  if (raw.some(isLegacyShape)) writeSolvesWithQuotaFallback(hydrated);
+  if (old || raw.some(isLegacyShape)) {
+    if (writeSolvesWithQuotaFallback(hydrated) !== null) localStorage.removeItem(OLD_SOLVES_KEY);
+  }
   return hydrated;
 }
 
@@ -209,16 +225,24 @@ export function saveSolve(solve: SolveRecord): Dropped {
 }
 
 /**
- * Roughly how full this site's localStorage is (0–1): browsers allow about 5 million characters
- * per site (Chrome, Firefox, Safari), so the share of that taken by every key.
+ * About how many characters this site's localStorage holds. Chromium and Firefox: about 5
+ * million. WebKit (Safari, and every browser on iOS): taken as half that, to be safe — its 5 MB
+ * may count bytes of UTF-16, 2 per character.
  */
-export function storageFullness(): number {
+export function storageLimitChars(userAgent: string): number {
+  const iOS = /iPhone|iPad|iPod/.test(userAgent);
+  const safari = /AppleWebKit/.test(userAgent) && !/Chrome|Chromium|Edg|Android/.test(userAgent);
+  return iOS || safari ? 2_500_000 : 5_000_000;
+}
+
+/** Roughly how full this site's localStorage is (0–1): the share of storageLimitChars taken by every key. */
+export function storageFullness(userAgent: string = typeof navigator === "undefined" ? "" : navigator.userAgent): number {
   let chars = 0;
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i)!;
     chars += key.length + (localStorage.getItem(key)?.length ?? 0);
   }
-  return chars / 5_000_000;
+  return chars / storageLimitChars(userAgent);
 }
 
 /** Merge fields into an existing stored solve — used to self-heal legacy records (e.g. backfilling boundary lists added by newer builds, see SolveAnalysis). */
@@ -248,6 +272,7 @@ export function clearSolvesForSession(sessionId: string): void {
 /** Settings → Clear all solve history: every solve and session. */
 export function clearSolveHistory(): void {
   localStorage.removeItem(SOLVES_KEY);
+  localStorage.removeItem(OLD_SOLVES_KEY);
   localStorage.removeItem(SESSIONS_KEY);
 }
 

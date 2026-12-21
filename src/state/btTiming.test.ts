@@ -4,7 +4,7 @@
  * tab comes back. A cube without its own clock (GAN gen1, MoYu, QiYi, Giiker) gives only arrival
  * times, so such a solve's time — the span of its move times — collapses to the burst (a 90 s
  * solve saved as 0.15 s; reported: 1.926 s / 220 moves). It can't be recovered: the attempt must
- * be recognised as untimed. (Cubes with a clock map their own times — cubecore's ClockSync.)
+ * be recognised as untimed. Cubes with a clock map their own times (cubecore's ClockSync).
  */
 import { describe, expect, it } from "bun:test";
 import { SmartCubeSession, type CubeConnection } from "@wodzik/cubecore/bluetooth";
@@ -37,7 +37,7 @@ const MOVES = ["R", "U", "R'", "U'"];
 /**
  * A 90 s solve of `moves` moves from 30 s on. With `hidden` [from, to] (s, page clock), the moves
  * made while hidden reach the page in a burst (1 ms apart) when it's visible again.
- * Returns the solve's start and end as the app times them (first and last move time).
+ * Returns the move times as the app gets them.
  */
 function solve(cubeClock: boolean, hidden: [number, number] | null, moves = 150) {
   const cube = fakeCube(cubeClock);
@@ -47,38 +47,48 @@ function solve(cubeClock: boolean, hidden: [number, number] | null, moves = 150)
     const inHidden = hidden && happened >= hidden[0] * 1000 && happened < hidden[1] * 1000;
     cube.move(MOVES[i % 4], happened, inHidden ? hidden[1] * 1000 + burst++ : happened + 30);
   }
-  return { start: cube.times[0], end: cube.times[cube.times.length - 1] };
+  return { times: cube.times };
 }
 
-describe("a BT solve timed by a cube without a clock", () => {
+const hiddenFor = (h: [number, number] | null) => (h ? [{ from: h[0] * 1000, to: h[1] * 1000 }] : []);
+
+describe("a BT solve made while the app was suspended in the background", () => {
   it("in the foreground: timed, and trusted", () => {
-    const { start, end } = solve(false, null);
-    expect(end - start).toBeCloseTo(90_000, -2);
-    expect(cubeTimesTrusted({ start, end, hidden: [], cubeClock: false })).toBe(true);
+    const { times } = solve(false, null);
+    expect(times[times.length - 1] - times[0]).toBeCloseTo(90_000, -2);
+    expect(cubeTimesTrusted(times, [])).toBe(true);
   });
 
-  it("the screen locked before the first move, the whole solve in one burst: not trusted", () => {
-    const hidden: [number, number] = [20, 125];
-    const { start, end } = solve(false, hidden);
-    expect(end - start).toBeLessThan(1_000); // the reported symptom: a long solve timed as a fraction of a second
-    expect(cubeTimesTrusted({ start, end, hidden: [{ from: 20_000, to: 125_000 }], cubeClock: false })).toBe(false);
+  it("a clockless cube, the screen locked before the first move — the whole solve in one burst: not trusted", () => {
+    const { times } = solve(false, [20, 125]);
+    expect(times[times.length - 1] - times[0]).toBeLessThan(1_000); // the reported symptom
+    expect(cubeTimesTrusted(times, hiddenFor([20, 125]))).toBe(false);
   });
 
-  it("the screen locked mid-solve: not trusted", () => {
-    const { start, end } = solve(false, [60, 125]);
-    expect(cubeTimesTrusted({ start, end, hidden: [{ from: 60_000, to: 125_000 }], cubeClock: false })).toBe(false);
+  it("a clockless cube, the screen locked mid-solve: not trusted", () => {
+    const { times } = solve(false, [60, 125]);
+    expect(cubeTimesTrusted(times, hiddenFor([60, 125]))).toBe(false);
+  });
+
+  it("a desktop tab in the background (moves delivered as they come): trusted", () => {
+    const { times } = solve(false, null);
+    expect(cubeTimesTrusted(times, hiddenFor([60, 62]))).toBe(true);
   });
 
   it("hidden and back before the solve started: trusted", () => {
-    const { start, end } = solve(false, null);
-    expect(cubeTimesTrusted({ start, end, hidden: [{ from: 5_000, to: 20_000 }], cubeClock: false })).toBe(true);
+    const { times } = solve(false, null);
+    expect(cubeTimesTrusted(times, hiddenFor([5, 20]))).toBe(true);
   });
 
-  it("still hidden when the solve ended (not visible again yet): not trusted", () => {
-    expect(cubeTimesTrusted({ start: 30_000, end: 120_000, hidden: [{ from: 60_000, to: null }], cubeClock: false })).toBe(false);
+  it("a cube with its own clock maps a burst back to when the moves happened: trusted", () => {
+    const { times } = solve(true, [100, 125]);
+    expect(times[times.length - 1] - times[0]).toBeCloseTo(90_000, -2);
+    expect(cubeTimesTrusted(times, hiddenFor([100, 125]))).toBe(true);
   });
 
-  it("a cube with its own clock: its times are its own — trusted", () => {
-    expect(cubeTimesTrusted({ start: 30_000, end: 120_000, hidden: [{ from: 60_000, to: 125_000 }], cubeClock: true })).toBe(true);
+  it("a cube with its own clock, a burst of over 64 moves: timed right (cubecore ≥ 0.1.14), or else not trusted — never a wrong time saved", () => {
+    const { times } = solve(true, [60, 125]);
+    const right = Math.abs(times[times.length - 1] - times[0] - 90_000) < 50;
+    expect(right || !cubeTimesTrusted(times, hiddenFor([60, 125]))).toBe(true);
   });
 });

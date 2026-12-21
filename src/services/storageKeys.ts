@@ -21,6 +21,8 @@ interface KeyDecl {
 
 const KEYS: readonly KeyDecl[] = [
   // ─── Solves ───
+  { key: "nact_solves_v2", backup: true },
+  // Builds before the compact shape (merged into nact_solves_v2 on read — an old backup still imports).
   { key: "nact_solves", backup: true },
   { key: "nact_sessions", backup: true },
   { key: "nact_next_scramble", backup: false },

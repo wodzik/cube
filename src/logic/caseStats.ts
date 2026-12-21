@@ -55,7 +55,8 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
   const skips: Record<CaseKind, number> = { f2l: 0, af2l: 0, oll: 0, pll: 0, cmll: 0 };
   let counted = 0;
   for (const record of solves) {
-    if (record.method !== "CFOP" && record.method !== "Roux") continue;
+    // A solve given up (DNF) isn't a timed run through its cases.
+    if (record.isDNF || (record.method !== "CFOP" && record.method !== "Roux")) continue;
     const boundaries = record.method === "CFOP" ? record.cfop : record.roux;
     if (!boundaries?.length) continue;
     const cases = solveCases(record, record.method);

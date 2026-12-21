@@ -663,6 +663,8 @@ function SolvePageInner({
   );
 
   const notifiedRef = useRef(false);
+  // The start of the attempt last given up (Save as DNF): it isn't saved again if finished after.
+  const givenUpRef = useRef<number | null>(null);
   useEffect(() => {
     if (state.phase !== "done") {
       notifiedRef.current = false;
@@ -670,19 +672,22 @@ function SolvePageInner({
     }
     if (notifiedRef.current || solveTimeMs === null || state.startTime === null || state.endTime === null) return;
     notifiedRef.current = true;
+    // Given up (saved as a DNF) and then finished before the next attempt replaced it: saved already.
+    if (state.startTime === givenUpRef.current) return;
 
-    // Timed by a cube without a clock while the app was in the background: its moves arrived in
-    // one burst on return, so the time is the burst's, not the solve's. Not saved — say so.
+    // Pasted / reused scrambles: this one attempt goes to Custom Scrambles.
+    const customScramble = isCustomScrambleRef.current;
+    isCustomScrambleRef.current = false;
+
+    // Timed by the cube while the app was suspended in the background: its moves arrived in one
+    // burst on return, so the time is the burst's, not the solve's. Not saved — say so.
     const cubeTimed = state.startedBy === "cube-move" || state.endedBy === "cube-solved";
-    if (cubeTimed && cube.session && !cubeTimesTrusted({ start: state.startTime, end: state.endTime, hidden: hiddenIntervals(), cubeClock: cube.cubeClock() })) {
+    if (cubeTimed && cube.session && !cubeTimesTrusted(state.moveLog.map((m) => m.timestamp), hiddenIntervals())) {
       setNotice("Last solve not saved — the app was in the background, so its time couldn't be measured");
       startNextAttempt();
       return;
     }
 
-    // Pasted / reused scrambles: this one attempt goes to Custom Scrambles.
-    const customScramble = isCustomScrambleRef.current;
-    isCustomScrambleRef.current = false;
     // The rotations among the solve's moves in the cube's stream (cubecore GripRecorder).
     const rec = countRotations && state.moveLog.length > 0 ? gripRecorder(countRotations) : null;
     const firstMove = rec ? rec.moveNumberAt(state.moveLog[0].timestamp) : null;
@@ -700,8 +705,16 @@ function SolvePageInner({
     const customScramble = isCustomScrambleRef.current;
     isCustomScrambleRef.current = false;
     const record = dnfRecordOf(state, solveContext(customScramble), performance.now());
-    if (record) keepRecord(record);
-    else startNextAttempt();
+    if (record) {
+      givenUpRef.current = record.timerStartedAt;
+      keepRecord(record);
+    } else startNextAttempt();
+  };
+
+  // Cancel → Discard: the attempt's pasted scramble (if any) goes with it.
+  const discardAttempt = () => {
+    isCustomScrambleRef.current = false;
+    startNextAttempt();
   };
 
   // Dismiss the inline summary (and any open analysis modal, and the held
@@ -880,7 +893,7 @@ function SolvePageInner({
             // From the moment the scramble is done: cancel the attempt (the cube's
             // state is the app's, so nothing to "reset" — Mark as solved is by the cube button).
             isActive={state.phase === "ready" || state.phase === "active" || state.phase === "inspecting"}
-            onDiscard={startNextAttempt}
+            onDiscard={discardAttempt}
             onSaveAsDNF={state.phase === "active" ? saveAsDNF : undefined}
             // Without a smart cube the view is driven by hand: offer putting it back.
             onResetCube={

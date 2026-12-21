@@ -16,20 +16,19 @@ export function countdownAt(startMs: number, seconds: number, now: number): { le
 
 /** Whole seconds left of a countdown of `seconds` from `startMs` (performance.now()); `seconds` while not started. */
 export function useCountdown(startMs: number | null, seconds: number): number {
-  const [left, setLeft] = useState(seconds);
+  // Kept with the countdown it belongs to: a new one's first render shows its own value, not the last one's.
+  const [tick, setTick] = useState<{ startMs: number | null; left: number }>({ startMs: null, left: seconds });
   useEffect(() => {
-    if (startMs === null) {
-      setLeft(seconds);
-      return;
-    }
+    if (startMs === null) return;
     let timer = 0;
-    const tick = () => {
+    const update = () => {
       const c = countdownAt(startMs, seconds, performance.now());
-      setLeft(c.left);
-      timer = window.setTimeout(tick, c.changesInMs + 1);
+      setTick({ startMs, left: c.left });
+      timer = window.setTimeout(update, c.changesInMs + 1);
     };
-    tick();
+    update();
     return () => clearTimeout(timer);
   }, [startMs, seconds]);
-  return startMs === null ? seconds : left;
+  if (startMs === null) return seconds;
+  return tick.startMs === startMs ? tick.left : countdownAt(startMs, seconds, performance.now()).left;
 }

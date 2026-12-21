@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import "../testSetup";
-import { getSolves, saveSolve, storageFullness, deleteSolve, patchSolve, getSolvesForSession, ensureDefaultSession, getSessions } from "./solveStore";
+import { getSolves, saveSolve, storageFullness, storageLimitChars, deleteSolve, patchSolve, getSolvesForSession, ensureDefaultSession, getSessions } from "./solveStore";
 import type { SolveRecord } from "../types/solve";
 
 function makeSolve(overrides: Partial<SolveRecord> = {}): SolveRecord {
@@ -37,8 +37,16 @@ describe("solveStore", () => {
   it("saving reports 0 dropped when it fits; storageFullness is the share of ~5M characters used", () => {
     expect(saveSolve(makeSolve())).toBe(0);
     localStorage.setItem("big", "x".repeat(1_000_000));
-    expect(storageFullness()).toBeGreaterThan(0.2);
-    expect(storageFullness()).toBeLessThan(0.21);
+    const chrome = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+    expect(storageFullness(chrome)).toBeGreaterThan(0.2);
+    expect(storageFullness(chrome)).toBeLessThan(0.21);
+  });
+
+  it("WebKit (Safari, any iOS browser) is taken to hold half as much", () => {
+    expect(storageLimitChars("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1")).toBe(2_500_000);
+    expect(storageLimitChars("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15")).toBe(2_500_000);
+    expect(storageLimitChars("Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0")).toBe(5_000_000);
+    expect(storageLimitChars("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36")).toBe(5_000_000);
   });
 
   it("saves and retrieves solves", () => {
@@ -59,9 +67,9 @@ describe("solveStore", () => {
     const solve = makeSolve();
     saveSolve(solve);
     // Simulate a record written before `lbl` existed.
-    const stored = JSON.parse(localStorage.getItem("nact_solves")!);
+    const stored = JSON.parse(localStorage.getItem("nact_solves_v2")!);
     delete stored[0].lbl;
-    localStorage.setItem("nact_solves", JSON.stringify(stored));
+    localStorage.setItem("nact_solves_v2", JSON.stringify(stored));
 
     patchSolve(solve.id, { lbl: [{ stage: "cross", moveIndex: 3, timestampMs: 100 }] });
     const healed = getSolves()[0];
@@ -80,7 +88,7 @@ describe("solveStore", () => {
     // array is rejected, forcing saveSolve's fallback to drop old records
     // and retry with a smaller array until one fits.
     localStorage.setItem = (key: string, value: string) => {
-      if (key === "nact_solves" && JSON.parse(value).length > 3) {
+      if (key === "nact_solves_v2" && JSON.parse(value).length > 3) {
         throw new DOMException("quota exceeded", "QuotaExceededError");
       }
       realSetItem(key, value);
@@ -115,7 +123,7 @@ describe("solveStore", () => {
 
     // What's ACTUALLY on disk drops the redundant fields entirely, and the moves are one
     // string plus the ms between them (the first: since the timer started).
-    const raw = JSON.parse(localStorage.getItem("nact_solves")!);
+    const raw = JSON.parse(localStorage.getItem("nact_solves_v2")!);
     expect(raw[0].reducedMoves).toBeUndefined();
     expect(raw[0].scrambleMoves).toBeUndefined();
     expect(raw[0].moves).toBe("R R U'");
@@ -146,7 +154,7 @@ describe("solveStore", () => {
     expect(hydrated.moves).toEqual([{ move: "R", relativeMs: 100, timestamp: 100, phase: "active" }]);
 
     // The self-heal write-back already shrank what's on disk — no need to wait for a future save/delete/patch.
-    const raw = JSON.parse(localStorage.getItem("nact_solves")!);
+    const raw = JSON.parse(localStorage.getItem("nact_solves_v2")!);
     expect(raw[0].reducedMoves).toBeUndefined();
     expect(raw[0].scrambleMoves).toBeUndefined();
     expect(raw[0].moves).toBe("R");
@@ -161,7 +169,7 @@ describe("solveStore", () => {
       { move: "R", relativeMs: 100, timestamp: 1100, phase: "active" },
       { move: "U2", relativeMs: 340, timestamp: 1340, phase: "active" },
     ]);
-    const raw = JSON.parse(localStorage.getItem("nact_solves")!);
+    const raw = JSON.parse(localStorage.getItem("nact_solves_v2")!);
     expect(raw[0].moves).toBe("R U2");
     expect(raw[0].moveMs).toEqual([100, 240]);
   });
@@ -182,7 +190,7 @@ describe("solveStore", () => {
       { stage: "pll", moveIndex: 2, timestampMs: 999 }, // not its move's time: kept
     ];
     saveSolve(makeSolve({ moves, cfop }));
-    const raw = JSON.parse(localStorage.getItem("nact_solves")!);
+    const raw = JSON.parse(localStorage.getItem("nact_solves_v2")!);
     expect(raw[0].cfop).toEqual([["cross", -1, "D"], ["f2l-1", 1, "FR"], ["oll", 2], ["pll", 2, null, 999]]);
     expect(getSolves()[0].cfop).toEqual([
       { stage: "cross", moveIndex: -1, timestampMs: 0, detail: "D" },
@@ -194,16 +202,16 @@ describe("solveStore", () => {
 
   it("stage boundaries stored as objects (older builds) self-heal into the short form", () => {
     const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve({ timerStartedAt: 0 });
-    localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, moves: "R", moveMs: [100], lbl: [{ stage: "cross", moveIndex: 0, timestampMs: 100 }] }]));
+    localStorage.setItem("nact_solves_v2", JSON.stringify([{ ...rest, moves: "R", moveMs: [100], lbl: [{ stage: "cross", moveIndex: 0, timestampMs: 100 }] }]));
     expect(getSolves()[0].lbl).toEqual([{ stage: "cross", moveIndex: 0, timestampMs: 100 }]);
-    expect(JSON.parse(localStorage.getItem("nact_solves")!)[0].lbl).toEqual([["cross", 0]]);
+    expect(JSON.parse(localStorage.getItem("nact_solves_v2")!)[0].lbl).toEqual([["cross", 0]]);
   });
 
   it("a stage list a record never had (older builds) stays missing — it's healed on open", () => {
     const { reducedMoves: _r, scrambleMoves: _s, lbl: _l, ...rest } = makeSolve();
     localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, moves: [] }]));
     expect(getSolves()[0].lbl).toBeUndefined();
-    expect("lbl" in JSON.parse(localStorage.getItem("nact_solves")!)[0]).toBe(false);
+    expect("lbl" in JSON.parse(localStorage.getItem("nact_solves_v2")!)[0]).toBe(false);
   });
 
   it("a solve with no moves round-trips", () => {
@@ -222,7 +230,7 @@ describe("solveStore", () => {
     // total-origin-quota-exhausted case (other keys, not this array, are
     // what's actually full).
     localStorage.setItem = (key: string, value: string) => {
-      if (key === "nact_solves") throw new DOMException("quota exceeded", "QuotaExceededError");
+      if (key === "nact_solves_v2") throw new DOMException("quota exceeded", "QuotaExceededError");
       realSetItem(key, value);
     };
 
@@ -269,5 +277,25 @@ describe("solveStore", () => {
     const raw = JSON.parse(localStorage.getItem("nact_sessions")!);
     expect(raw[0].startingStage).toBe("scratch");
     expect(raw[0].solveMethod).toBe("CFOP");
+  });
+});
+
+describe("solves kept by older builds (nact_solves)", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("are moved to nact_solves_v2 on read, and the old key goes — an old build then reads no solves instead of crashing", () => {
+    const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve({ id: "old" });
+    localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, moves: [{ move: "R", relativeMs: 100 }] }]));
+    expect(getSolves().map((s) => s.id)).toEqual(["old"]);
+    expect(localStorage.getItem("nact_solves")).toBeNull();
+    expect(JSON.parse(localStorage.getItem("nact_solves_v2")!)[0].moves).toBe("R");
+  });
+
+  it("a solve an old build saved meanwhile (or an old backup restored) is merged in by id, after the rest", () => {
+    saveSolve(makeSolve({ id: "a" }));
+    const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve({ id: "b" });
+    localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, id: "a", moves: [] }, { ...rest, moves: [] }]));
+    expect(getSolves().map((s) => s.id)).toEqual(["a", "b"]);
+    expect(localStorage.getItem("nact_solves")).toBeNull();
   });
 });

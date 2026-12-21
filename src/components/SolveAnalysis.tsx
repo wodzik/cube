@@ -480,7 +480,7 @@ export function SolveAnalysis({
                 onClose();
                 openAnalyze({
                   scramble: record.scramble,
-                  solve: { moves: record.reducedMoves, timeMs: record.timeMs, moveCount: record.moveCount, method: record.method !== "unknown" ? record.method : undefined },
+                  solve: { moves: record.reducedMoves, timeMs: record.isDNF ? undefined : record.timeMs, moveCount: record.moveCount, method: record.method !== "unknown" ? record.method : undefined },
                 });
               }}
               className="btn-secondary py-1.5 text-[11px] w-full"

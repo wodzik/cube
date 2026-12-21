@@ -69,8 +69,6 @@ interface SmartCubeContextValue extends DeviceConnection {
    * where they started from.
    */
   stateBefore: (timestampMs: number) => State | null;
-  /** Whether the cube reports its own clock (its last move had one): its move times are when the moves happened, not when they arrived. */
-  cubeClock: () => boolean;
 }
 
 /** Recent moves remembered for stateBefore. */
@@ -135,8 +133,6 @@ export function SmartCubeProvider({ children }: { children: ReactNode }) {
   const simulatedRef = useRef<SimulatedCube | null>(null);
 
   const stateBefore = useCallback((timestampMs: number) => historyRef.current.find((h) => h.time === timestampMs)?.before ?? null, []);
-  const cubeClockRef = useRef(false);
-  const cubeClock = useCallback(() => cubeClockRef.current, []);
 
   const addMoveListener = useCallback((fn: MoveListener) => {
     listenersRef.current.add(fn);
@@ -185,7 +181,6 @@ export function SmartCubeProvider({ children }: { children: ReactNode }) {
     const offs = [
       conn.on("move", (e) => {
         historyRef.current.push({ time: e.time, before });
-        cubeClockRef.current = e.cubeTime !== null;
         if (historyRef.current.length > HISTORY) historyRef.current.shift();
         before = e.state;
         const move = formatMove(e.move);
@@ -282,8 +277,8 @@ export function SmartCubeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<SmartCubeContextValue>(
-    () => ({ ...state, error, connect, disconnect, addMoveListener, stateBefore, cubeClock, session, suggestedSkin, cubeId, resyncs, markSolved }),
-    [state, error, connect, disconnect, addMoveListener, stateBefore, cubeClock, session, suggestedSkin, cubeId, resyncs, markSolved]
+    () => ({ ...state, error, connect, disconnect, addMoveListener, stateBefore, session, suggestedSkin, cubeId, resyncs, markSolved }),
+    [state, error, connect, disconnect, addMoveListener, stateBefore, session, suggestedSkin, cubeId, resyncs, markSolved]
   );
 
   return <SmartCubeContext.Provider value={value}>{children}</SmartCubeContext.Provider>;
@@ -303,8 +298,6 @@ export interface UseSmartCubeReturn extends DeviceConnection {
   cubeId: string | null;
   resyncs: number;
   markSolved: () => void;
-  /** Whether the cube reports its own clock — see SmartCubeContextValue.cubeClock. */
-  cubeClock: () => boolean;
 }
 
 /** The shared connection without subscribing to moves (for views that only need the session / skin); null outside the provider. */
