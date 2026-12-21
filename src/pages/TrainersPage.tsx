@@ -721,7 +721,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       onRefresh={regenerate}
       loading={isGenerating}
       loadingText={loadingText}
-      reserveScramble={!shown?.virtual}
+      reserveScramble={!settings.virtual}
       loadingSpinner={isGenerating}
       sequenceTop={
         info || (summary && state.phase === "setup") ? (
