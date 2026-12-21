@@ -254,10 +254,10 @@ export default function RecognitionPage() {
   return (
     <TrainerPanel
       // The space kept above the timer (so the result under the case doesn't shift it) is per mode: PLL's
-      // answer buttons are much taller than AUF's case name. Keyed by the case shown — it changes a render
+      // answer buttons are much taller than AUF's case name. By the case shown — it changes a render
       // after the mode does.
-      key={shown?.mode ?? mode}
       holdSequenceSpace
+      sequenceSpaceKey={shown?.mode ?? mode}
       title="Recognition"
       header={
         <div className="w-full overflow-x-auto">

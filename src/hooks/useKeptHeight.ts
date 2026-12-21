@@ -3,12 +3,13 @@
  * comes and goes in it (the scramble, then the stage stepper during a solve,
  * then the scramble with the last solve's summary) doesn't move what's below
  * it each time. Starts over when the window's width changes (the content's
- * heights change with the width). Off (`enabled` false): no min-height.
+ * heights change with the width) and when `resetKey` changes (other content
+ * from now on). Off (`enabled` false): no min-height.
  */
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-export function useKeptHeight<T extends HTMLElement>(enabled = true): { ref: React.RefObject<T | null>; minHeight: number } {
+export function useKeptHeight<T extends HTMLElement>(enabled = true, resetKey?: unknown): { ref: React.RefObject<T | null>; minHeight: number } {
   const ref = useRef<T | null>(null);
   const [minHeight, setMinHeight] = useState(0);
   useLayoutEffect(() => {
@@ -32,5 +33,15 @@ export function useKeptHeight<T extends HTMLElement>(enabled = true): { ref: Rea
       window.removeEventListener("resize", onResize);
     };
   }, [enabled]);
+  // A new resetKey: measure the content as it is now, without the old min-height — before paint.
+  const lastKey = useRef(resetKey);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (lastKey.current === resetKey) return;
+    lastKey.current = resetKey;
+    if (!enabled || !el) return;
+    el.style.minHeight = "";
+    setMinHeight(Math.ceil(el.getBoundingClientRect().height));
+  }, [enabled, resetKey]);
   return { ref, minHeight: enabled ? minHeight : 0 };
 }

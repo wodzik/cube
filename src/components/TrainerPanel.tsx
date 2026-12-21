@@ -117,6 +117,8 @@ export interface TrainerPanelProps {
   summary?: ReactNode;
   /** Keep the space above the timer at the tallest it has been — the scramble (with its "Next scramble" label and the last solve's summary) and the stage stepper that replaces it during a solve differ in height — so the timer and cube don't jump each time a solve starts or ends. */
   holdSequenceSpace?: boolean;
+  /** A new value starts the kept space over — e.g. a page whose sequence content changes kind. */
+  sequenceSpaceKey?: string;
   /** Makes the timer and `summary` clickable (e.g. to open the full solve analysis while the last result is being held). */
   onCenterClick?: () => void;
 
@@ -221,6 +223,7 @@ export function TrainerPanel({
   centerBottom,
   summary,
   holdSequenceSpace,
+  sequenceSpaceKey,
   onCenterClick,
   cubeRef,
   visualization = "3D",
@@ -252,7 +255,7 @@ export function TrainerPanel({
   showAo12,
   statsAside,
 }: TrainerPanelProps) {
-  const sequenceSlot = useKeptHeight<HTMLDivElement>(holdSequenceSpace);
+  const sequenceSlot = useKeptHeight<HTMLDivElement>(holdSequenceSpace, sequenceSpaceKey);
   return (
     <TrainLayout
       header={
