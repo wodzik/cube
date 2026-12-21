@@ -25,6 +25,7 @@ const TrainingPage = lazy(() => import("./pages/TrainingPage"));
 const AttackPage = lazy(() => import("./pages/AttackPage"));
 const TrainersPage = lazy(() => import("./pages/TrainersPage"));
 const BldTrainerPage = lazy(() => import("./pages/BldTrainerPage"));
+const RecognitionPage = lazy(() => import("./pages/RecognitionPage"));
 const VersusPage = lazy(() => import("./pages/VersusPage"));
 const AnalyzePage = lazy(() => import("./pages/AnalyzePage"));
 const CaseStatsPage = lazy(() => import("./pages/CaseStatsPage"));
@@ -34,7 +35,7 @@ const DebugPage = lazy(() => import("./pages/DebugPage"));
 // The read-only preview a share link opens (#s=…) — loaded only when there is one.
 const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
 
-type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "versus" | "analyze" | "stats" | "academy" | "debug";
+type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" | "versus" | "analyze" | "stats" | "academy" | "debug";
 
 const NAV: NavEntry<Tab>[] = [
   { item: { id: "solve", label: "Solve" } },
@@ -44,6 +45,7 @@ const NAV: NavEntry<Tab>[] = [
       items: [
         { id: "training", label: "Algorithms" },
         { id: "trainer", label: "Steps" },
+        { id: "recognition", label: "Recognition" },
         { id: "bld", label: "Blindfolded" },
         { id: "attack", label: "Time Attack" },
       ],
@@ -152,6 +154,7 @@ export default function App() {
           {tab === "attack" && <AttackPage />}
           {tab === "trainer" && <TrainersPage request={trainerRequest} />}
           {tab === "bld" && <BldTrainerPage />}
+          {tab === "recognition" && <RecognitionPage />}
           {tab === "versus" && <VersusPage />}
           {tab === "analyze" && <AnalyzePage request={analyzeRequest} />}
           {tab === "stats" && <CaseStatsPage />}

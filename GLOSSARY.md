@@ -78,6 +78,20 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Verdict** — the judgement of a trainer attempt: overhead over the optimum,
   and which moves were wasted (didn't bring the step closer).
 
+## Recognition
+
+- **Recognition** — naming a last-layer case from a picture, nothing turned (the
+  Recognition page). Not the trainers' _Recognize_, where the case is solved.
+  Modes: _PLL_ (name the case), _AUF_ (the case is named: give its AUF), _OLL_
+  (name the case among those with the same top pattern).
+- **AUF** — a turn of the top layer before a last-layer algorithm (pre-AUF) or
+  after it. A case's AUF is the pre-AUF its default variant needs; any pre-AUF
+  that solves the layer up to a final AUF counts.
+- **2-side view** — a case seen from the front-right corner: the top and the
+  two side faces.
+- **Top pattern** — which top stickers show the top colour, up to a turn of the
+  top layer. OLL cases sharing one are told apart by their side stickers.
+
 ## View
 
 - **Frame / bottom colour** — the cube orientation used for colour neutrality.

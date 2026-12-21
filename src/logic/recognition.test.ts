@@ -1,0 +1,100 @@
+import { describe, expect, it } from "bun:test";
+import { applyMoves, isSolved, toFaceTurns, view } from "@wodzik/cubecore/core";
+import { PLL_CASES, ollLookalikes, recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
+import { AUFS, drawRecogCase, recogGroups, recogPool, resultSummary, withAnswer } from "./recognition";
+
+/** A seeded random, so each run draws the same cases. */
+function seeded(seed: number) {
+  return () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+}
+const builtIn = (id: string) => PLL_CASES.find((c) => c.id === id)!.alg;
+
+describe("recognition pool", () => {
+  it("PLL and AUF: all 21 cases; OLL: only cases with a lookalike", () => {
+    expect(recogPool("pll", null)).toHaveLength(21);
+    expect(recogPool("auf", null)).toHaveLength(21);
+    const oll = recogPool("oll", null);
+    expect(oll.length).toBeLessThan(57);
+    for (const id of oll) expect(ollLookalikes(id).length).toBeGreaterThan(1);
+  });
+
+  it("a selection narrows it; groups cover the pool", () => {
+    expect(recogPool("pll", ["T", "Ja", "nope"])).toEqual(["Ja", "T"]);
+    expect(recogGroups("oll").flatMap((g) => g.ids).sort()).toEqual(recogPool("oll", null).sort());
+    expect(recogGroups("pll").map((g) => g.group)).toEqual(["Adj Swap", "Opp Swap", "EPLL"]);
+  });
+});
+
+describe("drawing a case", () => {
+  it("PLL: the case drawn, held with the chosen colour down, recognised as itself", () => {
+    const rand = seeded(1);
+    for (let i = 0; i < 100; i++) {
+      const c = drawRecogCase("pll", recogPool("pll", null), "D", builtIn, rand)!;
+      expect(c.frame.face.D).toBe("D");
+      expect(recognizePll(view(c.state, c.frame))?.id).toBe(c.caseId);
+      expect(c.choices).toHaveLength(21);
+      expect(c.correct).toEqual([c.caseId]);
+    }
+  });
+
+  it("the face in front varies", () => {
+    const rand = seeded(2);
+    const fronts = new Set(Array.from({ length: 40 }, () => drawRecogCase("pll", ["T"], "U", builtIn, rand)!.frame.face.F));
+    expect(fronts.size).toBe(4);
+  });
+
+  it("OLL: recognised as itself; the choices are its lookalikes", () => {
+    const rand = seeded(3);
+    for (let i = 0; i < 100; i++) {
+      const c = drawRecogCase("oll", recogPool("oll", null), "U", builtIn, rand)!;
+      expect(recognizeOll(view(c.state, c.frame))?.id).toBe(c.caseId);
+      expect(c.choices).toEqual(ollLookalikes(c.caseId).map((k) => k.id));
+    }
+  });
+
+  it("AUF: every correct answer, then the algorithm, solves the last layer up to a U turn", () => {
+    const rand = seeded(4);
+    for (let i = 0; i < 100; i++) {
+      const c = drawRecogCase("auf", recogPool("auf", null), "U", builtIn, rand)!;
+      expect(c.choices).toEqual(AUFS);
+      expect(c.correct.length).toBeGreaterThan(0);
+      const held = view(c.state, c.frame);
+      for (const pre of c.correct) {
+        expect(AUFS.some((post) => isSolved(applyMoves(held, toFaceTurns(`${pre} ${c.alg} ${post}`).moves)))).toBe(true);
+      }
+    }
+  });
+
+  it("AUF: for the user's own algorithm — a Jb started from another angle has another AUF", () => {
+    const rand = seeded(5);
+    const c = drawRecogCase("auf", ["Jb"], "U", () => `U ${builtIn("Jb")}`, rand)!;
+    expect(c.alg).toBe(`U ${builtIn("Jb")}`);
+    const builtInAufs = drawRecogCase("auf", ["Jb"], "U", builtIn, seeded(5))!.correct;
+    expect(c.correct).not.toEqual(builtInAufs);
+  });
+
+  it("AUF: an algorithm that doesn't solve the case falls back to the built-in one", () => {
+    const c = drawRecogCase("auf", ["Jb"], "U", () => builtIn("T"), seeded(6))!;
+    expect(c.alg).toBe(builtIn("Jb"));
+    expect(c.correct.length).toBeGreaterThan(0);
+  });
+
+  it("an empty pool: nothing", () => {
+    expect(drawRecogCase("pll", [], "U", builtIn)).toBeNull();
+  });
+});
+
+describe("results", () => {
+  it("count answers, keep the right ones' times (the latest 20)", () => {
+    let r = withAnswer({}, "T", false, 900);
+    for (let i = 0; i < 25; i++) r = withAnswer(r, "T", true, 1000 + i);
+    expect(r.T.n).toBe(26);
+    expect(r.T.right).toBe(25);
+    expect(r.T.ms).toHaveLength(20);
+    expect(r.T.ms[19]).toBe(1024);
+    const s = resultSummary(r.T);
+    expect(s.accuracy).toBeCloseTo(25 / 26);
+    expect(s.avgMs).toBeCloseTo((1005 + 1024) / 2);
+    expect(resultSummary(undefined)).toEqual({ accuracy: null, avgMs: null });
+  });
+});

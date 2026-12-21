@@ -71,8 +71,8 @@ export interface PhysicalMove {
   algIndex: number;
 }
 
-/** TwistyPlayer visualisation modes */
-export type VisualizationMode = "3D" | "2D" | "PG3D" | "experimental-2D-LL";
+/** TwistyPlayer visualisation modes, and "iso": a picture of U, F and R (a case's 2-side view). */
+export type VisualizationMode = "3D" | "2D" | "PG3D" | "experimental-2D-LL" | "iso";
 
 /**
  * One facelet's rendering in a piece-level stickering mask. "oriented" and

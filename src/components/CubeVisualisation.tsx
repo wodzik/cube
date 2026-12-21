@@ -110,7 +110,7 @@ export interface CubeVisualisationRef {
 }
 
 /** cubing.js visualization names → <cube-player> views. */
-const VIEW: Record<VisualizationMode, string> = { "3D": "3d", PG3D: "3d", "2D": "net", "experimental-2D-LL": "top" };
+const VIEW: Record<VisualizationMode, string> = { "3D": "3d", PG3D: "3d", "2D": "net", "experimental-2D-LL": "top", iso: "iso" };
 
 export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisationProps>(
   (
@@ -154,6 +154,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     const applyCamera = (p: CubePlayer) => {
       p.renderer?.setCamera({ latitude: cameraLatitude, longitude: cameraLongitude });
       p.renderer?.setOrientation(orientation ? frameQuaternion(orientation) : null);
+      p.frame = orientation ?? null; // the 2D views draw it as held
     };
 
     // The gyroscope: the cube drawn as it's held (services/gyroOrientation —
