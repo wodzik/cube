@@ -3,7 +3,17 @@ import type { AlgorithmAttempt, AttemptSource } from "../types/algorithm";
 /**
  * WCA-style statistics for solve times.
  * Pure functions, no side effects.
+ *
+ * A DNF (a solve given up) is `Infinity` in a series: it sorts as the worst,
+ * so a WCA average trims one and is itself a DNF (`Infinity`) with two.
  */
+
+/** A solve's time in a series: Infinity for a DNF. */
+export function seriesTimeMs(solve: { timeMs: number; isDNF: boolean }): number {
+  return solve.isDNF ? Infinity : solve.timeMs;
+}
+
+const ascending = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
 
 /**
  * WCA average: take last N times, sort them, remove best and worst,
@@ -12,7 +22,7 @@ import type { AlgorithmAttempt, AttemptSource } from "../types/algorithm";
 export function wcaAverage(times: number[], n: number): number | null {
   if (times.length < n) return null;
   const last = times.slice(-n);
-  const sorted = [...last].sort((a, b) => a - b);
+  const sorted = [...last].sort(ascending);
   const trimmed = sorted.slice(1, -1); // remove min and max
   return trimmed.reduce((sum, t) => sum + t, 0) / trimmed.length;
 }
@@ -29,14 +39,16 @@ export function ao100(times: number[]): number | null {
   return wcaAverage(times, 100);
 }
 
+/** The best finished solve (DNFs left out); null if none. */
 export function best(times: number[]): number | null {
-  if (times.length === 0) return null;
-  return Math.min(...times);
+  const done = times.filter(Number.isFinite);
+  return done.length ? Math.min(...done) : null;
 }
 
+/** The mean of the finished solves (DNFs left out); null if none. */
 export function mean(times: number[]): number | null {
-  if (times.length === 0) return null;
-  return times.reduce((sum, t) => sum + t, 0) / times.length;
+  const done = times.filter(Number.isFinite);
+  return done.length ? done.reduce((sum, t) => sum + t, 0) / done.length : null;
 }
 
 export function computeVariantStats(times: number[]): {
@@ -146,6 +158,7 @@ export function computeVariantStatsForSource(
  *   ≥ 60s  → "1:02.345"
  */
 export function formatTimeMs(ms: number): string {
+  if (ms === Infinity) return "DNF";
   const seconds = ms / 1000;
   if (seconds < 60) {
     return seconds.toFixed(3);

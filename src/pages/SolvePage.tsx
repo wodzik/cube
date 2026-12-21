@@ -49,9 +49,9 @@ import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import type { SessionConfig, StartMethod } from "../types/session";
 import type { SolveRecord, StoredSession } from "../types/solve";
-import { type AttemptSnapshot, type ScrambleEvent, scrambleReactions, solveRecordOf } from "../logic/solveAttempt";
+import { type AttemptSnapshot, type ScrambleEvent, scrambleReactions, dnfRecordOf, solveRecordOf } from "../logic/solveAttempt";
 import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
-import { formatShortDate, formatTimeMs, formatRelativeTime } from "../logic/statistics";
+import { formatShortDate, formatTimeMs, formatRelativeTime, seriesTimeMs } from "../logic/statistics";
 import {
   CUSTOM_SCRAMBLES_SESSION_NAME,
   deleteSessionAndSolves,
@@ -343,7 +343,7 @@ function SolvePageInner({
         case "nr":
           return e.nr;
         case "time":
-          return e.record.timeMs;
+          return seriesTimeMs(e.record);
         case "moves":
           return e.record.moveCount;
         case "tps":
@@ -354,7 +354,11 @@ function SolvePageInner({
           return recordFluency(e.record) ?? (sortAsc ? Infinity : -Infinity);
       }
     };
-    numbered.sort((a, b) => (value(a) - value(b)) * (sortAsc ? 1 : -1));
+    // Not a − b: two DNFs (Infinity − Infinity) would be NaN.
+    numbered.sort((a, b) => {
+      const va = value(a), vb = value(b);
+      return (va === vb ? 0 : va < vb ? -1 : 1) * (sortAsc ? 1 : -1);
+    });
     return numbered;
   }, [solves, effectiveSortKey, sortAsc]);
 
@@ -408,7 +412,7 @@ function SolvePageInner({
     if (summaryRecord?.id === record.id) setSummaryRecord(null);
     setMoveMenuSolveId(null);
   }
-  const sessionTimesMs = solves.map((s) => s.timeMs);
+  const sessionTimesMs = solves.map(seriesTimeMs);
   const sessionMoveCounts = solves.map((s) => s.moveCount);
   const { maskMoves, toggleMaskMoves } = useMaskMoves();
 
@@ -563,7 +567,7 @@ function SolvePageInner({
   const reserveRecord = summaryRecord ? null : (solves.at(-1) ?? null);
   // The attempt's time (TimerDisplay ticks it while running — the page doesn't re-render per frame);
   // timerTime gives the final value once start and end are set (the "done" case).
-  const time = summaryRecord && state.phase !== "active" ? { ms: summaryRecord.timeMs } : timerTime(state.startTime, state.endTime, state.phase === "active");
+  const time = summaryRecord && state.phase !== "active" ? { ms: seriesTimeMs(summaryRecord) } : timerTime(state.startTime, state.endTime, state.phase === "active");
   const inspectionElapsedSec = useAnimationTimer(
     state.inspectionStartTime,
     null,
@@ -618,6 +622,40 @@ function SolvePageInner({
     if (state.phase === "active" && countRotations) countRotations.alignToGrip();
   }, [state.phase, countRotations]);
 
+  // What a saved record of this attempt carries besides the attempt itself.
+  const solveContext = useCallback(
+    (customScramble: boolean) => ({
+      id: crypto.randomUUID(),
+      endedAt: Date.now(),
+      scramble,
+      method: session.solveMethod,
+      sessionId: session.id,
+      customScramblesSessionId,
+      customScramble,
+      cube: activeCubeId(),
+    }),
+    [scramble, session.solveMethod, session.id, customScramblesSessionId],
+  );
+
+  // Save a finished (or given-up) attempt and move on to the next.
+  const keepRecord = useCallback(
+    (record: SolveRecord) => {
+      saveSolve(record);
+      // Only mirror into the visible "this session" list/stats if it actually
+      // landed in this session — a Custom-Scrambles-routed solve is reviewed
+      // by switching to that session instead.
+      if (record.sessionId === session.id) setSolves((prev) => [...prev, record]);
+      setSummaryRecord(record);
+      // Auto-advance: the next attempt is started right away, so its scramble
+      // is immediately visible next to the inline summary — the summary (its
+      // own snapshot of `record`, independent of live session state) stays up
+      // until the user actually starts performing that scramble (see the
+      // dismissing effect below).
+      startNextAttempt();
+    },
+    [session.id, startNextAttempt],
+  );
+
   const notifiedRef = useRef(false);
   useEffect(() => {
     if (state.phase !== "done") {
@@ -643,36 +681,22 @@ function SolvePageInner({
     const rec = countRotations && state.moveLog.length > 0 ? gripRecorder(countRotations) : null;
     const firstMove = rec ? rec.moveNumberAt(state.moveLog[0].timestamp) : null;
     const record = solveRecordOf(state, {
-      id: crypto.randomUUID(),
-      endedAt: Date.now(),
-      scramble,
-      method: session.solveMethod,
-      sessionId: session.id,
-      customScramblesSessionId,
-      customScramble,
-      cube: activeCubeId(),
+      ...solveContext(customScramble),
       rotations: rec && firstMove !== null ? rec.forMoves(firstMove, state.moveLog.length, state.startTime) : null,
     });
     if (!record) return;
-    const targetSessionId = record.sessionId;
-
-    saveSolve(record);
-    // Only mirror into the visible "this session" list/stats if it actually
-    // landed in this session — a Custom-Scrambles-routed solve is reviewed
-    // by switching to that session instead.
-    if (targetSessionId === session.id) {
-      setSolves((prev) => [...prev, record]);
-    }
-    setSummaryRecord(record);
+    keepRecord(record);
     onSolved?.(record);
+  }, [state, solveTimeMs, onSolved, countRotations, cube, solveContext, keepRecord, startNextAttempt]);
 
-    // Auto-advance: the next attempt is started right away, so its scramble
-    // is immediately visible next to the inline summary — the summary (its
-    // own snapshot of `record`, independent of live session state) stays up
-    // until the user actually starts performing that scramble (see the
-    // dismissing effect below).
-    startNextAttempt();
-  }, [state, solveTimeMs, scramble, session.id, session.solveMethod, customScramblesSessionId, onSolved, startNextAttempt, countRotations, cube]);
+  // Save as DNF: the attempt so far, saved as a DNF (counted as one in the averages).
+  const saveAsDNF = () => {
+    const customScramble = isCustomScrambleRef.current;
+    isCustomScrambleRef.current = false;
+    const record = dnfRecordOf(state, solveContext(customScramble), performance.now());
+    if (record) keepRecord(record);
+    else startNextAttempt();
+  };
 
   // Dismiss the inline summary (and any open analysis modal, and the held
   // timer display above) the moment the user moves on to the next attempt —
@@ -686,11 +710,14 @@ function SolvePageInner({
 
   useEffect(() => {
     if (!summaryRecord && !analysisRecord) return;
-    if ((state.phase === "setup" && state.moveLog.length > 0) || state.phase === "active") {
+    // A solve given up (Save as DNF) is kept while its own attempt is still "active", for the
+    // moment before the next attempt replaces it: only a NEW attempt's start dismisses it.
+    const ownAttempt = summaryRecord !== null && state.startTime === summaryRecord.timerStartedAt;
+    if ((state.phase === "setup" && state.moveLog.length > 0) || (state.phase === "active" && !ownAttempt)) {
       setSummaryRecord(null);
       setAnalysisRecord(null);
     }
-  }, [summaryRecord, analysisRecord, state.phase, state.moveLog.length]);
+  }, [summaryRecord, analysisRecord, state.phase, state.moveLog.length, state.startTime]);
 
   // Scrambled and waiting shows ready: the next move (or press) starts the timer.
   const timerState = timerStateOf(state.phase, { press: pressState, heldResult: holdingLastResult, showReady: true });
@@ -848,7 +875,7 @@ function SolvePageInner({
             // state is the app's, so nothing to "reset" — Mark as solved is by the cube button).
             isActive={state.phase === "ready" || state.phase === "active" || state.phase === "inspecting"}
             onDiscard={startNextAttempt}
-            onSaveAsDNF={startNextAttempt}
+            onSaveAsDNF={state.phase === "active" ? saveAsDNF : undefined}
             // Without a smart cube the view is driven by hand: offer putting it back.
             onResetCube={
               cube.session
@@ -910,7 +937,7 @@ function SolvePageInner({
               >
                 <span className="text-sm font-mono tabular-nums text-gray-600 w-9 shrink-0">#{e.nr}</span>
                 <span className="text-base font-mono tabular-nums text-white flex-1">
-                  {session.moveCountOnly ? `${e.record.moveCount} mv` : formatTimeMs(e.record.timeMs)}
+                  {session.moveCountOnly ? `${e.record.moveCount} mv` : formatTimeMs(seriesTimeMs(e.record))}
                 </span>
               </button>
             )}
@@ -978,7 +1005,7 @@ function SolvePageInner({
                           >
                             <td className="py-2.5 pr-4 text-sm font-mono tabular-nums text-gray-500">#{nr}</td>
                             <td className="py-2.5 pr-4 text-base font-mono tabular-nums text-white whitespace-nowrap">
-                              {session.moveCountOnly ? `${s.moveCount} mv` : formatTimeMs(s.timeMs)}
+                              {session.moveCountOnly ? `${s.moveCount} mv` : formatTimeMs(seriesTimeMs(s))}
                             </td>
                             {!session.moveCountOnly && <td className="py-2.5 pr-4 text-sm font-mono tabular-nums text-gray-400">{s.moveCount}</td>}
                             {!session.moveCountOnly && (

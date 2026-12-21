@@ -41,21 +41,24 @@ const METRIC_LABEL: Record<Metric, string> = { single: "Single", ao5: "Ao5", ao1
 
 interface ChartPoint {
   index: number;
-  single: number;
+  single: number | undefined;
   ao5: number | undefined;
   ao12: number | undefined;
   ao100: number | undefined;
 }
+
+/** A point's value, or undefined (no point: a gap) for none or a DNF (Infinity). */
+const plotted = (v: number | null) => (v !== null && Number.isFinite(v) ? v : undefined);
 
 function buildChartData(values: number[]): ChartPoint[] {
   return values.map((t, i) => {
     const slice = values.slice(0, i + 1);
     return {
       index: i + 1,
-      single: t,
-      ao5: ao5(slice) ?? undefined,
-      ao12: ao12(slice) ?? undefined,
-      ao100: ao100(slice) ?? undefined,
+      single: plotted(t),
+      ao5: plotted(ao5(slice)),
+      ao12: plotted(ao12(slice)),
+      ao100: plotted(ao100(slice)),
     };
   });
 }
@@ -233,7 +236,8 @@ function StatsChartImpl({ values, formatValue = formatTimeMs, showAo5 = true, sh
   // With no data the chart still renders its frame (grid, axes, empty stat
   // cards) with a "No data yet" overlay — so the page shows WHERE the times
   // will land instead of a blank gap that looks like a missing feature.
-  const empty = values.length === 0;
+  const finished = values.filter(Number.isFinite);
+  const empty = finished.length === 0;
   const data = buildChartData(values);
   const currentAo5 = ao5(values);
   const currentAo12 = ao12(values);
@@ -243,7 +247,7 @@ function StatsChartImpl({ values, formatValue = formatTimeMs, showAo5 = true, sh
 
   // Round ticks from the best to the worst value (times: when formatted as times).
   const time = formatValue === formatTimeMs;
-  const axis = empty ? valueAxis(0, time ? 20_000 : 20, time) : valueAxis(pb ?? 0, Math.max(...values), time);
+  const axis = empty ? valueAxis(0, time ? 20_000 : 20, time) : valueAxis(pb ?? 0, Math.max(...finished), time);
 
   const bodyProps = { data, visible, axis, currentAo5, currentAo12, currentAo100, pb, avg, formatValue };
   const fill = height === "fill" && graphShown;
@@ -280,7 +284,7 @@ function StatsChartImpl({ values, formatValue = formatTimeMs, showAo5 = true, sh
             className="absolute inset-x-0 top-0 flex items-center justify-center text-gray-600 text-sm pointer-events-none"
             style={fill ? { height: "100%" } : { height }}
           >
-            No data yet
+            {values.length === 0 ? "No data yet" : "No finished solves yet"}
           </div>
         )}
       </div>

@@ -44,7 +44,7 @@ import { METHOD_DETECTORS } from "../logic/stageDetection/methodRegistry";
 import { healedStages, isStale } from "../logic/solveStages";
 import { fluencyPercent, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
 import { computeStageTimings, type StageTiming } from "../logic/stageDetection/stageTiming";
-import { formatTimeMs } from "../logic/statistics";
+import { formatTimeMs, seriesTimeMs } from "../logic/statistics";
 import { patchSolve } from "../services/solveStore";
 import { buildShareUrl, shareBlocker } from "../logic/shareLink";
 import { copyText } from "../logic/clipboard";
@@ -403,7 +403,7 @@ export function SolveAnalysis({
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <div>
             <h2 className="text-white font-semibold text-base font-mono tabular-nums">
-              {moveCountOnly ? `${record.moveCount} moves` : formatTimeMs(record.timeMs)}
+              {moveCountOnly ? `${record.moveCount} moves` : formatTimeMs(seriesTimeMs(record))}
             </h2>
             <p className="text-gray-400 text-xs mt-0.5">
               {moveCountOnly ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { INITIAL_SESSION_STATE, type SessionState } from "../types/session";
-import { scrambleReactions, solveRecordOf, type SolveContext } from "./solveAttempt";
+import { dnfRecordOf, scrambleReactions, solveRecordOf, type SolveContext } from "./solveAttempt";
 import { STAGES_VERSION } from "./stageDetection/lastLayerShared";
 
 // R U R' U' solves the scramble U R U' R'.
@@ -119,5 +119,17 @@ describe("how the scramble reacts to the cube and the attempt", () => {
   it("scrambling done: settle the official scramble, then inspection when it's on", () => {
     expect(scrambleReactions("ready", at("ready"))).toEqual(["settle"]);
     expect(scrambleReactions("ready", at("ready", { useInspection: true }))).toEqual(["settle", "inspect"]);
+  });
+});
+
+describe("a solve given up (Save as DNF)", () => {
+  it("is saved as a DNF with the time it ran for and the moves made", () => {
+    const r = dnfRecordOf(done({ phase: "active", endTime: null, endedBy: null, moveLog: moves.slice(0, 2) }), ctx(), 5000)!;
+    expect(r.isDNF).toBe(true);
+    expect(r.timeMs).toBe(4000);
+    expect(r.moves.map((m) => m.move)).toEqual(["R", "U"]);
+  });
+  it("only once the solve has started (no time yet: nothing to save)", () => {
+    expect(dnfRecordOf(done({ phase: "ready", startTime: null, endTime: null }), ctx(), 5000)).toBeNull();
   });
 });

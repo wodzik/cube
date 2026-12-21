@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { attemptsForSource, computeVariantStatsForSource, formatShortDate } from "./statistics";
+import { ao5, attemptsForSource, best, computeVariantStatsForSource, formatShortDate, formatTimeMs, mean, seriesTimeMs } from "./statistics";
 import type { AlgorithmAttempt } from "../types/algorithm";
 
 describe("attemptsForSource / computeVariantStatsForSource", () => {
@@ -45,5 +45,23 @@ describe("formatShortDate", () => {
   });
   it("an earlier year: with the year", () => {
     expect(formatShortDate(new Date(2025, 0, 2).getTime(), now)).toMatch(/2025/);
+  });
+});
+
+describe("DNF (a solve given up: its time is Infinity in a series)", () => {
+  it("one DNF in an Ao5 is the trimmed worst; two make the average a DNF", () => {
+    expect(ao5([10, 11, 12, 13, Infinity])).toBe(12);
+    expect(ao5([10, 11, 12, Infinity, Infinity])).toBe(Infinity);
+  });
+  it("best and mean go over the finished solves only", () => {
+    expect(best([12, Infinity, 10])).toBe(10);
+    expect(best([Infinity])).toBeNull();
+    expect(mean([10, Infinity, 20])).toBe(15);
+    expect(mean([Infinity])).toBeNull();
+  });
+  it("a DNF time reads DNF", () => {
+    expect(formatTimeMs(Infinity)).toBe("DNF");
+    expect(seriesTimeMs({ timeMs: 12_345, isDNF: true })).toBe(Infinity);
+    expect(seriesTimeMs({ timeMs: 12_345, isDNF: false })).toBe(12_345);
   });
 });

@@ -64,6 +64,16 @@ export function solveRecordOf(state: SessionState, ctx: SolveContext): SolveReco
   return record;
 }
 
+/**
+ * The record of a solve given up (Save as DNF): a DNF with the time it ran for until `now` and
+ * the moves made. Null before the solve started (no time: there's nothing to save).
+ */
+export function dnfRecordOf(state: SessionState, ctx: SolveContext, now: number): SolveRecord | null {
+  if (state.phase !== "active" || state.startTime === null) return null;
+  const record = solveRecordOf({ ...state, phase: "done", endTime: now }, ctx);
+  return record && { ...record, isDNF: true };
+}
+
 /** Something that happened which may change the scramble. */
 export type ScrambleEvent =
   /** The cube came back after a disconnect (which reset the attempt to idle). */
