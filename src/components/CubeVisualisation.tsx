@@ -249,7 +249,12 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [stickering, stickeringMaskOrbits, mask]);
     useEffect(() => {
-      playerRef.current?.setAttribute("visualization", VIEW[visualization] ?? "3d");
+      const p = playerRef.current;
+      if (!p) return;
+      p.setAttribute("visualization", VIEW[visualization] ?? "3d");
+      // Switching from a 2D view creates the 3D renderer just now: give it the camera and orientation.
+      applyCamera(p);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [visualization]);
     useEffect(() => {
       if (playerRef.current) playerRef.current.skin = skinFor();

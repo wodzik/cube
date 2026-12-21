@@ -19,7 +19,7 @@ import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { formatTimeMs } from "../logic/statistics";
 import { timerTime } from "../logic/timerState";
-import { BOTTOM_COLOURS } from "../logic/trainerCatalog";
+import { BOTTOM_COLOURS, frameForBottom } from "../logic/trainerCatalog";
 import { isPageKey } from "../services/modalStack";
 import { loadAlgGroup } from "../services/algorithmStore";
 import {
@@ -28,6 +28,7 @@ import {
   type RecogMode,
   type RecogResults,
   drawRecogCase,
+  pllPicture,
   recogGroups,
   recogPool,
   resultSummary,
@@ -44,8 +45,15 @@ interface Settings {
   bottom: Face;
   /** Selected cases per mode (null: all). */
   selected: Record<RecogMode, string[] | null>;
+  /** The cube: a flat 2-side picture, or 3D (seen from the same corner, not turnable). */
+  view: "2d" | "3d";
+  /** AUF: the back faces shown too (3D). */
+  back: boolean;
 }
-const DEFAULTS: Settings = { mode: "pll", bottom: "U", selected: { pll: null, auf: null, oll: null } };
+const DEFAULTS: Settings = { mode: "pll", bottom: "U", selected: { pll: null, auf: null, oll: null }, view: "2d", back: false };
+
+/** The 3D camera: from over the front-right corner, as in the 2-side picture. */
+const CAMERA = { latitude: 30, longitude: 45 };
 
 const MODE_LABEL: Record<RecogMode, string> = { pll: "PLL", auf: "AUF", oll: "OLL" };
 /** A right answer stays on screen this long. */
@@ -78,7 +86,7 @@ export default function RecognitionPage() {
   const { skin } = useCubeLook();
   const [settings, setSettingsState] = useState<Settings>(() => {
     const s = read(SETTINGS_KEY, DEFAULTS);
-    return { ...s, selected: { ...DEFAULTS.selected, ...s.selected } };
+    return { ...DEFAULTS, ...s, selected: { ...DEFAULTS.selected, ...s.selected } };
   });
   const setSettings = (patch: Partial<Settings>) =>
     setSettingsState((prev) => {
@@ -171,6 +179,30 @@ export default function RecognitionPage() {
     return "btn-secondary opacity-40";
   };
 
+  // PLL answer pictures: each case from the top, only the stickers that tell it in colour, in the chosen colours.
+  const pictures = useMemo(() => {
+    const frame = frameForBottom(bottom);
+    const map = new Map<string, string>();
+    for (const id of recogPool("pll", null)) {
+      const p = pllPicture(id, frame);
+      if (p) map.set(id, renderSvg(p.state, { view: "top", frame, mask: p.mask, skin: skin ?? undefined, size: 80 }));
+    }
+    return map;
+  }, [bottom, skin]);
+
+  // PLL: buttons with the case's picture, across the page above the cube.
+  const pllButtons =
+    shown?.mode === "pll" ? (
+      <div className="flex flex-wrap justify-center gap-1 sm:gap-1.5 max-w-5xl">
+        {shown.choices.map((id) => (
+          <button key={id} onMouseDown={noFocus} onClick={() => answer(id)} className={`${choiceClass(id)} flex flex-col items-center gap-0.5 p-0.5 sm:p-1.5 w-[2.6rem] sm:w-[4.25rem]`}>
+            {pictures.get(id) && <span className="block size-8 sm:size-14 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: pictures.get(id)! }} />}
+            <span className="text-[10px] sm:text-xs font-semibold">{id}</span>
+          </button>
+        ))}
+      </div>
+    ) : undefined;
+
   const answerButtons = !shown ? null : shown.mode === "auf" ? (
     <div className="grid grid-cols-3 gap-1.5 w-48" aria-label="AUF">
       {(
@@ -186,8 +218,8 @@ export default function RecognitionPage() {
         </button>
       ))}
     </div>
-  ) : (
-    <div className={`grid gap-1.5 ${shown.mode === "pll" ? "grid-cols-7" : "grid-cols-3"}`}>
+  ) : shown.mode === "pll" ? null : (
+    <div className="grid gap-1.5 grid-cols-3">
       {shown.choices.map((id, i) => (
         <button key={id} onMouseDown={noFocus} onClick={() => answer(id)} className={`${choiceClass(id)} text-sm py-2 px-3`}>
           {shown.mode === "oll" && <span className="text-gray-500 mr-1.5 font-mono">{i + 1}</span>}
@@ -216,6 +248,8 @@ export default function RecognitionPage() {
   };
 
   const modeResults = results[mode] ?? {};
+  const withBack = mode === "auf" && settings.back;
+  const threeD = settings.view === "3d" || withBack;
 
   return (
     <TrainerPanel
@@ -244,6 +278,23 @@ export default function RecognitionPage() {
                 </button>
               ))}
             </div>
+            <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5 shrink-0" title="The cube: a flat picture, or 3D from the same corner (not turnable)">
+              {(["2d", "3d"] as const).map((v) => (
+                <button key={v} onClick={() => setSettings({ view: v })} className={chip(settings.view === v)}>
+                  {v.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            {mode === "auf" && (
+              <button
+                onClick={() => setSettings({ back: !settings.back })}
+                className={chip(settings.back)}
+                aria-pressed={settings.back}
+                title="The back faces too (the cube in 3D)"
+              >
+                Back: {settings.back ? "on" : "off"}
+              </button>
+            )}
           </div>
         </div>
       }
@@ -258,8 +309,10 @@ export default function RecognitionPage() {
               <p className="font-bold text-3xl text-white">{shown.caseId}</p>
               <p className="font-mono text-sm text-gray-300">{shown.alg}</p>
             </>
+          ) : shown.mode === "pll" ? (
+            pllButtons
           ) : (
-            <p className="text-lg text-gray-300">{shown.mode === "pll" ? "Which PLL?" : "Which OLL?"}</p>
+            <p className="text-lg text-gray-300">Which OLL?</p>
           )}
         </div>
       }
@@ -295,7 +348,11 @@ export default function RecognitionPage() {
         </div>
       }
       cubeRef={cubeRef}
-      visualization="iso"
+      visualization={threeD ? "3D" : "iso"}
+      dragInput="none"
+      backView={withBack ? "top-right" : "none"}
+      cameraLatitude={CAMERA.latitude}
+      cameraLongitude={CAMERA.longitude}
       cubeMask={mask}
       cubeOrientation={shown?.frame ?? null}
       cubeSkin={skin}

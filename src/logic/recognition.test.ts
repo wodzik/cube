@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { applyMoves, isSolved, toFaceTurns, view } from "@wodzik/cubecore/core";
+import { FRAMES, applyMoves, colorAt, isSolved, maskStateAt, toFaceTurns, view } from "@wodzik/cubecore/core";
 import { PLL_CASES, ollLookalikes, recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
-import { AUFS, drawRecogCase, recogGroups, recogPool, resultSummary, withAnswer } from "./recognition";
+import { AUFS, drawRecogCase, pllPicture, recogGroups, recogPool, resultSummary, withAnswer } from "./recognition";
 
 /** A seeded random, so each run draws the same cases. */
 function seeded(seed: number) {
@@ -86,6 +86,24 @@ describe("drawing a case", () => {
 
   it("an empty pool: nothing", () => {
     expect(drawRecogCase("pll", [], "U", builtIn)).toBeNull();
+  });
+});
+
+describe("PLL answer pictures", () => {
+  it("only the telling side stickers in colour, held as chosen: T shows 6, the top grey", () => {
+    const frame = FRAMES.find((f) => f.face.D === "F" && f.face.F === "U")!;
+    const p = pllPicture("T", frame)!;
+    const held = view(p.state, frame);
+    expect(recognizePll(held)?.id).toBe("T");
+    let shown = 0;
+    for (let i = 0; i < 54; i++) if (maskStateAt(p.mask, p.state, frame.map[i]) === "regular") shown++;
+    expect(shown).toBe(6);
+    for (let i = 0; i < 9; i++) expect(maskStateAt(p.mask, p.state, frame.map[i])).toBe("ignored");
+    expect(colorAt(held, 4)).toBe(colorAt(held, 0));
+  });
+
+  it("an unknown case: none", () => {
+    expect(pllPicture("OLL 1", FRAMES[0])).toBeNull();
   });
 });
 

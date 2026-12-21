@@ -11,8 +11,8 @@
  * (top patterns, pre-AUFs) is cubecore's (ADR 1).
  */
 
-import { FRAMES, type Face, type Frame, type State, applyMoves, invert, solvedState, toFaceTurns, unreframe } from "@wodzik/cubecore/core";
-import { OLL_CASES, PLL_CASES, ollLookalikes, preAufs } from "@wodzik/cubecore/cfop";
+import { FACELET_COUNT, FRAMES, MASK_STATES, type Face, type Frame, type Mask, type State, applyMoves, invert, solvedState, toFaceTurns, unreframe } from "@wodzik/cubecore/core";
+import { OLL_CASES, PLL_CASES, ollLookalikes, pllFeatures, preAufs } from "@wodzik/cubecore/cfop";
 
 export type RecogMode = "pll" | "auf" | "oll";
 export const RECOG_MODES: readonly RecogMode[] = ["pll", "auf", "oll"];
@@ -91,6 +91,21 @@ function aufsFor(held: State, alg: string): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * A PLL case's answer picture: the case as its algorithm starts, held in
+ * `frame`, with only the side stickers that tell it in colour (cubecore
+ * pllFeatures) — the top and the rest grey.
+ */
+export function pllPicture(caseId: string, frame: Frame): { state: State; mask: Mask } | null {
+  const kase = PLL_CASES.find((c) => c.id === caseId);
+  if (!kase) return null;
+  const held = applyMoves(solvedState(), invert(toFaceTurns(kase.alg).moves));
+  // A mask goes by sticker (its home facelet): the sticker at held position i is map[held[i]] on the cube.
+  const mask = new Uint8Array(FACELET_COUNT).fill(MASK_STATES.indexOf("ignored"));
+  for (const i of pllFeatures(held)) mask[frame.map[held[i]]] = MASK_STATES.indexOf("regular");
+  return { state: unreframe(held, frame), mask };
 }
 
 // ─── Results ───
