@@ -311,8 +311,10 @@ export function TrainerPanel({
           {/* Timer row: the big number with its controls (reset/cancel/ready)
               sitting BESIDE it, so the column under the scramble stays one
               compact block instead of a tall stack of separate rows. On
-              narrow screens the controls wrap under the timer. */}
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+              phones the controls always sit under the timer (they'd fit
+              beside it in one phase and wrap in the next, moving the cube),
+              and their row keeps one height whichever buttons it holds. */}
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <Tap onClick={onCenterClick}>
               {isInspecting ? (
                 <InspectionCountdown secondsLeft={inspectionSecondsLeft} mode={inspectionMode} />
@@ -327,7 +329,7 @@ export function TrainerPanel({
               )}
             </Tap>
             {(controls || centerBottom) && (
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2 min-h-[2.125rem]">
                 {controls}
                 {centerBottom}
               </div>

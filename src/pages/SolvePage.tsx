@@ -558,6 +558,9 @@ function SolvePageInner({
   // is still non-null for the render where phase first flips to "active");
   // matches the dismiss effect below exactly.
   const holdingLastResult = summaryRecord !== null && state.phase !== "active";
+  // While no summary is up, an invisible one (the session's last solve) holds its place under the
+  // scramble — so the first solve's summary doesn't push the timer and cube down.
+  const reserveRecord = summaryRecord ? null : (solves.at(-1) ?? null);
   const displaySec = summaryRecord && state.phase !== "active" ? summaryRecord.timeMs / 1000 : rawDisplaySec;
   const inspectionElapsedSec = useAnimationTimer(
     state.inspectionStartTime,
@@ -743,8 +746,13 @@ function SolvePageInner({
         // While the previous solve's summary is still up, make it obvious
         // the bar already shows the NEXT attempt's scramble — disappears
         // together with the summary on the first scrambling move.
-        summaryRecord && state.phase === "setup" ? (
-          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 px-1">Next scramble</p>
+        (summaryRecord && state.phase === "setup") || reserveRecord ? (
+          <p
+            className={`text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 px-1 ${reserveRecord ? "invisible" : ""}`}
+            aria-hidden={reserveRecord ? true : undefined}
+          >
+            Next scramble
+          </p>
         ) : undefined
       }
       sequenceTrailing={
@@ -809,6 +817,10 @@ function SolvePageInner({
       summary={
         holdingLastResult && summaryRecord ? (
           <SolveSummary record={summaryRecord} moveCountOnly={session.moveCountOnly} />
+        ) : reserveRecord ? (
+          <div className="invisible w-full flex justify-center" aria-hidden>
+            <SolveSummary record={reserveRecord} moveCountOnly={session.moveCountOnly} />
+          </div>
         ) : undefined
       }
       onCenterClick={holdingLastResult && summaryRecord ? () => setAnalysisRecord(summaryRecord) : undefined}
