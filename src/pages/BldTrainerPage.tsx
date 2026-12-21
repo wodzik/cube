@@ -366,6 +366,7 @@ function BldInner({ modeSwitch }: { modeSwitch: ReactNode }) {
       onRefresh={() => void generate()}
       loading={isGenerating}
       loadingText={isGenerating ? "Generating scramble…" : (scrambleError ?? undefined)}
+      reserveScramble
       sequenceTop={
         state.phase === "setup" && official && official !== state.targetNotation ? (
           <p className="mb-1.5 px-1 text-[10px] font-bold text-gray-500 uppercase tracking-widest">

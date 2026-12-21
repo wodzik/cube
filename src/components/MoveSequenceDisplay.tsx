@@ -72,6 +72,8 @@ interface MoveSequenceDisplayProps {
    */
   loading?: boolean;
   loadingText?: string;
+  /** A generated scramble (Solve, Steps, Blindfolded): its row is always as tall as a scramble — one line on phones (the strip scrolls), two from sm up (a 20-move scramble wraps) — so nothing below jumps while it's made, or in the moment it arrives before its element has drawn. */
+  reserve?: boolean;
   /** Set false when `loadingText` is a static message that isn't actually waiting on anything (e.g. "no scramble for this case type — recognise it on the cube instead") — a spinning icon next to it wrongly suggests more is about to load. Default true (genuine loading/generation states keep the spinner). */
   loadingSpinner?: boolean;
   completeText?: string;
@@ -105,6 +107,7 @@ export function MoveSequenceDisplay({
   showErrorCount = false,
   loading = false,
   loadingText,
+  reserve = false,
   loadingSpinner = true,
   completeText = "Complete!",
   errorLabel = "Undo:",
@@ -131,7 +134,7 @@ export function MoveSequenceDisplay({
         </div>
       )}
       <div className={`scramble-layout ${dimStaleMoves ? "opacity-30 blur-[1px] pointer-events-none select-none" : ""}`}>
-        <div className="scramble-display">
+        <div className={`scramble-display ${reserve ? "scramble-reserved" : ""}`}>
           {tooManyErrors && (
             <div className="scramble-error-overlay">
               <span className="error-text">Too many moves to undo — solve the cube and reset.</span>

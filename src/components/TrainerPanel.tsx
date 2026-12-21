@@ -23,6 +23,7 @@ import { CubeTools } from "./CubeTools";
 import { CubeVisualisation, type CubeVisualisationRef, type VisualizationMode } from "./CubeVisualisation";
 import type { StickeringMaskOrbits } from "../types/cube";
 import { TimerDisplay } from "./TimerDisplay";
+import { useKeptHeight } from "../hooks/useKeptHeight";
 import { InspectionCountdown } from "./InspectionCountdown";
 import { StatsChart } from "./StatsChart";
 import type { TrackedProgress } from "../logic/cubecoreSequence";
@@ -79,6 +80,8 @@ export interface TrainerPanelProps {
   /** Force the scramble/algorithm loading overlay even while `moves` still shows the previous (stale) sequence — see MoveSequenceDisplay. */
   loading?: boolean;
   loadingText?: string;
+  /** See MoveSequenceDisplay: a generated scramble — its row's height is kept while it's being made. */
+  reserveScramble?: boolean;
   /** See MoveSequenceDisplay — false for a static loadingText that isn't actually waiting on anything. */
   loadingSpinner?: boolean;
   completeText?: string;
@@ -111,6 +114,8 @@ export interface TrainerPanelProps {
   centerBottom?: ReactNode;
   /** Rendered directly UNDER the scramble bar, above the timer and cube — e.g. SolvePage's just-finished solve summary (TPS · turns · stage bar). */
   summary?: ReactNode;
+  /** Keep the space above the timer at the tallest it has been — the scramble (with its "Next scramble" label and the last solve's summary) and the stage stepper that replaces it during a solve differ in height — so the timer and cube don't jump each time a solve starts or ends. */
+  holdSequenceSpace?: boolean;
   /** Makes the timer and `summary` clickable (e.g. to open the full solve analysis while the last result is being held). */
   onCenterClick?: () => void;
 
@@ -188,6 +193,7 @@ export function TrainerPanel({
   onReset,
   loading,
   loadingText,
+  reserveScramble,
   loadingSpinner,
   completeText,
   showMaskToggle,
@@ -211,6 +217,7 @@ export function TrainerPanel({
   controls,
   centerBottom,
   summary,
+  holdSequenceSpace,
   onCenterClick,
   cubeRef,
   visualization = "3D",
@@ -241,6 +248,7 @@ export function TrainerPanel({
   showAo12,
   statsAside,
 }: TrainerPanelProps) {
+  const sequenceSlot = useKeptHeight<HTMLDivElement>(holdSequenceSpace);
   return (
     <TrainLayout
       header={
@@ -256,7 +264,7 @@ export function TrainerPanel({
       leftAside={leftAside}
       layout={layout}
       sequence={
-        <>
+        <div ref={sequenceSlot.ref} className="w-full" style={{ minHeight: sequenceSlot.minHeight || undefined }}>
           {sequenceTop}
           {sequenceContent ?? (
             <MoveSequenceDisplay
@@ -273,6 +281,7 @@ export function TrainerPanel({
               onReset={onReset}
               loading={loading}
               loadingText={loadingText}
+              reserve={reserveScramble}
               loadingSpinner={loadingSpinner}
               completeText={completeText}
               showMaskToggle={showMaskToggle}
@@ -293,7 +302,7 @@ export function TrainerPanel({
               {summary}
             </Tap>
           )}
-        </>
+        </div>
       }
       center={
         <>
@@ -325,7 +334,10 @@ export function TrainerPanel({
             )}
           </div>
 
-          {hintText && <p className="text-gray-500 text-sm tracking-wide animate-pulse">{hintText}</p>}
+          {/* Always a line, empty when there's no hint (a running solve): the timer and cube don't move as hints come and go. */}
+          <p className="text-gray-500 text-sm tracking-wide animate-pulse" aria-hidden={!hintText}>
+            {hintText || "\u00a0"}
+          </p>
         </>
       }
       cube={

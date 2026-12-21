@@ -737,6 +737,8 @@ function SolvePageInner({
       showRefresh
       onRefresh={startNextAttempt}
       loadingText={isGenerating ? "Generating scramble…" : (scrambleError ?? undefined)}
+      reserveScramble
+      holdSequenceSpace
       sequenceTop={
         // While the previous solve's summary is still up, make it obvious
         // the bar already shows the NEXT attempt's scramble — disappears
@@ -746,8 +748,10 @@ function SolvePageInner({
         ) : undefined
       }
       sequenceTrailing={
-        session.startingStage === "scratch" && (state.phase === "setup" || state.phase === "ready") ? (
+        // Shown from idle too (disabled until the attempt is set up), so the refresh button beside it doesn't move when it appears.
+        session.startingStage === "scratch" && (state.phase === "idle" || state.phase === "setup" || state.phase === "ready") ? (
           <button
+            disabled={state.phase === "idle"}
             onClick={() => {
               setIsPasteOpen(true);
               setPasteInput("");

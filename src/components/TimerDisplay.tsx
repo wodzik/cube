@@ -31,7 +31,8 @@ const STATE_CLASSES: Record<TimerState, string> = {
 
 export function TimerDisplay({ timeMs, state, className = "", moveCountOnly = false, moveCount = 0 }: TimerDisplayProps) {
   return (
-    <div className={`font-mono tabular-nums select-none tracking-tight ${STATE_CLASSES[state]} ${className}`}>
+    // At least "10.000" wide (6 fixed-width digits/points): crossing 10 s doesn't widen it and push the controls beside it.
+    <div className={`font-mono tabular-nums select-none tracking-tight min-w-[6ch] text-center ${STATE_CLASSES[state]} ${className}`}>
       {state === "dnf" ? (
         <span className="text-gray-600">DNF</span>
       ) : moveCountOnly ? (
