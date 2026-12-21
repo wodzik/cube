@@ -350,6 +350,7 @@ export default function RecognitionPage() {
       cubeRef={cubeRef}
       visualization={threeD ? "3D" : "iso"}
       dragInput="none"
+      followGyro={false}
       backView={withBack ? "top-right" : "none"}
       cameraLatitude={CAMERA.latitude}
       cameraLongitude={CAMERA.longitude}

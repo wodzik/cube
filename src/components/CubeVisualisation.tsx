@@ -124,6 +124,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       hintFacelets = "none",
       hintFaceletsElevation,
       backView = "none",
+      dragInput = "auto",
       stickering = "full",
       stickeringMaskOrbits,
       mask,
@@ -190,6 +191,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       p.setAttribute("anchor", setupAnchor);
       p.setAttribute("tempo", String(Math.max(1, tempoScale * 2)));
       p.setAttribute("back-view", backView);
+      p.setAttribute("drag", dragInput);
       p.setAttribute("theme", pageTheme());
       // Controls are drawn in currentColor — give them the page's text colour.
       p.style.color = pageTheme() === "light" ? "#1f2937" : "#e5e7eb";
@@ -263,6 +265,9 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     useEffect(() => {
       playerRef.current?.setAttribute("back-view", backView);
     }, [backView]);
+    useEffect(() => {
+      playerRef.current?.setAttribute("drag", dragInput);
+    }, [dragInput]);
     useEffect(() => {
       if (playerRef.current) applyCamera(playerRef.current);
       // eslint-disable-next-line react-hooks/exhaustive-deps

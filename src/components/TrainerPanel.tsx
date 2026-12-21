@@ -134,6 +134,8 @@ export interface TrainerPanelProps {
   background?: "none" | "checkered-transparent";
   controlPanel?: "none" | "bottom-row";
   dragInput?: "auto" | "none";
+  /** The cube turns as a connected smart cube is held (default); false: it stays as shown. */
+  followGyro?: boolean;
   /** Show translucent copies of the hidden faces' stickers (F2L back-sticker aid). */
   hintFacelets?: "none" | "floating";
   /** Distance of the floating hint stickers from the cube — see CubeVisualisation. */
@@ -230,6 +232,7 @@ export function TrainerPanel({
   background = "none",
   controlPanel = "none",
   dragInput = "auto",
+  followGyro = true,
   hintFacelets,
   hintFaceletsElevation,
   backView = "none",
@@ -361,7 +364,7 @@ export function TrainerPanel({
                 stickeringMaskOrbits={stickeringMaskOrbits}
                 mask={cubeMask}
                 orientation={cubeOrientation}
-                followGyro
+                followGyro={followGyro}
                 skin={cubeSkin}
                 background={background}
                 controlPanel={controlPanel}
