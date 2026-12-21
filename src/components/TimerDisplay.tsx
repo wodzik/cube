@@ -34,18 +34,21 @@ const STATE_CLASSES: Record<TimerState, string> = {
 /** The milliseconds to show: the fixed time, or a running clock's, updated every frame. */
 function useTimeMs(time: TimerTime): number {
   const since = "since" in time ? time.since : null;
-  const [elapsed, setElapsed] = useState(() => (since === null ? 0 : performance.now() - since));
+  // The elapsed time is kept with the clock it belongs to: a new clock's first render shows its
+  // own time, not the last value of the previous one (a frame of the old result at the next start).
+  const [tick, setTick] = useState<{ since: number | null; elapsed: number }>({ since: null, elapsed: 0 });
   useEffect(() => {
     if (since === null) return;
     let raf = 0;
-    const tick = () => {
-      setElapsed(performance.now() - since);
-      raf = requestAnimationFrame(tick);
+    const loop = () => {
+      setTick({ since, elapsed: performance.now() - since });
+      raf = requestAnimationFrame(loop);
     };
-    tick();
+    loop();
     return () => cancelAnimationFrame(raf);
   }, [since]);
-  return "ms" in time ? time.ms : elapsed;
+  if (since === null) return "ms" in time ? time.ms : 0;
+  return tick.since === since ? tick.elapsed : Math.max(0, performance.now() - since);
 }
 
 export function TimerDisplay({ time, state, className = "", moveCountOnly = false, moveCount = 0 }: TimerDisplayProps) {

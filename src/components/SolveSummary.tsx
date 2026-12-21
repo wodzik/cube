@@ -9,6 +9,7 @@
  * SolveAnalysis modal on click.
  */
 
+import { memo } from "react";
 import type { SolveRecord } from "../types/solve";
 import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
 import { computeStageTimings } from "../logic/stageDetection/stageTiming";
@@ -63,3 +64,15 @@ export function SolveSummary({ record, moveCountOnly = false }: SolveSummaryProp
     </div>
   );
 }
+
+/**
+ * An invisible SolveSummary holding the summary's place (SolvePage, before a summary is up).
+ * Memoized: the page re-renders on every move of a solve, and the record doesn't change.
+ */
+export const ReservedSolveSummary = memo(function ReservedSolveSummary({ record, moveCountOnly }: SolveSummaryProps) {
+  return (
+    <div className="invisible w-full flex justify-center" aria-hidden>
+      <SolveSummary record={record} moveCountOnly={moveCountOnly} />
+    </div>
+  );
+});

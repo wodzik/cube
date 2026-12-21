@@ -38,7 +38,7 @@ import { ConnectionPanel } from "../components/ConnectionPanel";
 import { SolveControls } from "../components/SolveControls";
 import { StageStepper } from "../components/StageStepper";
 import { SolveAnalysis } from "../components/SolveAnalysis";
-import { SolveSummary } from "../components/SolveSummary";
+import { ReservedSolveSummary, SolveSummary } from "../components/SolveSummary";
 import { recordFluency, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
 import { CompactRecentList } from "../components/CompactRecentList";
 import { SessionPicker, SessionEditModal } from "../components/SessionManager";
@@ -816,9 +816,7 @@ function SolvePageInner({
         holdingLastResult && summaryRecord ? (
           <SolveSummary record={summaryRecord} moveCountOnly={session.moveCountOnly} />
         ) : reserveRecord ? (
-          <div className="invisible w-full flex justify-center" aria-hidden>
-            <SolveSummary record={reserveRecord} moveCountOnly={session.moveCountOnly} />
-          </div>
+          <ReservedSolveSummary record={reserveRecord} moveCountOnly={session.moveCountOnly} />
         ) : undefined
       }
       onCenterClick={holdingLastResult && summaryRecord ? () => setAnalysisRecord(summaryRecord) : undefined}
