@@ -202,15 +202,35 @@ export function getSolves(): SolveRecord[] {
     // Solves under the old key (an old build, an old backup restored): the ones not here yet, after these.
     const have = new Set(hydrated.map((r) => r.id));
     hydrated.push(...old.map(hydrateSolve).filter((r) => !have.has(r.id)));
-  }
-  // Self-heal once: a record saved by an older build still carries the
-  // bigger shape on disk — shrink everything to the compact form
-  // immediately (via the same writer used for every other mutation)
-  // instead of waiting for each solve to be individually re-saved.
-  if (old || raw.some(isLegacyShape)) {
-    if (writeSolvesWithQuotaFallback(hydrated) !== null) localStorage.removeItem(OLD_SOLVES_KEY);
+    hydrated.sort((a, b) => (a.endedAt || 0) - (b.endedAt || 0)); // the list is oldest first; sort is stable
+    moveFromOldKey(hydrated);
+  } else if (raw.some(isLegacyShape)) {
+    // Self-heal once: a record saved by an older build still carries the
+    // bigger shape on disk — shrink everything to the compact form
+    // immediately (via the same writer used for every other mutation)
+    // instead of waiting for each solve to be individually re-saved.
+    writeSolvesWithQuotaFallback(hydrated);
   }
   return hydrated;
+}
+
+/**
+ * Write every solve under the new key and drop the old one. The old key goes first, to make room
+ * (its solves are in `solves`); if they don't all fit even so, both keys go back as they were —
+ * getSolves keeps merging them, and nothing is lost.
+ */
+function moveFromOldKey(solves: SolveRecord[]): void {
+  const before = localStorage.getItem(SOLVES_KEY);
+  const oldRaw = localStorage.getItem(OLD_SOLVES_KEY)!;
+  localStorage.removeItem(OLD_SOLVES_KEY);
+  if (writeSolvesWithQuotaFallback(solves) === 0) return;
+  try {
+    if (before === null) localStorage.removeItem(SOLVES_KEY);
+    else localStorage.setItem(SOLVES_KEY, before);
+    localStorage.setItem(OLD_SOLVES_KEY, oldRaw);
+  } catch (err) {
+    console.error("nact_solves: couldn't put the solve history back after a move that didn't fit", err);
+  }
 }
 
 export function getSolvesForSession(sessionId: string): SolveRecord[] {

@@ -49,6 +49,16 @@ describe("backup", () => {
     });
   });
 
+  it("restoring a backup's solve history replaces the current one, whichever key either is under", () => {
+    localStorage.setItem("nact_solves_v2", "[1]");
+    importBackup({ nact_solves: [{ id: "a" }] });
+    expect(snapshot()).toEqual({ nact_solves: JSON.stringify([{ id: "a" }]) });
+
+    localStorage.setItem("nact_solves", "[2]");
+    importBackup({ format: "act-backup", version: 2, entries: { nact_solves_v2: "[3]" } });
+    expect(snapshot()).toEqual({ nact_solves_v2: "[3]" });
+  });
+
   it("rejects a file that is not a backup", () => {
     expect(() => importBackup(null)).toThrow();
     expect(() => importBackup([1, 2])).toThrow();

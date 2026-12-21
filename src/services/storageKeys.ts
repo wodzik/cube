@@ -94,6 +94,8 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_side_chart_width", backup: false },
 ];
 
+const SOLVES_KEYS = ["nact_solves_v2", "nact_solves"];
+
 function declOf(key: string): KeyDecl | undefined {
   return KEYS.find((d) => (d.prefix ? key.startsWith(d.key) : key === d.key));
 }
@@ -144,6 +146,9 @@ export function importBackup(data: unknown, storage: Storage = localStorage): nu
     // Before version 2: each value was stored parsed (unparsable ones were dropped).
     entries = Object.entries(obj).map(([k, v]) => [k, JSON.stringify(v)]);
   }
+
+  // A backup's solve history replaces the current one under either key (old backups: nact_solves).
+  if (entries.some(([key]) => SOLVES_KEYS.includes(key))) for (const key of SOLVES_KEYS) storage.removeItem(key);
 
   let written = 0;
   for (const [key, value] of entries) {

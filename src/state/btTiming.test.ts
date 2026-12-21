@@ -39,13 +39,13 @@ const MOVES = ["R", "U", "R'", "U'"];
  * made while hidden reach the page in a burst (1 ms apart) when it's visible again.
  * Returns the move times as the app gets them.
  */
-function solve(cubeClock: boolean, hidden: [number, number] | null, moves = 150) {
+function solve(cubeClock: boolean, hidden: [number, number] | null, moves = 150, burstGapMs = 1) {
   const cube = fakeCube(cubeClock);
   let burst = 0;
   for (let i = 0; i <= moves; i++) {
     const happened = 30_000 + (i / moves) * 90_000;
     const inHidden = hidden && happened >= hidden[0] * 1000 && happened < hidden[1] * 1000;
-    cube.move(MOVES[i % 4], happened, inHidden ? hidden[1] * 1000 + burst++ : happened + 30);
+    cube.move(MOVES[i % 4], happened, inHidden ? hidden[1] * 1000 + burstGapMs * burst++ : happened + 30);
   }
   return { times: cube.times };
 }
@@ -68,6 +68,31 @@ describe("a BT solve made while the app was suspended in the background", () => 
   it("a clockless cube, the screen locked mid-solve: not trusted", () => {
     const { times } = solve(false, [60, 125]);
     expect(cubeTimesTrusted(times, hiddenFor([60, 125]))).toBe(false);
+  });
+
+  it("the burst handled before the page heard it's visible again (interval still open): not trusted", () => {
+    const { times } = solve(false, [60, 125]);
+    expect(cubeTimesTrusted(times, [{ from: 60_000, to: null }])).toBe(false);
+  });
+
+  it("the burst timed a little before the page heard it's visible again: not trusted", () => {
+    const { times } = solve(false, [60, 125]);
+    expect(cubeTimesTrusted(times, hiddenFor([60, 125.05]))).toBe(false);
+  });
+
+  it("a slow phone, the burst handled ~12 ms a move (each one rendered): not trusted", () => {
+    const { times } = solve(false, [60, 125], 150, 12);
+    expect(cubeTimesTrusted(times, hiddenFor([60, 125]))).toBe(false);
+  });
+
+  it("a fast trigger right after coming back (4 moves at 15 TPS): trusted", () => {
+    const times = [0, 66, 133, 200, 700, 1200].map((t) => 125_000 + t);
+    expect(cubeTimesTrusted(times, hiddenFor([60, 125]))).toBe(true);
+  });
+
+  it("a desktop tab in the background, solved before it's shown again (interval open): trusted", () => {
+    const { times } = solve(false, null);
+    expect(cubeTimesTrusted(times, [{ from: 60_000, to: null }])).toBe(true);
   });
 
   it("a desktop tab in the background (moves delivered as they come): trusted", () => {

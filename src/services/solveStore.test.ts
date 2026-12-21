@@ -219,6 +219,37 @@ describe("solveStore", () => {
     expect(getSolves()[0].moves).toEqual([]);
   });
 
+  it("moving to the new key never loses solves when both keys don't fit side by side: the old key stays until its solves are all written", () => {
+    const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve();
+    const legacy = Array.from({ length: 10 }, (_, i) => ({ ...rest, id: `old${i}`, moves: [] }));
+    localStorage.setItem("nact_solves", JSON.stringify(legacy));
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    // Room for about one and a half copies of the history: v2 fits next to the old key only cut down.
+    const limit = localStorage.getItem("nact_solves")!.length * 1.5;
+    localStorage.setItem = (key: string, value: string) => {
+      let others = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i)!;
+        if (k !== key) others += localStorage.getItem(k)!.length;
+      }
+      if (others + value.length > limit) throw new DOMException("quota exceeded", "QuotaExceededError");
+      realSetItem(key, value);
+    };
+    try {
+      expect(getSolves().map((s) => s.id)).toEqual(legacy.map((s) => s.id));
+    } finally {
+      localStorage.setItem = realSetItem;
+    }
+    expect(getSolves().length).toBe(10);
+  });
+
+  it("solves from the old key (an old build's tab) merge in date order", () => {
+    saveSolve(makeSolve({ id: "new", endedAt: 3000 }));
+    const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve();
+    localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, id: "older", endedAt: 1000, moves: [] }, { ...rest, id: "newest", endedAt: 5000, moves: [] }]));
+    expect(getSolves().map((s) => s.id)).toEqual(["older", "new", "newest"]);
+  });
+
   it("saveSolve gives up quietly (never throws) when even the newest solve alone can't fit — origin quota is exhausted, not just this array", () => {
     const realSetItem = localStorage.setItem.bind(localStorage);
     const originalError = console.error;
