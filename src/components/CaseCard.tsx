@@ -77,7 +77,7 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
         <span
           className={`text-[11px] font-semibold text-white truncate leading-tight ${onSelect ? "cursor-pointer hover:underline" : ""}`}
           onClick={onSelect ? handleSelectClick : undefined}
-          title={onSelect ? "Practice this now" : undefined}
+          title={onSelect ? `${case_.name} — practice this now` : case_.name}
         >
           {case_.name}
         </span>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { attemptsForSource, computeVariantStatsForSource } from "./statistics";
+import { attemptsForSource, computeVariantStatsForSource, formatShortDate } from "./statistics";
 import type { AlgorithmAttempt } from "../types/algorithm";
 
 describe("attemptsForSource / computeVariantStatsForSource", () => {
@@ -35,5 +35,15 @@ describe("attemptsForSource / computeVariantStatsForSource", () => {
     expect(attack.bestTime).toBeNull();
     expect(attack.mean).toBeNull();
     expect(attack.ao5).toBeNull();
+  });
+});
+
+describe("formatShortDate", () => {
+  const now = new Date(2026, 11, 21).getTime();
+  it("this year: no year", () => {
+    expect(formatShortDate(new Date(2026, 0, 2).getTime(), now)).not.toMatch(/2026/);
+  });
+  it("an earlier year: with the year", () => {
+    expect(formatShortDate(new Date(2025, 0, 2).getTime(), now)).toMatch(/2025/);
   });
 });

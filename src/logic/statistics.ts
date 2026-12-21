@@ -184,5 +184,12 @@ export function formatRelativeTime(epochMs: number): string {
   if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} ${days === 1 ? "day" : "days"} ago`;
-  return new Date(epochMs).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatShortDate(epochMs);
+}
+
+/** "2 Jan" this year, "2 Jan 2025" before it — a solve list spans years, and "2 Jan" alone is ambiguous. */
+export function formatShortDate(epochMs: number, now: number = Date.now()): string {
+  const d = new Date(epochMs);
+  const sameYear = d.getFullYear() === new Date(now).getFullYear();
+  return d.toLocaleDateString(undefined, sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
 }

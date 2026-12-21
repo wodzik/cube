@@ -73,7 +73,9 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
         }}
         title={onSelect ? "Practice this now" : onEdit ? "Edit algorithm" : undefined}
       >
-        <p className={`text-sm font-medium truncate ${isActive ? "text-white" : "text-gray-300"}`}>{case_.name}</p>
+        <p className={`text-sm font-medium truncate ${isActive ? "text-white" : "text-gray-300"}`} title={case_.name}>
+          {case_.name}
+        </p>
         <p className="text-[10px] text-gray-600 font-mono truncate mt-0.5">{defV?.alg ?? ""}</p>
         {stats && stats.count > 0 && (
           <div className="flex items-center gap-2 mt-0.5">

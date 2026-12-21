@@ -14,6 +14,7 @@ import { ComposedChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Cartes
 import { ao5, ao12, ao100, best, mean, formatTimeMs } from "../logic/statistics";
 import { OverlayModal } from "./OverlayModal";
 import { useChartShown } from "../hooks/useChartShown";
+import { valueAxis, type Axis } from "../logic/chartAxis";
 
 interface StatsChartProps {
   /** Values in chronological order (oldest first) — solve times in ms by default; anything where lower is better works (e.g. move counts) given a matching `formatValue`. */
@@ -108,8 +109,7 @@ interface ChartBodyProps {
   data: ChartPoint[];
   visible: Record<Metric, boolean>;
   height: number | "fill";
-  yMin: number;
-  yMax: number;
+  axis: Axis;
   currentAo5: number | null;
   currentAo12: number | null;
   currentAo100: number | null;
@@ -120,7 +120,7 @@ interface ChartBodyProps {
   showGraph?: boolean;
 }
 
-function ChartBody({ data, visible, height, yMin, yMax, currentAo5, currentAo12, currentAo100, pb, avg, formatValue, showGraph = true }: ChartBodyProps) {
+function ChartBody({ data, visible, height, axis, currentAo5, currentAo12, currentAo100, pb, avg, formatValue, showGraph = true }: ChartBodyProps) {
   const fill = height === "fill" && showGraph;
   return (
     <div className={`flex flex-col gap-4 ${fill ? "h-full" : ""}`}>
@@ -131,12 +131,14 @@ function ChartBody({ data, visible, height, yMin, yMax, currentAo5, currentAo12,
             <CartesianGrid stroke="var(--color-gray-700)" strokeDasharray="3 3" />
             <XAxis dataKey="index" tick={{ fill: "var(--color-gray-500)", fontSize: 10 }} tickLine={false} axisLine={false} />
             <YAxis
-              domain={[yMin, yMax]}
-              tickFormatter={formatValue}
+              domain={axis.domain}
+              ticks={axis.ticks}
+              tickFormatter={axis.label}
               tick={{ fill: "var(--color-gray-500)", fontSize: 10 }}
               tickLine={false}
               axisLine={false}
-              width={52}
+              // As wide as the longest label (a fixed 52px clipped "65:11.254").
+              width={Math.max(...axis.ticks.map((t) => axis.label(t).length)) * 6.5 + 10}
             />
             <Tooltip content={<CustomTooltip formatValue={formatValue} />} />
             {visible.single && (
@@ -239,10 +241,11 @@ function StatsChartImpl({ values, formatValue = formatTimeMs, showAo5 = true, sh
   const pb = best(values);
   const avg = mean(values);
 
-  const yMin = Math.max(0, (pb ?? 0) * 0.9);
-  const yMax = empty ? 1 : Math.max(...values) * 1.05;
+  // Round ticks from the best to the worst value (times: when formatted as times).
+  const time = formatValue === formatTimeMs;
+  const axis = empty ? valueAxis(0, time ? 20_000 : 20, time) : valueAxis(pb ?? 0, Math.max(...values), time);
 
-  const bodyProps = { data, visible, yMin, yMax, currentAo5, currentAo12, currentAo100, pb, avg, formatValue };
+  const bodyProps = { data, visible, axis, currentAo5, currentAo12, currentAo100, pb, avg, formatValue };
   const fill = height === "fill" && graphShown;
 
   return (

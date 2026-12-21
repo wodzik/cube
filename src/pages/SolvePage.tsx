@@ -49,7 +49,7 @@ import type { SessionConfig, StartMethod } from "../types/session";
 import type { SolveRecord, StoredSession } from "../types/solve";
 import { type AttemptSnapshot, type ScrambleEvent, scrambleReactions, solveRecordOf } from "../logic/solveAttempt";
 import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
-import { formatTimeMs, formatRelativeTime } from "../logic/statistics";
+import { formatShortDate, formatTimeMs, formatRelativeTime } from "../logic/statistics";
 import {
   CUSTOM_SCRAMBLES_SESSION_NAME,
   deleteSessionAndSolves,
@@ -709,8 +709,9 @@ function SolvePageInner({
       layout="side"
       title="Speed Solve"
       header={
-        <div className="flex items-center gap-3 w-full">
-          <div className="ml-auto flex items-center gap-2">
+        <div className="flex items-center gap-3 w-full min-w-0">
+          {/* Wraps on a narrow phone (a long session name, 320px): the cube/timer buttons go under the picker instead of off the screen. */}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 min-w-0">
             <SessionPicker
               sessions={sessions}
               activeSessionId={activeSessionId}
@@ -971,7 +972,7 @@ function SolvePageInner({
                             )}
                             <td className="py-2.5 pr-4 text-sm text-gray-500">{s.method}</td>
                             <td className="py-2.5 pr-4 text-sm text-gray-500 whitespace-nowrap">
-                              {solveEndedAt(s) ? new Date(s.endedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—"}
+                              {solveEndedAt(s) ? formatShortDate(s.endedAt) : "—"}
                             </td>
                             <td className="py-2.5 pr-4 text-sm text-gray-700 whitespace-nowrap">{solveEndedAt(s) ? formatRelativeTime(s.endedAt) : "—"}</td>
                             <td className="py-2.5">
