@@ -292,9 +292,9 @@ body {
   @apply font-mono text-orange-300;
 }
 
-/* The row a generated scramble takes (MoveSequenceDisplay's reserve), held
-   while it's made and while its element first draws: one line of moves on
-   phones, two from sm up (line height 1.2, rows 3px apart, as measured). */
+/* The row a generated scramble takes (MoveSequenceDisplay's reserve) before
+   the first one has drawn — after that, the last one's measured height: one
+   line of moves on phones, two from sm up (line height 1.2, rows 3px apart). */
 .scramble-reserved {
   min-height: calc(var(--scramble-size, 1.875rem) * 1.2);
 }

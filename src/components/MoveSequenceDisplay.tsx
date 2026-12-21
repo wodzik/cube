@@ -24,7 +24,7 @@
  * cube follow the "Arrows" switch by the cube (CubeTools).
  */
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshCw, Eye, EyeOff } from "lucide-react";
 import { useTurnArrows } from "../hooks/useTurnArrows";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -72,7 +72,7 @@ interface MoveSequenceDisplayProps {
    */
   loading?: boolean;
   loadingText?: string;
-  /** A generated scramble (Solve, Steps, Blindfolded): its row is always as tall as a scramble — one line on phones (the strip scrolls), two from sm up (a 20-move scramble wraps) — so nothing below jumps while it's made, or in the moment it arrives before its element has drawn. */
+  /** A generated scramble (Solve, Steps, Blindfolded): its row stays as tall as the last scramble drawn (before the first: one line on phones, two from sm up), so nothing below jumps while the next is made, or in the moment it arrives before its element has drawn. */
   reserve?: boolean;
   /** Set false when `loadingText` is a static message that isn't actually waiting on anything (e.g. "no scramble for this case type — recognise it on the cube instead") — a spinning icon next to it wrongly suggests more is about to load. Default true (genuine loading/generation states keep the spinner). */
   loadingSpinner?: boolean;
@@ -125,6 +125,24 @@ export function MoveSequenceDisplay({
   // underneath to dim (vs. the very first load, nothing to overlay onto).
   const dimStaleMoves = showLoadingOverlay && moves.length > 0;
 
+  // reserve: the row keeps the height of the last scramble it drew (one line on a wide
+  // screen, two where it wraps); until one has drawn, the CSS estimate (.scramble-reserved).
+  const hasMoves = moves.length > 0;
+  const sequenceRef = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = sequenceRef.current;
+    if (!reserve || !el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      if (h > 0) setRowHeight(h); // 0: the element hasn't drawn yet — keep the last
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [reserve, hasMoves]);
+
   return (
     <div className={`scramble-card ${className} ${showLoadingOverlay && moves.length === 0 ? "min-h-16" : ""}`}>
       {showLoadingOverlay && (
@@ -134,7 +152,7 @@ export function MoveSequenceDisplay({
         </div>
       )}
       <div className={`scramble-layout ${dimStaleMoves ? "opacity-30 blur-[1px] pointer-events-none select-none" : ""}`}>
-        <div className={`scramble-display ${reserve ? "scramble-reserved" : ""}`}>
+        <div className={`scramble-display ${reserve ? "scramble-reserved" : ""}`} style={reserve && rowHeight ? { minHeight: rowHeight } : undefined}>
           {tooManyErrors && (
             <div className="scramble-error-overlay">
               <span className="error-text">Too many moves to undo — solve the cube and reset.</span>
@@ -147,16 +165,18 @@ export function MoveSequenceDisplay({
           )}
 
           {moves.length > 0 && (
-            <SequenceElement
-              kind={kind}
-              notation={moves.join(" ")}
-              tracking={tracking}
-              masked={maskMoves}
-              decorations={decorations}
-              undoLabel={errorLabel.replace(/:$/, "")}
-              arrowTarget={canArrow && arrows && following ? arrowTarget : undefined}
-              arrowShape={arrowShape}
-            />
+            <div ref={sequenceRef}>
+              <SequenceElement
+                kind={kind}
+                notation={moves.join(" ")}
+                tracking={tracking}
+                masked={maskMoves}
+                decorations={decorations}
+                undoLabel={errorLabel.replace(/:$/, "")}
+                arrowTarget={canArrow && arrows && following ? arrowTarget : undefined}
+                arrowShape={arrowShape}
+              />
+            </div>
           )}
 
           {isComplete && <span className="scramble-complete">{completeText}</span>}
