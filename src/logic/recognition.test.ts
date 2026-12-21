@@ -79,6 +79,11 @@ describe("drawing a case", () => {
     expect(c.correct.length).toBeGreaterThan(0);
   });
 
+  it("AUF: an algorithm that doesn't parse falls back to the built-in one", () => {
+    const c = drawRecogCase("auf", ["Jb"], "U", () => "R U (R' F", seeded(7))!;
+    expect(c.alg).toBe(builtIn("Jb"));
+  });
+
   it("an empty pool: nothing", () => {
     expect(drawRecogCase("pll", [], "U", builtIn)).toBeNull();
   });

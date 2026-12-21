@@ -79,9 +79,18 @@ export function drawRecogCase(
   if (mode === "pll") return { mode, caseId, state, frame, choices: PLL_CASES.map((c) => c.id), correct: [caseId] };
   // AUF: for the user's algorithm — or the built-in one if theirs doesn't solve the case.
   const own = defaultAlg(caseId);
-  const ownAufs = own ? preAufs(held, own) : [];
+  const ownAufs = own ? aufsFor(held, own) : [];
   const [alg, correct] = ownAufs.length ? [own!, ownAufs] : [kase.alg, preAufs(held, kase.alg)];
   return { mode, caseId, state, frame, choices: AUFS, correct, alg };
+}
+
+/** preAufs, none for an algorithm that doesn't parse (the user's own, mistyped). */
+function aufsFor(held: State, alg: string): string[] {
+  try {
+    return preAufs(held, alg);
+  } catch {
+    return [];
+  }
 }
 
 // ─── Results ───

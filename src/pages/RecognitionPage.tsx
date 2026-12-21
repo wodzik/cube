@@ -53,6 +53,8 @@ const NEXT_AFTER_MS = 600;
 
 /** AUF answers as arrows (the way the front face moves): ← U, → U', ↑ U2, ↓ none. */
 const AUF_KEYS: Record<string, string> = { ArrowLeft: "U", ArrowRight: "U'", ArrowUp: "U2", ArrowDown: "" };
+/** Answer buttons don't take focus: Space (next case) would press the focused one again. */
+const noFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 const aufLabel = (a: string) => (a === "" ? "none" : a);
 
 interface Answered {
@@ -92,8 +94,8 @@ export default function RecognitionPage() {
   const [shown, setShown] = useState<RecogCase | null>(null);
   const [shownAt, setShownAt] = useState(0);
   const [answered, setAnswered] = useState<Answered | null>(null);
-  /** This visit's right answers (for the chart). */
-  const [times, setTimes] = useState<number[]>([]);
+  /** This visit's right answers per mode (for the chart). */
+  const [times, setTimes] = useState<Record<RecogMode, number[]>>({ pll: [], auf: [], oll: [] });
 
   const next = useCallback(() => {
     setShown(drawRecogCase(mode, pool, bottom, (id) => algs.get(id)));
@@ -120,7 +122,7 @@ export default function RecognitionPage() {
         write(RESULTS_KEY, nextResults);
         return nextResults;
       });
-      if (right) setTimes((prev) => [...prev, ms]);
+      if (right) setTimes((prev) => ({ ...prev, [shown.mode]: [...prev[shown.mode], ms] }));
     },
     [shown, answered, shownAt]
   );
@@ -135,7 +137,7 @@ export default function RecognitionPage() {
   // Keys: AUF arrows, OLL numbers, Space / Enter for the next case after a wrong answer.
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
-    if (!isPageKey(e) || !shown) return;
+    if (!isPageKey(e) || !shown || e.metaKey || e.ctrlKey || e.altKey) return;
     if (answered) {
       if (!answered.right && (e.key === " " || e.key === "Enter")) {
         e.preventDefault();
@@ -179,7 +181,7 @@ export default function RecognitionPage() {
           ["", "↓", "col-start-2"],
         ] as const
       ).map(([a, arrow, col]) => (
-        <button key={arrow} onClick={() => answer(a)} className={`${choiceClass(a)} ${col} text-sm py-2`} title={`${aufLabel(a)} (${arrow})`}>
+        <button key={arrow} onMouseDown={noFocus} onClick={() => answer(a)} className={`${choiceClass(a)} ${col} text-sm py-2`} title={`${aufLabel(a)} (${arrow})`}>
           {arrow} <span className="font-mono">{aufLabel(a)}</span>
         </button>
       ))}
@@ -187,7 +189,7 @@ export default function RecognitionPage() {
   ) : (
     <div className={`grid gap-1.5 ${shown.mode === "pll" ? "grid-cols-7" : "grid-cols-3"}`}>
       {shown.choices.map((id, i) => (
-        <button key={id} onClick={() => answer(id)} className={`${choiceClass(id)} text-sm py-2 px-3`}>
+        <button key={id} onMouseDown={noFocus} onClick={() => answer(id)} className={`${choiceClass(id)} text-sm py-2 px-3`}>
           {shown.mode === "oll" && <span className="text-gray-500 mr-1.5 font-mono">{i + 1}</span>}
           {shown.mode === "oll" ? id.replace("OLL ", "") : id}
         </button>
@@ -286,7 +288,7 @@ export default function RecognitionPage() {
         <div className="flex flex-col items-center gap-3">
           {answerButtons}
           {answered && !answered.right && (
-            <button onClick={next} className="btn-secondary text-xs">
+            <button onMouseDown={noFocus} onClick={next} className="btn-secondary text-xs">
               Next
             </button>
           )}
@@ -297,7 +299,7 @@ export default function RecognitionPage() {
       cubeMask={mask}
       cubeOrientation={shown?.frame ?? null}
       cubeSkin={skin}
-      timesMs={times}
+      timesMs={times[mode]}
       statsLabel={`${MODE_LABEL[mode]} recognition`}
       showAo12={false}
       layout="side"
