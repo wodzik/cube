@@ -14,6 +14,8 @@
  */
 
 import { timerStateOf, timerTime } from "../logic/timerState";
+import { cubeTimesTrusted } from "../logic/cubeTimesTrusted";
+import { hiddenIntervals } from "../services/pageVisibility";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ClipboardPaste, CheckCircle2, FolderInput, Info, Plus, Trash2 } from "lucide-react";
@@ -304,6 +306,8 @@ function SolvePageInner({
   // freshly generated next scramble stays visible — dismissed by the first
   // move of that next scramble (see the effect below the completion one).
   const [summaryRecord, setSummaryRecord] = useState<SolveRecord | null>(null);
+  // The last solve wasn't saved: its cube times couldn't be trusted (see the save effect).
+  const [untimedNotice, setUntimedNotice] = useState(false);
   // Per-row action state for the Recent solves list.
   const [moveMenuSolveId, setMoveMenuSolveId] = useState<string | null>(null);
   const [confirmDeleteSolveId, setConfirmDeleteSolveId] = useState<string | null>(null);
@@ -623,6 +627,15 @@ function SolvePageInner({
     if (notifiedRef.current || solveTimeMs === null || state.startTime === null || state.endTime === null) return;
     notifiedRef.current = true;
 
+    // Timed by a cube without a clock while the app was in the background: its moves arrived in
+    // one burst on return, so the time is the burst's, not the solve's. Not saved — say so.
+    const cubeTimed = state.startedBy === "cube-move" || state.endedBy === "cube-solved";
+    if (cubeTimed && cube.session && !cubeTimesTrusted({ start: state.startTime, end: state.endTime, hidden: hiddenIntervals(), cubeClock: cube.cubeClock() })) {
+      setUntimedNotice(true);
+      startNextAttempt();
+      return;
+    }
+
     // Pasted / reused scrambles: this one attempt goes to Custom Scrambles.
     const customScramble = isCustomScrambleRef.current;
     isCustomScrambleRef.current = false;
@@ -659,7 +672,7 @@ function SolvePageInner({
     // until the user actually starts performing that scramble (see the
     // dismissing effect below).
     startNextAttempt();
-  }, [state, solveTimeMs, scramble, session.id, session.solveMethod, customScramblesSessionId, onSolved, startNextAttempt, countRotations]);
+  }, [state, solveTimeMs, scramble, session.id, session.solveMethod, customScramblesSessionId, onSolved, startNextAttempt, countRotations, cube]);
 
   // Dismiss the inline summary (and any open analysis modal, and the held
   // timer display above) the moment the user moves on to the next attempt —
@@ -667,6 +680,10 @@ function SolvePageInner({
   // the new "setup" phase) or by starting the solve itself (spacebar/BT
   // timer, in case that ever fires with no scrambling move logged) —
   // returns to the plain cube + scramble view.
+  useEffect(() => {
+    if (untimedNotice && (state.moveLog.length > 0 || state.phase !== "setup")) setUntimedNotice(false);
+  }, [untimedNotice, state.phase, state.moveLog.length]);
+
   useEffect(() => {
     if (!summaryRecord && !analysisRecord) return;
     if ((state.phase === "setup" && state.moveLog.length > 0) || state.phase === "active") {
@@ -679,7 +696,9 @@ function SolvePageInner({
   const timerState = timerStateOf(state.phase, { press: pressState, heldResult: holdingLastResult, showReady: true });
 
   const hintText =
-    state.phase === "setup"
+    untimedNotice && state.phase === "setup" && state.moveLog.length === 0
+      ? "Last solve not saved — the app was in the background, so its time couldn't be measured"
+      : state.phase === "setup"
       ? session.startingStage === "scratch"
         ? "Perform the scramble shown above"
         : "Set up your cube by hand, then tap Ready"
