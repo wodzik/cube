@@ -90,6 +90,17 @@ describe("a BT solve made while the app was suspended in the background", () => 
     expect(cubeTimesTrusted(times, hiddenFor([60, 125]))).toBe(true);
   });
 
+  it("move times a little out of order (a clock resync) aren't a burst", () => {
+    const times = [125_000, 125_200, 125_150, 125_400, 125_600, 125_800];
+    expect(cubeTimesTrusted(times, [{ from: 60_000, to: null }])).toBe(true);
+    expect(cubeTimesTrusted(times, hiddenFor([60, 125]))).toBe(true);
+  });
+
+  it("a hidden desktop tab: moves packed close together early in the solve aren't a burst at its end", () => {
+    const times = [10_000, 10_005, 10_010, 10_015, ...Array.from({ length: 50 }, (_, i) => 11_000 + 400 * i)];
+    expect(cubeTimesTrusted(times, [{ from: 5_000, to: null }])).toBe(true);
+  });
+
   it("a desktop tab in the background, solved before it's shown again (interval open): trusted", () => {
     const { times } = solve(false, null);
     expect(cubeTimesTrusted(times, [{ from: 60_000, to: null }])).toBe(true);

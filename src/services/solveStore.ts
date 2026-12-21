@@ -165,7 +165,25 @@ function isLegacyShape(raw: unknown): boolean {
 /** How many of the oldest solves a write had to drop to fit (0: none); null: nothing could be saved. */
 type Dropped = number | null;
 
+/**
+ * Every solve is written under SOLVES_KEY, from a list that came from getSolves() — so it holds
+ * the old key's solves too, and the old key goes first, making room (the compact shape is about a
+ * third of the old one, so what fit before fits now). It's put back only if nothing was written.
+ */
 function writeSolvesWithQuotaFallback(solves: SolveRecord[]): Dropped {
+  const oldRaw = localStorage.getItem(OLD_SOLVES_KEY);
+  if (oldRaw === null) return writeCompact(solves);
+  localStorage.removeItem(OLD_SOLVES_KEY);
+  let dropped: Dropped = null;
+  try {
+    dropped = writeCompact(solves);
+    return dropped;
+  } finally {
+    if (dropped === null) localStorage.setItem(OLD_SOLVES_KEY, oldRaw);
+  }
+}
+
+function writeCompact(solves: SolveRecord[]): Dropped {
   let current = solves.map(compactSolve);
   while (true) {
     try {
@@ -203,8 +221,8 @@ export function getSolves(): SolveRecord[] {
     const have = new Set(hydrated.map((r) => r.id));
     hydrated.push(...old.map(hydrateSolve).filter((r) => !have.has(r.id)));
     hydrated.sort((a, b) => (a.endedAt || 0) - (b.endedAt || 0)); // the list is oldest first; sort is stable
-    moveFromOldKey(hydrated);
-  } else if (raw.some(isLegacyShape)) {
+  }
+  if (old || raw.some(isLegacyShape)) {
     // Self-heal once: a record saved by an older build still carries the
     // bigger shape on disk — shrink everything to the compact form
     // immediately (via the same writer used for every other mutation)
@@ -212,25 +230,6 @@ export function getSolves(): SolveRecord[] {
     writeSolvesWithQuotaFallback(hydrated);
   }
   return hydrated;
-}
-
-/**
- * Write every solve under the new key and drop the old one. The old key goes first, to make room
- * (its solves are in `solves`); if they don't all fit even so, both keys go back as they were —
- * getSolves keeps merging them, and nothing is lost.
- */
-function moveFromOldKey(solves: SolveRecord[]): void {
-  const before = localStorage.getItem(SOLVES_KEY);
-  const oldRaw = localStorage.getItem(OLD_SOLVES_KEY)!;
-  localStorage.removeItem(OLD_SOLVES_KEY);
-  if (writeSolvesWithQuotaFallback(solves) === 0) return;
-  try {
-    if (before === null) localStorage.removeItem(SOLVES_KEY);
-    else localStorage.setItem(SOLVES_KEY, before);
-    localStorage.setItem(OLD_SOLVES_KEY, oldRaw);
-  } catch (err) {
-    console.error("nact_solves: couldn't put the solve history back after a move that didn't fit", err);
-  }
 }
 
 export function getSolvesForSession(sessionId: string): SolveRecord[] {

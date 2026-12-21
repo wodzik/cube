@@ -243,6 +243,30 @@ describe("solveStore", () => {
     expect(getSolves().length).toBe(10);
   });
 
+  it("a solve deleted while an old build's solves are still under the old key stays deleted", () => {
+    const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve();
+    localStorage.setItem("nact_solves", JSON.stringify([{ ...rest, id: "a", moves: [] }, { ...rest, id: "b", moves: [] }]));
+    deleteSolve("a");
+    expect(getSolves().map((s) => s.id)).toEqual(["b"]);
+  });
+
+  it("a write that fails outright puts the old key back", () => {
+    const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve();
+    const raw = JSON.stringify([{ ...rest, id: "a", moves: [] }]);
+    localStorage.setItem("nact_solves", raw);
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (key: string, value: string) => {
+      if (key === "nact_solves_v2") throw new DOMException("denied", "SecurityError");
+      realSetItem(key, value);
+    };
+    try {
+      expect(() => getSolves()).toThrow();
+    } finally {
+      localStorage.setItem = realSetItem;
+    }
+    expect(localStorage.getItem("nact_solves")).toBe(raw);
+  });
+
   it("solves from the old key (an old build's tab) merge in date order", () => {
     saveSolve(makeSolve({ id: "new", endedAt: 3000 }));
     const { reducedMoves: _r, scrambleMoves: _s, ...rest } = makeSolve();

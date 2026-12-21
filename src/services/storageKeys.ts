@@ -147,14 +147,26 @@ export function importBackup(data: unknown, storage: Storage = localStorage): nu
     entries = Object.entries(obj).map(([k, v]) => [k, JSON.stringify(v)]);
   }
 
-  // A backup's solve history replaces the current one under either key (old backups: nact_solves).
-  if (entries.some(([key]) => SOLVES_KEYS.includes(key))) for (const key of SOLVES_KEYS) storage.removeItem(key);
+  // A backup's solve history replaces the current one under either key (old backups: nact_solves),
+  // which comes back if the import fails.
+  const solvesBefore = entries.some(([key]) => SOLVES_KEYS.includes(key))
+    ? SOLVES_KEYS.map((key) => [key, storage.getItem(key)] as const)
+    : [];
+  for (const [key] of solvesBefore) storage.removeItem(key);
 
   let written = 0;
-  for (const [key, value] of entries) {
-    if (!isBackedUp(key)) continue;
-    storage.setItem(key, value);
-    written++;
+  try {
+    for (const [key, value] of entries) {
+      if (!isBackedUp(key)) continue;
+      storage.setItem(key, value);
+      written++;
+    }
+  } catch (err) {
+    for (const [key, value] of solvesBefore) {
+      storage.removeItem(key);
+      if (value !== null) storage.setItem(key, value);
+    }
+    throw err;
   }
   return written;
 }

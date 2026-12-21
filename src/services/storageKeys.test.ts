@@ -59,6 +59,21 @@ describe("backup", () => {
     expect(snapshot()).toEqual({ nact_solves_v2: "[3]" });
   });
 
+  it("an import that fails partway leaves the solve history as it was", () => {
+    localStorage.setItem("nact_solves_v2", "[1]");
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (key: string, value: string) => {
+      if (key === "nact_solves") throw new DOMException("quota exceeded", "QuotaExceededError");
+      realSetItem(key, value);
+    };
+    try {
+      expect(() => importBackup({ nact_gyro: true, nact_solves: [{ id: "a" }] })).toThrow();
+    } finally {
+      localStorage.setItem = realSetItem;
+    }
+    expect(localStorage.getItem("nact_solves_v2")).toBe("[1]");
+  });
+
   it("rejects a file that is not a backup", () => {
     expect(() => importBackup(null)).toThrow();
     expect(() => importBackup([1, 2])).toThrow();
