@@ -41,7 +41,11 @@ export function useKeptHeight<T extends HTMLElement>(enabled = true, resetKey?: 
     lastKey.current = resetKey;
     if (!enabled || !el) return;
     el.style.minHeight = "";
-    setMinHeight(Math.ceil(el.getBoundingClientRect().height));
+    const h = Math.ceil(el.getBoundingClientRect().height);
+    // Put it back ourselves: when h is the old value React renders nothing new, and its style diff
+    // (old minHeight = new) wouldn't write the cleared min-height back.
+    el.style.minHeight = h ? `${h}px` : "";
+    setMinHeight(h);
   }, [enabled, resetKey]);
   return { ref, minHeight: enabled ? minHeight : 0 };
 }
