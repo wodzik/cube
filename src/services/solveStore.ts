@@ -402,6 +402,15 @@ function flush(): void {
     }
     retries = 0;
     announce();
+    if (reloadOwed) {
+      // Another tab's change missed earlier: read now that IndexedDB answers (a failure keeps it owed, on the timer).
+      try {
+        takeRows(await d.loadAll());
+        reloadOwed = false;
+      } catch {
+        scheduleRetry();
+      }
+    }
   }).catch(() => undefined);
 }
 
