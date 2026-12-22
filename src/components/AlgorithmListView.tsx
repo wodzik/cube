@@ -259,7 +259,7 @@ export function AlgorithmListView({
                 <Plus size={11} /> New case
               </button>
             )}
-            {onToggleHidden && (hiddenCount > 0 || showingHidden) && (
+            {onToggleHidden && !weakest && (hiddenCount > 0 || showingHidden) && (
               <button
                 onClick={onToggleHidden}
                 className={`btn-secondary py-0.5 text-[11px] ${showingHidden ? "text-white" : ""}`}

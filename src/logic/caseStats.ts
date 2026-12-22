@@ -30,6 +30,8 @@ export interface CaseSeen {
   variantIndex?: number | null;
   /** Moves before the algorithm (setup / extraction). */
   setup?: number;
+  /** F2L: the case came up only after this many of the stage's moves (a stuck piece taken out first) — its times include them. */
+  after?: number;
 }
 
 export interface CaseSolveStats {
@@ -80,6 +82,7 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
         recognitionMs: t.recognitionMs,
         executionMs: t.executionMs,
         moves: t.moveCount,
+        ...(c.after ? { after: c.after } : {}),
         // Read when asked for: matching the moves to an algorithm is the slow part (solveCases).
         get variantIndex() {
           return c.done === undefined ? undefined : (c.done?.variantIndex ?? null);

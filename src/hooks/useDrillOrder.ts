@@ -17,9 +17,9 @@ function read(): Orders {
   }
 }
 
-export function useDrillOrder(kind: keyof Orders): [DrillOrder, (order: DrillOrder) => void] {
+export function useDrillOrder(): [Readonly<Orders>, (kind: keyof Orders, order: DrillOrder) => void] {
   const [orders, setOrders] = useState(read);
-  const set = (order: DrillOrder) => {
+  const set = (kind: keyof Orders, order: DrillOrder) => {
     const next = { ...orders, [kind]: order };
     setOrders(next);
     try {
@@ -28,5 +28,5 @@ export function useDrillOrder(kind: keyof Orders): [DrillOrder, (order: DrillOrd
       // not remembered
     }
   };
-  return [orders[kind], set];
+  return [orders, set];
 }

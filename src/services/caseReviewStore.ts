@@ -41,7 +41,9 @@ export function saveCaseReview(group: AlgGroup, subgroup: string | null | undefi
   write({ ...all, [key]: { ...all[key], [caseName]: review } });
 }
 
-/** A group's reviews, its folders' too — with its other progress (reset). */
-export function clearCaseReviews(group: AlgGroup): void {
-  write(Object.fromEntries(Object.entries(read()).filter(([key]) => key !== group && !key.startsWith(`${group}/`))));
+/** One folder's reviews, or a whole group's (its folders' too) — with its other progress (reset, deleted). */
+export function clearCaseReviews(group: AlgGroup, subgroup?: string): void {
+  const all = read();
+  const gone = (key: string) => (subgroup ? key === listKey(group, subgroup) : key === group || key.startsWith(`${group}/`));
+  if (Object.keys(all).some(gone)) write(Object.fromEntries(Object.entries(all).filter(([key]) => !gone(key))));
 }

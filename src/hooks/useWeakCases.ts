@@ -39,7 +39,8 @@ function solvedResults(group: AlgGroup): (caseName: string) => CaseResult[] {
   const kind = KIND_OF_GROUP[group];
   if (!kind) return () => [];
   const { cases } = collectCaseStats(getSolves());
-  return (name) => (cases.get(caseKey({ kind, name }))?.seen ?? []).map((s) => ({ at: s.at, executionMs: s.executionMs, recognitionMs: s.recognitionMs }));
+  // Not the ones whose times include moves from before the case came up.
+  return (name) => (cases.get(caseKey({ kind, name }))?.seen ?? []).filter((s) => !s.after).map((s) => ({ at: s.at, executionMs: s.executionMs, recognitionMs: s.recognitionMs }));
 }
 
 export interface WeakCases {
@@ -54,6 +55,8 @@ export interface WeakCases {
   start: () => string[];
   more: () => string[];
   stop: () => void;
+  /** The list was made on an earlier day. */
+  isStale: () => boolean;
   /** Judge a finished attempt (already recorded) and move its review on; the page reloads its cases after. */
   record: (case_: AlgorithmCase, attempt: DrillAttempt) => WeakOutcome;
   /** A finished case leaves (as the drill moves on). */
@@ -63,8 +66,14 @@ export interface WeakCases {
 const NO_RATINGS: ReadonlyMap<string, CaseRating> = new Map();
 
 export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: AlgorithmCase[]): WeakCases {
-  const [names, setNames] = useState<string[] | null>(null);
+  const [today, setToday] = useState<string[] | null>(null);
+  /** The day `today` was made for. */
+  const dayRef = useRef("");
+  // A case hidden or deleted meanwhile is gone from here too.
+  const names = useMemo(() => today && today.filter((n) => cases.some((c) => c.name === n && !c.hidden)), [today, cases]);
   const [reviews, setReviews] = useState<Record<string, CaseReview>>({});
+  // The same, at once (attempts can follow each other within a render) — and kept here when storage is full.
+  const reviewsRef = useRef(reviews);
   const [last, setLast] = useState<WeakOutcome | null>(null);
   const [finished, setFinished] = useState<ReadonlySet<string>>(new Set());
   const solved = useRef<(caseName: string) => CaseResult[]>(() => []);
@@ -86,31 +95,34 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
     start: () => {
       solved.current = solvedResults(group);
       const stored = caseReviews(group, subgroup);
-      const today = weakCasesFor(candidates(rateCases(cases, solved.current), stored), dayOf(new Date()));
+      dayRef.current = dayOf(new Date());
+      const today = weakCasesFor(candidates(rateCases(cases, solved.current), stored), dayRef.current);
+      reviewsRef.current = stored;
       setReviews(stored);
       setLast(null);
       setFinished(new Set());
-      setNames(today);
+      setToday(today);
       return today;
     },
     more: () => {
       const next = moreWeakCases(candidates(ratings, reviews), finished);
-      setNames(next);
+      setToday(next);
       return next;
     },
     stop: () => {
-      setNames(null);
+      setToday(null);
       setLast(null);
     },
+    isStale: () => on && dayRef.current !== dayOf(new Date()),
     record: (case_, attempt) => {
       const goal = ratings.get(case_.name)?.goal ?? null;
       const verdict = judgeAttempt(attempt, goal);
       const today = dayOf(new Date());
-      const before = caseReviews(group, subgroup)[case_.name];
-      const step = reviewAttempt(before, verdict, attempt.hinted, today);
+      const step = reviewAttempt(reviewsRef.current[case_.name], verdict, attempt.hinted, today);
       if (verdict !== "none") {
         saveCaseReview(group, subgroup, case_.name, step.review);
-        setReviews((r) => ({ ...r, [case_.name]: step.review }));
+        reviewsRef.current = { ...reviewsRef.current, [case_.name]: step.review };
+        setReviews(reviewsRef.current);
       }
 
       const variant = getDefaultVariant(case_);
@@ -136,6 +148,6 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
       setLast(outcome);
       return outcome;
     },
-    leave: (caseName) => setNames((n) => n && n.filter((x) => x !== caseName)),
+    leave: (caseName) => setToday((n) => n && n.filter((x) => x !== caseName)),
   };
 }

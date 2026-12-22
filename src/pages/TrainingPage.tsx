@@ -159,13 +159,13 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     setTrackingEnabled(next);
     localStorage.setItem(trackingStorageKey(group), String(next));
     setAccumulatedOrientation(identityOrientation());
-    setDrillRound((r) => r + 1); // redisplay the current case immediately under the new setting
+    rearm(); // redisplay the current case immediately under the new setting
   };
 
   /** Declare the physical cube's orientation canonical again (Resync). */
   const resyncOrientation = () => {
     setAccumulatedOrientation(identityOrientation());
-    setDrillRound((r) => r + 1); // force the current case's setup to redisplay without the (now-cleared) rotation
+    rearm(); // force the current case's setup to redisplay without the (now-cleared) rotation
   };
 
   /**
@@ -179,7 +179,13 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
    */
   const resetAttempt = () => {
     drill.clear();
-    setDrillRound((r) => r + 1);
+    rearm();
+  };
+
+  /** The same case again — or the next one, when this one was just finished for today and is about to leave. */
+  const rearm = () => {
+    if (finishedCase !== null) advance();
+    else setDrillRound((r) => r + 1);
   };
 
   const reload = () => {
@@ -247,7 +253,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // The Weakest filter: the weak cases of today instead of your selection (which stays as it is, too).
   const weak = useWeakCases(group, activeSubgroupId, cases);
   const weakOn = weak.names !== null && !focusCase;
-  const [order, setOrder] = useDrillOrder(weakOn ? "weak" : "selection");
+  const [orders, setOrder] = useDrillOrder();
+  const orderKind = weakOn ? "weak" : "selection";
+  const order = orders[orderKind];
+  /** A weak case finished but still listed: it leaves as the drill moves on. */
+  const finishedCase = weakOn && weak.last?.finished && weak.names?.includes(weak.last.caseName) ? weak.last.caseName : null;
   /** Random order: the cases still to come this round. */
   const roundRef = useRef<string[]>([]);
   const selectedCases = useMemo(() => {
@@ -268,12 +278,31 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // selectedCases (which may be on the next render, once `reload()` from the
   // selection change propagates through).
   const knownRef = useRef<string | null>(null);
+  /** The drilled cases' names, a just finished one taken out. */
+  const leaveFinished = (): string[] => {
+    if (finishedCase !== null) weak.leave(finishedCase);
+    return selectedCases.map((c) => c.name).filter((n) => n !== finishedCase);
+  };
+  const advance = () => {
+    const current = currentCase?.name ?? null;
+    const next = nextCase(order, selectedCases.map((c) => c.name), current, roundRef.current);
+    roundRef.current = next.round;
+    setCaseIdx(Math.max(0, leaveFinished().indexOf(next.name ?? "")));
+    if (weakOn) {
+      setShowPlayback(false); // it would show the next case's moves
+      // Moves made since weren't aimed at a case not seen yet (an AUF to finish the last one).
+      if (next.name !== current) drill.clear();
+    }
+    // Re-arm even when the next case is the same one (single-case drills).
+    setDrillRound((r) => r + 1);
+  };
   const practiceNow = (caseName: string) => {
     const target = cases.find((c) => c.name === caseName);
     if (!target) return;
     setFocusCase(null); // back to your selection
     if (weakOn) {
-      const idx = selectedCases.findIndex((c) => c.name === caseName);
+      const left = leaveFinished();
+      const idx = left.indexOf(caseName);
       if (idx < 0) return;
       knownRef.current = caseName; // picked by name: nothing to recognise
       drill.clear();
@@ -355,12 +384,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   /** Weak cases: when the case was shown, null when it was known before (the same one again, or picked by name). */
   const shownAtRef = useRef<number | null>(null);
   const armedNameRef = useRef<string | null>(null);
-  /** The moves were asked for: shown for this attempt, which then doesn't pass. */
-  const [hinted, setHinted] = useState(false);
-  const hintedRef = useRef(false);
+  /** Variants whose moves were asked for: shown until an attempt at them is done, which then doesn't pass — a reset or another case in between doesn't take it back. */
+  const [hintedIds, setHintedIds] = useState<ReadonlySet<string>>(new Set());
+  const hinted = !!variant && hintedIds.has(variant.id);
   const hint = () => {
-    hintedRef.current = true;
-    setHinted(true);
+    if (variant) setHintedIds((ids) => new Set(ids).add(variant.id));
   };
   const drill = useCaseDrill({
     view,
@@ -374,8 +402,6 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       shownAtRef.current = known ? null : performance.now();
       armedNameRef.current = currentCase?.name ?? null;
       knownRef.current = null;
-      hintedRef.current = false;
-      setHinted(false);
       return {
         alg: variant.alg,
         orientation: trackingEnabled ? accumulatedOrientation : undefined,
@@ -396,11 +422,12 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         cube: activeCubeId(),
         at: Date.now(),
         ...(recognitionMs !== null && recognitionMs <= PAUSE_MS ? { recognitionMs } : {}),
-        ...(weakOn && hintedRef.current ? { hinted: true } : {}),
+        ...(weakOn && hinted ? { hinted: true } : {}),
       };
       caseList(group, activeSubgroupId).recordAttempt(currentCase.name, variant.id, attempt);
       if (weakOn) {
-        weak.record(currentCase, { executionMs: done.endTime! - done.startTime!, recognitionMs, hadErrors, hinted: hintedRef.current });
+        weak.record(currentCase, { executionMs: done.endTime! - done.startTime!, recognitionMs, hadErrors, hinted });
+        if (hinted) setHintedIds((ids) => new Set([...ids].filter((id) => id !== variant.id)));
       }
       reload();
 
@@ -417,18 +444,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     // resets for the next case; moves made meanwhile are held, not lost.
     advanceAfterMs: 350,
     onAdvance: () => {
-      const names = selectedCases.map((c) => c.name);
-      const current = currentCase?.name ?? null;
-      const next = nextCase(order, names, current, roundRef.current);
-      roundRef.current = next.round;
-      let left = names;
-      if (weakOn && current !== null && weak.last?.finished && weak.last.caseName === current) {
-        weak.leave(current);
-        left = names.filter((n) => n !== current);
-      }
-      setCaseIdx(Math.max(0, left.indexOf(next.name ?? "")));
-      // Re-arm even when the next case is the same one (single-case drills).
-      setDrillRound((r) => r + 1);
+      advance();
     },
   });
 
@@ -503,11 +519,12 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   /** Goes through the weak cases from here on (or back to your selection: null). */
   const drillWeak = (names: string[] | null) => {
+    setShowHidden(false);
     setFocusCase(null);
     setVariantOverride(null);
     drill.clear();
     armedNameRef.current = null;
-    const first = nextCase(order, names ?? [], null, []);
+    const first = nextCase(orders.weak, names ?? [], null, []);
     roundRef.current = first.round;
     setCaseIdx(Math.max(0, names?.indexOf(first.name ?? "") ?? 0));
     setDrillRound((r) => r + 1);
@@ -519,6 +536,22 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       drillWeak(null);
     }
   };
+  // Left open past midnight: another day's cases (never in the middle of an attempt).
+  const renewRef = useRef(() => {});
+  renewRef.current = () => {
+    if (state.phase !== "active" && !editingCase && weak.isStale()) drillWeak(weak.start());
+  };
+  useEffect(() => {
+    if (!weakOn) return;
+    const renew = () => renewRef.current();
+    const every = setInterval(renew, 60_000);
+    document.addEventListener("visibilitychange", renew);
+    return () => {
+      clearInterval(every);
+      document.removeEventListener("visibilitychange", renew);
+    };
+  }, [weakOn]);
+
   // Asked from memory: the name and the moves only once it's done, or on request.
   const asking = weakOn && !hinted && state.phase !== "done";
   const goal = currentCase ? (weak.ratings.get(currentCase.name)?.goal ?? null) : null;
@@ -805,7 +838,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
             order={order}
             onOrder={(o) => {
               roundRef.current = [];
-              setOrder(o);
+              setOrder(orderKind, o);
             }}
           />
         }
