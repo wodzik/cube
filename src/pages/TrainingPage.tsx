@@ -64,7 +64,7 @@ import type { AlgGroup, AlgorithmCase } from "../types/algorithm";
 import { loadGroupView, saveGroupView, PRACTICE_VIEW_KEY } from "../services/lastView";
 import type { DrillRequest } from "../services/drillNav";
 import { useCaseSetup } from "../hooks/useCaseSetup";
-import { type CaseMatch, doneAfter, matchCase, setupListOf, wayFollowed, waysToDo } from "../logic/caseSetup";
+import { type CaseMatch, type Followed, doneAfter, matchCase, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
 import { BOTTOM_COLOURS, frameForBottom, trainerById } from "../logic/trainerCatalog";
 import { defaultBottom, readCaseSetupPrefs, saveCaseSetupPrefs } from "../services/caseSetupPrefs";
 import { type Face, buildMask } from "@wodzik/cubecore/core";
@@ -452,6 +452,13 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   }, [onCube]);
   const ways = useMemo(() => (onCube && caseSetup.setup && variant ? waysToDo(caseSetup.setup, variant.alg) : []), [onCube, caseSetup.setup, variant?.alg]);
 
+  /** The case's other algorithms' ways: worked out once the moves leave the drilled one's. */
+  const otherWays = useMemo(() => {
+    let found: Followed[] | null = null;
+    const setup = caseSetup.setup;
+    return () => (found ??= setup && currentCase && variant ? waysOf(setup, currentCase.algList.filter((v) => v.id !== variant.id).map((v) => v.alg)) : []);
+  }, [caseSetup.setup, currentCase?.algList, variant?.id]);
+
   /** An attempt on the cube: whichever of the case's algorithms it was gets the time; none of them: not recorded, nor counted for the weak cases. */
   const completeOnCube = (done: typeof state) => {
     if (!currentCase || !variant || !caseSetup.setup) return;
@@ -681,8 +688,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   // On the cube: the moves to set it up, then the algorithm (from memory: nothing until it's done or asked for).
   const settingUp = onCube && (state.phase === "setup" || state.phase === "idle");
-  const caseMoves = state.phase === "active" || state.phase === "done" ? state.moveLog : NO_MOVES;
-  const way = onCube && !settingUp && !asking ? wayFollowed(ways, caseMoves.map((m) => m.move)) : null;
+  const caseMoves = useMemo(
+    // Not a last U turn that came along with the move that did it.
+    () => (state.phase === "active" ? state.moveLog : state.phase === "done" ? state.moveLog.filter((m) => m.timestamp <= (state.endTime ?? Infinity)) : NO_MOVES),
+    [state.phase, state.moveLog, state.endTime],
+  );
+  const way = useMemo(
+    () => (onCube && !settingUp && !asking ? wayFollowed(ways, caseMoves.map((m) => m.move), otherWays) : null),
+    [onCube, settingUp, asking, ways, otherWays, caseMoves],
+  );
   const setupTokens = state.phase === "setup" ? state.targetNotation.trim().split(/\s+/).filter(Boolean) : [];
   const colourName = (face: Face) => BOTTOM_COLOURS.find(([f]) => f === face)![1].toLowerCase();
   const cubeResultText = cubeResult
@@ -864,7 +878,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               ? "No weak cases left for today"
               : "No case selected"
             : onCube
-              ? (caseSetup.error ?? (settingUp ? "Working out the moves…" : asking ? "The case is on your cube" : "This algorithm doesn't solve the case"))
+              ? (caseSetup.error ?? (settingUp ? "Working out the moves…" : asking ? "The case is on your cube" : ways.length ? "Your own way — it ends when the step is done" : "This algorithm doesn't solve the case"))
               : undefined
         }
         loadingSpinner={onCube && currentCase ? settingUp && !caseSetup.error : !weakOn}

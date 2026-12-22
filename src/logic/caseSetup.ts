@@ -176,16 +176,44 @@ export function waysToDo(setup: CaseSetup, alg: string): Followed[] {
   });
 }
 
-/** The way the moves so far agree with; after a slip, the one it's the shortest way back to (then the furthest along). */
-export function wayFollowed(ways: readonly Followed[], moves: readonly string[]): Followed | null {
+/** The ways of several algorithms, the same turns written differently once (the first). */
+export function waysOf(setup: CaseSetup, algs: readonly string[]): Followed[] {
+  const seen = new Set<string>();
+  return algs
+    .flatMap((alg) => waysToDo(setup, alg))
+    .filter((w) => {
+      const turns = formatAlg(canonical(toFaceTurns(w.notation, w.target.frame).moves));
+      return !seen.has(turns) && !!seen.add(turns);
+    });
+}
+
+/** Longer than any algorithm with its slips: your own way, no need to compare. */
+const LONGEST = 40;
+
+/** More turns than this to take back: not a slip, another way of solving it. */
+const SLIP = 3;
+
+/**
+ * The way the moves so far agree with: one of the drilled algorithm's (`ways`)
+ * or else of the case's others (asked for only then). After a slip the one
+ * it's the shortest way back to; null when the moves are none of them.
+ */
+export function wayFollowed(ways: readonly Followed[], moves: readonly string[], others: () => readonly Followed[] = () => []): Followed | null {
   let best: { way: Followed; undo: number; done: number } | null = null;
-  for (const way of ways) {
-    const p = sequenceProgress(way.notation, way.target, moves);
-    if (!p) continue;
-    const undo = p.undo.length;
-    if (!best || undo < best.undo || (undo === best.undo && undo > 0 && p.done > best.done)) best = { way, undo, done: p.done };
-  }
-  return best?.way ?? null;
+  const look = (list: readonly Followed[]): Followed | null => {
+    for (const way of list) {
+      const p = sequenceProgress(way.notation, way.target, moves);
+      if (!p) continue;
+      const undo = p.undo.length;
+      if (!undo) return way;
+      if (!best || undo < best.undo || (undo === best.undo && p.done > best.done)) best = { way, undo, done: p.done };
+    }
+    return null;
+  };
+  const on = look(ways) ?? (moves.length <= LONGEST ? look(others()) : null);
+  if (on) return on;
+  const near = best as { way: Followed; undo: number } | null;
+  return near && near.undo <= SLIP ? near.way : null;
 }
 
 const AXIS: Partial<Record<MoveFamily, number>> = { R: 0, L: 0, U: 1, D: 1, F: 2, B: 2 };

@@ -5,7 +5,7 @@ import { recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
 import { recognizeCmll } from "@wodzik/cubecore/roux";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
-import { type CaseSetup, type SetupList, canonical, caseStates, doneAfter, matchCase, planCaseSetup, setupListOf, stepDone, usualBottom, wayFollowed, waysToDo } from "./caseSetup";
+import { type CaseSetup, type SetupList, canonical, caseStates, doneAfter, matchCase, planCaseSetup, setupListOf, stepDone, usualBottom, wayFollowed, waysOf, waysToDo } from "./caseSetup";
 import { sequenceProgress } from "./cubecoreSequence";
 import { frameForBottom } from "./trainerCatalog";
 
@@ -90,6 +90,21 @@ describe("which algorithm did it", () => {
     const way = wayFollowed(ways, moves);
     expect(way).not.toBe(ways[0]);
     expect(wayFollowed(ways, [...moves, "B"])).toBe(way);
+  });
+
+  it("another of the case's algorithms is followed too, and none for your own way", () => {
+    const c = caseOf("pll", "T");
+    const setup = at(list, T, "U");
+    const ways = waysToDo(setup, T);
+    let asked = 0;
+    const others = () => (asked++, waysOf(setup, c.algList.map((v) => v.alg)));
+    expect(wayFollowed(ways, quarter(`U ${T}`).slice(0, 5), others)).toBe(ways[0]);
+    expect(asked).toBe(0);
+    const other = others().find((w) => !sequenceProgress(ways[0].notation, ways[0].target, quarter(w.notation, w.target.frame)) || quarter(w.notation, w.target.frame)[1][0] !== quarter(`U ${T}`)[1][0])!;
+    const moves = quarter(other.notation, other.target.frame);
+    const way = wayFollowed(ways, moves, others)!;
+    expect(sequenceProgress(way.notation, way.target, moves)!.undo).toEqual([]);
+    expect(wayFollowed(ways, quarter("F D2 L B' R2 D"), others)).toBeNull();
   });
 
   it("a slip taken back is an error in the same algorithm, on the opposite face too", () => {
