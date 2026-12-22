@@ -15,7 +15,7 @@ import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDo
 import { SKINS } from "@wodzik/cubecore/render";
 import { skinForCube } from "@wodzik/cubecore/bluetooth";
 import { type KnownCube, cubeName, forgetCube, listCubes, onCubesChange, updateCube } from "../services/cubeRegistry";
-import { clearSolveHistory, getSolves, gyroTracksBackupEntry, importGyroTracks, importSolvesToIndexedDb, solveStorageMode, solvesBackupEntry } from "../services/solveStore";
+import { clearSolveHistory, getSolves, gyroTracksBackupEntry, importGyroTracks, pruneGyroTracks, importSolvesToIndexedDb, solveStorageMode, solvesBackupEntry } from "../services/solveStore";
 import { GYRO_TRACKS_ENTRY, exportBackup, gyroTracksOf, importBackup, splitSolves } from "../services/storageKeys";
 import { APP_LOGO, type StoredLogo, addLogo, listLogos, onLogosChange, removeLogo } from "../services/logoStore";
 import { getTrainerAttempts } from "../services/trainerStore";
@@ -560,6 +560,8 @@ async function importData(file: File): Promise<void> {
     // Gyro tracks (not a localStorage key: importBackup leaves them out).
     const tracks = gyroTracksOf(data);
     if (tracks) await importGyroTracks(tracks).catch((err) => console.error("act: the backup's gyro tracks couldn't be imported", err));
+    // The replaced solves' tracks go (once the import can't be undone any more).
+    if (undo) await pruneGyroTracks().catch((err) => console.error("act: old gyro tracks couldn't be removed", err));
   } else importBackup(data);
   // A backup from before built-in sets became read-only: move it to the current storage.
   resetAlgorithmStorageMigration();

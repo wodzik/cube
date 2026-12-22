@@ -16,6 +16,7 @@ import {
   loadGyroTrack,
   gyroTracksBackupEntry,
   importGyroTracks,
+  pruneGyroTracks,
   onSolveWriteError,
   solveStorageMode,
   resetSolveStoreForTests,
@@ -475,8 +476,24 @@ describe("solves in IndexedDB (ADR 8)", () => {
     expect(await loadGyroTrack(b.id)).toBeNull();
     await clearSolveHistory();
     expect(await loadGyroTrack(a.id)).toBeNull();
+    saveSolve(b); // its solve back (an import brings solves first)
     await importGyroTracks(entry!);
     expect([...((await loadGyroTrack(b.id)) ?? [])]).toEqual([4, 5]);
+  });
+
+  it("gyro tracks after an import: the replaced solves' go; a backup's for solves not here aren't kept", async () => {
+    await initSolveStore({ openDisk: disk });
+    const old = makeSolve();
+    saveSolve(old);
+    saveGyroTrack(old.id, new Uint8Array([9]));
+    await whenSolvesSaved();
+    const fresh = makeSolve();
+    await importSolvesToIndexedDb(JSON.stringify([{ ...fresh, moves: "R", moveMs: [1], reducedMoves: undefined, scrambleMoves: undefined }]), undefined);
+    await importGyroTracks(JSON.stringify({ [fresh.id]: btoa("\u0001"), nobody: btoa("\u0002") }));
+    await pruneGyroTracks();
+    expect(await loadGyroTrack(old.id)).toBeNull();
+    expect([...((await loadGyroTrack(fresh.id)) ?? [])]).toEqual([1]);
+    expect(await loadGyroTrack("nobody")).toBeNull();
   });
 
   it("gyro tracks with solves in localStorage: none kept", async () => {

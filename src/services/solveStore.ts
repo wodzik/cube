@@ -649,13 +649,21 @@ export async function gyroTracksBackupEntry(): Promise<string | null> {
   return Object.keys(out).length ? JSON.stringify(out) : null;
 }
 
-/** A backup's gyro-track entry back into IndexedDB (alongside the tracks already there). */
+/** A backup's gyro-track entry back into IndexedDB (for solves here; alongside the tracks already there). */
 export async function importGyroTracks(entry: string): Promise<void> {
   if (mode !== "idb") return;
   const parsed: unknown = JSON.parse(entry);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not gyro tracks");
-  const tracks = Object.entries(parsed as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string");
+  const ids = new Set(cache.map((s) => s.id));
+  const tracks = Object.entries(parsed as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string" && ids.has(e[0]));
   for (const [id, b64] of tracks) await enqueue((d) => d.putTrack(id, fromBase64(b64)));
+}
+
+/** After an import replaced the solves: the gyro tracks of solves no longer here go too. */
+export async function pruneGyroTracks(): Promise<void> {
+  if (mode !== "idb") return;
+  const keep = new Set(cache.map((s) => s.id));
+  await enqueue((d) => d.pruneTracks(keep));
 }
 
 /** Tests: a fresh page load (module state gone, storage kept). */
