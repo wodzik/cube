@@ -40,6 +40,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         startTime: null,
         endTime: null,
         inspectionStartTime: null,
+        readyTime: null,
         startedBy: null,
         endedBy: null,
         error: null,
@@ -97,6 +98,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return {
         ...state,
         phase: "ready",
+        readyTime: action.timestamp,
         targetNotation: performedNotation,
         target: state.target && { ...state.target, frame: sequenceTarget().frame },
       };
@@ -178,6 +180,7 @@ function handleTrackedMove(state: SessionState, record: MoveRecord, phaseOnCompl
     ...state,
     moveLog,
     phase: phaseOnComplete,
+    readyTime: phaseOnComplete === "ready" ? record.timestamp : state.readyTime,
     endTime: phaseOnComplete === "done" ? record.timestamp : state.endTime,
   };
 }

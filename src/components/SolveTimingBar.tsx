@@ -17,6 +17,7 @@
  */
 
 import { useState } from "react";
+import type { HandTimes } from "../logic/handTimes";
 import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import { groupStageTimings, stageGroupShades, stageSlotLabel } from "./stageGroups";
 import { stageDescription } from "./stageDescriptions";
@@ -24,6 +25,14 @@ import { stageCubeColors } from "./cubeColors";
 
 interface SolveTimingBarProps {
   timings: StageTiming[];
+  /** The pickup and the put-down (logic/handTimes): gray at the ends of the bar. */
+  hands?: HandTimes;
+}
+
+/** A hand time at an end of the bar. */
+function HandSegment({ label, ms, totalMs, title }: { label: string; ms: number; totalMs: number; title: string }) {
+  if (ms <= 0) return null;
+  return <div className="h-full bg-gray-500/60 hover:bg-gray-400/70" style={{ width: `${(ms / totalMs) * 100}%` }} title={`${label}: ${formatSeconds(ms)}s (${formatPercent(ms, totalMs)}) — ${title}`} />;
 }
 
 function formatSeconds(ms: number): string {
@@ -62,15 +71,18 @@ function StatRow({ label, value, strong = false }: { label: string; value: strin
   );
 }
 
-export function SolveTimingBar({ timings }: SolveTimingBarProps) {
+export function SolveTimingBar({ timings, hands }: SolveTimingBarProps) {
   const [hoveredStage, setHoveredStage] = useState<string | null>(null);
 
-  const grandTotalMs = timings.reduce((sum, t) => sum + t.totalMs, 0);
-  if (grandTotalMs <= 0) return null;
+  const stagesMs = timings.reduce((sum, t) => sum + t.totalMs, 0);
+  if (stagesMs <= 0) return null;
+  const pickupMs = hands?.pickupMs ?? 0;
+  const putDownMs = hands?.putDownMs ?? 0;
+  const grandTotalMs = stagesMs + pickupMs + putDownMs;
 
   const groups = groupStageTimings(timings).filter((g) => g.timings.some((t) => t.totalMs > 0));
 
-  let cumulativeMs = 0;
+  let cumulativeMs = pickupMs;
   const spans = groups.map((group) => {
     const groupTotalMs = group.timings.reduce((sum, t) => sum + t.totalMs, 0);
     const startPct = (cumulativeMs / grandTotalMs) * 100;
@@ -112,6 +124,7 @@ export function SolveTimingBar({ timings }: SolveTimingBarProps) {
 
       <div className="relative">
         <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-white/[0.06]">
+          <HandSegment label="Pickup" ms={pickupMs} totalMs={grandTotalMs} title="timer started → first turn" />
           {spans.map(({ group, groupTotalMs, widthPct }) => {
             const [base, alt] = stageGroupShades(group.label);
             const visible = group.timings.filter((t) => t.totalMs > 0);
@@ -155,6 +168,7 @@ export function SolveTimingBar({ timings }: SolveTimingBarProps) {
               </div>
             );
           })}
+          <HandSegment label="Put-down" ms={putDownMs} totalMs={grandTotalMs} title="last turn → timer stopped" />
         </div>
 
         {hovered && hoveredGroup && (

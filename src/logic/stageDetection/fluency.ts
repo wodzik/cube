@@ -1,7 +1,7 @@
 /**
  * Fluency — what fraction of a solve was spent actually TURNING the cube
  * rather than pausing to recognize: 100 = never paused, executing the
- * whole solve back-to-back; 50 = half the solve was spent looking. Same
+ * whole solve back-to-back (first turn to last — hand times are neither); 50 = half the solve was spent looking. Same
  * concept and naming as competing trainer apps' "Fluency" stat. Derived
  * from the same StageTiming[] the analysis modal tabulates, for the
  * method the solve was recorded under.
@@ -9,11 +9,13 @@
 
 import type { SolveRecord } from "../../types/solve";
 import { detectorForMethod } from "./methodRegistry";
-import { computeStageTimings, type StageTiming } from "./stageTiming";
+import { stageTimingsOf, turningMs } from "../handTimes";
+import type { StageTiming } from "./stageTiming";
 
 /** Shared wording for the "Fluency" tooltip/help text — every UI spot showing this stat uses the same explanation. */
 export const FLUENCY_TOOLTIP = "What proportion of your solve you have been turning instead of pausing";
 
+/** `totalMs`: handTimes' turningMs. */
 export function fluencyPercent(timings: readonly StageTiming[], totalMs: number): number | null {
   if (totalMs <= 0) return null;
   const recognitionMs = timings.reduce((sum, t) => sum + t.recognitionMs, 0);
@@ -29,5 +31,5 @@ export function recordFluency(record: SolveRecord): number | null {
   const boundaries = record.method === "Roux" ? record.roux : record.method === "LBL" ? record.lbl : record.cfop;
   if (!boundaries || boundaries.length === 0) return null;
   const detector = detectorForMethod(record.method);
-  return fluencyPercent(computeStageTimings(detector.stages, boundaries, record.moves), record.timeMs);
+  return fluencyPercent(stageTimingsOf(record, detector.stages, boundaries), turningMs(record));
 }

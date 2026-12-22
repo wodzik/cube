@@ -129,7 +129,7 @@ export function SessionProvider({
         const t = targetRef.current;
         return t ? sequenceProgress(t.notation, t.target, moves) : null;
       },
-      confirmManualSetup: () => dispatch(actions.manualSetupDone()),
+      confirmManualSetup: () => dispatch(actions.manualSetupDone(performance.now())),
       configure: (nextConfig) => dispatch(actions.configure(nextConfig)),
       reset: () => dispatch(actions.reset()),
     }),

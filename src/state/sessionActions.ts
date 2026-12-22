@@ -31,7 +31,7 @@ export type SessionAction =
   | { type: ActionType.STOP_SIGNAL; source: StopMethod; timestamp: number }
   | { type: ActionType.CUBE_SOLVED; timestamp: number }
   | { type: ActionType.INSPECTION_START; timestamp: number }
-  | { type: ActionType.MANUAL_SETUP_DONE }
+  | { type: ActionType.MANUAL_SETUP_DONE; timestamp: number }
   | { type: ActionType.RESET }
   | { type: ActionType.ERROR; message: string };
 
@@ -49,7 +49,7 @@ export const actions = {
   stopSignal: (source: StopMethod, timestamp: number): SessionAction => ({ type: ActionType.STOP_SIGNAL, source, timestamp }),
   cubeSolved: (timestamp: number): SessionAction => ({ type: ActionType.CUBE_SOLVED, timestamp }),
   inspectionStart: (timestamp: number): SessionAction => ({ type: ActionType.INSPECTION_START, timestamp }),
-  manualSetupDone: (): SessionAction => ({ type: ActionType.MANUAL_SETUP_DONE }),
+  manualSetupDone: (timestamp: number): SessionAction => ({ type: ActionType.MANUAL_SETUP_DONE, timestamp }),
   reset: (): SessionAction => ({ type: ActionType.RESET }),
   error: (message: string): SessionAction => ({ type: ActionType.ERROR, message }),
 };

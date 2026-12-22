@@ -12,7 +12,7 @@
 import { memo } from "react";
 import type { SolveRecord } from "../types/solve";
 import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
-import { computeStageTimings } from "../logic/stageDetection/stageTiming";
+import { handTimes, stageTimingsOf, turningMs } from "../logic/handTimes";
 import { fluencyPercent, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
 import { SolveTimingBar } from "./SolveTimingBar";
 import { useMoveReading } from "../hooks/useMoveReading";
@@ -28,8 +28,8 @@ export function SolveSummary({ record, moveCountOnly = false }: SolveSummaryProp
   const detector = detectorForMethod(record.method);
   const boundaries =
     record.method === "Roux" ? record.roux : record.method === "LBL" ? record.lbl : record.cfop;
-  const timings = computeStageTimings(detector.stages, boundaries ?? [], record.moves);
-  const fluency = moveCountOnly ? null : fluencyPercent(timings, record.timeMs);
+  const timings = stageTimingsOf(record, detector.stages, boundaries ?? []);
+  const fluency = moveCountOnly ? null : fluencyPercent(timings, turningMs(record));
   const reading = useMoveReading();
   const held = heldTokens(record, reading);
   const rotations = held
@@ -43,6 +43,7 @@ export function SolveSummary({ record, moveCountOnly = false }: SolveSummaryProp
         { text: `${record.moveCount} turns` },
         rotations,
         fluency === null ? null : { text: `${fluency}% fluency`, title: FLUENCY_TOOLTIP },
+        record.inspectionMs === undefined ? null : { text: `inspection ${(record.inspectionMs / 1000).toFixed(1)}`, title: "From the cube scrambled to the timer started — not part of the time" },
         { text: record.method },
       ].filter((p): p is { text: string; title?: string } => p !== null);
 
@@ -58,7 +59,7 @@ export function SolveSummary({ record, moveCountOnly = false }: SolveSummaryProp
       </p>
       {!moveCountOnly && (
         <div className="w-full">
-          <SolveTimingBar timings={timings} />
+          <SolveTimingBar timings={timings} hands={handTimes(record)} />
         </div>
       )}
     </div>

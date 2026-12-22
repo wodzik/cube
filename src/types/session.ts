@@ -112,6 +112,8 @@ export interface SessionState {
   startTime: number | null;
   endTime: number | null;
   inspectionStartTime: number | null;
+  /** When the phase became "ready" (solve mode: the cube scrambled) — where the inspection counts from, with a countdown or without. */
+  readyTime: number | null;
 
   /** Which of config.startMethod actually triggered THIS attempt — solve mode only, null otherwise/before start. */
   startedBy: StartMethod | null;
@@ -130,6 +132,7 @@ export const INITIAL_SESSION_STATE: SessionState = {
   startTime: null,
   endTime: null,
   inspectionStartTime: null,
+  readyTime: null,
   startedBy: null,
   endedBy: null,
   error: null,
