@@ -327,6 +327,17 @@ describe("migrateAlgorithmStorage", () => {
     migrateAlgorithmStorage(); // a second run changes nothing
     expect(listGroups().filter((g) => g.name.startsWith("My PLL cases"))).toHaveLength(1);
   });
+
+  it("keeps no copy of the old data, and removes one an older build kept", () => {
+    localStorage.setItem("alg_group_pll", JSON.stringify({ full: [] }));
+    migrateAlgorithmStorage();
+    expect(localStorage.getItem("nact_alg_storage_v1_backup")).toBeNull();
+    localStorage.setItem("nact_alg_storage_v1_backup", JSON.stringify({ alg_group_pll: "{}" }));
+    const before = localStorage.getItem("alg_group_pll");
+    migrateAlgorithmStorage();
+    expect(localStorage.getItem("nact_alg_storage_v1_backup")).toBeNull();
+    expect(localStorage.getItem("alg_group_pll")).toBe(before);
+  });
 });
 
 describe("duplicateGroup", () => {

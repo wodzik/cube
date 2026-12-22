@@ -41,6 +41,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_attack_history_page_size", backup: false },
   // Migration bookkeeping: an import re-runs the migration instead.
   { key: "nact_alg_storage_v2", backup: false },
+  // Removed at start (algGroupRegistry): a copy older builds kept.
   { key: "nact_alg_storage_v1_backup", backup: false },
   { key: "nact_seen_data_version", backup: false },
 
