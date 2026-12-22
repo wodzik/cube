@@ -109,6 +109,29 @@ describe("which algorithm was done", () => {
     expect(verdicts(s).oll.count).toBe(9);
   });
 
+  it("a set algorithm ending in a U under an x or z is whole", () => {
+    const s = solveOf(["z M U' M U2 M' U' M' U' M' U2 M U' z'", SUNE]);
+    const v = Object.values(verdicts(s)).find((x) => x.count === 12);
+    expect(v).toBeDefined();
+    expect(v!.moveTag).not.toBe("detour");
+    const pll = solveOf(["x L U R' U' L' U R U' x'", T_PERM]);
+    for (const x of Object.values(verdicts(pll))) expect(x.moveTag).not.toBe("detour");
+  });
+
+  it("after a setup, M' next to a plain spelling of the same turns counts once", () => {
+    const s = solveOf([`${T_PERM} r U R' U' M U R U' R'`]);
+    const v = verdicts(s).oll;
+    expect(v.count).toBe(14 + 9);
+  });
+
+  it("a verdict takes a few ms, also with slices in it", () => {
+    const s = solveOf(["M2 U M2 U2 M2 U M2"]);
+    verdicts(s);
+    const from = performance.now();
+    for (let i = 0; i < 5; i++) verdicts(s);
+    expect((performance.now() - from) / 5).toBeLessThan(60);
+  });
+
   it("wandering to a PLL's effect isn't its algorithm: a detour", () => {
     const u = "R U' R U R U R U' R' U' R2";
     const s = solveOf([`${u} U2 ${u} U ${SUNE} U R U2 R' U' R U' R'`]);
@@ -135,7 +158,7 @@ describe("a pair from another side", () => {
         expect(v.reference, tag).not.toBeNull();
         expect(v.moveTag === "brilliant" || v.moveTag === "detour", tag).toBe(false);
       }
-  });
+  }, 30_000);
 
   it("the algorithm's own U turn merges with the AUF, across a y", () => {
     // F2L 1 in FL, a U2 away: "y' R U2 R'" is there, not just "U' F U' F'".

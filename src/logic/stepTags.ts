@@ -24,7 +24,7 @@
  * Computed when a solve is opened, never stored. PURE FUNCTIONS.
  */
 
-import { AlgMatcher, FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, moveCount, moveKind, OrientationTracker, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
+import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, effectKey, moveCount, moveKind, OrientationTracker, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
 import { CFOP_TRAINERS, type F2LSlot } from "@wodzik/cubecore/cfop";
 import type { SolveRecord } from "../types/solve";
 import { SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
@@ -94,7 +94,9 @@ function stageDone(kind: StageCase["kind"], slot: F2LSlot | undefined, before: S
 /** Parts as one, without the U turns and rotations that only end it (the stage is done before them). */
 function written(...parts: Move[][]): Move[] {
   const moves = simplify(parts.flat());
-  while (moves.length && (moves[moves.length - 1].family === "U" || moveKind(moves[moves.length - 1]) === "rotation")) moves.pop();
+  // The U face by its centre: after an x, a turn written U is another face's.
+  const endsItOnly = (m: Move) => moveKind(m) === "rotation" || (moveKind(m) === "face" && toFaceTurns(moves).moves.at(-1)?.family === "U");
+  while (moves.length && endsItOnly(moves[moves.length - 1])) moves.pop();
   return moves;
 }
 
@@ -112,6 +114,8 @@ interface SetAlg {
   slices: boolean;
   /** Its face turns as runs on one axis, from each side (YS), without a U turn first — worked out when asked for. */
   sides?: AxisRun[][];
+  /** effectKey from each side — worked out when asked for. */
+  effects?: Set<string>;
 }
 
 const known = new Map<string, SetAlg | null>();
@@ -226,6 +230,9 @@ function sidesOf(alg: SetAlg): AxisRun[][] {
   }));
 }
 
+/** What the algorithm does, from each side. */
+const effectsOf = (alg: SetAlg): Set<string> => (alg.effects ??= new Set(YS.map((y) => effectKey(toFaceTurns([...y, ...alg.moves]).moves))));
+
 /**
  * Did the stage's turns (as held, cross down) end with one of the case's
  * algorithms — the turns themselves, not just their effect, from any side?
@@ -242,15 +249,15 @@ function doneWith(algs: readonly SetAlg[], turns: readonly Move[]): Done | null 
   for (const alg of algs)
     for (const runs of sidesOf(alg)) {
       const from = mine.length - runs.length;
-      if (!runs.length || from < 0 || (best && (best.from < from || (best.from === from && !best.slices)))) continue;
+      if (!runs.length || from < 0 || (best && (best.from < from || (best.from === from && (best.slices || !alg.slices))))) continue;
       if (runs.every((r, i) => runKey(r) === keys[from + i])) best = { from, slices: alg.slices };
     }
   const straight = !!best && (best.from === 0 || (best.from === 1 && onlyU(mine[0])));
   const from = best?.slices ? best.from : 0;
   if (!best?.slices) {
-    const effects = new AlgMatcher<true>();
-    if (mine.some((r) => runLength(r) < r.turns.length)) for (const alg of algs) if (alg.slices) for (const y of YS) effects.add(formatAlg([...y, ...alg.moves]), true);
-    if (!effects.size || !effects.match(turns)) return best && { slices: false, count: turns.length, straight };
+    const slicesAlike = mine.some((r) => runLength(r) < r.turns.length) && algs.some((a) => a.slices);
+    const effects = slicesAlike ? AUFS.flatMap((pre) => AUFS.map((post) => effectKey([...pre, ...turns, ...post]))) : [];
+    if (!algs.some((a) => a.slices && effects.some((e) => effectsOf(a).has(e)))) return best && { slices: false, count: turns.length, straight };
   }
   return { slices: true, count: mine.reduce((n, r, i) => n + (i >= from ? runLength(r) : r.turns.length), 0), straight };
 }
