@@ -6,6 +6,16 @@
 
 export type DrillOrder = "list" | "random";
 
+/** A key per case for nextCase: its name — a second case of the same name (an imported group can have them) gets "~2". */
+export function caseKeys(cases: readonly { name: string }[]): string[] {
+  const seen = new Map<string, number>();
+  return cases.map(({ name }) => {
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return n > 1 ? `${name}~${n}` : name;
+  });
+}
+
 export interface NextCase {
   name: string | null;
   /** Random order: the cases still to come this round (hand back on the next call). */

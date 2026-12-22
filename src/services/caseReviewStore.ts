@@ -41,6 +41,15 @@ export function saveCaseReview(group: AlgGroup, subgroup: string | null | undefi
   write({ ...all, [key]: { ...all[key], [caseName]: review } });
 }
 
+/** A deleted case's review: a new case of the same name starts anew. */
+export function deleteCaseReview(group: AlgGroup, subgroup: string | null | undefined, caseName: string): void {
+  const all = read();
+  const key = listKey(group, subgroup);
+  if (!all[key]?.[caseName]) return;
+  const { [caseName]: _gone, ...rest } = all[key];
+  write({ ...all, [key]: rest });
+}
+
 /** One folder's reviews, or a whole group's (its folders' too) — with its other progress (reset, deleted). */
 export function clearCaseReviews(group: AlgGroup, subgroup?: string): void {
   const all = read();

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import "../testSetup";
 import type { CaseReview } from "../logic/caseReview";
 import { resetBuiltInGroup } from "./algGroupRegistry";
+import { caseList } from "./caseList";
 import { caseReviews, clearCaseReviews, saveCaseReview } from "./caseReviewStore";
 
 const review: CaseReview = { streak: 1, misses: 0, step: 0, due: "2026-12-23", since: "2026-12-22" };
@@ -30,6 +31,16 @@ describe("caseReviewStore", () => {
     saveCaseReview("pll", null, "T", review);
     resetBuiltInGroup("pll");
     expect(caseReviews("pll")).toEqual({});
+  });
+
+  it("goes with a deleted case of your own; a hidden built-in one keeps it", () => {
+    const own = caseList("my-algs");
+    own.add({ name: "X", category: "", algList: [] });
+    for (const g of ["my-algs", "pll"]) for (const n of ["X", "T"]) saveCaseReview(g, null, n, review);
+    own.remove("X");
+    caseList("pll").remove("T");
+    expect(caseReviews("my-algs")).toEqual({ T: review });
+    expect(caseReviews("pll").T).toEqual(review);
   });
 
   it("unreadable storage reads as none", () => {

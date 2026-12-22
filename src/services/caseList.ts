@@ -13,6 +13,7 @@ import type { AlgGroup, AlgorithmAttempt, AlgorithmCase, LearningStatus } from "
 import { loadOverlayed, saveOverlay, saveOverlayStructural } from "./algOverlayStore";
 import { groupCaseSource } from "./algorithmStore";
 import { subgroupCaseSource } from "./algGroupRegistry";
+import { deleteCaseReview } from "./caseReviewStore";
 import {
   applyAddCase,
   applyClearVariantTimes,
@@ -78,6 +79,7 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
     remove: (caseName) => {
       if (src.isBuiltIn()) return setHidden(caseName, true);
       saveStructural(applyDeleteCase(load(), caseName));
+      deleteCaseReview(group, subgroup, caseName);
     },
   };
 }

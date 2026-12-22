@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { type CaseRating, rateCases, turnsOf } from "./caseRating";
 import { type CaseReview, INTERVALS, addDays, judgeAttempt, moreWeakCases, reviewAttempt, weakCasesFor } from "./caseReview";
-import { nextCase } from "./drillOrder";
+import { caseKeys, nextCase } from "./drillOrder";
 import type { AlgorithmAttempt, AlgorithmCase } from "../types/algorithm";
 
 const kase = (name: string, alg = "R U R' U'", times: AlgorithmAttempt[] = []) =>
@@ -131,6 +131,12 @@ describe("weakCasesFor", () => {
 });
 
 describe("nextCase", () => {
+  it("two cases of one name both come up", () => {
+    const keys = caseKeys([{ name: "A" }, { name: "A" }, { name: "B" }]);
+    expect(keys).toEqual(["A", "A~2", "B"]);
+    expect(keys.map((k) => nextCase("list", keys, k, []).name)).toEqual(["A~2", "B", "A"]);
+  });
+
   it("down the list and round; from the top when the case is gone", () => {
     expect(nextCase("list", ["a", "b"], "a", []).name).toBe("b");
     expect(nextCase("list", ["a", "b"], "b", []).name).toBe("a");

@@ -63,7 +63,7 @@ import type { DrillRequest } from "../services/drillNav";
 import { useWeakCases } from "../hooks/useWeakCases";
 import { useDrillOrder } from "../hooks/useDrillOrder";
 import { WeakCasesList, WeakFinishedNotice, WeakLastAttempt } from "../components/WeakCasesPanel";
-import { nextCase } from "../logic/drillOrder";
+import { caseKeys, nextCase } from "../logic/drillOrder";
 import { goalMs } from "../logic/caseRating";
 import { PAUSE_MS } from "../logic/caseReview";
 import { fmtMs } from "../logic/caseStats";
@@ -102,7 +102,7 @@ export default function TrainingPage({ request }: { request?: DrillRequest | nul
 }
 
 function TrainingPageInner({ request }: { request: DrillRequest | null }) {
-  const { state } = useSession();
+  const { state, reset } = useSession();
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
   const { maskMoves, toggleMaskMoves } = useMaskMoves();
 
@@ -278,14 +278,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // selectedCases (which may be on the next render, once `reload()` from the
   // selection change propagates through).
   const knownRef = useRef<string | null>(null);
-  /** The drilled cases' names, a just finished one taken out. */
+  /** The drilled cases (caseKeys), a just finished one taken out. */
   const leaveFinished = (): string[] => {
     if (finishedCase !== null) weak.leave(finishedCase);
-    return selectedCases.map((c) => c.name).filter((n) => n !== finishedCase);
+    return caseKeys(selectedCases).filter((n) => n !== finishedCase);
   };
   const advance = () => {
-    const current = currentCase?.name ?? null;
-    const next = nextCase(order, selectedCases.map((c) => c.name), current, roundRef.current);
+    const keys = caseKeys(selectedCases);
+    const current = keys[caseIdx] ?? null;
+    const next = nextCase(order, keys, current, roundRef.current);
     roundRef.current = next.round;
     setCaseIdx(Math.max(0, leaveFinished().indexOf(next.name ?? "")));
     if (weakOn) {
@@ -301,6 +302,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     if (!target) return;
     setFocusCase(null); // back to your selection
     if (weakOn) {
+      if (caseName === finishedCase) return advance(); // it's done: on to the next
       const left = leaveFinished();
       const idx = left.indexOf(caseName);
       if (idx < 0) return;
@@ -388,7 +390,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const [hintedIds, setHintedIds] = useState<ReadonlySet<string>>(new Set());
   const hinted = !!variant && hintedIds.has(variant.id);
   const hint = () => {
-    if (variant) setHintedIds((ids) => new Set(ids).add(variant.id));
+    // Done: its moves are shown anyway, and the next attempt is another one.
+    if (variant && state.phase !== "done") setHintedIds((ids) => new Set(ids).add(variant.id));
   };
   const drill = useCaseDrill({
     view,
@@ -453,7 +456,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       // While the edit modal is open, moves belong to IT (its VariantTest
       // popup runs its own listener/session) — feeding them into the drill
       // underneath would advance/record the background case unnoticed.
-      if (editingCase) return;
+      if (editingCase || !currentCase) return;
       drill.onMove(move, timestamp);
     },
   });
@@ -520,6 +523,9 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   /** Goes through the weak cases from here on (or back to your selection: null). */
   const drillWeak = (names: string[] | null) => {
     setShowHidden(false);
+    setShowPlayback(false); // it would show the first case's moves
+    setHintedIds(new Set());
+    reset(); // with no case to arm, nothing else ends an attempt under way
     setFocusCase(null);
     setVariantOverride(null);
     drill.clear();
@@ -894,6 +900,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               }}
               onDelete={() => {
                 caseList(group, activeSubgroupId).remove(editingCase.name);
+                weak.forget(editingCase.name);
                 setEditingCase(null);
                 reload();
               }}

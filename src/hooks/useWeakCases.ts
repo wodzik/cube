@@ -55,6 +55,8 @@ export interface WeakCases {
   start: () => string[];
   more: () => string[];
   stop: () => void;
+  /** A case was deleted: what's kept here of it goes. */
+  forget: (caseName: string) => void;
   /** The list was made on an earlier day. */
   isStale: () => boolean;
   /** Judge a finished attempt (already recorded) and move its review on; the page reloads its cases after. */
@@ -82,7 +84,8 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
   const ratings = useMemo(() => (on ? rateCases(cases, solved.current) : NO_RATINGS), [on, cases]);
   const candidates = (rated: ReadonlyMap<string, CaseRating>, reviewed: Record<string, CaseReview>) =>
     cases
-      .filter((c) => !c.hidden && getDefaultVariant(c))
+      // (An imported group can have two cases of one name; progress goes by name, to the first.)
+      .filter((c, i) => !c.hidden && getDefaultVariant(c) && cases.findIndex((x) => x.name === c.name) === i)
       .map((c) => ({ name: c.name, rating: rated.get(c.name), review: reviewed[c.name], learning: getDefaultVariant(c)?.learningStatus === "learning" }));
   const hasMore = on && names.length === 0 && moreWeakCases(candidates(ratings, reviews), finished).length > 0;
 
@@ -112,6 +115,11 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
     stop: () => {
       setToday(null);
       setLast(null);
+    },
+    forget: (caseName) => {
+      const { [caseName]: _gone, ...rest } = reviewsRef.current;
+      reviewsRef.current = rest;
+      setReviews(rest);
     },
     isStale: () => on && dayRef.current !== dayOf(new Date()),
     record: (case_, attempt) => {
