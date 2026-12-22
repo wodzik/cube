@@ -366,7 +366,18 @@ function flush(): void {
   void enqueue(async (d) => {
     const put = [...toPut];
     const remove = [...toRemove];
-    if (!put.length && !remove.length) return;
+    if (!put.length && !remove.length) {
+      // Nothing changed here — but a restore of a deleted database may be owed: done now (or retried).
+      try {
+        await d.ensure();
+        retries = 0;
+      } catch (err) {
+        console.error("act: IndexedDB unusable (tried again)", err);
+        for (const cb of writeErrorListeners) cb(err);
+        scheduleRetry();
+      }
+      return;
+    }
     toPut = new Set();
     toRemove = new Set();
     try {
@@ -515,13 +526,11 @@ export async function initSolveStore({
       channel.onmessage = () =>
         void enqueue((d) => d.loadAll())
           .then(takeRows)
-          .catch(() => undefined);
+          .catch(() => flush()); // unreadable now: flush retries (and reports) until IndexedDB answers
     }
     if (typeof window !== "undefined") {
       // Leaving the page: one more try for anything not written yet.
-      const leave = () => {
-        if (toPut.size || toRemove.size) flush();
-      };
+      const leave = () => flush();
       const hidden = () => document.visibilityState === "hidden" && leave();
       window.addEventListener("pagehide", leave);
       document.addEventListener("visibilitychange", hidden);

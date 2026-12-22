@@ -38,6 +38,8 @@ export interface SolveDisk {
   loadMeta(): Promise<SolveMeta | null>;
   /** Both stores emptied, in one transaction. */
   reset(): Promise<void>;
+  /** Connected, and any restore owed done (rejects if it isn't). */
+  ensure(): Promise<void>;
   /**
    * What to write when the database is found deleted while in use (its next use creates it again):
    * written first, in one transaction, before that use (and again by later ones until it succeeds).
@@ -108,6 +110,7 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
   };
   const disk: SolveDisk = {
     restoreWith: null,
+    ensure: async () => void (await conn()),
     reset: async () => {
       const tx = (await conn()).transaction([STORE, META], "readwrite");
       tx.objectStore(STORE).clear();
