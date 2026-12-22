@@ -31,10 +31,14 @@ interface AlgPlaybackModalProps {
   stickering?: string;
   /** …or custom mask (Academy step views). Takes precedence over `stickering`. */
   stickeringMaskOrbits?: StickeringMaskOrbits;
+  /** Start from this cube (moves from solved, how it's held included) instead of the algorithm's own case — e.g. a moment of a solve. */
+  startSetup?: string;
+  /** Above the modal it's opened from (default z-[60]). */
+  layerClassName?: string;
   onClose: () => void;
 }
 
-export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringMaskOrbits, onClose }: AlgPlaybackModalProps) {
+export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringMaskOrbits, startSetup, layerClassName = "z-[60]", onClose }: AlgPlaybackModalProps) {
   // Both `plain` (what's actually ANIMATED forward) and `setup` (the
   // inverse it starts from) must derive from the SAME token set — dropping
   // the leading rotation from setup alone while still playing the FULL alg
@@ -46,12 +50,13 @@ export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringM
   // display never needs to show that regrip at all.
   const { plain, setup } = useMemo(() => {
     const { tokens } = parseDecoratedAlg(alg);
+    if (startSetup !== undefined) return { plain: tokens.join(" "), setup: startSetup };
     const displayTokens = stripLeadingRotations(tokens);
     return {
       plain: displayTokens.join(" "),
       setup: displayTokens.length === 0 ? "" : invertSequence(displayTokens).join(" "),
     };
-  }, [alg]);
+  }, [alg, startSetup]);
 
   // On the modal stack (page keys pause, Escape closes it when on top), focus kept in its card.
   const cardRef = useRef<HTMLDivElement>(null);
@@ -59,7 +64,7 @@ export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringM
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className={`fixed inset-0 ${layerClassName} flex items-center justify-center bg-black/70 backdrop-blur-sm p-4`}
       onClick={onClose}
     >
       <div
