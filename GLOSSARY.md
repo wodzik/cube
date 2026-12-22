@@ -91,7 +91,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Rating** — a case's goal against its recent time, from solves and drills
   together; recognition and turning apart.
 - **Pass** — a weak case's attempt within its goal, without a slip or the moves
-  shown. Three in a row finish the case for the day and make it Learned.
+  shown. Three in a row finish the case for the day; made with one
+  algorithm, they make that algorithm Learned (the status is an algorithm's, not
+  the case's).
 - **Review** — a finished case coming back (after 1, 3, 7, 16, 35 days);
   **forgotten** at one, it starts over.
 - **Attack** — timing a run through a whole group in one go (Time Attack).
