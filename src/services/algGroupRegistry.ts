@@ -939,7 +939,7 @@ export function isAttackAvailable(g: AlgGroupMeta): boolean {
 const MIGRATED_KEY = "nact_alg_storage_v2";
 /**
  * The algorithm data as it was before the migration — a copy older builds kept (~1.4 M characters
- * of localStorage); nothing reads it. Removed at start; a migration after an import doesn't keep
+ * of localStorage); nothing reads it. Removed at start, migrated or not; a migration doesn't keep
  * one (the backup file is the copy).
  */
 const OLD_COPY_KEY = "nact_alg_storage_v1_backup";
@@ -978,10 +978,13 @@ function mergeBuiltIn(a: BuiltInOverlay, b: BuiltInOverlay): BuiltInOverlay {
  */
 export function migrateAlgorithmStorage(): void {
   try {
-    if (localStorage.getItem(MIGRATED_KEY)) {
-      localStorage.removeItem(OLD_COPY_KEY);
-      return;
-    }
+    // First, whatever else happens: it may be what keeps a full localStorage from migrating at all.
+    localStorage.removeItem(OLD_COPY_KEY);
+  } catch {
+    // nothing to remove
+  }
+  try {
+    if (localStorage.getItem(MIGRATED_KEY)) return;
   } catch {
     return;
   }
