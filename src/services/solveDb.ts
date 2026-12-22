@@ -1,0 +1,150 @@
+/**
+ * Solves in IndexedDB (ADR 8): one record per solve, in the compact shape
+ * solveStore writes (`StoredSolveRecord`), with `order` — the position in the
+ * list, oldest first (ids are random, and old solves have no real date to
+ * sort by). solveStore keeps them all in memory; this is only the disk.
+ */
+
+const DB_NAME = "nact";
+const DB_VERSION = 2; // 2: the meta store
+const STORE = "solves";
+/** One record, "moved": written with the copy from localStorage (see SolveMeta). */
+const META = "meta";
+const MOVED = "moved";
+
+/** The move from localStorage, as IndexedDB knows it (its presence: the copy is complete). */
+export interface SolveMeta {
+  at: string;
+  /** The ids of localStorage's copy already taken in — any others there are new (an older build's tab). */
+  taken: string[];
+}
+
+export interface SolveRow<T = unknown> {
+  id: string;
+  order: number;
+  solve: T;
+}
+
+/** What solveStore needs of the disk — IndexedDB in the app, the same in tests (fake-indexeddb). */
+export interface SolveDisk {
+  /** Every row, in `order`. */
+  loadAll(): Promise<SolveRow[]>;
+  /** With `meta`: written in the same transaction. */
+  put(rows: readonly SolveRow[], meta?: SolveMeta): Promise<void>;
+  remove(ids: readonly string[]): Promise<void>;
+  /** Everything gone, then `rows` (and `meta`, if given) — in one transaction. */
+  replaceAll(rows: readonly SolveRow[], meta?: SolveMeta): Promise<void>;
+  /** null: no record of a move here (a first start, the database wiped, or one from before records). */
+  loadMeta(): Promise<SolveMeta | null>;
+  /** Both stores emptied, in one transaction. */
+  reset(): Promise<void>;
+  /** A restore of a deleted database is owed (its last try failed). */
+  readonly restoreOwed: boolean;
+  /** Connected, and any restore owed done (rejects if it isn't). */
+  ensure(): Promise<void>;
+  /**
+   * What to write when the database is found deleted while in use (its next use creates it again):
+   * written first, in one transaction, before that use (and again by later ones until it succeeds).
+   */
+  restoreWith: (() => { rows: SolveRow[]; meta: SolveMeta }) | null;
+}
+
+const done = (tx: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
+  });
+
+function open(factory: IDBFactory, onClosed: () => void): Promise<{ db: IDBDatabase; created: boolean }> {
+  return new Promise((resolve, reject) => {
+    const req = factory.open(DB_NAME, DB_VERSION);
+    let created = false;
+    req.onupgradeneeded = (e) => {
+      created = e.oldVersion === 0;
+      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
+      if (!req.result.objectStoreNames.contains(META)) req.result.createObjectStore(META);
+    };
+    req.onsuccess = () => {
+      // A newer build upgrading the database: let it. The next use opens it again (this version — that fails if it was upgraded).
+      req.result.onversionchange = () => {
+        req.result.close();
+        onClosed();
+      };
+      req.result.onclose = onClosed;
+      resolve({ db: req.result, created });
+    };
+    req.onerror = () => reject(req.error);
+    // Blocked (an older tab still has it open): wait — it closes on versionchange; solveStore's timeout bounds the wait.
+  });
+}
+
+/** The app's disk; rejects when IndexedDB can't be opened. */
+export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<SolveDisk> {
+  let db: IDBDatabase | null = null;
+  const closed = () => {
+    db = null;
+  };
+  db = (await open(factory, closed)).db;
+  let restoreOwed = false;
+  const conn = async () => {
+    if (db && !restoreOwed) return db;
+    if (!db) {
+      const again = await open(factory, closed);
+      db = again.db;
+      if (again.created) restoreOwed = true; // deleted while the app was open
+    }
+    if (restoreOwed && disk.restoreWith) {
+      const { rows, meta } = disk.restoreWith();
+      const tx = db.transaction([STORE, META], "readwrite");
+      rows.forEach((r) => tx.objectStore(STORE).put(r));
+      tx.objectStore(META).put(meta, MOVED);
+      await done(tx);
+      restoreOwed = false;
+    }
+    return db;
+  };
+  const write = async (fn: (store: IDBObjectStore) => void, meta?: SolveMeta) => {
+    const tx = (await conn()).transaction(meta ? [STORE, META] : STORE, "readwrite");
+    fn(tx.objectStore(STORE));
+    if (meta) tx.objectStore(META).put(meta, MOVED);
+    await done(tx);
+  };
+  const disk: SolveDisk = {
+    restoreWith: null,
+    get restoreOwed() {
+      return restoreOwed;
+    },
+    ensure: async () => void (await conn()),
+    reset: async () => {
+      const tx = (await conn()).transaction([STORE, META], "readwrite");
+      tx.objectStore(STORE).clear();
+      tx.objectStore(META).clear();
+      await done(tx);
+    },
+    loadMeta: async () => {
+      const store = (await conn()).transaction(META, "readonly").objectStore(META);
+      return new Promise((resolve, reject) => {
+        const req = store.get(MOVED);
+        req.onsuccess = () => resolve((req.result as SolveMeta | undefined) ?? null);
+        req.onerror = () => reject(req.error);
+      });
+    },
+    loadAll: async () => {
+      const store = (await conn()).transaction(STORE, "readonly").objectStore(STORE);
+      return new Promise((resolve, reject) => {
+        const req = store.getAll();
+        req.onsuccess = () => resolve((req.result as SolveRow[]).sort((a, b) => a.order - b.order));
+        req.onerror = () => reject(req.error);
+      });
+    },
+    put: (rows, meta) => write((s) => rows.forEach((r) => s.put(r)), meta),
+    remove: (ids) => write((s) => ids.forEach((id) => s.delete(id))),
+    replaceAll: (rows, meta) =>
+      write((s) => {
+        s.clear();
+        rows.forEach((r) => s.put(r));
+      }, meta),
+  };
+  return disk;
+}

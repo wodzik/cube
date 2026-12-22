@@ -24,6 +24,8 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_solves_v2", backup: true },
   // Builds before the compact shape (merged into nact_solves_v2 on read — an old backup still imports).
   { key: "nact_solves", backup: true },
+  // Solves moved to IndexedDB (ADR 8): when; from then on the two keys above are a frozen copy.
+  { key: "nact_solves_in_idb", backup: false },
   { key: "nact_sessions", backup: true },
   { key: "nact_next_scramble", backup: false },
   { key: "nact_solve_list_page_size", backup: false },
@@ -128,6 +130,27 @@ export function exportBackup(storage: Storage = localStorage): BackupFile {
     if (value !== null) entries[key] = value;
   }
   return { format: "act-backup", version: 2, entries };
+}
+
+/** Whether a backup file carries a solve history (either key; version 2 or older). */
+export function backupHasSolves(data: unknown): boolean {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return false;
+  const obj = data as Record<string, unknown>;
+  const entries = obj.format === "act-backup" && obj.entries && typeof obj.entries === "object" ? (obj.entries as Record<string, unknown>) : obj;
+  return SOLVES_KEYS.some((key) => key in entries);
+}
+
+/** A backup's solves entries (raw stored strings) and the backup without them — solves in IndexedDB are imported there (ADR 8). */
+export function splitSolves(data: unknown): { solves: { v2?: string; old?: string }; rest: unknown } {
+  if (!backupHasSolves(data)) return { solves: {}, rest: data };
+  const obj = data as Record<string, unknown>;
+  const v2 = obj.format === "act-backup";
+  // A version this build can't read: left whole, for importBackup to refuse.
+  if (v2 && obj.version !== 2) return { solves: {}, rest: data };
+  const entries = (v2 ? obj.entries : obj) as Record<string, unknown>;
+  const raw = (key: string) => (key in entries ? (v2 ? (entries[key] as string) : JSON.stringify(entries[key])) : undefined);
+  const without = Object.fromEntries(Object.entries(entries).filter(([key]) => !SOLVES_KEYS.includes(key)));
+  return { solves: { v2: raw("nact_solves_v2"), old: raw("nact_solves") }, rest: v2 ? { ...obj, entries: without } : without };
 }
 
 /**

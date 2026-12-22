@@ -15,8 +15,8 @@ import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDo
 import { SKINS } from "@wodzik/cubecore/render";
 import { skinForCube } from "@wodzik/cubecore/bluetooth";
 import { type KnownCube, cubeName, forgetCube, listCubes, onCubesChange, updateCube } from "../services/cubeRegistry";
-import { clearSolveHistory, getSolves } from "../services/solveStore";
-import { exportBackup, importBackup } from "../services/storageKeys";
+import { clearSolveHistory, getSolves, importSolvesToIndexedDb, solveStorageMode, solvesBackupEntry } from "../services/solveStore";
+import { exportBackup, importBackup, splitSolves } from "../services/storageKeys";
 import { APP_LOGO, type StoredLogo, addLogo, listLogos, onLogosChange, removeLogo } from "../services/logoStore";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -524,7 +524,14 @@ function KnownCubeCard({
 }
 
 function exportData(): void {
-  const blob = new Blob([JSON.stringify(exportBackup(), null, 2)], { type: "application/json" });
+  const backup = exportBackup();
+  // Solves in IndexedDB (ADR 8): the backup carries them under nact_solves_v2, as before — old builds import it too.
+  const solves = solvesBackupEntry();
+  if (solves !== null) {
+    backup.entries.nact_solves_v2 = solves;
+    delete backup.entries.nact_solves;
+  }
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -535,7 +542,19 @@ function exportData(): void {
 
 async function importData(file: File): Promise<void> {
   const text = await file.text();
-  importBackup(JSON.parse(text));
+  const data: unknown = JSON.parse(text);
+  if (solveStorageMode() === "idb") {
+    // Solves in IndexedDB (ADR 8): its solves (if any) go straight there — bigger than localStorage would hold — the rest as before.
+    // All or nothing: if the rest fails (quota, a bad file), the solves go back as they were.
+    const { solves, rest } = splitSolves(data);
+    const undo = solves.v2 !== undefined || solves.old !== undefined ? await importSolvesToIndexedDb(solves.v2, solves.old) : null;
+    try {
+      importBackup(rest);
+    } catch (err) {
+      await undo?.();
+      throw err;
+    }
+  } else importBackup(data);
   // A backup from before built-in sets became read-only: move it to the current storage.
   resetAlgorithmStorageMigration();
   migrateAlgorithmStorage();
@@ -679,11 +698,15 @@ export default function SettingsPanel({
           last
           action={
             <button
-              onClick={() => {
-                clearSolveHistory();
-                onDataChanged();
-                flash("Solve history cleared.");
-              }}
+              onClick={() =>
+                void clearSolveHistory().then(
+                  () => {
+                    onDataChanged();
+                    flash("Solve history cleared.");
+                  },
+                  () => flash("Couldn't clear the solve history — try again.")
+                )
+              }
               className="btn-danger"
             >
               <Trash2 size={13} /> Clear

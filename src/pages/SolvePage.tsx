@@ -64,6 +64,8 @@ import {
   saveSession,
   saveSolve,
   storageFullness,
+  solveStorageMode,
+  onSolveWriteError,
   solveEndedAt,
 } from "../services/solveStore";
 
@@ -173,6 +175,8 @@ export interface SolvePageProps {
 function storageNotice(dropped: number | null): string | null {
   if (dropped === null) return "Storage full — this solve couldn't be saved. Export a backup in Settings, then clear old solves";
   if (dropped > 0) return `Storage full — the ${dropped} oldest solves were removed to make room. Export a backup in Settings`;
+  // In IndexedDB (ADR 8) solves don't fill localStorage.
+  if (solveStorageMode() === "idb") return null;
   const full = storageFullness();
   return full > 0.8 ? `Storage ${Math.round(full * 100)}% full — export a backup in Settings; when full, the oldest solves are removed` : null;
 }
@@ -318,6 +322,8 @@ function SolvePageInner({
   // Said in the hint line until the next attempt gets going: the last solve wasn't saved (its
   // cube times couldn't be trusted — see the save effect), or storage is (nearly) full.
   const [notice, setNotice] = useState<string | null>(null);
+  // A solve that couldn't be written to IndexedDB stays in memory and is retried with the next change (ADR 8).
+  useEffect(() => onSolveWriteError(() => setNotice("A solve couldn't be saved to storage yet — it'll be retried; export a backup in Settings to be safe")), []);
   // Per-row action state for the Recent solves list.
   const [moveMenuSolveId, setMoveMenuSolveId] = useState<string | null>(null);
   const [confirmDeleteSolveId, setConfirmDeleteSolveId] = useState<string | null>(null);
