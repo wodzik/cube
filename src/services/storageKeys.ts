@@ -24,6 +24,8 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_solves_v2", backup: true },
   // Builds before the compact shape (merged into nact_solves_v2 on read — an old backup still imports).
   { key: "nact_solves", backup: true },
+  // Solves moved to IndexedDB (ADR 8): when; from then on the two keys above are a frozen copy.
+  { key: "nact_solves_in_idb", backup: false },
   { key: "nact_sessions", backup: true },
   { key: "nact_next_scramble", backup: false },
   { key: "nact_solve_list_page_size", backup: false },
@@ -127,6 +129,14 @@ export function exportBackup(storage: Storage = localStorage): BackupFile {
     if (value !== null) entries[key] = value;
   }
   return { format: "act-backup", version: 2, entries };
+}
+
+/** Whether a backup file carries a solve history (either key; version 2 or older). */
+export function backupHasSolves(data: unknown): boolean {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return false;
+  const obj = data as Record<string, unknown>;
+  const entries = obj.format === "act-backup" && obj.entries && typeof obj.entries === "object" ? (obj.entries as Record<string, unknown>) : obj;
+  return SOLVES_KEYS.some((key) => key in entries);
 }
 
 /**

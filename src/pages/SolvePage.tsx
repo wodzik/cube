@@ -64,6 +64,7 @@ import {
   saveSession,
   saveSolve,
   storageFullness,
+  solveStorageMode,
   solveEndedAt,
 } from "../services/solveStore";
 
@@ -173,6 +174,8 @@ export interface SolvePageProps {
 function storageNotice(dropped: number | null): string | null {
   if (dropped === null) return "Storage full — this solve couldn't be saved. Export a backup in Settings, then clear old solves";
   if (dropped > 0) return `Storage full — the ${dropped} oldest solves were removed to make room. Export a backup in Settings`;
+  // In IndexedDB (ADR 8) solves don't fill localStorage.
+  if (solveStorageMode() === "idb") return null;
   const full = storageFullness();
   return full > 0.8 ? `Storage ${Math.round(full * 100)}% full — export a backup in Settings; when full, the oldest solves are removed` : null;
 }

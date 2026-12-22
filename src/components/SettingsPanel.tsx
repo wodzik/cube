@@ -15,8 +15,8 @@ import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDo
 import { SKINS } from "@wodzik/cubecore/render";
 import { skinForCube } from "@wodzik/cubecore/bluetooth";
 import { type KnownCube, cubeName, forgetCube, listCubes, onCubesChange, updateCube } from "../services/cubeRegistry";
-import { clearSolveHistory, getSolves } from "../services/solveStore";
-import { exportBackup, importBackup } from "../services/storageKeys";
+import { clearSolveHistory, getSolves, reloadSolvesFromStorage, solvesBackupEntry } from "../services/solveStore";
+import { backupHasSolves, exportBackup, importBackup } from "../services/storageKeys";
 import { APP_LOGO, type StoredLogo, addLogo, listLogos, onLogosChange, removeLogo } from "../services/logoStore";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -510,7 +510,14 @@ function KnownCubeCard({
 }
 
 function exportData(): void {
-  const blob = new Blob([JSON.stringify(exportBackup(), null, 2)], { type: "application/json" });
+  const backup = exportBackup();
+  // Solves in IndexedDB (ADR 8): the backup carries them under nact_solves_v2, as before — old builds import it too.
+  const solves = solvesBackupEntry();
+  if (solves !== null) {
+    backup.entries.nact_solves_v2 = solves;
+    delete backup.entries.nact_solves;
+  }
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -521,7 +528,10 @@ function exportData(): void {
 
 async function importData(file: File): Promise<void> {
   const text = await file.text();
-  importBackup(JSON.parse(text));
+  const data: unknown = JSON.parse(text);
+  importBackup(data);
+  // Its solves (written under nact_solves_v2) replace IndexedDB's — only if it has any: else the key holds the frozen pre-move copy.
+  if (backupHasSolves(data)) await reloadSolvesFromStorage();
   // A backup from before built-in sets became read-only: move it to the current storage.
   resetAlgorithmStorageMigration();
   migrateAlgorithmStorage();

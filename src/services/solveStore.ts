@@ -1,12 +1,18 @@
 /**
- * Persistent storage for speed solve data. localStorage only, no backend.
- * PURE FUNCTIONS — no React hooks.
+ * Persistent storage for speed solve data, no backend. Solves live in
+ * IndexedDB (ADR 8) — all of them in memory from the start (initSolveStore,
+ * before the first render), so reading stays synchronous; each change is
+ * written in the background, one record at a time. Until they've been moved
+ * there (or when IndexedDB can't be used) they stay in localStorage as
+ * before. Sessions stay in localStorage.
+ * No React hooks.
  */
 
 import type { SolveRecord, StoredSession } from "../types/solve";
 import type { MoveRecord } from "../types/session";
 import type { StageBoundary } from "../logic/stageDetection/types";
 import { collapseIdenticalMoves } from "../logic/moveReduction";
+import { openSolveDisk, type SolveDisk, type SolveRow } from "./solveDb";
 
 /**
  * Solves in the compact shape below. Builds before it kept them under `nact_solves` as a list of
@@ -215,7 +221,8 @@ function writeCompact(solves: SolveRecord[]): Dropped {
 
 let healFailed = false;
 
-export function getSolves(): SolveRecord[] {
+/** Both localStorage keys' solves, merged; `heal`: something on disk is in an older shape. */
+function readLocal(): { solves: SolveRecord[]; heal: boolean } {
   const raw = readJson<StoredSolveRecord[]>(SOLVES_KEY, []);
   const hydrated = raw.map(hydrateSolve);
   const old = localStorage.getItem(OLD_SOLVES_KEY) !== null ? readJson<StoredSolveRecord[]>(OLD_SOLVES_KEY, []) : null;
@@ -227,8 +234,13 @@ export function getSolves(): SolveRecord[] {
     // The list is oldest first: in date order, when every solve has a date (sort is stable).
     if (extra.length && hydrated.every((r) => r.endedAt > 0)) hydrated.sort((a, b) => a.endedAt - b.endedAt);
   }
+  return { solves: hydrated, heal: !!old || raw.some(isLegacyShape) };
+}
+
+function getLocalSolves(): SolveRecord[] {
+  const { solves: hydrated, heal } = readLocal();
   // Tried once a page load: storage too full for even one solve doesn't get rewritten on every read.
-  if ((old || raw.some(isLegacyShape)) && !healFailed) {
+  if (heal && !healFailed) {
     // Self-heal once: a record saved by an older build still carries the
     // bigger shape on disk — shrink everything to the compact form
     // immediately (via the same writer used for every other mutation)
@@ -238,12 +250,135 @@ export function getSolves(): SolveRecord[] {
   return hydrated;
 }
 
+// ─── Solves in IndexedDB (ADR 8) ───
+
+/** Set once the solves have been copied to IndexedDB (and checked): from then on it's the only copy that changes. */
+const MOVED_KEY = "nact_solves_in_idb";
+
+let mode: "local" | "idb" = "local";
+let disk: SolveDisk | null = null;
+/** Every solve, oldest first (idb mode). */
+let cache: SolveRecord[] = [];
+/** Each solve's position on disk (SolveRow.order). */
+let orders = new Map<string, number>();
+let lastOrder = -1;
+let pending: Promise<void> = Promise.resolve();
+let channel: BroadcastChannel | null = null;
+
+const rowOf = (solve: SolveRecord): SolveRow => {
+  let order = orders.get(solve.id);
+  if (order === undefined) {
+    order = ++lastOrder;
+    orders.set(solve.id, order);
+  }
+  return { id: solve.id, order, solve: compactSolve(solve) };
+};
+
+function takeRows(rows: SolveRow[]): void {
+  cache = rows.map((r) => hydrateSolve(r.solve as StoredSolveRecord));
+  orders = new Map(rows.map((r) => [r.id, r.order]));
+  lastOrder = rows.reduce((m, r) => Math.max(m, r.order), -1);
+}
+
+function takeList(solves: SolveRecord[]): SolveRow[] {
+  cache = solves;
+  orders = new Map();
+  lastOrder = -1;
+  return solves.map(rowOf);
+}
+
+/** Write in the background, in order; other tabs hear about it once it's on disk. */
+function persist(job: (d: SolveDisk) => Promise<void>): void {
+  const d = disk!;
+  pending = pending
+    .then(() => job(d))
+    .then(() => channel?.postMessage("changed"))
+    .catch((err) => console.error("act: a solve change couldn't be saved to IndexedDB", err));
+}
+
+/**
+ * Before the first render: the solves from IndexedDB into memory — moved there
+ * from localStorage first, the first time (copied, read back and checked; the
+ * localStorage keys are left as they were). If IndexedDB can't be opened or the
+ * copy doesn't check out, they stay in localStorage (and the move is tried again
+ * next start).
+ */
+export async function initSolveStore({ openDisk = () => openSolveDisk() }: { openDisk?: () => Promise<SolveDisk> } = {}): Promise<void> {
+  try {
+    const d = await openDisk();
+    if (localStorage.getItem(MOVED_KEY) === null) {
+      const rows = takeList(readLocal().solves);
+      await d.replaceAll(rows);
+      const back = await d.loadAll();
+      if (back.length !== rows.length || back.some((r, i) => r.id !== rows[i].id)) throw new Error("the IndexedDB copy doesn't match");
+      localStorage.setItem(MOVED_KEY, new Date().toISOString());
+      // Ask the browser not to evict the site's data when space runs short (Chrome decides by itself, Firefox may ask).
+      void navigator.storage?.persist?.().catch(() => undefined);
+    }
+    takeRows(await d.loadAll());
+    disk = d;
+    mode = "idb";
+    if (typeof BroadcastChannel !== "undefined") {
+      channel = new BroadcastChannel("nact_solves");
+      // Another tab saved a change: read them all again (about a megabyte — rare).
+      channel.onmessage = () => void d.loadAll().then(takeRows).catch(() => undefined);
+    }
+  } catch (err) {
+    console.warn("act: solves stay in localStorage", err);
+    mode = "local";
+    disk = null;
+    cache = [];
+  }
+}
+
+/** Where the solves are kept now. */
+export const solveStorageMode = () => mode;
+
+/** Resolves once every change so far is on disk. */
+export const whenSolvesSaved = () => pending;
+
+/** The backup's solves entry (the raw value it stores under nact_solves_v2), when they're in IndexedDB; null: take localStorage's. */
+export function solvesBackupEntry(): string | null {
+  return mode === "idb" ? JSON.stringify(cache.map(compactSolve)) : null;
+}
+
+/** After a backup was imported into localStorage: its solves replace IndexedDB's. */
+export async function reloadSolvesFromStorage(): Promise<void> {
+  if (mode !== "idb") return;
+  const rows = takeList(readLocal().solves);
+  persist((d) => d.replaceAll(rows));
+  await pending;
+}
+
+/** Tests: a fresh page load (module state gone, storage kept). */
+export function resetSolveStoreForTests(): void {
+  channel?.close();
+  channel = null;
+  mode = "local";
+  disk = null;
+  cache = [];
+  orders = new Map();
+  lastOrder = -1;
+  pending = Promise.resolve();
+  healFailed = false;
+}
+
+export function getSolves(): SolveRecord[] {
+  return mode === "idb" ? cache.slice() : getLocalSolves();
+}
+
 export function getSolvesForSession(sessionId: string): SolveRecord[] {
   return getSolves().filter((s) => s.sessionId === sessionId);
 }
 
 /** Save a new solve. Returns how many of the oldest solves had to go to make room (0: none), or null if it couldn't be saved at all. */
 export function saveSolve(solve: SolveRecord): Dropped {
+  if (mode === "idb") {
+    cache = [...cache, solve];
+    const row = rowOf(solve);
+    persist((d) => d.put([row]));
+    return 0;
+  }
   const solves = getSolves();
   solves.push(solve);
   return writeSolvesWithQuotaFallback(solves);
@@ -272,6 +407,7 @@ export function storageFullness(userAgent: string = typeof navigator === "undefi
 
 /** Merge fields into an existing stored solve — used to self-heal legacy records (e.g. backfilling boundary lists added by newer builds, see SolveAnalysis). */
 export function patchSolve(id: string, patch: Partial<Omit<SolveRecord, "id">>): void {
+  if (mode === "idb") return patchSolves(new Map([[id, patch]]));
   const solves = getSolves();
   const idx = solves.findIndex((s) => s.id === id);
   if (idx >= 0) {
@@ -283,19 +419,46 @@ export function patchSolve(id: string, patch: Partial<Omit<SolveRecord, "id">>):
 /** Merge fields into several stored solves at once (one write) — solves gone meanwhile are skipped. */
 export function patchSolves(patches: ReadonlyMap<string, Partial<Omit<SolveRecord, "id">>>): void {
   if (patches.size === 0) return;
+  if (mode === "idb") {
+    const changed: SolveRecord[] = [];
+    cache = cache.map((s) => {
+      const p = patches.get(s.id);
+      if (!p) return s;
+      const next = { ...s, ...p };
+      changed.push(next);
+      return next;
+    });
+    const rows = changed.map(rowOf);
+    if (rows.length) persist((d) => d.put(rows));
+    return;
+  }
   writeSolvesWithQuotaFallback(getSolves().map((s) => (patches.has(s.id) ? { ...s, ...patches.get(s.id) } : s)));
 }
 
+function removeWhere(gone: (s: SolveRecord) => boolean): void {
+  const ids = cache.filter(gone).map((s) => s.id);
+  if (!ids.length) return;
+  cache = cache.filter((s) => !gone(s));
+  for (const id of ids) orders.delete(id);
+  persist((d) => d.remove(ids));
+}
+
 export function deleteSolve(id: string): void {
+  if (mode === "idb") return removeWhere((s) => s.id === id);
   writeSolvesWithQuotaFallback(getSolves().filter((s) => s.id !== id));
 }
 
 export function clearSolvesForSession(sessionId: string): void {
+  if (mode === "idb") return removeWhere((s) => s.sessionId === sessionId);
   writeSolvesWithQuotaFallback(getSolves().filter((s) => s.sessionId !== sessionId));
 }
 
 /** Settings → Clear all solve history: every solve and session. */
 export function clearSolveHistory(): void {
+  if (mode === "idb") {
+    takeList([]);
+    persist((d) => d.replaceAll([]));
+  }
   localStorage.removeItem(SOLVES_KEY);
   localStorage.removeItem(OLD_SOLVES_KEY);
   localStorage.removeItem(SESSIONS_KEY);

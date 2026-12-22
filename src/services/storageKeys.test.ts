@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import "../testSetup";
-import { exportBackup, importBackup, isBackedUp, isDeclared } from "./storageKeys";
+import { backupHasSolves, exportBackup, importBackup, isBackedUp, isDeclared } from "./storageKeys";
 import { caseViewPrefKeys } from "../hooks/useCaseViewPrefs";
 
 describe("backup", () => {
@@ -128,3 +128,14 @@ function sourceFiles(dir: string): string[] {
     return /\.(ts|tsx)$/.test(name) ? [p] : [];
   });
 }
+
+describe("backupHasSolves", () => {
+  it("a version-2 file or an old flat one with solves under either key: yes; without, or not a backup: no", () => {
+    expect(backupHasSolves({ format: "act-backup", version: 2, entries: { nact_solves_v2: "[]" } })).toBe(true);
+    expect(backupHasSolves({ format: "act-backup", version: 2, entries: { nact_theme: "dark" } })).toBe(false);
+    expect(backupHasSolves({ nact_solves: [] })).toBe(true);
+    expect(backupHasSolves({ nact_theme: "dark" })).toBe(false);
+    expect(backupHasSolves(null)).toBe(false);
+    expect(backupHasSolves([1])).toBe(false);
+  });
+});

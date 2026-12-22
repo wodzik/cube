@@ -1,0 +1,198 @@
+import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import "../testSetup";
+import { IDBFactory } from "fake-indexeddb";
+import { openSolveDisk, type SolveDisk } from "./solveDb";
+import {
+  getSolves,
+  saveSolve,
+  patchSolve,
+  deleteSolve,
+  clearSolveHistory,
+  initSolveStore,
+  whenSolvesSaved,
+  solvesBackupEntry,
+  reloadSolvesFromStorage,
+  solveStorageMode,
+  resetSolveStoreForTests,
+} from "./solveStore";
+import type { SolveRecord } from "../types/solve";
+
+function makeSolve(overrides: Partial<SolveRecord> = {}): SolveRecord {
+  return {
+    id: crypto.randomUUID(),
+    sessionId: "s1",
+    method: "CFOP",
+    startMethod: "cube-move",
+    stopMethod: "cube-solved",
+    timerStartedAt: 0,
+    firstMoveAt: 10,
+    timeToFirstMoveMs: 10,
+    endedAt: 1000,
+    timeMs: 1000,
+    scramble: "R U R' U'",
+    scrambleMoves: ["R", "U", "R'", "U'"],
+    moves: [
+      { move: "R", relativeMs: 100, timestamp: 100, phase: "active" },
+      { move: "U", relativeMs: 250, timestamp: 250, phase: "active" },
+    ],
+    reducedMoves: ["R", "U"],
+    moveCount: 2,
+    tps: 2,
+    cfop: [],
+    roux: [],
+    lbl: [],
+    isDNF: false,
+    ...overrides,
+  };
+}
+
+let factory: IDBFactory;
+const disk = () => openSolveDisk(factory);
+
+/** A fresh page load on the same browser: module state gone, storage kept. */
+async function reload(open: () => Promise<SolveDisk> = disk) {
+  resetSolveStoreForTests();
+  await initSolveStore({ openDisk: open });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  factory = new IDBFactory();
+  resetSolveStoreForTests();
+});
+// Other test files share this module: leave it on localStorage, as they expect.
+afterEach(async () => {
+  await whenSolvesSaved();
+  resetSolveStoreForTests();
+});
+
+describe("solves in IndexedDB (ADR 8)", () => {
+  it("first start: moves localStorage's solves to IndexedDB, same order, the old key kept as it was", async () => {
+    const a = makeSolve({ endedAt: 1 });
+    const b = makeSolve({ endedAt: 2 });
+    saveSolve(a);
+    saveSolve(b);
+    const before = localStorage.getItem("nact_solves_v2");
+
+    await initSolveStore({ openDisk: disk });
+
+    expect(solveStorageMode()).toBe("idb");
+    expect(getSolves().map((s) => s.id)).toEqual([a.id, b.id]);
+    expect(localStorage.getItem("nact_solves_v2")).toBe(before);
+    const rows = await (await disk()).loadAll();
+    expect(rows.map((r) => r.id)).toEqual([a.id, b.id]);
+  });
+
+  it("solves under the pre-compact key (nact_solves) move too", async () => {
+    const a = makeSolve();
+    localStorage.setItem("nact_solves", JSON.stringify([a]));
+    await initSolveStore({ openDisk: disk });
+    expect(getSolves().map((s) => s.id)).toEqual([a.id]);
+  });
+
+  it("after the move: saves, patches and deletes reach IndexedDB (seen after a reload), never localStorage", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: disk });
+    const frozen = localStorage.getItem("nact_solves_v2");
+
+    const c = makeSolve({ timeMs: 5000 });
+    const d = makeSolve();
+    saveSolve(c);
+    saveSolve(d);
+    patchSolve(c.id, { isDNF: true });
+    deleteSolve(d.id);
+    await whenSolvesSaved();
+
+    expect(localStorage.getItem("nact_solves_v2")).toBe(frozen);
+    await reload();
+    const got = getSolves();
+    expect(got).toHaveLength(2);
+    expect(got[1].id).toBe(c.id);
+    expect(got[1].isDNF).toBe(true);
+    expect(got[1].moves.map((m) => m.move)).toEqual(["R", "U"]);
+  });
+
+  it("later starts read IndexedDB only: a solve deleted there doesn't come back from the old key", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    await initSolveStore({ openDisk: disk });
+    deleteSolve(a.id);
+    await whenSolvesSaved();
+
+    await reload();
+    expect(getSolves()).toEqual([]);
+  });
+
+  it("the order survives reloads (oldest first), whatever the ids", async () => {
+    await initSolveStore({ openDisk: disk });
+    const ids = Array.from({ length: 12 }, (_, i) => {
+      const s = makeSolve({ id: `id-${(i * 7) % 12}-${i}` });
+      saveSolve(s);
+      return s.id;
+    });
+    await whenSolvesSaved();
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual(ids);
+  });
+
+  it("IndexedDB can't be opened: stays on localStorage as before", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    await initSolveStore({ openDisk: () => Promise.reject(new Error("no IndexedDB")) });
+    expect(solveStorageMode()).toBe("local");
+    const b = makeSolve();
+    saveSolve(b);
+    expect(getSolves().map((s) => s.id)).toEqual([a.id, b.id]);
+    expect(JSON.parse(localStorage.getItem("nact_solves_v2")!)).toHaveLength(2);
+  });
+
+  it("the copy doesn't check out (rows missing): stays on localStorage, nothing removed", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    const leaky = async (): Promise<SolveDisk> => {
+      const real = await disk();
+      return { ...real, replaceAll: async () => undefined, put: async () => undefined };
+    };
+    await initSolveStore({ openDisk: leaky });
+    expect(solveStorageMode()).toBe("local");
+    expect(getSolves().map((s) => s.id)).toEqual([a.id]);
+    // Tried again on the next start (nothing marked as moved).
+    await reload();
+    expect(solveStorageMode()).toBe("idb");
+    expect(getSolves().map((s) => s.id)).toEqual([a.id]);
+  });
+
+  it("backup: the solves entry is what's in IndexedDB (not the frozen old key)", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: disk });
+    const b = makeSolve();
+    saveSolve(b);
+    const entry = JSON.parse(solvesBackupEntry()!);
+    expect(entry).toHaveLength(2);
+    expect(entry[1].id).toBe(b.id);
+    expect(typeof entry[1].moves).toBe("string"); // the compact shape, as localStorage kept it
+  });
+
+  it("importing a backup: its solves replace IndexedDB's", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: disk });
+    const fromBackup = makeSolve();
+    // importBackup writes the backup's raw entry under the key…
+    localStorage.setItem("nact_solves_v2", JSON.stringify([{ ...fromBackup, moves: "R U", moveMs: [100, 150], reducedMoves: undefined, scrambleMoves: undefined }]));
+    // …then the store takes it over.
+    await reloadSolvesFromStorage();
+    expect(getSolves().map((s) => s.id)).toEqual([fromBackup.id]);
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual([fromBackup.id]);
+  });
+
+  it("clearing the history clears IndexedDB and the old keys", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: disk });
+    clearSolveHistory();
+    await whenSolvesSaved();
+    expect(localStorage.getItem("nact_solves_v2")).toBeNull();
+    await reload();
+    expect(getSolves()).toEqual([]);
+  });
+});
