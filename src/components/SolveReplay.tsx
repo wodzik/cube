@@ -44,6 +44,8 @@ const HAND_COLOR = "#6b7280"; // gray-500, as in SolveTimingBar
  * when nothing covers 0.
  */
 export function stageSegmentsFor(timings: readonly StageTiming[], record: SolveRecord): Segment[] {
+  // No timed stages (a move-count-only session): no times at all.
+  if (!timings.some((t) => t.totalMs > 0)) return [];
   const { pickupMs, putDownMs } = handTimes(record);
   const segments: Segment[] = [];
   let at = pickupMs ?? 0;
