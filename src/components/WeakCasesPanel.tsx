@@ -112,6 +112,13 @@ function daysUntil(day: string): string {
   return n <= 1 ? "tomorrow" : `in ${n} days`;
 }
 
+function finishedText({ caseName, algorithm, result }: WeakOutcome): string {
+  // The list shows the default algorithm's status: another one is named.
+  const what = algorithm ?? caseName;
+  if (result === "mixed") return `${caseName} done, with more than one algorithm`;
+  return result === "learned" ? `${what} moved to Learned` : `${what} still known`;
+}
+
 /** A finished case, for a moment, over the page: the drill goes on under it. */
 export function WeakFinishedNotice({ last }: { last: WeakOutcome | null }) {
   const [shown, setShown] = useState<WeakOutcome | null>(null);
@@ -130,7 +137,7 @@ export function WeakFinishedNotice({ last }: { last: WeakOutcome | null }) {
         <div key={`${shown.caseName}|${shown.due}`} className="weak-finished flex items-center gap-3 rounded-2xl border border-emerald-500/40 bg-gray-900 px-5 py-3 shadow-xl">
           <CheckCircle2 size={22} className="text-emerald-400 shrink-0" />
           <div>
-            <p className="text-sm font-bold text-white">{shown.learned ? `${shown.caseName} moved to Learned` : `${shown.caseName} still known`}</p>
+            <p className="text-sm font-bold text-white">{finishedText(shown)}</p>
             <p className="text-xs text-gray-400">
               {PASSES} in a row · back {daysUntil(shown.due)}
             </p>

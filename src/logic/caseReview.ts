@@ -24,6 +24,8 @@ export interface CaseReview {
   due: string;
   /** The day it was first practised. */
   since: string;
+  /** The algorithm (variant id) the passes in a row were made with; null: not one and the same; absent: the drilled one (reviews from before it was kept). */
+  with?: string | null;
 }
 
 export const PASSES = 3;
@@ -87,6 +89,27 @@ export function reviewAttempt(before: CaseReview | undefined, verdict: AttemptVe
   if (!due) return { review: { ...r, streak: 0 }, finished: true, forgotten: false };
   const step = Math.min(r.step + 1, INTERVALS.length - 1);
   return { review: { ...r, streak: 0, misses: 0, step, due: addDays(today, INTERVALS[step]) }, finished: true, forgotten: false };
+}
+
+// ─── learning statuses ───
+
+type Status = "not-started" | "learning" | "learned";
+
+/**
+ * What an attempt does to the statuses of the case's algorithms (id → status).
+ * They're each algorithm's own: finishing makes Learned the one every pass was made with (none when
+ * they were mixed); a forgotten case has no Learned one left.
+ */
+export function statusesAfter(step: ReviewStep, algs: readonly { id: string; learningStatus?: Status }[], drilled: string, used: string): Map<string, Status> {
+  const out = new Map<string, Status>();
+  const statusOf = (id: string): Status => algs.find((a) => a.id === id)?.learningStatus ?? "not-started";
+  if (step.forgotten) {
+    for (const a of algs) if (a.id === drilled || statusOf(a.id) === "learned") out.set(a.id, "learning");
+  } else if (step.finished) {
+    if (step.review.with === used) out.set(used, "learned");
+  } else if (statusOf(used) === "not-started") out.set(used, "learning");
+  for (const [id, status] of out) if (statusOf(id) === status) out.delete(id);
+  return out;
 }
 
 // ─── today's cases ───

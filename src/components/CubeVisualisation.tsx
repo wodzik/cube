@@ -22,7 +22,7 @@ import "@wodzik/cubecore/element"; // registers <cube-player>
 import type { ArrowTarget, CubePlayer } from "@wodzik/cubecore/element";
 import type { Skin } from "@wodzik/cubecore/render";
 import { useCubeLook } from "../hooks/useCubeLook";
-import { type Frame, type Mask, type State, isSolved } from "@wodzik/cubecore/core";
+import { type Frame, type Mask, type State, applyMoves, isSolved, solvedState } from "@wodzik/cubecore/core";
 import { frameQuaternion } from "../logic/frameView";
 import { IDENTITY } from "@wodzik/cubecore/bluetooth";
 import { calibrateAs, isCalibrated, setShownView } from "../services/gyroOrientation";
@@ -281,14 +281,33 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cameraLatitude, cameraLongitude, orientation]);
 
+    // The 2D views draw a position, and cube-player's pushMove only turns the 3D cube:
+    // there each move is a new position. Null: not known (an algorithm being played).
+    const shownRef = useRef<State | null>(solvedState());
+    const flat = visualization !== "3D" && visualization !== "PG3D";
+    const stateOf = (...algs: string[]): State | null => {
+      try {
+        return algs.reduce<State>((s, a) => applyMoves(s, a), solvedState());
+      } catch {
+        return null;
+      }
+    };
+
     useImperativeHandle(ref, () => ({
       addMove: (move: string) => {
         const trimmed = move.trim();
-        if (trimmed) playerRef.current?.pushMove(trimmed);
+        const p = playerRef.current;
+        if (!trimmed || !p) return;
+        if (shownRef.current) shownRef.current = applyMoves(shownRef.current, trimmed);
+        if (flat && shownRef.current) {
+          p.setup = shownRef.current;
+          p.alg = "";
+        } else p.pushMove(trimmed);
       },
       reset: () => {
         const p = playerRef.current;
         if (!p) return;
+        shownRef.current = solvedState();
         p.setup = "";
         p.alg = "";
       },
@@ -296,18 +315,21 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       setState: (state: State) => {
         const p = playerRef.current;
         if (!p) return;
+        shownRef.current = state;
         p.setup = state;
         p.alg = "";
       },
       setAlgorithm: (newAlg: string) => {
         const p = playerRef.current;
         if (!p) return;
+        shownRef.current = null;
         p.alg = newAlg;
         p.toStart();
       },
       setSetupAlgorithm: (setup: string, newAlg = "", jumpTo: "start" | "end" = "end") => {
         const p = playerRef.current;
         if (!p) return;
+        shownRef.current = jumpTo === "end" ? stateOf(setup, newAlg) : null;
         p.setup = setup;
         p.alg = newAlg;
         if (jumpTo === "start") p.toStart();

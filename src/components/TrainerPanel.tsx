@@ -399,6 +399,7 @@ export function TrainerPanel({
                   stickering={stickering}
                   stickeringMaskOrbits={stickeringMaskOrbits}
                   mask={cubeMask}
+                  orientation={cubeOrientation}
                   background="none"
                   controlPanel="none"
                   dragInput="none"

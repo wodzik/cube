@@ -10,6 +10,7 @@
  * weakest cases (three in a row: never), with 20% by 21% (OLL) – 38% (PLL).
  */
 
+import { parseAlg } from "@wodzik/cubecore/core";
 import type { AlgorithmCase } from "../types/algorithm";
 import { getDefaultVariant } from "./algGroupConfig";
 import { attemptsForSource } from "./statistics";
@@ -52,6 +53,17 @@ const bestQuarter = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Mat
 
 /** An algorithm's turns (rotations and parentheses aside). */
 export function turnsOf(alg: string): number {
+  let n = turns.get(alg);
+  if (n === undefined) turns.set(alg, (n = countTurns(alg)));
+  return n;
+}
+const turns = new Map<string, number>();
+function countTurns(alg: string): number {
+  try {
+    return parseAlg(alg).filter((m) => !/^[xyz]/.test(m.family)).length;
+  } catch {
+    // not readable: its words
+  }
   return alg
     .replace(/[()]/g, " ")
     .trim()
@@ -59,13 +71,16 @@ export function turnsOf(alg: string): number {
     .filter((t) => t && !/^[xyz]/.test(t)).length;
 }
 
-/** A case's drill attempts as results (any of its algorithms; ones done with the moves shown on request left out). */
+/** A case's drill attempts as results (any of its algorithms, their times as over the default one's turns; ones done with the moves shown on request left out). */
 export function drillResults(c: AlgorithmCase): CaseResult[] {
-  return c.algList.flatMap((v) =>
-    attemptsForSource(v.times, "training")
+  const own = Math.max(1, turnsOf(getDefaultVariant(c)?.alg ?? ""));
+  return c.algList.flatMap((v) => {
+    if (!v.times.length) return [];
+    const scale = own / Math.max(1, turnsOf(v.alg));
+    return attemptsForSource(v.times, "training")
       .filter((a) => !a.hinted)
-      .map((a) => ({ at: a.at ?? 0, executionMs: a.time * 1000, ...(a.recognitionMs !== undefined ? { recognitionMs: a.recognitionMs } : {}) })),
-  );
+      .map((a) => ({ at: a.at ?? 0, executionMs: a.time * 1000 * scale, ...(a.recognitionMs !== undefined ? { recognitionMs: a.recognitionMs } : {}) }));
+  });
 }
 
 /** Every case's rating, by name. `solved`: the case's results in solves. */
@@ -104,6 +119,11 @@ export function rateCases(cases: readonly AlgorithmCase[], solved: (caseName: st
       ];
     }),
   );
+}
+
+/** The goal for a case done with another of its algorithms: the same pace over that one's turns. */
+export function goalFor(goal: CaseGoal, drilledAlg: string, usedAlg: string): CaseGoal {
+  return { ...goal, executionMs: (goal.executionMs * Math.max(1, turnsOf(usedAlg))) / Math.max(1, turnsOf(drilledAlg)) };
 }
 
 /** The time an attempt has to beat: the goal, without recognition when the attempt's wasn't measured. */

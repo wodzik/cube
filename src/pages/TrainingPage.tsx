@@ -19,12 +19,15 @@
  * mirrors every physical move), here the cube is declaratively pre-set to
  * the case's scrambled state via cubeSetupAlg = inverse(algorithm) — the
  * user hasn't physically scrambled anything, we're showing them the case.
+ * With "Set up on cube" on (hooks/useCaseSetup) it's the other way round: the
+ * moves that set the case up on the cube are shown, the screen mirrors the
+ * cube, and the attempt ends when the step is done on it.
  */
 
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Lightbulb, CheckCircle2 } from "lucide-react";
+import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Box, Lightbulb, CheckCircle2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectTracking } from "../state/sessionSelectors";
 import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
@@ -56,10 +59,15 @@ import { CaseViewToggles } from "../components/CaseViewToggles";
 import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
 import { GroupTabs } from "../components/GroupTabs";
 import { SubgroupGrid } from "../components/SubgroupGrid";
-import type { SessionConfig } from "../types/session";
+import type { SessionConfig, SessionState } from "../types/session";
 import type { AlgGroup, AlgorithmCase } from "../types/algorithm";
 import { loadGroupView, saveGroupView, PRACTICE_VIEW_KEY } from "../services/lastView";
 import type { DrillRequest } from "../services/drillNav";
+import { useCaseSetup } from "../hooks/useCaseSetup";
+import { type CaseMatch, type Followed, doneAfter, matchCase, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
+import { BOTTOM_COLOURS, frameForBottom, trainerById } from "../logic/trainerCatalog";
+import { defaultBottom, readCaseSetupPrefs, saveCaseSetupPrefs } from "../services/caseSetupPrefs";
+import { type Face, buildMask } from "@wodzik/cubecore/core";
 import { useWeakCases } from "../hooks/useWeakCases";
 import { useDrillOrder } from "../hooks/useDrillOrder";
 import { WeakCasesList, WeakFinishedNotice, WeakLastAttempt } from "../components/WeakCasesPanel";
@@ -92,6 +100,8 @@ function loadTrackingEnabled(group: AlgGroup, defaultOn: boolean): boolean {
   if (raw === "false") return false;
   return defaultOn;
 }
+
+const NO_MOVES: SessionState["moveLog"] = [];
 
 export default function TrainingPage({ request }: { request?: DrillRequest | null }) {
   return (
@@ -393,12 +403,107 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     // Done: its moves are shown anyway, and the next attempt is another one.
     if (variant && state.phase !== "done") setHintedIds((ids) => new Set(ids).add(variant.id));
   };
+  // ─── the case set up on the cube itself ("Set up on cube") ───
+
+  const [setupPrefs, setSetupPrefs] = useState(readCaseSetupPrefs);
+  const changeSetupPrefs = (next: typeof setupPrefs) => {
+    setSetupPrefs(next);
+    saveCaseSetupPrefs(next);
+  };
+  /** The list, when its cases can be set up on a cube. */
+  const setupList = useMemo(() => setupListOf(group, activeSubgroupId), [group, activeSubgroupId]);
+  const { connected } = useSmartCube();
+  const onCube = setupPrefs.on && !!setupList && connected;
+  const setupMethod = group === "cmll" ? "Roux" : "CFOP";
+  const bottomColour = useMemo(
+    () => (setupList && setupPrefs.on ? (setupPrefs.bottom[setupMethod] ?? defaultBottom(setupMethod)) : "U"),
+    [setupList, setupPrefs, setupMethod],
+  );
+  const setupFrame = frameForBottom(bottomColour);
+  const setupMask = useMemo(
+    () => (setupList ? buildMask(trainerById(setupList.set)!.mask("solved", setupList.slot ? [setupList.slot] : []), setupFrame) : null),
+    [setupList, setupFrame],
+  );
+  /** The last attempt on the cube; kept while the next case is set up. */
+  const [cubeResult, setCubeResult] = useState<{ caseName: string; executionMs: number; recognitionMs: number; variantName: string | null; other: boolean } | null>(null);
+  useEffect(() => setCubeResult(null), [group, activeSubgroupId, onCube]);
+  const caseSetup = useCaseSetup({
+    active: onCube,
+    offConfig: TRAINING_CONFIG,
+    armKey: `${group}|${activeSubgroupId}|${currentCase?.name}|${variant?.id}|${drillRound}|${bottomColour}`,
+    arm: () => {
+      if (!currentCase || !setupList) return null;
+      shownAtRef.current = currentCase.name === armedNameRef.current || currentCase.name === knownRef.current ? null : 0;
+      if (knownRef.current !== currentCase.name) knownRef.current = null; // else kept until it's on the cube
+      return { list: setupList, case_: currentCase, frame: setupFrame };
+    },
+    onCorrected: () => {
+      shownAtRef.current = null; // recognition not measured
+    },
+    view,
+  });
+  // Seen once it's on the cube — not while it's being set up (a Reset then doesn't make it known).
+  useEffect(() => {
+    // (Past "ready" too: the last setup move and the first of the solve can come at once.)
+    if (!onCube || !currentCase || state.phase === "setup" || state.phase === "idle") return;
+    armedNameRef.current = currentCase.name;
+    knownRef.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onCube, state.phase]);
+  // Held as told there, whatever the last algorithm on the screen left.
+  useEffect(() => {
+    if (onCube) setAccumulatedOrientation(identityOrientation());
+  }, [onCube]);
+  const ways = useMemo(() => (onCube && caseSetup.setup && variant ? waysToDo(caseSetup.setup, variant.alg) : []), [onCube, caseSetup.setup, variant?.alg]);
+
+  /** The case's other algorithms' ways: worked out once the moves leave the drilled one's. */
+  const otherWays = useMemo(() => {
+    let found: Followed[] | null = null;
+    const setup = caseSetup.setup;
+    return () => (found ??= setup && currentCase && variant ? waysOf(setup, currentCase.algList.filter((v) => v.id !== variant.id).map((v) => v.alg)) : []);
+  }, [caseSetup.setup, currentCase?.algList, variant?.id]);
+
+  /** An attempt on the cube: whichever of the case's algorithms it was gets the time; none of them: not recorded, nor counted for the weak cases. */
+  const completeOnCube = (done: typeof state) => {
+    if (!currentCase || !variant || !caseSetup.setup) return;
+    const log = done.moveLog.map((m) => m.move);
+    const moves = log.slice(0, doneAfter(caseSetup.setup, log) ?? log.length);
+    const match: CaseMatch = matchCase(caseSetup.setup, currentCase.algList.map((v) => v.alg), moves, currentCase.algList.indexOf(variant));
+    const used = match.variantIndex === null ? null : currentCase.algList[match.variantIndex];
+    // Up to the algorithm's first move: the AUF is part of recognising the case.
+    const startedAt = done.moveLog[Math.min(match.auf, moves.length - 1)].timestamp;
+    const executionMs = done.endTime! - startedAt;
+    const looked = Math.max(0, Math.round(startedAt - (done.readyTime ?? startedAt)));
+    const recognitionMs = weakOn && shownAtRef.current !== null ? looked : null;
+    if (used)
+      caseList(group, activeSubgroupId).recordAttempt(currentCase.name, used.id, {
+        time: executionMs / 1000,
+        hadErrors: match.hadErrors,
+        source: "training",
+        cube: activeCubeId(),
+        at: Date.now(),
+        ...(recognitionMs !== null && recognitionMs <= PAUSE_MS ? { recognitionMs } : {}),
+        ...(weakOn && hinted ? { hinted: true } : {}),
+      });
+    // Your own way says nothing about knowing the algorithm: neither a pass nor a miss.
+    if (weakOn && used) {
+      weak.record(currentCase, { executionMs, recognitionMs, hadErrors: match.hadErrors, hinted }, used.id);
+      if (hinted) setHintedIds((ids) => new Set([...ids].filter((id) => id !== variant.id)));
+    }
+    setCubeResult({ caseName: currentCase.name, executionMs, recognitionMs: looked, variantName: used?.name ?? null, other: !!used && used.id !== variant.id });
+    reload();
+  };
+
   const drill = useCaseDrill({
     view,
-    armKey: `${variant?.id}|${drillRound}`,
+    armKey: `${variant?.id}|${drillRound}|${onCube}`,
     // The view is driven by completed tokens (the effect below), not raw moves.
     mirrorMoves: false,
     arm: () => {
+      if (onCube) {
+        drill.clear(); // moves held before don't belong to a drill long after
+        return null; // set up by useCaseSetup
+      }
       if (!variant) return null;
       animatedTokenIndexRef.current = -1;
       const known = currentCase?.name === armedNameRef.current || currentCase?.name === knownRef.current;
@@ -412,6 +517,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       };
     },
     onComplete: ({ state: done }) => {
+      if (onCube) return completeOnCube(done);
       if (!currentCase || !variant) return;
       const finalProgress = done.target ? sequenceProgress(done.targetNotation, done.target, done.moveLog.map((m) => m.move)) : null;
       const hadErrors = finalProgress?.hadErrors ?? false;
@@ -465,12 +571,25 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       // While the edit modal is open, moves belong to IT (its VariantTest
       // popup runs its own listener/session) — feeding them into the drill
       // underneath would advance/record the background case unnoticed.
-      if (editingCase || !currentCase) return;
-      drill.onMove(move, timestamp);
+      if (editingCase || !currentCase) {
+        if (editingCase) missedMovesRef.current = true;
+        return;
+      }
+      if (onCube) caseSetup.onMove(move, timestamp);
+      else drill.onMove(move, timestamp);
     },
   });
+  // Turned while the edit window was open: the case is set up again from where the cube is now.
+  const missedMovesRef = useRef(false);
+  useEffect(() => {
+    if (editingCase || !missedMovesRef.current) return;
+    missedMovesRef.current = false;
+    if (onCube && currentCase) resetAttempt();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingCase]);
 
-  const time = timerTime(state.startTime, state.endTime, state.phase === "active");
+  // On the cube the result leaves out the AUF: shown so once it's done.
+  const time = onCube && state.phase === "done" && cubeResult ? timerTime(0, cubeResult.executionMs, false) : timerTime(state.startTime, state.endTime, state.phase === "active");
 
   const progress = selectCurrentProgress(state);
   const moveCount = selectMoveCount(state);
@@ -513,7 +632,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     [state.targetNotation, state.target, state.moveLog]
   );
   useEffect(() => {
-    if (!liveProgress) return;
+    if (!liveProgress || onCube) return; // on the cube the view mirrors its moves
     let maxIdx = animatedTokenIndexRef.current;
     for (const idx of doneTokens(liveProgress)) {
       if (idx <= animatedTokenIndexRef.current) continue;
@@ -571,10 +690,37 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const asking = weakOn && !hinted && state.phase !== "done";
   const goal = currentCase ? (weak.ratings.get(currentCase.name)?.goal ?? null) : null;
 
+  // On the cube: the moves to set it up, then the algorithm (from memory: nothing until it's done or asked for).
+  const settingUp = onCube && (state.phase === "setup" || state.phase === "idle");
+  const caseMoves = useMemo(
+    // Not a last U turn that came along with the move that did it.
+    () => (state.phase === "active" ? state.moveLog : state.phase === "done" ? state.moveLog.filter((m) => m.timestamp <= (state.endTime ?? Infinity)) : NO_MOVES),
+    [state.phase, state.moveLog, state.endTime],
+  );
+  const way = useMemo(
+    () => (onCube && !settingUp && !asking ? wayFollowed(ways, caseMoves.map((m) => m.move), otherWays) : null),
+    [onCube, settingUp, asking, ways, otherWays, caseMoves],
+  );
+  const setupTokens = state.phase === "setup" ? state.targetNotation.trim().split(/\s+/).filter(Boolean) : [];
+  const colourName = (face: Face) => BOTTOM_COLOURS.find(([f]) => f === face)![1].toLowerCase();
+  const cubeResultText = cubeResult
+    ? `${weakOn ? "" : `${cubeResult.caseName}: `}${fmtMs(cubeResult.executionMs)} s, recognised in ${fmtMs(cubeResult.recognitionMs)} s${cubeResult.variantName === null ? " · none of its algorithms, not counted" : cubeResult.other ? ` · with ${cubeResult.variantName}` : ""}`
+    : null;
+  const cubeHint =
+    state.phase === "done"
+      ? cubeResultText
+      : state.phase === "ready"
+        ? "Recognise the case and solve it"
+        : state.phase === "active"
+          ? null
+          : `${cubeResultText ? `${cubeResultText} — next: hold` : "Hold"} ${colourName(setupFrame.face.D)} down, ${colourName(setupFrame.face.F)} in front, and do the moves above`;
+
   const hintText = weakOn && !currentCase
     ? "That's it for today"
     : !currentCase
     ? "Select cases below to begin practicing"
+    : onCube
+    ? cubeHint
     : state.phase === "setup"
       ? "Make a move to start"
       : state.phase === "done"
@@ -583,7 +729,35 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   const orientationControls = (
     <>
-      <button
+      {setupList && setupPrefs.on && (
+        <div className="flex items-center gap-0.5" role="group" aria-label="Colour down">
+          {BOTTOM_COLOURS.map(([face, name, colour]) => (
+            <button
+              key={face}
+              onClick={() => changeSetupPrefs({ ...setupPrefs, bottom: { ...setupPrefs.bottom, [setupMethod]: face } })}
+              title={`${name} down`}
+              aria-label={`${name} down`}
+              aria-pressed={bottomColour === face}
+              className={`icon-hit ${bottomColour === face ? "" : "opacity-50 hover:opacity-100"} transition-opacity`}
+            >
+              <span className={`size-4 rounded border ${bottomColour === face ? "border-white/80 scale-110" : "border-white/10"}`} style={{ background: colour }} />
+            </button>
+          ))}
+        </div>
+      )}
+      {setupList && (
+        <button
+          onClick={() => changeSetupPrefs({ ...setupPrefs, on: !setupPrefs.on })}
+          aria-pressed={setupPrefs.on}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-colors ${
+            setupPrefs.on ? "text-emerald-300 bg-emerald-500/10" : "text-gray-500 hover:text-gray-200 hover:bg-white/[0.04]"
+          } ${setupPrefs.on && !connected ? "opacity-60" : ""}`}
+          title={`Moves that set the case up on your cube before each attempt; it ends when the step is done on the cube, with any algorithm${connected ? "" : " — connect a smart cube to use it"}`}
+        >
+          <Box size={12} /> Set up on cube
+        </button>
+      )}
+      {!onCube && (<button
         onClick={toggleTracking}
         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
           trackingEnabled ? "text-emerald-300 bg-emerald-500/10" : "text-gray-500 hover:text-gray-200 hover:bg-white/[0.04]"
@@ -591,8 +765,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         title="Track cube orientation across algorithms with net whole-cube rotation (Roux M/E/S) and show the case setup rotated to match"
       >
         <Compass size={12} /> Centers
-      </button>
-      {trackingEnabled && (
+      </button>)}
+      {trackingEnabled && !onCube && (
         <button
           onClick={resyncOrientation}
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-gray-500 hover:text-gray-200 hover:bg-white/[0.04] transition-colors"
@@ -694,16 +868,24 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
             </div>
           )
         }
-        moves={targetTokens}
-        progress={progress}
-      tracking={selectTracking(state)}
-      sequenceKind="alg"
-        showMaskToggle
-        maskMoves={weakOn ? !hinted : maskMoves}
+        moves={!onCube ? targetTokens : settingUp ? setupTokens : way ? way.notation.split(/\s+/) : []}
+        progress={onCube && way ? sequenceProgress(way.notation, way.target, caseMoves.map((m) => m.move)) : progress}
+      tracking={onCube && !settingUp ? (way ? { ...way, moves: caseMoves } : null) : selectTracking(state)}
+      sequenceKind={settingUp ? "scramble" : "alg"}
+        showMaskToggle={!settingUp}
+        maskMoves={settingUp ? false : weakOn ? !hinted && !(onCube && state.phase === "done") : maskMoves}
         onToggleMask={weakOn ? hint : toggleMaskMoves}
-        noArrows={weakOn && !hinted}
-        loadingText={!currentCase ? (weakOn ? "No weak cases left for today" : "No case selected") : undefined}
-        loadingSpinner={!weakOn}
+        noArrows={onCube ? !settingUp : weakOn && !hinted}
+        loadingText={
+          !currentCase
+            ? weakOn
+              ? "No weak cases left for today"
+              : "No case selected"
+            : onCube
+              ? (caseSetup.error ?? (settingUp ? "Working out the moves…" : asking ? "The case is on your cube" : ways.length ? "Your own way — it ends when the step is done" : "This algorithm doesn't solve the case"))
+              : undefined
+        }
+        loadingSpinner={onCube && currentCase ? settingUp && !caseSetup.error : !weakOn}
         sequenceTop={
           focusCase ? (
             <div className="mb-2 px-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -775,7 +957,9 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           ) : undefined
         }
         cubeRef={cubeRef}
-        visualization={displayConfig.cubeVisualization}
+        visualization={onCube ? "3D" : displayConfig.cubeVisualization}
+        cubeMask={onCube ? setupMask : undefined}
+        cubeOrientation={onCube ? setupFrame : undefined}
         {...resolveStickeringProps(displayConfig.stickering)}
         hintFacelets={viewPrefs.backStickers ? "floating" : "none"}
         hintFaceletsElevation={viewPrefs.hintElevation}
