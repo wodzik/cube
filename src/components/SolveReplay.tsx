@@ -36,10 +36,18 @@ export interface SolveReplayRef {
   seekToStage: (stage: string, moveIndex: number) => void;
 }
 
-/** The stages as player segments: back to back from the end of the pickup (`fromMs`), recognition first. */
-export function stageSegmentsFor(timings: readonly StageTiming[], fromMs = 0): Segment[] {
+const HAND_COLOR = "#6b7280"; // gray-500, as in SolveTimingBar
+
+/**
+ * The stages as player segments: back to back, recognition first — between the pickup and the
+ * put-down. The pickup has to be one: the player's "next section" from 0 skips the first stage
+ * when nothing covers 0.
+ */
+export function stageSegmentsFor(timings: readonly StageTiming[], record: SolveRecord): Segment[] {
+  const { pickupMs, putDownMs } = handTimes(record);
   const segments: Segment[] = [];
-  let at = fromMs;
+  let at = pickupMs ?? 0;
+  if (at > 0) segments.push({ start: 0, end: at, label: "Pickup", id: "pickup", color: HAND_COLOR });
   for (const group of groupStageTimings(timings)) {
     const [base, alt] = stageGroupShades(group.label);
     group.timings
@@ -60,6 +68,7 @@ export function stageSegmentsFor(timings: readonly StageTiming[], fromMs = 0): S
         at += t.totalMs;
       });
   }
+  if (putDownMs) segments.push({ start: record.timeMs - putDownMs, end: record.timeMs, label: "Put-down", id: "put-down", color: HAND_COLOR });
   return segments;
 }
 
@@ -179,7 +188,7 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
     }, [record, reading, withTrack, samples]);
 
     useEffect(() => {
-      segmentsRef.current = stageSegmentsFor(timings, handTimes(record).pickupMs ?? 0);
+      segmentsRef.current = stageSegmentsFor(timings, record);
       if (player.current) player.current.segments = segmentsRef.current;
     }, [timings, record]);
 

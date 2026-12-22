@@ -43,10 +43,10 @@ export function handTimes(record: Timed): HandTimes {
   };
 }
 
-/** The solve's time without the hand times: first turn to last. */
+/** The solve's time from the first turn to the last: without the hand times, and without the wait before a solve was given up. */
 export function turningMs(record: Timed): number {
-  const { pickupMs, putDownMs } = handTimes(record);
-  return record.timeMs - (pickupMs ?? 0) - (putDownMs ?? 0);
+  const last = record.moves[record.moves.length - 1];
+  return last ? Math.max(0, last.relativeMs - (handTimes(record).pickupMs ?? 0)) : record.timeMs;
 }
 
 /** A solve's stages timed, the pickup left out of the first one. */

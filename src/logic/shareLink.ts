@@ -31,6 +31,8 @@ export const SHARE_VERSION = 1;
 export const SHARE_HASH_KEY = "s";
 /** Timing resolution of shared moves. */
 const TICK_MS = 10;
+/** The timer stopped longer than this after the last turn was stopped by hand (less: rounding, a late signal). */
+const HAND_STOP_MS = 50;
 
 // Sanity limits for DECODING (an encoded solve of any real length is far below them).
 const MAX_SCRAMBLE_MOVES = 300;
@@ -222,8 +224,10 @@ export function decodeSolve(payload: string): SharedSolve | null {
       id: `shared-${payload.slice(0, 12)}`,
       sessionId: "shared",
       method,
-      startMethod: "cube-move",
-      stopMethod: "cube-solved",
+      // Not in the link, but the times tell: the cube starts a solve with its first turn and ends
+      // it with its last. Which hand timer it was, they don't.
+      startMethod: moves[0].relativeMs > 0 ? "spacebar" : "cube-move",
+      stopMethod: timeMs - moves[moves.length - 1].relativeMs > HAND_STOP_MS ? "spacebar" : "cube-solved",
       timerStartedAt: 0,
       firstMoveAt: moves[0].relativeMs,
       timeToFirstMoveMs: moves[0].relativeMs,

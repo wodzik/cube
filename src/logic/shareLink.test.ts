@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { handTimes } from "./handTimes";
 import type { SolveRecord } from "../types/solve";
 import { buildShareUrl, decodeSolve, encodeSolve, parseShareHash, shareBlocker } from "./shareLink";
 import { collapseIdenticalMoves } from "./moveReduction";
@@ -57,6 +58,18 @@ describe("share link codec", () => {
     expect(back.timeToFirstMoveMs).toBe(back.moves[0].relativeMs);
     expect([back.cfop, back.roux, back.lbl]).toEqual([[], [], []]);
     expect(back.id.startsWith("shared-")).toBe(true);
+  });
+
+  it("a hand-timed solve has the same hand times on the other side; a cube-timed one none", () => {
+    const base = makeRecord(40, 11);
+    const first = base.moves[0].relativeMs;
+    const last = base.moves[39].relativeMs - first;
+    const shifted = (by: number) => base.moves.map((m) => ({ ...m, relativeMs: m.relativeMs - first + by }));
+    const back = (o: Partial<SolveRecord>) => handTimes(decodeSolve(encodeSolve({ ...base, ...o })!)!.record);
+    const hand = back({ startMethod: "timer-device", stopMethod: "spacebar", moves: shifted(700), timeMs: Math.round(last + 700 + 400) });
+    expect(Math.abs(hand.pickupMs! - 700)).toBeLessThanOrEqual(5);
+    expect(Math.abs(hand.putDownMs! - 400)).toBeLessThanOrEqual(6);
+    expect(back({ moves: shifted(0), timeMs: Math.round(last) })).toEqual({ pickupMs: null, putDownMs: null });
   });
 
   it("stays compact: a typical solve is a few hundred characters, a 1000-move one still under 2200", () => {

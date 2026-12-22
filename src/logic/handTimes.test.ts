@@ -35,6 +35,10 @@ describe("handTimes", () => {
     expect(fluencyPercent(t, turningMs(record()))).toBe(54);
   });
 
+  it("given up: the wait before saving isn't turning", () => {
+    expect(turningMs(record({ isDNF: true, timeMs: 40_000 }))).toBe(1300);
+  });
+
   it("a stage done before the first turn takes no time, and the next one still starts after the pickup", () => {
     const t = stageTimingsOf(record(), ["cross", "f2l-1"], [{ stage: "cross", moveIndex: -1, timestampMs: 0 }, boundaries[1]]);
     expect(t[0].totalMs).toBe(0);
