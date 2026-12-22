@@ -377,4 +377,22 @@ describe("duplicateGroup", () => {
     expect(loadAlgGroup(id)).toHaveLength(pll.length - 1);
     expect(loadAlgGroup("pll")).toHaveLength(pll.length);
   });
+
+  it("a full localStorage: the copy goes to make room for the mark", () => {
+    localStorage.setItem("alg_group_pll", JSON.stringify({ full: [] }));
+    const setItem = localStorage.setItem.bind(localStorage);
+    let full = true;
+    localStorage.setItem = (k: string, v: string) => {
+      if (k === "nact_alg_storage_v2" && localStorage.getItem("nact_alg_storage_v1_backup") !== null && full) throw new Error("QuotaExceededError");
+      setItem(k, v);
+    };
+    try {
+      migrateAlgorithmStorage();
+    } finally {
+      localStorage.setItem = setItem;
+      full = false;
+    }
+    expect(localStorage.getItem("nact_alg_storage_v2")).toBe("1");
+    expect(localStorage.getItem("nact_alg_storage_v1_backup")).toBeNull();
+  });
 });

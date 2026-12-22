@@ -1033,10 +1033,20 @@ export function migrateAlgorithmStorage(): void {
     const id = createGroup(name, { ...DEFAULT_DISPLAY_CONFIG, ...meta?.displayConfig, ...sub?.displayConfig } as DisplayConfig, false, cases[0]?.algList[0]?.alg ?? "", meta?.category ?? "Other");
     saveAlgGroupStructural(id, cases.map((c) => ({ ...c, builtIn: undefined, algList: c.algList.map((v) => ({ ...v, builtIn: undefined, legacyId: undefined })) })));
   }
+  // Done: the copy isn't needed any more — and on a full localStorage it may be what keeps the mark from fitting.
   try {
     localStorage.setItem(MIGRATED_KEY, "1");
-    localStorage.removeItem(OLD_COPY_KEY); // done: the copy isn't needed any more
   } catch {
-    // runs again next time — harmless (the copy stays until then)
+    try {
+      localStorage.removeItem(OLD_COPY_KEY);
+      localStorage.setItem(MIGRATED_KEY, "1");
+    } catch {
+      // runs again next time — harmless
+    }
+  }
+  try {
+    localStorage.removeItem(OLD_COPY_KEY);
+  } catch {
+    // nothing to remove
   }
 }
