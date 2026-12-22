@@ -37,6 +37,9 @@ const KEYS: readonly KeyDecl[] = [
   { key: "alg_group_", prefix: true, backup: true },
   { key: "alg_subgroup_", prefix: true, backup: true },
   { key: "nact_alg_orphans", backup: true },
+  // Weak cases: when each comes back (caseReviewStore).
+  { key: "nact_case_reviews", backup: true },
+  { key: "nact_drill_order", backup: true },
   { key: "nact_centers_tracking_", prefix: true, backup: true },
   { key: "attack_sessions_", prefix: true, backup: true },
   { key: "nact_attack_order_", prefix: true, backup: true },

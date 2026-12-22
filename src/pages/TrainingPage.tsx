@@ -11,7 +11,9 @@
  * Practice rotation cycles through the CHECKED cases (case_.selected) from
  * the browser below, not through every case in the group — matches the
  * original design: the grid/list view manages the selection + editing,
- * the drill panel above just cycles through whatever is selected.
+ * the drill panel above just cycles through whatever is selected — or,
+ * with the Weakest filter on (hooks/useWeakCases), through the weak cases of
+ * today, asked from memory: the case's name and moves stay hidden.
  *
  * Unlike SolvePage's live-mirrored cube (which starts from solved and
  * mirrors every physical move), here the cube is declaratively pre-set to
@@ -22,7 +24,7 @@
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Video, ChevronLeft, ListChecks, RotateCcw, Compass } from "lucide-react";
+import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Lightbulb, CheckCircle2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectTracking } from "../state/sessionSelectors";
 import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
@@ -58,6 +60,13 @@ import type { SessionConfig } from "../types/session";
 import type { AlgGroup, AlgorithmCase } from "../types/algorithm";
 import { loadGroupView, saveGroupView, PRACTICE_VIEW_KEY } from "../services/lastView";
 import type { DrillRequest } from "../services/drillNav";
+import { useWeakCases } from "../hooks/useWeakCases";
+import { useDrillOrder } from "../hooks/useDrillOrder";
+import { WeakCasesList, WeakFinishedNotice, WeakLastAttempt } from "../components/WeakCasesPanel";
+import { nextCase } from "../logic/drillOrder";
+import { goalMs } from "../logic/caseRating";
+import { PAUSE_MS } from "../logic/caseReview";
+import { fmtMs } from "../logic/caseStats";
 
 const TRAINING_CONFIG: SessionConfig = {
   mode: "algorithm",
@@ -186,6 +195,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     setActiveSubgroupId(null);
     setVariantOverride(null);
     setFocusCase(null);
+    weak.stop();
   };
 
   useEffect(() => {
@@ -207,6 +217,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   const openSubgroup = (subgroupId: string) => {
     setFocusCase(null);
+    weak.stop();
     setActiveSubgroupId(subgroupId);
     setCases(getSubgroupCases(group, subgroupId));
     setCaseIdx(0);
@@ -215,6 +226,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   const backToFolders = () => {
     setFocusCase(null);
+    weak.stop();
     setActiveSubgroupId(null);
     setCases([]);
     setCaseIdx(0);
@@ -232,10 +244,17 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // Focus mode (opened on one case from a solve / the stats): drill just that case — your own selection
   // stays as it is, and is back as soon as you leave focus.
   const [focusCase, setFocusCase] = useState<string | null>(null);
-  const selectedCases = useMemo(
-    () => (focusCase ? cases.filter((c) => c.name === focusCase) : cases.filter((c) => c.selected && !c.hidden)),
-    [cases, focusCase]
-  );
+  // The Weakest filter: the weak cases of today instead of your selection (which stays as it is, too).
+  const weak = useWeakCases(group, activeSubgroupId, cases);
+  const weakOn = weak.names !== null && !focusCase;
+  const [order, setOrder] = useDrillOrder(weakOn ? "weak" : "selection");
+  /** Random order: the cases still to come this round. */
+  const roundRef = useRef<string[]>([]);
+  const selectedCases = useMemo(() => {
+    if (focusCase) return cases.filter((c) => c.name === focusCase);
+    if (weak.names) return weak.names.flatMap((name) => cases.find((c) => c.name === name && !c.hidden) ?? []);
+    return cases.filter((c) => c.selected && !c.hidden);
+  }, [cases, focusCase, weak.names]);
   // Built-in sets are fixed: no new cases there (your own groups / subgroups take them).
   const builtInList = caseList(group, activeSubgroupId).isBuiltIn();
 
@@ -248,10 +267,20 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // already, then jump the drill to it as soon as it shows up in
   // selectedCases (which may be on the next render, once `reload()` from the
   // selection change propagates through).
+  const knownRef = useRef<string | null>(null);
   const practiceNow = (caseName: string) => {
     const target = cases.find((c) => c.name === caseName);
     if (!target) return;
     setFocusCase(null); // back to your selection
+    if (weakOn) {
+      const idx = selectedCases.findIndex((c) => c.name === caseName);
+      if (idx < 0) return;
+      knownRef.current = caseName; // picked by name: nothing to recognise
+      drill.clear();
+      setCaseIdx(idx);
+      setDrillRound((r) => r + 1);
+      return;
+    }
     if (!target.selected) {
       caseList(group, activeSubgroupId).setSelected(caseName, true);
       reload();
@@ -280,6 +309,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     const folder = meta.hasSubgroups ? (request.subgroup ?? null) : null;
     if (meta.hasSubgroups && !meta.subgroups?.some((sg) => sg.id === folder)) return;
     setFocusCase(request.caseName); // just this case — your selection untouched
+    weak.stop();
     setGroup(request.group);
     setActiveSubgroupId(folder);
     setCases(folder ? getSubgroupCases(request.group, folder) : loadAlgGroup(request.group));
@@ -322,6 +352,16 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // never rotated by accumulated drift: that drift belongs only in the
   // target's orientation (recognising un-regripped moves); rotating the setup
   // too misaligned the mask overlay (trainerMasks.ts assumes a canonical setup).
+  /** Weak cases: when the case was shown, null when it was known before (the same one again, or picked by name). */
+  const shownAtRef = useRef<number | null>(null);
+  const armedNameRef = useRef<string | null>(null);
+  /** The moves were asked for: shown for this attempt, which then doesn't pass. */
+  const [hinted, setHinted] = useState(false);
+  const hintedRef = useRef(false);
+  const hint = () => {
+    hintedRef.current = true;
+    setHinted(true);
+  };
   const drill = useCaseDrill({
     view,
     armKey: `${variant?.id}|${drillRound}`,
@@ -330,6 +370,12 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     arm: () => {
       if (!variant) return null;
       animatedTokenIndexRef.current = -1;
+      const known = currentCase?.name === armedNameRef.current || currentCase?.name === knownRef.current;
+      shownAtRef.current = known ? null : performance.now();
+      armedNameRef.current = currentCase?.name ?? null;
+      knownRef.current = null;
+      hintedRef.current = false;
+      setHinted(false);
       return {
         alg: variant.alg,
         orientation: trackingEnabled ? accumulatedOrientation : undefined,
@@ -339,13 +385,23 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     onComplete: ({ state: done }) => {
       if (!currentCase || !variant) return;
       const finalProgress = done.target ? sequenceProgress(done.targetNotation, done.target, done.moveLog.map((m) => m.move)) : null;
+      const hadErrors = finalProgress?.hadErrors ?? false;
+      // Turned before it was shown (moves held from the case before): known, not recognised.
+      const looked = shownAtRef.current === null ? null : done.startTime! - shownAtRef.current;
+      const recognitionMs = weakOn && looked !== null && looked >= 0 ? Math.round(looked) : null;
       const attempt = {
         time: (done.endTime! - done.startTime!) / 1000,
-        hadErrors: finalProgress?.hadErrors ?? false,
+        hadErrors,
         source: "training" as const,
         cube: activeCubeId(),
+        at: Date.now(),
+        ...(recognitionMs !== null && recognitionMs <= PAUSE_MS ? { recognitionMs } : {}),
+        ...(weakOn && hintedRef.current ? { hinted: true } : {}),
       };
       caseList(group, activeSubgroupId).recordAttempt(currentCase.name, variant.id, attempt);
+      if (weakOn) {
+        weak.record(currentCase, { executionMs: done.endTime! - done.startTime!, recognitionMs, hadErrors, hinted: hintedRef.current });
+      }
       reload();
 
       // Carry the completed algorithm's own net frame shift forward, for the
@@ -361,7 +417,16 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     // resets for the next case; moves made meanwhile are held, not lost.
     advanceAfterMs: 350,
     onAdvance: () => {
-      setCaseIdx((i) => (i + 1) % Math.max(selectedCases.length, 1));
+      const names = selectedCases.map((c) => c.name);
+      const current = currentCase?.name ?? null;
+      const next = nextCase(order, names, current, roundRef.current);
+      roundRef.current = next.round;
+      let left = names;
+      if (weakOn && current !== null && weak.last?.finished && weak.last.caseName === current) {
+        weak.leave(current);
+        left = names.filter((n) => n !== current);
+      }
+      setCaseIdx(Math.max(0, left.indexOf(next.name ?? "")));
       // Re-arm even when the next case is the same one (single-case drills).
       setDrillRound((r) => r + 1);
     },
@@ -436,7 +501,31 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   const timerState = timerStateOf(state.phase);
 
-  const hintText = !currentCase
+  /** Goes through the weak cases from here on (or back to your selection: null). */
+  const drillWeak = (names: string[] | null) => {
+    setFocusCase(null);
+    setVariantOverride(null);
+    drill.clear();
+    armedNameRef.current = null;
+    const first = nextCase(order, names ?? [], null, []);
+    roundRef.current = first.round;
+    setCaseIdx(Math.max(0, names?.indexOf(first.name ?? "") ?? 0));
+    setDrillRound((r) => r + 1);
+  };
+  const toggleWeakest = (on: boolean) => {
+    if (on) drillWeak(weak.start());
+    else {
+      weak.stop();
+      drillWeak(null);
+    }
+  };
+  // Asked from memory: the name and the moves only once it's done, or on request.
+  const asking = weakOn && !hinted && state.phase !== "done";
+  const goal = currentCase ? (weak.ratings.get(currentCase.name)?.goal ?? null) : null;
+
+  const hintText = weakOn && !currentCase
+    ? "That's it for today"
+    : !currentCase
     ? "Select cases below to begin practicing"
     : state.phase === "setup"
       ? "Make a move to start"
@@ -562,9 +651,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       tracking={selectTracking(state)}
       sequenceKind="alg"
         showMaskToggle
-        maskMoves={maskMoves}
-        onToggleMask={toggleMaskMoves}
-        loadingText={!currentCase ? "No case selected" : undefined}
+        maskMoves={weakOn ? !hinted : maskMoves}
+        onToggleMask={weakOn ? hint : toggleMaskMoves}
+        noArrows={weakOn && !hinted}
+        loadingText={!currentCase ? (weakOn ? "No weak cases left for today" : "No case selected") : undefined}
+        loadingSpinner={!weakOn}
         sequenceTop={
           focusCase ? (
             <div className="mb-2 px-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -588,12 +679,26 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         centerTop={
           currentCase ? (
             <div className="flex flex-col items-center gap-1 text-center">
-              <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white">{currentCase.name}</h2>
-              <p className="text-xs text-gray-500">{currentCase.category}</p>
-              <p className="text-[11px] text-gray-700 tabular-nums font-mono">
-                {caseIdx + 1} / {selectedCases.length}
-              </p>
+              <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white">{asking ? "Which case?" : currentCase.name}</h2>
+              {weakOn ? (
+                <>
+                  <p className="text-xs text-gray-500 tabular-nums">
+                    {goal ? `Goal ${fmtMs(goalMs(goal, true))}` : "No goal yet: from memory, without a slip"}
+                    <span className="lg:hidden"> · {selectedCases.length} left today</span>
+                  </p>
+                  <WeakLastAttempt last={weak.last} />
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-gray-500">{currentCase.category}</p>
+                  <p className="text-[11px] text-gray-700 tabular-nums font-mono">
+                    {order === "random" ? `${selectedCases.length} cases` : `${caseIdx + 1} / ${selectedCases.length}`}
+                  </p>
+                </>
+              )}
             </div>
+          ) : weakOn ? (
+            <WeakLastAttempt last={weak.last} />
           ) : null
         }
         time={time}
@@ -609,13 +714,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               >
                 <RotateCcw size={13} /> Reset
               </button>
-              <button
-                onClick={() => setShowPlayback(true)}
-                className="btn-secondary text-xs"
-                title="Watch this algorithm performed move by move"
-              >
-                <Video size={13} /> Show me how
-              </button>
+              {weakOn && !hinted ? (
+                <button onClick={hint} className="btn-secondary text-xs" title="Show the case and its moves — this attempt then doesn't count as known">
+                  <Lightbulb size={13} /> Show moves
+                </button>
+              ) : (
+                <button onClick={() => setShowPlayback(true)} className="btn-secondary text-xs" title="Watch this algorithm performed move by move">
+                  <Video size={13} /> Show me how
+                </button>
+              )}
             </div>
           ) : undefined
         }
@@ -629,7 +736,20 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         showFlatView={viewPrefs.flatView}
         cubeToolbar={<CaseViewToggles {...viewPrefs} />}
         cubeOverlay={
-          !currentCase ? (
+          weakOn && !currentCase ? (
+            <div className="flex flex-col items-center gap-3 px-6 text-center">
+              <CheckCircle2 size={28} className="text-emerald-400" />
+              <span className="text-sm font-medium text-gray-300">That's it for today</span>
+              {weak.hasMore && (
+                <button onClick={() => drillWeak(weak.more())} className="btn-secondary text-xs">
+                  Keep practising the weakest
+                </button>
+              )}
+              <button onClick={() => toggleWeakest(false)} className="text-[11px] font-semibold text-gray-400 hover:text-white transition-colors">
+                Back to my selection →
+              </button>
+            </div>
+          ) : !currentCase ? (
             <div className="flex flex-col items-center gap-2 px-6 text-center">
               <ListChecks size={20} className="text-gray-500" />
               <span className="text-sm font-medium text-gray-400">Select cases below to begin practicing</span>
@@ -640,7 +760,18 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         cameraLongitude={displayConfig.cameraLongitude}
         cubeSetupAlg=""
         timesMs={attemptsForSource(variant?.times ?? [], "training").map((t) => t.time * 1000)}
-        statsLabel={currentCase ? `Times — ${currentCase.name}` : "Statistics"}
+        statsLabel={currentCase ? (asking ? "Times — this case" : `Times — ${currentCase.name}`) : "Statistics"}
+        leftAside={
+          weakOn && selectedCases.length > 0 ? (
+            <WeakCasesList
+              cases={selectedCases}
+              ratings={weak.ratings}
+              reviews={weak.reviews}
+              groupDisplayConfig={resolveDisplayConfig(groupMeta, activeSubgroup?.displayConfig)}
+              onPick={practiceNow}
+            />
+          ) : undefined
+        }
         showAo12={false}
         layout="side"
         bottom={
@@ -663,12 +794,24 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               caseList(group, activeSubgroupId).setSelectedBatch(selected, caseNames);
               reload();
             }}
-            onEdit={(case_) => setEditingCase(case_)}
+            onEdit={(case_) => {
+              if (weakOn && case_.name === currentCase?.name) hint(); // its moves are in there
+              setEditingCase(case_);
+            }}
             onPractice={(case_) => practiceNow(case_.name)}
             onAddCase={builtInList ? undefined : () => setShowCaseAdd(true)}
+            weakest={weakOn ? weak.names : null}
+            onWeakest={toggleWeakest}
+            order={order}
+            onOrder={(o) => {
+              roundRef.current = [];
+              setOrder(o);
+            }}
           />
         }
       />
+
+      <WeakFinishedNotice last={weakOn ? weak.last : null} />
 
       {showPlayback && currentCase && variant && (
         <AlgPlaybackModal

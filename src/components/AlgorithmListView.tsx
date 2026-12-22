@@ -15,9 +15,10 @@
  */
 
 import { useState, useMemo } from "react";
-import { Eye, EyeOff, CheckSquare, Square, LayoutGrid, List, Minus, Bookmark, CheckCircle2, Plus } from "lucide-react";
+import { Eye, EyeOff, CheckSquare, Square, LayoutGrid, List, Minus, Bookmark, CheckCircle2, Plus, TrendingDown } from "lucide-react";
 import type { AlgGroup, AlgorithmCase, DisplayConfig, LearningStatus } from "../types/algorithm";
 import { getDefaultVariant } from "../logic/algGroupConfig";
+import type { DrillOrder } from "../logic/drillOrder";
 import { getGroupMeta, resolveDisplayConfig } from "../services/algGroupRegistry";
 import { CaseCard } from "./CaseCard";
 import { CaseListItem } from "./CaseListItem";
@@ -43,6 +44,11 @@ export interface AlgorithmListViewProps {
   onToggleHidden?: () => void;
   /** A subgroup's own override, layered on top of the group's display config (undefined when not scoped to a subgroup). */
   displayConfigOverride?: Partial<DisplayConfig>;
+  /** The Weakest filter: the cases to practise today (null: off) — they're also what the drill goes through. */
+  weakest: readonly string[] | null;
+  onWeakest: (on: boolean) => void;
+  order: DrillOrder;
+  onOrder: (order: DrillOrder) => void;
 }
 
 const STATUS_LABELS: Record<StatusFilter, string> = {
@@ -90,6 +96,10 @@ export function AlgorithmListView({
   showingHidden = false,
   onToggleHidden,
   displayConfigOverride,
+  weakest,
+  onWeakest,
+  order,
+  onOrder,
 }: AlgorithmListViewProps) {
   const allCategories = useMemo(() => Array.from(new Set(cases.map((c) => c.category))), [cases]);
   const groupDisplayConfig = useMemo(
@@ -102,6 +112,7 @@ export function AlgorithmListView({
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
 
   const filteredCases = useMemo(() => {
+    if (weakest) return weakest.flatMap((name) => cases.find((c) => c.name === name) ?? []);
     return cases.filter((c) => {
       if (hiddenCategories.has(c.category)) return false;
       if (statusFilter !== "all") {
@@ -110,7 +121,7 @@ export function AlgorithmListView({
       }
       return true;
     });
-  }, [cases, hiddenCategories, statusFilter]);
+  }, [cases, hiddenCategories, statusFilter, weakest]);
 
   const filteredNames = useMemo(() => filteredCases.map((c) => c.name), [filteredCases]);
 
@@ -190,19 +201,47 @@ export function AlgorithmListView({
             {(["all", "not-started", "learning", "learned"] as StatusFilter[]).map((s) => (
               <button
                 key={s}
-                onClick={() => setStatusFilter(s)}
+                onClick={() => {
+                  setStatusFilter(s);
+                  if (weakest) onWeakest(false);
+                }}
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors ${
-                  statusFilter === s ? STATUS_PILL_ACTIVE[s] : "bg-white/[0.04] text-gray-500 hover:text-gray-300"
+                  statusFilter === s && !weakest ? STATUS_PILL_ACTIVE[s] : "bg-white/[0.04] text-gray-500 hover:text-gray-300"
                 }`}
               >
                 {STATUS_LABELS[s]}
+              </button>
+            ))}
+            <button
+              onClick={() => onWeakest(!weakest)}
+              aria-pressed={!!weakest}
+              title="Practise the cases you're slowest at (from your solves and drills) and the ones due again today — your selection stays as it is"
+              className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors ${
+                weakest ? "bg-rose-600 text-white" : "bg-white/[0.04] text-gray-500 hover:text-gray-300"
+              }`}
+            >
+              <TrendingDown size={11} /> Weakest
+            </button>
+            <span className="ml-3 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Order</span>
+            {(["list", "random"] as DrillOrder[]).map((o) => (
+              <button
+                key={o}
+                onClick={() => onOrder(o)}
+                aria-pressed={order === o}
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors ${
+                  order === o ? "bg-gray-700 text-white" : "bg-white/[0.04] text-gray-500 hover:text-gray-300"
+                }`}
+              >
+                {o === "list" ? "In order" : "Random"}
               </button>
             ))}
           </div>
 
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-gray-500">
-              {selectedCount > 0 ? (
+              {weakest ? (
+                `${filteredCases.length} to practise`
+              ) : selectedCount > 0 ? (
                 <span className="font-medium" style={{ color: "var(--accent-bright)" }}>
                   {selectedCount} selected
                 </span>
@@ -210,9 +249,11 @@ export function AlgorithmListView({
                 `${filteredCases.length} cases`
               )}
             </span>
-            <button onClick={() => onSelectAll(!allSelected, filteredNames)} className="btn-secondary py-0.5 text-[11px]">
-              {allSelected ? "Deselect all" : "Select all"}
-            </button>
+            {!weakest && (
+              <button onClick={() => onSelectAll(!allSelected, filteredNames)} className="btn-secondary py-0.5 text-[11px]">
+                {allSelected ? "Deselect all" : "Select all"}
+              </button>
+            )}
             {onAddCase && (
               <button onClick={onAddCase} className="btn-secondary py-0.5 text-[11px]">
                 <Plus size={11} /> New case
@@ -249,7 +290,9 @@ export function AlgorithmListView({
       </div>
 
       {filteredCases.length === 0 ? (
-        <div className="flex items-center justify-center h-48 text-gray-600 text-sm">No cases match the current filters.</div>
+        <div className="flex items-center justify-center h-48 text-gray-600 text-sm">
+          {weakest ? "No weak cases left for today." : "No cases match the current filters."}
+        </div>
       ) : viewMode === "grid" ? (
         <div className="px-4 sm:px-6 pb-10">
           <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(148px, 1fr))" }}>

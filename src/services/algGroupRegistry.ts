@@ -28,6 +28,7 @@
  */
 
 import type { AlgGroupMeta, AlgSubgroup, AlgorithmCase, AlgorithmAttempt, DisplayConfig, LearningStatus, StickeringConfig, AlgCategory } from "../types/algorithm";
+import { clearCaseReviews } from "./caseReviewStore";
 import type { StickeringMaskOrbits, VisualizationMode } from "../types/cube";
 import type { CaseSource } from "./caseList";
 import { loadAlgGroup, saveAlgGroupStructural, resetAlgGroup, hydrateCasesFromRaw, bundledCases, type RawCase } from "./algorithmStore";
@@ -679,6 +680,7 @@ export function getGroupMeta(id: string): AlgGroupMeta | undefined {
 export function resetBuiltInGroup(id: string): void {
   const meta = getGroupMeta(id);
   if (!meta?.isBuiltIn) return;
+  clearCaseReviews(id);
   if (!meta.hasSubgroups) {
     resetAlgGroup(id);
     return;

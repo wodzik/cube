@@ -90,6 +90,8 @@ export interface TrainerPanelProps {
   /** Replace move letters with dots (progress coloring stays) — the "hide algorithm" toggle. */
   maskMoves?: boolean;
   onToggleMask?: () => void;
+  /** No turn arrows on the cube, whatever the switch says — they'd give away moves that are to be remembered. */
+  noArrows?: boolean;
   showErrorCount?: boolean;
   errorLabel?: string;
   sequenceTrailing?: ReactNode;
@@ -204,6 +206,7 @@ export function TrainerPanel({
   showMaskToggle,
   maskMoves,
   onToggleMask,
+  noArrows = false,
   showErrorCount,
   errorLabel,
   sequenceTrailing,
@@ -279,7 +282,7 @@ export function TrainerPanel({
               progress={progress}
               tracking={tracking}
               kind={sequenceKind}
-              arrowTarget={() => cubeRef.current?.arrowTarget()}
+              arrowTarget={noArrows ? undefined : () => cubeRef.current?.arrowTarget()}
               decorations={sequenceDecorations}
               onRefresh={onRefresh}
               showRefresh={showRefresh}
