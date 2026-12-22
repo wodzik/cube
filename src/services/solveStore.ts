@@ -659,10 +659,10 @@ export async function importGyroTracks(entry: string): Promise<void> {
   for (const [id, b64] of tracks) await enqueue((d) => d.putTrack(id, fromBase64(b64)));
 }
 
-/** After an import replaced the solves: the gyro tracks of solves no longer on disk go too. */
+/** After an import replaced the solves: the gyro tracks of solves gone (from disk and from memory here) go too. */
 export async function pruneGyroTracks(): Promise<void> {
   if (mode !== "idb") return;
-  await enqueue((d) => d.pruneTracks());
+  await enqueue((d) => d.pruneTracks(new Set(cache.map((s) => s.id))));
 }
 
 /** Tests: a fresh page load (module state gone, storage kept). */
