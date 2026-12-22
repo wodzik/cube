@@ -1034,19 +1034,23 @@ export function migrateAlgorithmStorage(): void {
     saveAlgGroupStructural(id, cases.map((c) => ({ ...c, builtIn: undefined, algList: c.algList.map((v) => ({ ...v, builtIn: undefined, legacyId: undefined })) })));
   }
   // Done: the copy isn't needed any more — and on a full localStorage it may be what keeps the mark from fitting.
+  // Only once the mark is in does the copy go; if the mark won't fit even without it, the copy goes back.
+  let copy: string | null = null;
   try {
+    copy = localStorage.getItem(OLD_COPY_KEY);
     localStorage.setItem(MIGRATED_KEY, "1");
+    localStorage.removeItem(OLD_COPY_KEY);
   } catch {
     try {
       localStorage.removeItem(OLD_COPY_KEY);
       localStorage.setItem(MIGRATED_KEY, "1");
     } catch {
-      // runs again next time — harmless
+      // not marked: runs again next time, with its way back
+      try {
+        if (copy !== null) localStorage.setItem(OLD_COPY_KEY, copy);
+      } catch {
+        // gone
+      }
     }
-  }
-  try {
-    localStorage.removeItem(OLD_COPY_KEY);
-  } catch {
-    // nothing to remove
   }
 }

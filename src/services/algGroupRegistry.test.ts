@@ -340,6 +340,23 @@ describe("migrateAlgorithmStorage", () => {
     expect(localStorage.getItem("alg_group_pll")).toBe(before);
   });
 
+  it("the mark doesn't fit even without the copy: the copy stays (the way back)", () => {
+    localStorage.setItem("nact_alg_storage_v1_backup", "{\"alg_group_pll\":\"x\"}");
+    localStorage.setItem("alg_group_pll", "not json");
+    const setItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (k: string, v: string) => {
+      if (k === "nact_alg_storage_v2") throw new Error("QuotaExceededError");
+      setItem(k, v);
+    };
+    try {
+      migrateAlgorithmStorage();
+    } finally {
+      localStorage.setItem = setItem;
+    }
+    expect(localStorage.getItem("nact_alg_storage_v2")).toBeNull();
+    expect(localStorage.getItem("nact_alg_storage_v1_backup")).toBe("{\"alg_group_pll\":\"x\"}");
+  });
+
   it("a full localStorage: the copy goes to make room for the mark", () => {
     localStorage.setItem("alg_group_pll", JSON.stringify({ full: [] }));
     const setItem = localStorage.setItem.bind(localStorage);
