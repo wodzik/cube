@@ -375,3 +375,25 @@ describe("migrateAlgorithmStorage", () => {
     expect(localStorage.getItem("nact_alg_storage_v1_backup")).toBeNull();
   });
 });
+
+describe("duplicateGroup", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("copies a built-in set as a group of your own — editable, with your progress", () => {
+    const pll = loadAlgGroup("pll");
+    caseList("pll").recordAttempt(pll[0].name, pll[0].algList[0].id, { time: 2, hadErrors: false });
+    const id = duplicateGroup("pll");
+    const meta = listGroups().find((g) => g.id === id)!;
+    expect(meta.isBuiltIn).toBe(false);
+    expect(meta.name).toBe("My PLL");
+    const copy = loadAlgGroup(id);
+    expect(copy).toHaveLength(pll.length);
+    expect(copy[0].builtIn).toBeUndefined();
+    expect(copy[0].algList.every((v) => !v.builtIn)).toBe(true);
+    expect(copy[0].algList[0].times).toHaveLength(1);
+    // Editable: a case can be deleted in the copy (the built-in set is untouched).
+    caseList(id).remove(copy[0].name);
+    expect(loadAlgGroup(id)).toHaveLength(pll.length - 1);
+    expect(loadAlgGroup("pll")).toHaveLength(pll.length);
+  });
+});
