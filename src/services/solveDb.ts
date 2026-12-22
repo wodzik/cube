@@ -6,7 +6,7 @@
  */
 
 const DB_NAME = "nact";
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 2: the meta store
 const STORE = "solves";
 /** One record, "moved": written with the copy from localStorage (see SolveMeta). */
 const META = "meta";
@@ -34,8 +34,12 @@ export interface SolveDisk {
   remove(ids: readonly string[]): Promise<void>;
   /** Everything gone, then `rows` (and `meta`, if given) — in one transaction. */
   replaceAll(rows: readonly SolveRow[], meta?: SolveMeta): Promise<void>;
-  /** null: no complete move here (a first start, the database wiped, or a copy cut short). */
+  /** null: no record of a move here (a first start, the database wiped, or one from before records). */
   loadMeta(): Promise<SolveMeta | null>;
+  /** Both stores emptied, in one transaction. */
+  reset(): Promise<void>;
+  /** Called when the database had to be created again while in use (it was deleted): its writes start afresh. */
+  onRecreated: (() => void) | null;
 }
 
 const done = (tx: IDBTransaction) =>
@@ -78,13 +82,10 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
   const conn = async () => {
     if (db) return db;
     const again = await open(factory, closed);
-    if (again.created) {
-      // Deleted while the app was open: not a place to keep writing (the next start moves the copy again).
-      again.db.close();
-      factory.deleteDatabase(DB_NAME);
-      throw new Error("the solves' IndexedDB database was deleted");
-    }
-    return (db = again.db);
+    db = again.db;
+    // Deleted while the app was open: solveStore writes everything it holds again.
+    if (again.created) queueMicrotask(() => disk.onRecreated?.());
+    return db;
   };
   const write = async (fn: (store: IDBObjectStore) => void, meta?: SolveMeta) => {
     const tx = (await conn()).transaction(meta ? [STORE, META] : STORE, "readwrite");
@@ -92,7 +93,14 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
     if (meta) tx.objectStore(META).put(meta, MOVED);
     await done(tx);
   };
-  return {
+  const disk: SolveDisk = {
+    onRecreated: null,
+    reset: async () => {
+      const tx = (await conn()).transaction([STORE, META], "readwrite");
+      tx.objectStore(STORE).clear();
+      tx.objectStore(META).clear();
+      await done(tx);
+    },
     loadMeta: async () => {
       const store = (await conn()).transaction(META, "readonly").objectStore(META);
       return new Promise((resolve, reject) => {
@@ -117,4 +125,5 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
         rows.forEach((r) => s.put(r));
       }, meta),
   };
+  return disk;
 }

@@ -370,6 +370,74 @@ describe("solves in IndexedDB (ADR 8)", () => {
     expect(getSolves().map((s) => s.id).sort()).toEqual([a.id, during.id].sort());
   });
 
+  it("a database from before move records (solves, no meta store): its solves kept, localStorage's merged in", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    localStorage.setItem("nact_solves_in_idb", "2026-12-22T00:00:00.000Z");
+    const onlyInIdb = makeSolve();
+    await new Promise<void>((resolve, reject) => {
+      const req = factory.open("nact", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("solves", { keyPath: "id" });
+      req.onsuccess = () => {
+        const tx = req.result.transaction("solves", "readwrite");
+        tx.objectStore("solves").put({ id: onlyInIdb.id, order: 0, solve: { ...onlyInIdb, moves: "R", moveMs: [1], reducedMoves: undefined, scrambleMoves: undefined } });
+        tx.oncomplete = () => (req.result.close(), resolve());
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+    await reload();
+    expect(solveStorageMode()).toBe("idb");
+    expect(getSolves().map((s) => s.id)).toEqual([onlyInIdb.id, a.id]);
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual([onlyInIdb.id, a.id]);
+  });
+
+  it("a move that finishes after the start gave up: taken back, so the next start moves afresh", async () => {
+    saveSolve(makeSolve());
+    const real = await disk();
+    const slow = { ...real, replaceAll: (rows: Parameters<SolveDisk["replaceAll"]>[0], meta?: Parameters<SolveDisk["replaceAll"]>[1]) => new Promise<void>((r) => setTimeout(r, 40)).then(() => real.replaceAll(rows, meta)) };
+    await initSolveStore({ openDisk: async () => slow, timeoutMs: 10 });
+    expect(solveStorageMode()).toBe("local");
+    await new Promise((r) => setTimeout(r, 120));
+    expect(localStorage.getItem("nact_solves_in_idb")).toBeNull();
+    expect(await real.loadAll()).toEqual([]);
+    expect(await real.loadMeta()).toBeNull();
+  });
+
+  it("a change to an imported solve made while the import is written is kept", async () => {
+    await initSolveStore({ openDisk: disk });
+    const x = makeSolve();
+    saveSolve(x);
+    await whenSolvesSaved();
+    const importing = importSolvesToIndexedDb(JSON.stringify([{ ...x, moves: "R", moveMs: [1], reducedMoves: undefined, scrambleMoves: undefined }]), undefined);
+    patchSolve(x.id, { timeMs: 4242 });
+    await importing;
+    expect(getSolves()[0].timeMs).toBe(4242);
+    await whenSolvesSaved();
+    await reload();
+    expect(getSolves()[0].timeMs).toBe(4242);
+  });
+
+  it("the database deleted while the app runs: everything in memory written again", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    await initSolveStore({ openDisk: disk });
+    const b = makeSolve();
+    saveSolve(b);
+    await whenSolvesSaved();
+    await new Promise<void>((r) => {
+      const req = factory.deleteDatabase("nact");
+      req.onsuccess = () => r();
+    });
+    const c = makeSolve();
+    saveSolve(c);
+    await whenSolvesSaved();
+    await new Promise((r) => setTimeout(r, 20));
+    await whenSolvesSaved();
+    await reload();
+    expect(getSolves().map((s) => s.id).sort()).toEqual([a.id, b.id, c.id].sort());
+  });
+
   it("the same id twice in localStorage: moved once (the last), not stuck", async () => {
     const a = makeSolve();
     localStorage.setItem("nact_solves_v2", JSON.stringify([{ ...a, moves: "R", moveMs: [1] }, { ...a, timeMs: 7, moves: "R", moveMs: [1] }]));

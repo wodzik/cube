@@ -292,8 +292,9 @@ let lastOrder = -1;
 /** Changed in memory, not on disk yet (written by the next flush; kept for a retry when it fails). */
 let toPut = new Set<string>();
 let toRemove = new Set<string>();
-/** While an import or a clear replaces every solve: the ids saved or changed meanwhile (they're kept). */
+/** While an import or a clear replaces every solve: the ids saved meanwhile (kept), and changes made meanwhile (applied to the new list's solves). */
 let changedDuringReplace: Set<string> | null = null;
+let patchedDuringReplace: Map<string, Partial<Omit<SolveRecord, "id">>> | null = null;
 let pending: Promise<void> = Promise.resolve();
 let channel: BroadcastChannel | null = null;
 const writeErrorListeners = new Set<(err: unknown) => void>();
@@ -391,18 +392,22 @@ function flush(): void {
 async function replaceAllSolves(solves: SolveRecord[]): Promise<void> {
   const { list, rows } = listRows(solves);
   const watch = new Set<string>();
+  const patched = new Map<string, Partial<Omit<SolveRecord, "id">>>();
   changedDuringReplace = watch;
+  patchedDuringReplace = patched;
   try {
     await enqueue((d) => d.replaceAll(rows));
   } finally {
     changedDuringReplace = null;
+    patchedDuringReplace = null;
   }
   const meanwhile = cache.filter((s) => watch.has(s.id));
   const replaced = new Set(meanwhile.map((s) => s.id));
-  cache = [...list.filter((s) => !replaced.has(s.id)), ...meanwhile];
+  const repatched = list.filter((s) => !replaced.has(s.id) && patched.has(s.id)).map((s) => s.id);
+  cache = [...list.filter((s) => !replaced.has(s.id)).map((s) => (patched.has(s.id) ? { ...s, ...patched.get(s.id) } : s)), ...meanwhile];
   orders = new Map(rows.filter((r) => !replaced.has(r.id)).map((r) => [r.id, r.order]));
   lastOrder = rows.length - 1;
-  toPut = new Set(replaced);
+  toPut = new Set([...replaced, ...repatched]);
   toRemove = new Set();
   announce();
   if (toPut.size) flush();
@@ -434,13 +439,31 @@ export async function initSolveStore({
     const meta = await d.loadMeta();
     check();
     if (!meta) {
-      // The first time — or moved before, but the database was wiped or the copy cut short: (again) from localStorage's copy.
-      if (isMoved()) console.warn("act: no complete copy of the solves in IndexedDB — moved again from localStorage's");
-      const { list, rows } = listRows(local);
       const at = new Date().toISOString();
-      await d.replaceAll(rows, { at, taken: list.map((s) => s.id) });
-      const back = await d.loadAll();
-      if (back.length !== rows.length || back.some((r, i) => r.id !== rows[i].id)) throw new Error("the IndexedDB copy doesn't match");
+      const { list } = listRows(local);
+      const there = await d.loadAll();
+      check();
+      if (there.length) {
+        // Solves without a record of the move (a database from before records, or one written again after being deleted):
+        // kept — they're newer than localStorage's copy — with any of the copy's that aren't there.
+        console.warn("act: solves in IndexedDB without a record of the move — kept, localStorage's merged in");
+        const have = new Set(there.map((r) => r.id));
+        let order = there.reduce((m, r) => Math.max(m, r.order), -1);
+        const add = list.filter((s) => !have.has(s.id)).map((s) => ({ id: s.id, order: ++order, solve: compactSolve(s) }));
+        await d.put(add, { at, taken: list.map((s) => s.id) });
+      } else {
+        // The first time — or the database was wiped: from localStorage's copy.
+        if (isMoved()) console.warn("act: the solves' IndexedDB database was empty — moved again from localStorage's copy");
+        const { rows } = listRows(list);
+        await d.replaceAll(rows, { at, taken: list.map((s) => s.id) });
+        const back = await d.loadAll();
+        if (back.length !== rows.length || back.some((r, i) => r.id !== rows[i].id)) throw new Error("the IndexedDB copy doesn't match");
+      }
+      if (late) {
+        // Too slow: the app already went on with localStorage — take the copy back, so the next start moves it afresh.
+        await d.reset();
+        throw new StartTimeout();
+      }
       markMoved(at);
       // Ask the browser not to evict the site's data when space runs short (Chrome decides by itself, Firefox may ask).
       void navigator.storage?.persist?.().catch(() => undefined);
@@ -462,6 +485,18 @@ export async function initSolveStore({
     cache = [];
     orders = new Map();
     takeRows(rows);
+    // Deleted while the app runs, then created again by a write: everything in memory goes back on disk, with a record.
+    d.onRecreated = () => {
+      if (mode !== "idb") return;
+      const all = cache.map(rowOf);
+      const taken = listRows(readLocal().solves).list.map((s) => s.id);
+      void enqueue((disk) => disk.put(all, { at: new Date().toISOString(), taken })).then(announce, (err) => {
+        console.error("act: couldn't write the solves again after IndexedDB was deleted", err);
+        for (const cb of writeErrorListeners) cb(err);
+        for (const s of cache) toPut.add(s.id);
+        scheduleRetry();
+      });
+    };
     return d;
   };
   try {
@@ -645,6 +680,7 @@ export function patchSolves(patches: ReadonlyMap<string, Partial<Omit<SolveRecor
       markPut(s.id);
       return { ...s, ...p };
     });
+    if (patchedDuringReplace) for (const [id, p] of patches) patchedDuringReplace.set(id, { ...patchedDuringReplace.get(id), ...p });
     if (changed) flush();
     return;
   }
