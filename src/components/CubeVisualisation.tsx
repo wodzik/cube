@@ -164,20 +164,22 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     const session = useSmartCubeConnection()?.session ?? null;
     const { gyro, supported } = useGyro();
     const [smoothing] = useGyroSmoothing();
+    // Read on each reading, so changing it doesn't re-run the effect (which resets the cube to the shown view).
+    const tauMsRef = useRef(gyroSmoothingMs(smoothing));
+    tauMsRef.current = gyroSmoothingMs(smoothing);
     const gyroActive = !!followGyro && (gyro || followGyro === "always") && supported && !!session;
     useEffect(() => {
       if (!gyroActive || !session) return;
       const base = orientation ? frameQuaternion(orientation) : IDENTITY;
       if (!isCalibrated(session)) calibrateAs(session, base); // as held now = as shown
       const unshow = setShownView(base);
-      const tauMs = gyroSmoothingMs(smoothing);
-      const off = session.on("orientation", (q) => playerRef.current?.renderer?.setOrientation(q, tauMs));
+      const off = session.on("orientation", (q) => playerRef.current?.renderer?.setOrientation(q, tauMsRef.current));
       return () => {
         off();
         unshow();
         playerRef.current?.renderer?.setOrientation(orientation ? frameQuaternion(orientation) : null);
       };
-    }, [gyroActive, session, orientation, smoothing]);
+    }, [gyroActive, session, orientation]);
 
     useEffect(() => {
       if (!containerRef.current) return;
