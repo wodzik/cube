@@ -21,7 +21,7 @@ import { APP_LOGO, type StoredLogo, addLogo, listLogos, onLogosChange, removeLog
 import { getTrainerAttempts } from "../services/trainerStore";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
 import { type ArrowMode, useTurnArrows } from "../hooks/useTurnArrows";
-import { useGyro } from "../hooks/useGyro";
+import { GYRO_SMOOTHING_LEVELS, type GyroSmoothing, useGyro, useGyroSmoothing } from "../hooks/useGyro";
 import { SLICE_MOVES, WIDE_MOVES, setMoveReading, useMoveReading } from "../hooks/useMoveReading";
 import { useRotationCounting } from "../hooks/useRotationCounting";
 import { listGroups, migrateAlgorithmStorage, resetAlgorithmStorageMigration, resetBuiltInGroup } from "../services/algGroupRegistry";
@@ -143,6 +143,7 @@ function TurnArrowsSection() {
   const { appMode, setAppMode } = useTurnArrows();
   const { appGyro, setAppGyro } = useGyro();
   const { appOn: appRotations, setAppOn: setAppRotations } = useRotationCounting();
+  const [smoothing, setSmoothing] = useGyroSmoothing();
   return (
     <Section title="Smart cube">
       <SettingsRow
@@ -152,6 +153,19 @@ function TurnArrowsSection() {
           <select className={selectClass} value={appGyro ? "on" : "off"} onChange={(e) => setAppGyro(e.target.value === "on")}>
             <option value="off">Off</option>
             <option value="on">On</option>
+          </select>
+        }
+      />
+      <SettingsRow
+        title="Gyro smoothing"
+        description="How the 3D cube follows the gyroscope: Off jumps with every reading (smart cubes send ~16 a second), Strong glides but lags behind. Only the picture — counted rotations use the gyro as read."
+        action={
+          <select className={selectClass} value={smoothing} onChange={(e) => setSmoothing(e.target.value as GyroSmoothing)}>
+            {GYRO_SMOOTHING_LEVELS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
           </select>
         }
       />

@@ -45,6 +45,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Fluency** — a score for the pauses between stages.
 - **Rotations** — whole-cube rotations read from the gyro during a solve; only
   y rotations (regrips) are counted.
+- **Gyro smoothing** — how fast the shown 3D cube catches up with the gyro
+  (a time constant); only the picture, not Rotations.
 
 ## Algorithms
 

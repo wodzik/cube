@@ -27,7 +27,7 @@ import { frameQuaternion } from "../logic/frameView";
 import { IDENTITY } from "@wodzik/cubecore/bluetooth";
 import { calibrateAs, isCalibrated, setShownView } from "../services/gyroOrientation";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
-import { useGyro } from "../hooks/useGyro";
+import { gyroSmoothingMs, useGyro, useGyroSmoothing } from "../hooks/useGyro";
 import { useTurnArrows } from "../hooks/useTurnArrows";
 import { turnArrow } from "@wodzik/cubecore/core";
 import type { StickeringMaskOrbits, VisualizationMode } from "../types/cube";
@@ -163,19 +163,21 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     // calibrates "held as shown", later ones keep that).
     const session = useSmartCubeConnection()?.session ?? null;
     const { gyro, supported } = useGyro();
+    const [smoothing] = useGyroSmoothing();
     const gyroActive = !!followGyro && (gyro || followGyro === "always") && supported && !!session;
     useEffect(() => {
       if (!gyroActive || !session) return;
       const base = orientation ? frameQuaternion(orientation) : IDENTITY;
       if (!isCalibrated(session)) calibrateAs(session, base); // as held now = as shown
       const unshow = setShownView(base);
-      const off = session.on("orientation", (q) => playerRef.current?.renderer?.setOrientation(q, 0.6));
+      const tauMs = gyroSmoothingMs(smoothing);
+      const off = session.on("orientation", (q) => playerRef.current?.renderer?.setOrientation(q, tauMs));
       return () => {
         off();
         unshow();
         playerRef.current?.renderer?.setOrientation(orientation ? frameQuaternion(orientation) : null);
       };
-    }, [gyroActive, session, orientation]);
+    }, [gyroActive, session, orientation, smoothing]);
 
     useEffect(() => {
       if (!containerRef.current) return;

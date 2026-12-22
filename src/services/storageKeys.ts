@@ -74,6 +74,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_turn_arrows", backup: true },
   { key: "nact_turn_arrows_shape", backup: true },
   { key: "nact_gyro", backup: true },
+  { key: "nact_gyro_smoothing", backup: true },
   { key: "nact_rotations", backup: true },
   { key: "nact_move_reading", backup: true },
   { key: "nact_mask_moves", backup: true },
