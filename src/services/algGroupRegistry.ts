@@ -28,6 +28,7 @@
  */
 
 import type { AlgGroupMeta, AlgSubgroup, AlgorithmCase, AlgorithmAttempt, DisplayConfig, LearningStatus, StickeringConfig, AlgCategory } from "../types/algorithm";
+import { clearCaseReviews } from "./caseReviewStore";
 import type { StickeringMaskOrbits, VisualizationMode } from "../types/cube";
 import type { CaseSource } from "./caseList";
 import { loadAlgGroup, saveAlgGroupStructural, resetAlgGroup, hydrateCasesFromRaw, bundledCases, type RawCase } from "./algorithmStore";
@@ -679,6 +680,7 @@ export function getGroupMeta(id: string): AlgGroupMeta | undefined {
 export function resetBuiltInGroup(id: string): void {
   const meta = getGroupMeta(id);
   if (!meta?.isBuiltIn) return;
+  clearCaseReviews(id);
   if (!meta.hasSubgroups) {
     resetAlgGroup(id);
     return;
@@ -761,6 +763,7 @@ export function deleteGroup(id: string): boolean {
   const meta = groups.find((g) => g.id === id);
   if (!meta || meta.isBuiltIn) return false;
   writeRegistry(groups.filter((g) => g.id !== id));
+  clearCaseReviews(id); // a new group of the same name gets the same id
   if (meta.hasSubgroups) {
     for (const sg of meta.subgroups ?? []) localStorage.removeItem(subgroupKey(id, sg.id));
   } else {
@@ -796,6 +799,7 @@ export function deleteSubgroup(groupId: string, subgroupId: string): void {
   groups[gi] = { ...groups[gi], subgroups: groups[gi].subgroups!.filter((s) => s.id !== subgroupId) };
   writeRegistry(groups);
   localStorage.removeItem(subgroupKey(groupId, subgroupId));
+  clearCaseReviews(groupId, subgroupId);
 }
 
 /** One subgroup's cases, hydrated from its own overlay + bundled base — the targeted read, doesn't touch any sibling subgroup. */

@@ -203,7 +203,7 @@ function cfopCases(record: SolveRecord, boundaries: readonly StageBoundary[]): R
   for (const [stage, c] of Object.entries(out)) {
     if (!isRealCase(c)) continue;
     const r = range(stage, previous[stage]);
-    if (r && r[1] > r[0]) c.done = execution(record, frame, c, r[0], r[1]);
+    if (r && r[1] > r[0]) lazyDone(c, () => execution(record, frame, c, r[0], r[1]));
   }
   return out;
 }
@@ -274,11 +274,34 @@ const heldLetter = (frame: Frame, move: string) => {
   return canonical ? canonical + move.slice(1) : move;
 };
 
+/** `c.done`, worked out when first read: most readers (the case stats over a whole history) never ask. */
+function lazyDone(c: StageCase, compute: () => CaseExecution | null): void {
+  let found: CaseExecution | null | undefined;
+  Object.defineProperty(c, "done", {
+    enumerable: true,
+    configurable: true,
+    get: () => (found === undefined ? (found = compute()) : found),
+  });
+}
+
+type CaseMatcher = AlgMatcher<{ index: number }>;
+/** Built once per list of algorithms (a matcher takes tens of ms for a case with many); an edited list is another key. */
+const matchers = new Map<string, CaseMatcher>();
+function matcherOf(kase: AlgorithmCase): CaseMatcher {
+  const key = kase.algList.map((v) => v.alg).join("\n");
+  let matcher = matchers.get(key);
+  if (!matcher) {
+    matcher = new AlgMatcher();
+    for (const [index, v] of kase.algList.entries()) matcher.add(v.alg, { index });
+    matchers.set(key, matcher);
+  }
+  return matcher;
+}
+
 function execution(record: SolveRecord, frame: Frame, c: StageCase, from: number, to: number): CaseExecution | null {
   const kase = algorithmsOf(c);
   if (!kase) return null;
-  const matcher = new AlgMatcher<{ id: string; index: number; name: string; alg: string }>();
-  kase.algList.forEach((v, index) => matcher.add(v.alg, { id: v.id, index, name: v.name, alg: v.alg }));
+  const matcher = matcherOf(kase);
   const moves = record.moves.slice(from, to).map((m) => heldLetter(frame, m.move));
   let found: ReturnType<typeof matcher.matchSuffix> = null;
   try {
@@ -286,7 +309,9 @@ function execution(record: SolveRecord, frame: Frame, c: StageCase, from: number
   } catch {
     return null;
   }
-  return found ? { variantId: found.data.id, variantIndex: found.data.index, variantName: found.data.name, alg: found.data.alg, setup: found.start } : null;
+  if (!found) return null;
+  const variant = kase.algList[found.data.index];
+  return { variantId: variant.id, variantIndex: found.data.index, variantName: variant.name, alg: variant.alg, setup: found.start };
 }
 
 function rouxCases(record: SolveRecord, boundaries: readonly StageBoundary[]): Record<string, StageCase> {

@@ -117,8 +117,9 @@ export function MoveSequenceDisplay({
 }: MoveSequenceDisplayProps) {
   const isComplete = progress?.complete ?? false;
   const { arrows, shape: arrowShape } = useTurnArrows();
-  const following = !!useSmartCubeConnection()?.session && !!tracking;
-  const canArrow = !!arrowTarget && !!useSmartCubeConnection()?.session;
+  const connected = !!useSmartCubeConnection()?.session;
+  const following = connected && !!tracking;
+  const canArrow = connected && !!arrowTarget;
   const tooManyErrors = !!progress && (progress.needsReset || (maxErrors > 0 && progress.undo.length >= maxErrors));
   const showLoadingOverlay = loadingText !== undefined && (loading || moves.length === 0);
   // Distinct from showLoadingOverlay: only true when there ARE stale moves

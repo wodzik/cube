@@ -78,6 +78,18 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   and the variant try-out — arm a case, hold moves made before the next one is
   armed, complete each attempt once — are the **case drill**
   (`hooks/useCaseDrill.ts`).
+- **Weak cases** — the cases of a list to practise today (its _Weakest_ filter):
+  the ones due for review, then a few new ones, slowest against their goal.
+  Drilled from memory: the name and the moves are hidden until asked for.
+- **Goal** — the time a case is to be done in: the user's own best quarter's
+  pace and recognition for its algorithm's length, plus a fifth. _Avoid_:
+  target (the move sequence).
+- **Rating** — a case's goal against its recent time, from solves and drills
+  together; recognition and turning apart.
+- **Pass** — a weak case's attempt within its goal, without a slip or the moves
+  shown. Three in a row finish the case for the day and make it Learned.
+- **Review** — a finished case coming back (after 1, 3, 7, 16, 35 days);
+  **forgotten** at one, it starts over.
 - **Attack** — timing a run through a whole group in one go (Time Attack).
 
 ## Trainers

@@ -123,6 +123,12 @@ export interface AlgorithmAttempt {
    * caseMutations.attemptCube.
    */
   cube?: string;
+  /** When it ended (epoch ms) — absent on attempts recorded before this field existed. */
+  at?: number;
+  /** From the case shown to the first turn — only where it was measured (drilling weak cases, the case not known beforehand). */
+  recognitionMs?: number;
+  /** The moves were shown on request (a drill that hides them). */
+  hinted?: boolean;
 }
 
 /**
