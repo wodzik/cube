@@ -6,13 +6,18 @@
  * a stage to jump there.
  *
  * With rotations recorded (gyroscope), it's replayed as it was held: the
- * cube picked up in its grip, the x / y / z at their moments.
+ * cube picked up in its grip, the x / y / z at their moments. With a gyro
+ * track (GLOSSARY) and "Gyro" on, the cube turns as it was held instead —
+ * the moves as the cube reported them, no x / y / z steps.
  *
  * `seekToStage` (ref) jumps to a stage's start (the stage rows in
  * SolveAnalysis).
  */
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type OrientationSample, decodeOrientations } from "@wodzik/cubecore/timeline";
+import { loadGyroTrack } from "../services/solveStore";
+import { useReplayGyro } from "../hooks/useReplayGyro";
 import "@wodzik/cubecore/element";
 import type { CubePlayer } from "@wodzik/cubecore/element";
 import { type Move, parseAlg } from "@wodzik/cubecore/core";
@@ -74,10 +79,30 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
     const segmentsRef = useRef<Segment[]>([]);
     const playerIndexRef = useRef<(raw: number) => number>((i) => i);
     const itemOfMoveRef = useRef<DisplayItem[]>([]);
+    const loadedIdRef = useRef<string | null>(null);
     const onCurrentRef = useRef(onCurrent);
     onCurrentRef.current = onCurrent;
     const { skin } = useCubeLook();
     const reading = useMoveReading();
+    const [gyroOn, toggleGyro] = useReplayGyro();
+    // The solve's gyro track, if it has one (read for the replay only).
+    const [track, setTrack] = useState<{ id: string; samples: OrientationSample[] } | null>(null);
+    useEffect(() => {
+      let live = true;
+      void loadGyroTrack(record.id).then((bytes) => {
+        if (!live) return;
+        try {
+          setTrack(bytes ? { id: record.id, samples: decodeOrientations(bytes) } : null);
+        } catch {
+          setTrack(null);
+        }
+      });
+      return () => {
+        live = false;
+      };
+    }, [record.id]);
+    const samples = track?.id === record.id ? track.samples : null;
+    const withTrack = gyroOn && !!samples && samples.length > 1;
 
     useEffect(() => {
       const p = document.createElement("cube-player") as CubePlayer;
@@ -126,7 +151,8 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
       // With rotations recorded (gyroscope): picked up as it was held, the
       // rotations in between, each move as it was seen. One step per shown
       // move: U U is one U2 (U' U' one U2', turned that way).
-      const held = heldTokens(record, reading);
+      // With the gyro track: the moves as reported (the track turns the cube), else as held.
+      const held = withTrack ? null : heldTokens(record, reading);
       const items = playbackItems(held ?? plainTokens(record));
       const moves: { move: Move; t: number }[] = [];
       const itemOfMove: DisplayItem[] = [];
@@ -143,8 +169,13 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
       });
       playerIndexRef.current = (i) => at[i] ?? i;
       itemOfMoveRef.current = itemOfMove;
-      p.recording = { scramble, moves, totalMs: Math.max(record.timeMs, moves.at(-1)?.t ?? 0) };
-    }, [record, reading]);
+      // Switching Gyro (or the track arriving) keeps the moment in the same solve.
+      const sameSolve = loadedIdRef.current === record.id;
+      const resumeAt = sameSolve ? p.currentTime : 0;
+      p.recording = { scramble, moves, totalMs: Math.max(record.timeMs, moves.at(-1)?.t ?? 0), ...(withTrack && samples ? { orientations: samples } : {}) };
+      loadedIdRef.current = record.id;
+      if (resumeAt > 0) p.seek(resumeAt);
+    }, [record, reading, withTrack, samples]);
 
     useEffect(() => {
       segmentsRef.current = stageSegmentsFor(timings);
@@ -161,7 +192,22 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
       },
     }));
 
-    return <div ref={host} className={className} />;
+    return (
+      <div className={`relative ${className}`}>
+        <div ref={host} className="size-full" />
+        {samples && samples.length > 1 && (
+          <button
+            type="button"
+            onClick={toggleGyro}
+            aria-pressed={gyroOn}
+            title={gyroOn ? "Turning as held (gyroscope) — click for rotations as x / y / z" : "Rotations as x / y / z — click to turn as held (gyroscope)"}
+            className={`absolute top-1 right-1 px-2 py-0.5 rounded text-[11px] font-medium ${gyroOn ? "bg-gray-700 text-gray-100" : "bg-transparent text-gray-400 hover:text-gray-200"}`}
+          >
+            Gyro
+          </button>
+        )}
+      </div>
+    );
   }
 );
 SolveReplay.displayName = "SolveReplay";

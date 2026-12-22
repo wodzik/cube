@@ -47,6 +47,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   y rotations (regrips) are counted.
 - **Gyro smoothing** — how fast the shown 3D cube catches up with the gyro
   (a time constant); only the picture, not Rotations.
+- **Gyro track** — the cube's orientation recorded through a solve, for its
+  replay (the cube turning as it was held).
 
 ## Algorithms
 

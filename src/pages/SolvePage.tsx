@@ -25,7 +25,8 @@ import { parseMove } from "../logic/moveParser";
 import { sessionMethodsForInput } from "../logic/inputMethod";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useRotationCounting } from "../hooks/useRotationCounting";
-import { gripRecorder } from "../services/gyroOrientation";
+import { gripRecorder, gyroTrackRecorder } from "../services/gyroOrientation";
+import { encodeOrientations } from "@wodzik/cubecore/timeline";
 import { useSpacebar } from "../hooks/useSpacebar";
 import { useTimerDevice } from "../hooks/useTimerDevice";
 import { useSolvedDetection } from "../hooks/useSolvedDetection";
@@ -63,6 +64,7 @@ import {
   patchSolve,
   saveSession,
   saveSolve,
+  saveGyroTrack,
   storageFullness,
   solveStorageMode,
   onSolveWriteError,
@@ -634,6 +636,13 @@ function SolvePageInner({
     if (state.phase === "active" && countRotations) countRotations.alignToGrip();
   }, [state.phase, countRotations]);
 
+  // Gyro track (GLOSSARY): a cube with a gyroscope has its orientations recorded through each solve, for the replay.
+  const trackSession = cube.session?.info.capabilities.gyroscope ? cube.session : null;
+  const trackRecorder = useMemo(() => (trackSession ? gyroTrackRecorder(trackSession) : null), [trackSession]);
+  useEffect(() => {
+    if (trackRecorder) trackRecorder.recording = state.phase === "active";
+  }, [trackRecorder, state.phase]);
+
   // What a saved record of this attempt carries besides the attempt itself.
   const solveContext = useCallback(
     (customScramble: boolean) => ({
@@ -703,8 +712,12 @@ function SolvePageInner({
     });
     if (!record) return;
     keepRecord(record);
+    if (trackRecorder && state.startTime !== null) {
+      const track = trackRecorder.track(state.startTime, state.endTime ?? performance.now());
+      if (track.length > 1) saveGyroTrack(record.id, encodeOrientations(track));
+    }
     onSolved?.(record);
-  }, [state, solveTimeMs, onSolved, countRotations, cube, solveContext, keepRecord, startNextAttempt]);
+  }, [state, solveTimeMs, onSolved, countRotations, cube, solveContext, keepRecord, startNextAttempt, trackRecorder]);
 
   // Save as DNF: the attempt so far, saved as a DNF (counted as one in the averages).
   const saveAsDNF = () => {

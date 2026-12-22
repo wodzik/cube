@@ -15,8 +15,8 @@ import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDo
 import { SKINS } from "@wodzik/cubecore/render";
 import { skinForCube } from "@wodzik/cubecore/bluetooth";
 import { type KnownCube, cubeName, forgetCube, listCubes, onCubesChange, updateCube } from "../services/cubeRegistry";
-import { clearSolveHistory, getSolves, importSolvesToIndexedDb, solveStorageMode, solvesBackupEntry } from "../services/solveStore";
-import { exportBackup, importBackup, splitSolves } from "../services/storageKeys";
+import { clearSolveHistory, getSolves, gyroTracksBackupEntry, importGyroTracks, importSolvesToIndexedDb, solveStorageMode, solvesBackupEntry } from "../services/solveStore";
+import { GYRO_TRACKS_ENTRY, exportBackup, gyroTracksOf, importBackup, splitSolves } from "../services/storageKeys";
 import { APP_LOGO, type StoredLogo, addLogo, listLogos, onLogosChange, removeLogo } from "../services/logoStore";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -523,7 +523,7 @@ function KnownCubeCard({
   );
 }
 
-function exportData(): void {
+async function exportData(): Promise<void> {
   const backup = exportBackup();
   // Solves in IndexedDB (ADR 8): the backup carries them under nact_solves_v2, as before — old builds import it too.
   const solves = solvesBackupEntry();
@@ -531,6 +531,9 @@ function exportData(): void {
     backup.entries.nact_solves_v2 = solves;
     delete backup.entries.nact_solves;
   }
+  // Their gyro tracks (GLOSSARY), for the replays — an entry old builds leave out.
+  const tracks = await gyroTracksBackupEntry().catch(() => null);
+  if (tracks !== null) backup.entries[GYRO_TRACKS_ENTRY] = tracks;
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -554,6 +557,9 @@ async function importData(file: File): Promise<void> {
       await undo?.();
       throw err;
     }
+    // Gyro tracks (not a localStorage key: importBackup leaves them out).
+    const tracks = gyroTracksOf(data);
+    if (tracks) await importGyroTracks(tracks).catch((err) => console.error("act: the backup's gyro tracks couldn't be imported", err));
   } else importBackup(data);
   // A backup from before built-in sets became read-only: move it to the current storage.
   resetAlgorithmStorageMigration();
@@ -720,7 +726,7 @@ export default function SettingsPanel({
           title="Export data"
           description="Downloads your solves, sessions, algorithm and trainer progress, blindfolded and Versus data, and settings as a JSON file."
           action={
-            <button onClick={exportData} className="btn-secondary">
+            <button onClick={() => void exportData()} className="btn-secondary">
               <Download size={13} /> Export
             </button>
           }

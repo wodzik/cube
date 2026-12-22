@@ -26,6 +26,8 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_solves", backup: true },
   // Solves moved to IndexedDB (ADR 8): when; from then on the two keys above are a frozen copy.
   { key: "nact_solves_in_idb", backup: false },
+  // A backup entry, not a localStorage key: the gyro tracks in IndexedDB (written and read by SettingsPanel).
+  { key: "nact_gyro_tracks", backup: false },
   { key: "nact_sessions", backup: true },
   { key: "nact_next_scramble", backup: false },
   { key: "nact_solve_list_page_size", backup: false },
@@ -82,6 +84,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_move_reading", backup: true },
   { key: "nact_mask_moves", backup: true },
   { key: "nact_chart_shown", backup: true },
+  { key: "nact_replay_gyro", backup: true },
   // Per page and bucket (`…_solve_f2l`), and the older shared forms (`…_f2l`, the bare stem).
   { key: "nact_view_back_stickers", backup: true },
   { key: "nact_view_back_stickers_", prefix: true, backup: true },
@@ -131,6 +134,18 @@ export function exportBackup(storage: Storage = localStorage): BackupFile {
     if (value !== null) entries[key] = value;
   }
   return { format: "act-backup", version: 2, entries };
+}
+
+/** The backup entry carrying the gyro tracks (from IndexedDB; `{ id: base64 }` as JSON). */
+export const GYRO_TRACKS_ENTRY = "nact_gyro_tracks";
+
+/** A version-2 backup's gyro-track entry, if it has one. */
+export function gyroTracksOf(data: unknown): string | null {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return null;
+  const obj = data as Record<string, unknown>;
+  if (obj.format !== "act-backup" || !obj.entries || typeof obj.entries !== "object") return null;
+  const v = (obj.entries as Record<string, unknown>)[GYRO_TRACKS_ENTRY];
+  return typeof v === "string" ? v : null;
 }
 
 /** Whether a backup file carries a solve history (either key; version 2 or older). */

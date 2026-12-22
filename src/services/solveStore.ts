@@ -618,6 +618,46 @@ export async function importSolvesToIndexedDb(v2: string | undefined, old: strin
   return () => replaceAllSolves([...before, ...cache.filter((s) => !known.has(s.id))]);
 }
 
+// ─── Gyro tracks (GLOSSARY): a solve's recorded orientations, for its replay ───
+
+/** Keep a solve's gyro track (encoded; cubecore encodeOrientations). Solves in localStorage: not kept. */
+export function saveGyroTrack(id: string, bytes: Uint8Array): void {
+  if (mode !== "idb") return;
+  void enqueue((d) => d.putTrack(id, bytes)).catch((err) => console.error("act: a gyro track couldn't be saved", err));
+}
+
+/** A solve's gyro track, or null (none, or solves not in IndexedDB). */
+export async function loadGyroTrack(id: string): Promise<Uint8Array | null> {
+  if (mode !== "idb") return null;
+  return enqueue((d) => d.getTrack(id)).catch(() => null);
+}
+
+const toBase64 = (bytes: Uint8Array) => {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+/** The backup's gyro-track entry: `{ id: base64 }` as JSON, for solves still here; null: none. */
+export async function gyroTracksBackupEntry(): Promise<string | null> {
+  if (mode !== "idb") return null;
+  const tracks = await enqueue((d) => d.allTracks());
+  const ids = new Set(cache.map((s) => s.id));
+  const out: Record<string, string> = {};
+  for (const [id, bytes] of tracks) if (ids.has(id)) out[id] = toBase64(bytes);
+  return Object.keys(out).length ? JSON.stringify(out) : null;
+}
+
+/** A backup's gyro-track entry back into IndexedDB (alongside the tracks already there). */
+export async function importGyroTracks(entry: string): Promise<void> {
+  if (mode !== "idb") return;
+  const parsed: unknown = JSON.parse(entry);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not gyro tracks");
+  const tracks = Object.entries(parsed as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string");
+  for (const [id, b64] of tracks) await enqueue((d) => d.putTrack(id, fromBase64(b64)));
+}
+
 /** Tests: a fresh page load (module state gone, storage kept). */
 export function resetSolveStoreForTests(): void {
   channel?.close();
@@ -746,7 +786,10 @@ export function clearSolvesForSession(sessionId: string): void {
 /** Settings → Clear all solve history: every solve and session. Rejects (nothing removed) if IndexedDB couldn't be cleared. */
 export async function clearSolveHistory(): Promise<void> {
   if (mode === "unavailable") throw new Error("solves unavailable");
-  if (mode === "idb") await replaceAllSolves([]);
+  if (mode === "idb") {
+    await replaceAllSolves([]);
+    await enqueue((d) => d.clearTracks()).catch((err) => console.error("act: gyro tracks couldn't be cleared", err));
+  }
   localStorage.removeItem(SOLVES_KEY);
   localStorage.removeItem(OLD_SOLVES_KEY);
   localStorage.removeItem(SESSIONS_KEY);

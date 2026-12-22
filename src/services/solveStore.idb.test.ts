@@ -12,6 +12,10 @@ import {
   whenSolvesSaved,
   solvesBackupEntry,
   importSolvesToIndexedDb,
+  saveGyroTrack,
+  loadGyroTrack,
+  gyroTracksBackupEntry,
+  importGyroTracks,
   onSolveWriteError,
   solveStorageMode,
   resetSolveStoreForTests,
@@ -452,6 +456,35 @@ describe("solves in IndexedDB (ADR 8)", () => {
     expect(getSolves()).toEqual([]);
     await reload();
     expect(getSolves()).toEqual([]);
+  });
+
+  it("gyro tracks: kept per solve, gone with it (deleted, or the history cleared), in and out of a backup", async () => {
+    await initSolveStore({ openDisk: disk });
+    const a = makeSolve();
+    const b = makeSolve();
+    saveSolve(a);
+    saveSolve(b);
+    saveGyroTrack(a.id, new Uint8Array([1, 2, 3]));
+    saveGyroTrack(b.id, new Uint8Array([4, 5]));
+    await whenSolvesSaved();
+    await reload();
+    expect([...((await loadGyroTrack(a.id)) ?? [])]).toEqual([1, 2, 3]);
+    const entry = await gyroTracksBackupEntry();
+    deleteSolve(b.id);
+    await whenSolvesSaved();
+    expect(await loadGyroTrack(b.id)).toBeNull();
+    await clearSolveHistory();
+    expect(await loadGyroTrack(a.id)).toBeNull();
+    await importGyroTracks(entry!);
+    expect([...((await loadGyroTrack(b.id)) ?? [])]).toEqual([4, 5]);
+  });
+
+  it("gyro tracks with solves in localStorage: none kept", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    saveGyroTrack(a.id, new Uint8Array([1]));
+    expect(await loadGyroTrack(a.id)).toBeNull();
+    expect(await gyroTracksBackupEntry()).toBeNull();
   });
 
   it("the same id twice in localStorage: moved once (the last), not stuck", async () => {

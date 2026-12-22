@@ -14,6 +14,7 @@
  */
 
 import { DEFAULT_AXES_SPEC, GripRecorder, IDENTITY, type Quat, type SmartCubeSession } from "@wodzik/cubecore/bluetooth";
+import type { OrientationSample } from "@wodzik/cubecore/timeline";
 
 const calibrated = new WeakSet<SmartCubeSession>();
 const recorders = new WeakMap<SmartCubeSession, GripRecorder>();
@@ -53,3 +54,54 @@ export function setShownView(shown: Quat): () => void {
 }
 /** "Reset gyro": held as the view on screen shows it now. */
 export const resetToShown = (session: SmartCubeSession) => calibrateAs(session, shownView);
+
+// ─── Gyro track (GLOSSARY): the cube as held through a solve, for its replay ───
+
+/** How long before the timer starts the track begins (the pick-up, the first move's lead-in). */
+export const TRACK_LEAD_MS = 500;
+/** Longest track kept (a solve longer than this keeps its first part). */
+const TRACK_MAX_SAMPLES = 20 * 60 * 30;
+
+/**
+ * Every orientation the session reports, timed by arrival (performance.now(), the moves' clock).
+ * Idle, only the last TRACK_LEAD_MS are kept; while `recording`, all of them.
+ */
+export class GyroTrackRecorder {
+  private samples: { at: number; q: Quat }[] = [];
+  recording = false;
+  private readonly off: () => void;
+
+  constructor(session: SmartCubeSession) {
+    this.off = session.on("orientation", (q) => this.add(performance.now(), q));
+  }
+
+  add(at: number, q: Quat): void {
+    if (this.samples.length < TRACK_MAX_SAMPLES) this.samples.push({ at, q: { x: q.x, y: q.y, z: q.z, w: q.w } });
+    if (!this.recording) {
+      const keepFrom = at - TRACK_LEAD_MS;
+      let drop = 0;
+      while (drop < this.samples.length && this.samples[drop].at < keepFrom) drop++;
+      if (drop) this.samples.splice(0, drop);
+    }
+  }
+
+  /** The track of a solve timed `startTime`–`endTime` (ms since the start; from TRACK_LEAD_MS before). */
+  track(startTime: number, endTime: number): OrientationSample[] {
+    return this.samples.filter((s) => s.at >= startTime - TRACK_LEAD_MS && s.at <= endTime).map((s) => ({ t: s.at - startTime, q: s.q }));
+  }
+
+  dispose(): void {
+    this.off();
+  }
+}
+
+const trackRecorders = new WeakMap<SmartCubeSession, GyroTrackRecorder>();
+/** The session's track recorder (follows from the first call on). */
+export function gyroTrackRecorder(session: SmartCubeSession): GyroTrackRecorder {
+  let r = trackRecorders.get(session);
+  if (!r) {
+    r = new GyroTrackRecorder(session);
+    trackRecorders.set(session, r);
+  }
+  return r;
+}

@@ -6,10 +6,12 @@
  */
 
 const DB_NAME = "nact";
-const DB_VERSION = 2; // 2: the meta store
+const DB_VERSION = 3; // 2: the meta store; 3: gyro tracks
 const STORE = "solves";
 /** One record, "moved": written with the copy from localStorage (see SolveMeta). */
 const META = "meta";
+/** Gyro tracks (GLOSSARY): a solve's id → its encoded orientations (cubecore encodeOrientations); read only for a replay. */
+const TRACKS = "gyro";
 const MOVED = "moved";
 
 /** The move from localStorage, as IndexedDB knows it (its presence: the copy is complete). */
@@ -38,6 +40,12 @@ export interface SolveDisk {
   loadMeta(): Promise<SolveMeta | null>;
   /** Both stores emptied, in one transaction. */
   reset(): Promise<void>;
+  /** A solve's gyro track (bytes), or null. */
+  getTrack(id: string): Promise<Uint8Array | null>;
+  putTrack(id: string, bytes: Uint8Array): Promise<void>;
+  /** Every gyro track (for a backup). */
+  allTracks(): Promise<Map<string, Uint8Array>>;
+  clearTracks(): Promise<void>;
   /** A restore of a deleted database is owed (its last try failed). */
   readonly restoreOwed: boolean;
   /** Connected, and any restore owed done (rejects if it isn't). */
@@ -64,6 +72,7 @@ function open(factory: IDBFactory, onClosed: () => void): Promise<{ db: IDBDatab
       created = e.oldVersion === 0;
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
       if (!req.result.objectStoreNames.contains(META)) req.result.createObjectStore(META);
+      if (!req.result.objectStoreNames.contains(TRACKS)) req.result.createObjectStore(TRACKS);
     };
     req.onsuccess = () => {
       // A newer build upgrading the database: let it. The next use opens it again (this version — that fails if it was upgraded).
@@ -117,9 +126,10 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
     },
     ensure: async () => void (await conn()),
     reset: async () => {
-      const tx = (await conn()).transaction([STORE, META], "readwrite");
+      const tx = (await conn()).transaction([STORE, META, TRACKS], "readwrite");
       tx.objectStore(STORE).clear();
       tx.objectStore(META).clear();
+      tx.objectStore(TRACKS).clear();
       await done(tx);
     },
     loadMeta: async () => {
@@ -139,7 +149,47 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
       });
     },
     put: (rows, meta) => write((s) => rows.forEach((r) => s.put(r)), meta),
-    remove: (ids) => write((s) => ids.forEach((id) => s.delete(id))),
+    // A solve's gyro track goes with it.
+    remove: async (ids) => {
+      const tx = (await conn()).transaction([STORE, TRACKS], "readwrite");
+      ids.forEach((id) => {
+        tx.objectStore(STORE).delete(id);
+        tx.objectStore(TRACKS).delete(id);
+      });
+      await done(tx);
+    },
+    getTrack: async (id) => {
+      const store = (await conn()).transaction(TRACKS, "readonly").objectStore(TRACKS);
+      return new Promise((resolve, reject) => {
+        const req = store.get(id);
+        req.onsuccess = () => resolve(req.result instanceof Uint8Array ? req.result : req.result instanceof ArrayBuffer ? new Uint8Array(req.result) : null);
+        req.onerror = () => reject(req.error);
+      });
+    },
+    putTrack: async (id, bytes) => {
+      const tx = (await conn()).transaction(TRACKS, "readwrite");
+      tx.objectStore(TRACKS).put(bytes, id);
+      await done(tx);
+    },
+    allTracks: async () => {
+      const store = (await conn()).transaction(TRACKS, "readonly").objectStore(TRACKS);
+      return new Promise((resolve, reject) => {
+        const out = new Map<string, Uint8Array>();
+        const req = store.openCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (!c) return resolve(out);
+          if (c.value instanceof Uint8Array) out.set(String(c.key), c.value);
+          c.continue();
+        };
+        req.onerror = () => reject(req.error);
+      });
+    },
+    clearTracks: async () => {
+      const tx = (await conn()).transaction(TRACKS, "readwrite");
+      tx.objectStore(TRACKS).clear();
+      await done(tx);
+    },
     replaceAll: (rows, meta) =>
       write((s) => {
         s.clear();

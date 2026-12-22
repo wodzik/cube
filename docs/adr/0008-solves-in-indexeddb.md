@@ -24,7 +24,7 @@ Solves were one JSON array under `nact_solves_v2` in localStorage. A heavy user 
 - **Other data** (sessions, settings, algorithm progress, trainer attempts) stays in localStorage.
 
 ## Consequences
-- The 5 MB limit no longer caps solve history, and the gyro can be stored next to solves (as its own store, loaded only for a replay).
+- The 5 MB limit no longer caps solve history, and the gyro can be stored next to solves: gyro tracks (GLOSSARY) are their own store (`gyro`, database version 3), read only for a replay, removed with their solve, carried by the backup as their own entry (`nact_gyro_tracks`).
 - The app's start waits for IndexedDB (tens of ms for ~1 MB).
 - An older build opened after the move sees the frozen copy, and its saves are not picked up.
 - Going back to localStorage for solves would bring the quota problem back. Don't.
