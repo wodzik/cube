@@ -47,8 +47,9 @@ export interface SolveDisk {
   allTracks(): Promise<Map<string, Uint8Array>>;
   clearTracks(): Promise<void>;
   /**
-   * Every gyro track whose solve is neither on disk nor among `alsoKeep` (solves in memory, maybe not written yet)
-   * deleted — in one transaction, so a solve another tab saves meanwhile keeps its.
+   * Every gyro track whose solve is neither on disk nor among `alsoKeep` (this tab's solves in memory, maybe not
+   * written yet) deleted — in one transaction, so a solve another tab writes meanwhile keeps its. Not covered: a solve
+   * another tab holds whose own write failed and waits for a retry (its track goes; the solve stays).
    */
   pruneTracks(alsoKeep: ReadonlySet<string>): Promise<void>;
   /** A restore of a deleted database is owed (its last try failed). */
