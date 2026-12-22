@@ -312,6 +312,64 @@ describe("solves in IndexedDB (ADR 8)", () => {
     other.close();
   });
 
+  it("a copy cut short (the database there, no record of a complete move): moved again", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    localStorage.setItem("nact_solves_in_idb", "2026-12-22T00:00:00.000Z");
+    const d = await disk();
+    await d.put([]); // the database exists, empty
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual([a.id]);
+  });
+
+  it("localStorage full: the move still starts IndexedDB (and counts as done next time)", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    const setItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (k: string, v: string) => {
+      if (k === "nact_solves_in_idb") throw new Error("QuotaExceededError");
+      setItem(k, v);
+    };
+    try {
+      await initSolveStore({ openDisk: disk });
+      expect(solveStorageMode()).toBe("idb");
+      const b = makeSolve();
+      saveSolve(b);
+      await whenSolvesSaved();
+      await reload();
+      expect(getSolves().map((s) => s.id)).toEqual([a.id, b.id]); // not moved again over b
+    } finally {
+      localStorage.setItem = setItem;
+    }
+  });
+
+  it("an old solve changed while the history is cleared doesn't come back", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    await initSolveStore({ openDisk: disk });
+    const clearing = clearSolveHistory();
+    patchSolve(a.id, { timeMs: 5 });
+    await clearing;
+    await whenSolvesSaved();
+    expect(getSolves()).toEqual([]);
+    await reload();
+    expect(getSolves()).toEqual([]);
+  });
+
+  it("an import's undo keeps a solve saved while it was written", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    await initSolveStore({ openDisk: disk });
+    const importing = importSolvesToIndexedDb(JSON.stringify([]), undefined);
+    const during = makeSolve();
+    saveSolve(during);
+    const undo = await importing;
+    await undo();
+    await whenSolvesSaved();
+    await reload();
+    expect(getSolves().map((s) => s.id).sort()).toEqual([a.id, during.id].sort());
+  });
+
   it("the same id twice in localStorage: moved once (the last), not stuck", async () => {
     const a = makeSolve();
     localStorage.setItem("nact_solves_v2", JSON.stringify([{ ...a, moves: "R", moveMs: [1] }, { ...a, timeMs: 7, moves: "R", moveMs: [1] }]));

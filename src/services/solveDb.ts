@@ -8,6 +8,16 @@
 const DB_NAME = "nact";
 const DB_VERSION = 1;
 const STORE = "solves";
+/** One record, "moved": written with the copy from localStorage (see SolveMeta). */
+const META = "meta";
+const MOVED = "moved";
+
+/** The move from localStorage, as IndexedDB knows it (its presence: the copy is complete). */
+export interface SolveMeta {
+  at: string;
+  /** The ids of localStorage's copy already taken in — any others there are new (an older build's tab). */
+  taken: string[];
+}
 
 export interface SolveRow<T = unknown> {
   id: string;
@@ -19,12 +29,13 @@ export interface SolveRow<T = unknown> {
 export interface SolveDisk {
   /** Every row, in `order`. */
   loadAll(): Promise<SolveRow[]>;
-  put(rows: readonly SolveRow[]): Promise<void>;
+  /** With `meta`: written in the same transaction. */
+  put(rows: readonly SolveRow[], meta?: SolveMeta): Promise<void>;
   remove(ids: readonly string[]): Promise<void>;
-  /** Everything gone, then `rows` — in one transaction. */
-  replaceAll(rows: readonly SolveRow[]): Promise<void>;
-  /** The database didn't exist before this open (a first start, or it was wiped). */
-  readonly created: boolean;
+  /** Everything gone, then `rows` (and `meta`, if given) — in one transaction. */
+  replaceAll(rows: readonly SolveRow[], meta?: SolveMeta): Promise<void>;
+  /** null: no complete move here (a first start, the database wiped, or a copy cut short). */
+  loadMeta(): Promise<SolveMeta | null>;
 }
 
 const done = (tx: IDBTransaction) =>
@@ -41,6 +52,7 @@ function open(factory: IDBFactory, onClosed: () => void): Promise<{ db: IDBDatab
     req.onupgradeneeded = (e) => {
       created = e.oldVersion === 0;
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
+      if (!req.result.objectStoreNames.contains(META)) req.result.createObjectStore(META);
     };
     req.onsuccess = () => {
       // A newer build upgrading the database: let it. The next use opens it again (this version — that fails if it was upgraded).
@@ -62,16 +74,33 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
   const closed = () => {
     db = null;
   };
-  const first = await open(factory, closed);
-  db = first.db;
-  const conn = async () => (db ??= (await open(factory, closed)).db);
-  const write = async (fn: (store: IDBObjectStore) => void) => {
-    const tx = (await conn()).transaction(STORE, "readwrite");
+  db = (await open(factory, closed)).db;
+  const conn = async () => {
+    if (db) return db;
+    const again = await open(factory, closed);
+    if (again.created) {
+      // Deleted while the app was open: not a place to keep writing (the next start moves the copy again).
+      again.db.close();
+      factory.deleteDatabase(DB_NAME);
+      throw new Error("the solves' IndexedDB database was deleted");
+    }
+    return (db = again.db);
+  };
+  const write = async (fn: (store: IDBObjectStore) => void, meta?: SolveMeta) => {
+    const tx = (await conn()).transaction(meta ? [STORE, META] : STORE, "readwrite");
     fn(tx.objectStore(STORE));
+    if (meta) tx.objectStore(META).put(meta, MOVED);
     await done(tx);
   };
   return {
-    created: first.created,
+    loadMeta: async () => {
+      const store = (await conn()).transaction(META, "readonly").objectStore(META);
+      return new Promise((resolve, reject) => {
+        const req = store.get(MOVED);
+        req.onsuccess = () => resolve((req.result as SolveMeta | undefined) ?? null);
+        req.onerror = () => reject(req.error);
+      });
+    },
     loadAll: async () => {
       const store = (await conn()).transaction(STORE, "readonly").objectStore(STORE);
       return new Promise((resolve, reject) => {
@@ -80,12 +109,12 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
         req.onerror = () => reject(req.error);
       });
     },
-    put: (rows) => write((s) => rows.forEach((r) => s.put(r))),
+    put: (rows, meta) => write((s) => rows.forEach((r) => s.put(r)), meta),
     remove: (ids) => write((s) => ids.forEach((id) => s.delete(id))),
-    replaceAll: (rows) =>
+    replaceAll: (rows, meta) =>
       write((s) => {
         s.clear();
         rows.forEach((r) => s.put(r));
-      }),
+      }, meta),
   };
 }

@@ -253,10 +253,10 @@ function getLocalSolves(): SolveRecord[] {
 // ─── Solves in IndexedDB (ADR 8) ───
 
 /**
- * Set once the solves have been copied to IndexedDB (and checked): from then on IndexedDB is
- * the only copy that changes. `seen`: the latest start time of the localStorage copy's solves
- * already taken — any later ones there (saved by a tab of an older build, or during the move)
- * are taken in on the next start.
+ * Set (to when) once the solves have been copied to IndexedDB: from then on IndexedDB is the
+ * only copy that changes, and IndexedDB failing means "unavailable", not localStorage. Whether
+ * the copy is complete, and which of localStorage's solves it took, IndexedDB itself records
+ * (SolveMeta) — this only decides what to do when IndexedDB can't be used.
  */
 const MOVED_KEY = "nact_solves_in_idb";
 /** Longer than this to start (open, move, load) counts as failing (WebKit can hang in IndexedDB). */
@@ -264,24 +264,16 @@ const START_TIMEOUT_MS = 5000;
 /** A failed write is tried again after these (then every last one). */
 const RETRY_MS = [2000, 5000, 15000, 30000, 60000];
 
-interface Moved {
-  at: string;
-  seen: number;
-}
+const isMoved = () => localStorage.getItem(MOVED_KEY) !== null;
 
-function readMoved(): Moved | null {
-  const raw = localStorage.getItem(MOVED_KEY);
-  if (raw === null) return null;
+/** Kept if it fits: a full localStorage mustn't stop the solves from starting (IndexedDB has the record that counts). */
+function markMoved(at: string): void {
   try {
-    const v = JSON.parse(raw) as Moved;
-    if (typeof v.seen === "number") return v;
-  } catch {
-    // below
+    if (!isMoved()) localStorage.setItem(MOVED_KEY, at);
+  } catch (err) {
+    console.warn("act: couldn't note in localStorage that the solves moved", err);
   }
-  return { at: raw, seen: Number.NEGATIVE_INFINITY }; // unreadable: take everything not in IndexedDB
 }
-
-const latestStart = (solves: SolveRecord[], from = Number.NEGATIVE_INFINITY) => solves.reduce((m, s) => Math.max(m, s.timerStartedAt ?? 0), from);
 
 /**
  * "local": solves in localStorage (not moved yet — or IndexedDB unusable before the move).
@@ -321,7 +313,6 @@ const rowOf = (solve: SolveRecord): SolveRow => {
 const markPut = (id: string) => {
   toPut.add(id);
   toRemove.delete(id);
-  changedDuringReplace?.add(id);
 };
 
 /** IndexedDB's rows into memory — keeping this tab's changes that aren't on disk yet. */
@@ -394,7 +385,8 @@ function flush(): void {
 
 /**
  * Every solve becomes `list` (an import, clearing): on disk first, then in memory. Solves saved
- * or changed while it's written are kept. Rejects (nothing changed) if it couldn't be written.
+ * while it's written are kept (changes to others meanwhile aren't). Rejects (nothing changed) if
+ * it couldn't be written.
  */
 async function replaceAllSolves(solves: SolveRecord[]): Promise<void> {
   const { list, rows } = listRows(solves);
@@ -431,7 +423,6 @@ export async function initSolveStore({
   openDisk = () => openSolveDisk(),
   timeoutMs = START_TIMEOUT_MS,
 }: { openDisk?: () => Promise<SolveDisk>; timeoutMs?: number } = {}): Promise<SolveStorageMode> {
-  const moved = readMoved();
   let late = false;
   const check = () => {
     if (late) throw new StartTimeout();
@@ -440,26 +431,31 @@ export async function initSolveStore({
     const d = await openDisk();
     check();
     const local = readLocal().solves;
-    if (!moved || d.created) {
-      if (moved) console.warn("act: the solves' IndexedDB database was gone — moved again from localStorage's copy");
-      const { rows } = listRows(local);
-      await d.replaceAll(rows);
+    const meta = await d.loadMeta();
+    check();
+    if (!meta) {
+      // The first time — or moved before, but the database was wiped or the copy cut short: (again) from localStorage's copy.
+      if (isMoved()) console.warn("act: no complete copy of the solves in IndexedDB — moved again from localStorage's");
+      const { list, rows } = listRows(local);
+      const at = new Date().toISOString();
+      await d.replaceAll(rows, { at, taken: list.map((s) => s.id) });
       const back = await d.loadAll();
       if (back.length !== rows.length || back.some((r, i) => r.id !== rows[i].id)) throw new Error("the IndexedDB copy doesn't match");
-      check();
-      localStorage.setItem(MOVED_KEY, JSON.stringify({ at: moved?.at ?? new Date().toISOString(), seen: latestStart(local) }));
+      markMoved(at);
       // Ask the browser not to evict the site's data when space runs short (Chrome decides by itself, Firefox may ask).
       void navigator.storage?.persist?.().catch(() => undefined);
     } else {
-      // Saved to localStorage since the move (a tab of an older build, or during the move): taken in.
-      const rows = await d.loadAll();
-      const have = new Set(rows.map((r) => r.id));
-      const fresh = local.filter((s) => (s.timerStartedAt ?? 0) > moved.seen && !have.has(s.id));
-      let order = rows.reduce((m, r) => Math.max(m, r.order), -1);
-      if (fresh.length) await d.put(fresh.map((s) => ({ id: s.id, order: ++order, solve: compactSolve(s) })));
-      check();
-      const seen = latestStart(local, moved.seen);
-      if (seen !== moved.seen) localStorage.setItem(MOVED_KEY, JSON.stringify({ at: moved.at, seen }));
+      markMoved(meta.at);
+      // In localStorage's copy but never taken: saved since the move (a tab of an older build, or during it) — taken in, once.
+      const taken = new Set(meta.taken);
+      const fresh = listRows(local).list.filter((s) => !taken.has(s.id));
+      if (fresh.length) {
+        const rows = await d.loadAll();
+        const have = new Set(rows.map((r) => r.id));
+        let order = rows.reduce((m, r) => Math.max(m, r.order), -1);
+        const add = fresh.filter((s) => !have.has(s.id)).map((s) => ({ id: s.id, order: ++order, solve: compactSolve(s) }));
+        await d.put(add, { at: meta.at, taken: [...meta.taken, ...fresh.map((s) => s.id)] });
+      }
     }
     const rows = await d.loadAll();
     check();
@@ -502,6 +498,8 @@ export async function initSolveStore({
       };
     }
   } catch (err) {
+    // Read again: the move may have finished before it failed (then localStorage's copy is stale).
+    const moved = isMoved();
     console.warn(moved ? "act: IndexedDB can't be used — solves unavailable" : "act: solves stay in localStorage", err);
     mode = moved ? "unavailable" : "local";
     disk = null;
@@ -551,7 +549,9 @@ export async function importSolvesToIndexedDb(v2: string | undefined, old: strin
   const incoming = solvesOfEntries(v2, old);
   const before = cache.slice();
   await replaceAllSolves(incoming);
-  return () => replaceAllSolves(before);
+  // Undo: the solves as they were, and any saved since (neither imported nor there before).
+  const known = new Set([...before, ...incoming].map((s) => s.id));
+  return () => replaceAllSolves([...before, ...cache.filter((s) => !known.has(s.id))]);
 }
 
 /** Tests: a fresh page load (module state gone, storage kept). */
@@ -591,6 +591,7 @@ export function saveSolve(solve: SolveRecord): Dropped {
     cache = [...cache, solve];
     rowOf(solve);
     markPut(solve.id);
+    changedDuringReplace?.add(solve.id);
     flush();
     return 0;
   }
