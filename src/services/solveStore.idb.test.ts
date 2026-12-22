@@ -11,7 +11,8 @@ import {
   initSolveStore,
   whenSolvesSaved,
   solvesBackupEntry,
-  reloadSolvesFromStorage,
+  importSolvesToIndexedDb,
+  onSolveWriteError,
   solveStorageMode,
   resetSolveStoreForTests,
 } from "./solveStore";
@@ -173,24 +174,85 @@ describe("solves in IndexedDB (ADR 8)", () => {
     expect(typeof entry[1].moves).toBe("string"); // the compact shape, as localStorage kept it
   });
 
-  it("importing a backup: its solves replace IndexedDB's", async () => {
+  it("importing a backup: its solves go straight to IndexedDB, replacing them (localStorage untouched)", async () => {
     saveSolve(makeSolve());
     await initSolveStore({ openDisk: disk });
+    const frozen = localStorage.getItem("nact_solves_v2");
     const fromBackup = makeSolve();
-    // importBackup writes the backup's raw entry under the key…
-    localStorage.setItem("nact_solves_v2", JSON.stringify([{ ...fromBackup, moves: "R U", moveMs: [100, 150], reducedMoves: undefined, scrambleMoves: undefined }]));
-    // …then the store takes it over.
-    await reloadSolvesFromStorage();
-    expect(getSolves().map((s) => s.id)).toEqual([fromBackup.id]);
+    const older = makeSolve();
+    const entry = JSON.stringify([{ ...fromBackup, moves: "R U", moveMs: [100, 150], reducedMoves: undefined, scrambleMoves: undefined }]);
+    await importSolvesToIndexedDb(entry, JSON.stringify([older]));
+    expect(getSolves().map((s) => s.id)).toEqual([fromBackup.id, older.id]);
+    expect(localStorage.getItem("nact_solves_v2")).toBe(frozen);
     await reload();
-    expect(getSolves().map((s) => s.id)).toEqual([fromBackup.id]);
+    expect(getSolves().map((s) => s.id)).toEqual([fromBackup.id, older.id]);
+  });
+
+  it("after the move, IndexedDB failing to open (or hanging) is \"unavailable\": nothing read from or written to the stale copy", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: disk });
+    const frozen = localStorage.getItem("nact_solves_v2");
+    await reload(() => Promise.reject(new Error("blocked")));
+    expect(solveStorageMode()).toBe("unavailable");
+    expect(getSolves()).toEqual([]);
+    expect(saveSolve(makeSolve())).toBeNull();
+    expect(localStorage.getItem("nact_solves_v2")).toBe(frozen);
+    resetSolveStoreForTests();
+    await initSolveStore({ openDisk: () => new Promise(() => undefined), timeoutMs: 20 });
+    expect(solveStorageMode()).toBe("unavailable");
+  });
+
+  it("before the move, a hanging open falls back to localStorage", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: () => new Promise(() => undefined), timeoutMs: 20 });
+    expect(solveStorageMode()).toBe("local");
+    expect(getSolves()).toHaveLength(1);
+  });
+
+  it("a failed write is reported and retried with the next change", async () => {
+    await initSolveStore({ openDisk: disk });
+    const real = await disk();
+    let fail = true;
+    await reload(async () => ({ ...real, put: (rows) => (fail ? Promise.reject(new Error("quota")) : real.put(rows)) }));
+    const errors: unknown[] = [];
+    onSolveWriteError((e) => errors.push(e));
+    const a = makeSolve();
+    const b = makeSolve();
+    saveSolve(a);
+    await whenSolvesSaved();
+    saveSolve(b);
+    await whenSolvesSaved();
+    expect(errors).toHaveLength(2);
+    fail = false;
+    const c = makeSolve();
+    saveSolve(c);
+    await whenSolvesSaved();
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual([a.id, b.id, c.id]);
+  });
+
+  it("the same id twice in localStorage: moved once (the last), not stuck", async () => {
+    const a = makeSolve();
+    localStorage.setItem("nact_solves_v2", JSON.stringify([{ ...a, moves: "R", moveMs: [1] }, { ...a, timeMs: 7, moves: "R", moveMs: [1] }]));
+    await initSolveStore({ openDisk: disk });
+    expect(solveStorageMode()).toBe("idb");
+    expect(getSolves().map((s) => s.timeMs)).toEqual([7]);
+  });
+
+  it("clearing fails on disk: rejects, and nothing is removed", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: disk });
+    const real = await disk();
+    await reload(async () => ({ ...real, replaceAll: () => Promise.reject(new Error("aborted")) }));
+    await expect(clearSolveHistory()).rejects.toThrow();
+    expect(getSolves()).toHaveLength(1);
+    expect(localStorage.getItem("nact_solves_v2")).not.toBeNull();
   });
 
   it("clearing the history clears IndexedDB and the old keys", async () => {
     saveSolve(makeSolve());
     await initSolveStore({ openDisk: disk });
-    clearSolveHistory();
-    await whenSolvesSaved();
+    await clearSolveHistory();
     expect(localStorage.getItem("nact_solves_v2")).toBeNull();
     await reload();
     expect(getSolves()).toEqual([]);

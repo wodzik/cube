@@ -65,6 +65,7 @@ import {
   saveSolve,
   storageFullness,
   solveStorageMode,
+  onSolveWriteError,
   solveEndedAt,
 } from "../services/solveStore";
 
@@ -321,6 +322,8 @@ function SolvePageInner({
   // Said in the hint line until the next attempt gets going: the last solve wasn't saved (its
   // cube times couldn't be trusted — see the save effect), or storage is (nearly) full.
   const [notice, setNotice] = useState<string | null>(null);
+  // A solve that couldn't be written to IndexedDB stays in memory and is retried with the next change (ADR 8).
+  useEffect(() => onSolveWriteError(() => setNotice("A solve couldn't be saved to storage yet — it'll be retried; export a backup in Settings to be safe")), []);
   // Per-row action state for the Recent solves list.
   const [moveMenuSolveId, setMoveMenuSolveId] = useState<string | null>(null);
   const [confirmDeleteSolveId, setConfirmDeleteSolveId] = useState<string | null>(null);

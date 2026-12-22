@@ -139,6 +139,17 @@ export function backupHasSolves(data: unknown): boolean {
   return SOLVES_KEYS.some((key) => key in entries);
 }
 
+/** A backup's solves entries (raw stored strings) and the backup without them — solves in IndexedDB are imported there (ADR 8). */
+export function splitSolves(data: unknown): { solves: { v2?: string; old?: string }; rest: unknown } {
+  if (!backupHasSolves(data)) return { solves: {}, rest: data };
+  const obj = data as Record<string, unknown>;
+  const v2 = obj.format === "act-backup";
+  const entries = (v2 ? obj.entries : obj) as Record<string, unknown>;
+  const raw = (key: string) => (key in entries ? (v2 ? (entries[key] as string) : JSON.stringify(entries[key])) : undefined);
+  const without = Object.fromEntries(Object.entries(entries).filter(([key]) => !SOLVES_KEYS.includes(key)));
+  return { solves: { v2: raw("nact_solves_v2"), old: raw("nact_solves") }, rest: v2 ? { ...obj, entries: without } : without };
+}
+
 /**
  * Writes a backup's backed-up keys into storage (keys not in the file are left
  * alone). Accepts a version-2 file or an older flat backup; throws on anything

@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import "../testSetup";
-import { backupHasSolves, exportBackup, importBackup, isBackedUp, isDeclared } from "./storageKeys";
+import { backupHasSolves, splitSolves, exportBackup, importBackup, isBackedUp, isDeclared } from "./storageKeys";
 import { caseViewPrefKeys } from "../hooks/useCaseViewPrefs";
 
 describe("backup", () => {
@@ -137,5 +137,18 @@ describe("backupHasSolves", () => {
     expect(backupHasSolves({ nact_theme: "dark" })).toBe(false);
     expect(backupHasSolves(null)).toBe(false);
     expect(backupHasSolves([1])).toBe(false);
+  });
+});
+
+describe("splitSolves", () => {
+  it("takes the solves entries out (raw strings), leaving the rest importable", () => {
+    const v2 = { format: "act-backup", version: 2, entries: { nact_solves_v2: "[1]", nact_solves: "[2]", nact_theme: "dark" } };
+    const { solves, rest } = splitSolves(v2);
+    expect(solves).toEqual({ v2: "[1]", old: "[2]" });
+    expect(rest).toEqual({ format: "act-backup", version: 2, entries: { nact_theme: "dark" } });
+    const flat = splitSolves({ nact_solves: [{ id: "a" }], nact_theme: "dark" });
+    expect(flat.solves).toEqual({ v2: undefined, old: '[{"id":"a"}]' });
+    expect(flat.rest).toEqual({ nact_theme: "dark" });
+    expect(splitSolves({ nact_theme: "dark" }).solves).toEqual({});
   });
 });

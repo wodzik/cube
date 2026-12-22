@@ -38,9 +38,13 @@ function open(factory: IDBFactory): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      // A newer build upgrading the database: let it (this tab's writes fail from then on — it should reload).
+      req.result.onversionchange = () => req.result.close();
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error("IndexedDB open blocked"));
+    // Blocked (an older tab still has it open): wait — it closes on versionchange; solveStore's timeout bounds the wait.
   });
 }
 

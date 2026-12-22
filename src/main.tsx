@@ -16,10 +16,25 @@ prepareScrambles();
 setTimeout(() => void healStageBoundaries().catch(() => undefined), 4000);
 
 // Solves from IndexedDB into memory (moved there from localStorage the first time) before anything reads them — ADR 8.
-void initSolveStore().then(() =>
+// Moved, but IndexedDB won't open now: say so instead of running without them (or on the stale localStorage copy).
+void initSolveStore().then((mode) =>
   createRoot(document.getElementById("app")!).render(
-    <StrictMode>
-      <App />
-    </StrictMode>
+    <StrictMode>{mode === "unavailable" ? <SolvesUnavailable /> : <App />}</StrictMode>
   )
 );
+
+function SolvesUnavailable() {
+  return (
+    <div className="min-h-dvh flex items-center justify-center bg-black text-gray-200 p-6">
+      <div className="max-w-md text-center space-y-4">
+        <h1 className="text-lg font-semibold">Your solves couldn't be loaded</h1>
+        <p className="text-sm text-gray-400">
+          The browser's storage (IndexedDB) didn't open. Nothing was changed. Close other tabs of this app and reload; if it keeps happening, restart the browser.
+        </p>
+        <button className="btn-secondary" onClick={() => location.reload()}>
+          Reload
+        </button>
+      </div>
+    </div>
+  );
+}

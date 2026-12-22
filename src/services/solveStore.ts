@@ -252,18 +252,31 @@ function getLocalSolves(): SolveRecord[] {
 
 // ─── Solves in IndexedDB (ADR 8) ───
 
-/** Set once the solves have been copied to IndexedDB (and checked): from then on it's the only copy that changes. */
+/** Set once the solves have been copied to IndexedDB (and checked): from then on IndexedDB is the only copy that changes. */
 const MOVED_KEY = "nact_solves_in_idb";
+/** Longer than this to open IndexedDB counts as failing (WebKit can hang in open). */
+const OPEN_TIMEOUT_MS = 5000;
 
-let mode: "local" | "idb" = "local";
+/**
+ * "local": solves in localStorage (not moved yet — or IndexedDB unusable before the move).
+ * "idb": in IndexedDB, all in memory. "unavailable": moved, but IndexedDB can't be opened now —
+ * the app must not run on the stale localStorage copy (what it saved there would be lost).
+ */
+export type SolveStorageMode = "local" | "idb" | "unavailable";
+
+let mode: SolveStorageMode = "local";
 let disk: SolveDisk | null = null;
 /** Every solve, oldest first (idb mode). */
 let cache: SolveRecord[] = [];
 /** Each solve's position on disk (SolveRow.order). */
 let orders = new Map<string, number>();
 let lastOrder = -1;
+/** Changed in memory, not on disk yet (written by the next flush; kept for a retry when it fails). */
+let toPut = new Set<string>();
+let toRemove = new Set<string>();
 let pending: Promise<void> = Promise.resolve();
 let channel: BroadcastChannel | null = null;
+let writeFailed: ((err: unknown) => void) | null = null;
 
 const rowOf = (solve: SolveRecord): SolveRow => {
   let order = orders.get(solve.id);
@@ -274,40 +287,93 @@ const rowOf = (solve: SolveRecord): SolveRow => {
   return { id: solve.id, order, solve: compactSolve(solve) };
 };
 
+/** IndexedDB's rows into memory — keeping this tab's changes that aren't on disk yet. */
 function takeRows(rows: SolveRow[]): void {
-  cache = rows.map((r) => hydrateSolve(r.solve as StoredSolveRecord));
-  orders = new Map(rows.map((r) => [r.id, r.order]));
+  const mine = new Map(cache.filter((s) => toPut.has(s.id)).map((s) => [s.id, s]));
+  const kept = rows.filter((r) => !toRemove.has(r.id));
+  cache = kept.map((r) => mine.get(r.id) ?? hydrateSolve(r.solve as StoredSolveRecord));
+  orders = new Map(kept.map((r) => [r.id, r.order]));
   lastOrder = rows.reduce((m, r) => Math.max(m, r.order), -1);
+  for (const [id, solve] of mine) if (!orders.has(id)) cache.push(solve), rowOf(solve);
 }
 
-function takeList(solves: SolveRecord[]): SolveRow[] {
-  cache = solves;
-  orders = new Map();
-  lastOrder = -1;
-  return solves.map(rowOf);
+/** A whole new list (the move, an import, clearing) as rows, in this order; a repeated id keeps its last. */
+function listRows(solves: SolveRecord[]): { list: SolveRecord[]; rows: SolveRow[] } {
+  const last = new Map(solves.map((s) => [s.id, s]));
+  const list = solves.filter((s) => last.get(s.id) === s);
+  return { list, rows: list.map((s, order) => ({ id: s.id, order, solve: compactSolve(s) })) };
 }
 
-/** Write in the background, in order; other tabs hear about it once it's on disk. */
-function persist(job: (d: SolveDisk) => Promise<void>): void {
+/** Memory takes a list written as `rows` (listRows). */
+function takeList(list: SolveRecord[], rows: SolveRow[]): void {
+  cache = list;
+  orders = new Map(rows.map((r) => [r.id, r.order]));
+  lastOrder = rows.length - 1;
+  toPut = new Set();
+  toRemove = new Set();
+}
+
+/** On the write queue, in order; other tabs hear about it once it's on disk. */
+function enqueue<T>(job: (d: SolveDisk) => Promise<T>): Promise<T> {
   const d = disk!;
-  pending = pending
-    .then(() => job(d))
-    .then(() => channel?.postMessage("changed"))
-    .catch((err) => console.error("act: a solve change couldn't be saved to IndexedDB", err));
+  const run = pending.then(() => job(d));
+  pending = run.then(
+    () => void channel?.postMessage("changed"),
+    () => undefined
+  );
+  return run;
+}
+
+/** Write what changed since the last flush; on failure it stays marked, for the next one. */
+function flush(): void {
+  void enqueue(async (d) => {
+    const put = [...toPut];
+    const remove = [...toRemove];
+    if (!put.length && !remove.length) return;
+    toPut = new Set();
+    toRemove = new Set();
+    try {
+      const byId = new Map(cache.map((s) => [s.id, s]));
+      const rows = put.flatMap((id) => (byId.has(id) ? [rowOf(byId.get(id)!)] : []));
+      if (rows.length) await d.put(rows);
+      if (remove.length) await d.remove(remove);
+    } catch (err) {
+      for (const id of put) if (!toRemove.has(id)) toPut.add(id);
+      for (const id of remove) if (!toPut.has(id)) toRemove.add(id);
+      console.error("act: solve changes couldn't be saved to IndexedDB (kept, retried with the next change)", err);
+      writeFailed?.(err);
+      throw err;
+    }
+  }).catch(() => undefined);
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`IndexedDB didn't open in ${ms} ms`)), ms);
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e) => (clearTimeout(t), reject(e))
+    );
+  });
 }
 
 /**
  * Before the first render: the solves from IndexedDB into memory — moved there
  * from localStorage first, the first time (copied, read back and checked; the
- * localStorage keys are left as they were). If IndexedDB can't be opened or the
- * copy doesn't check out, they stay in localStorage (and the move is tried again
- * next start).
+ * localStorage keys are left as they were). Before the move, if IndexedDB can't
+ * be opened or the copy doesn't check out, they stay in localStorage and the
+ * move is tried again next start. After it, a failure is "unavailable": the app
+ * shows that instead of running on the stale copy.
  */
-export async function initSolveStore({ openDisk = () => openSolveDisk() }: { openDisk?: () => Promise<SolveDisk> } = {}): Promise<void> {
+export async function initSolveStore({
+  openDisk = () => openSolveDisk(),
+  timeoutMs = OPEN_TIMEOUT_MS,
+}: { openDisk?: () => Promise<SolveDisk>; timeoutMs?: number } = {}): Promise<SolveStorageMode> {
+  const moved = localStorage.getItem(MOVED_KEY) !== null;
   try {
-    const d = await openDisk();
-    if (localStorage.getItem(MOVED_KEY) === null) {
-      const rows = takeList(readLocal().solves);
+    const d = await withTimeout(openDisk(), timeoutMs);
+    if (!moved) {
+      const { rows } = listRows(readLocal().solves);
       await d.replaceAll(rows);
       const back = await d.loadAll();
       if (back.length !== rows.length || back.some((r, i) => r.id !== rows[i].id)) throw new Error("the IndexedDB copy doesn't match");
@@ -315,39 +381,63 @@ export async function initSolveStore({ openDisk = () => openSolveDisk() }: { ope
       // Ask the browser not to evict the site's data when space runs short (Chrome decides by itself, Firefox may ask).
       void navigator.storage?.persist?.().catch(() => undefined);
     }
+    cache = [];
     takeRows(await d.loadAll());
     disk = d;
     mode = "idb";
     if (typeof BroadcastChannel !== "undefined") {
       channel = new BroadcastChannel("nact_solves");
-      // Another tab saved a change: read them all again (about a megabyte — rare).
-      channel.onmessage = () => void d.loadAll().then(takeRows).catch(() => undefined);
+      // Another tab saved a change: read them all again (about a megabyte — rare), after this tab's own writes.
+      channel.onmessage = () =>
+        void enqueue((disk) => disk.loadAll())
+          .then(takeRows)
+          .catch(() => undefined);
     }
   } catch (err) {
-    console.warn("act: solves stay in localStorage", err);
-    mode = "local";
+    console.warn(moved ? "act: IndexedDB can't be opened — solves unavailable" : "act: solves stay in localStorage", err);
+    mode = moved ? "unavailable" : "local";
     disk = null;
     cache = [];
   }
+  return mode;
 }
 
 /** Where the solves are kept now. */
 export const solveStorageMode = () => mode;
 
-/** Resolves once every change so far is on disk. */
+/** Resolves once every change so far has been tried on disk (never rejects). */
 export const whenSolvesSaved = () => pending;
+
+/** Called when a background write fails (the change is kept and retried); returns the undo. */
+export function onSolveWriteError(cb: (err: unknown) => void): () => void {
+  writeFailed = cb;
+  return () => {
+    if (writeFailed === cb) writeFailed = null;
+  };
+}
 
 /** The backup's solves entry (the raw value it stores under nact_solves_v2), when they're in IndexedDB; null: take localStorage's. */
 export function solvesBackupEntry(): string | null {
   return mode === "idb" ? JSON.stringify(cache.map(compactSolve)) : null;
 }
 
-/** After a backup was imported into localStorage: its solves replace IndexedDB's. */
-export async function reloadSolvesFromStorage(): Promise<void> {
-  if (mode !== "idb") return;
-  const rows = takeList(readLocal().solves);
-  persist((d) => d.replaceAll(rows));
-  await pending;
+/** The solves of a backup's raw entries (nact_solves_v2's value, or an old backup's nact_solves). */
+function solvesOfEntries(v2: string | undefined, old: string | undefined): SolveRecord[] {
+  const parse = (raw: string | undefined) => (raw ? (JSON.parse(raw) as StoredSolveRecord[]).map(hydrateSolve) : []);
+  const solves = parse(v2);
+  const have = new Set(solves.map((r) => r.id));
+  return [...solves, ...parse(old).filter((r) => !have.has(r.id))];
+}
+
+/**
+ * A backup's solves (raw entries) replace IndexedDB's — written there directly, so a history
+ * bigger than localStorage still imports. Rejects if they couldn't be written.
+ */
+export async function importSolvesToIndexedDb(v2: string | undefined, old: string | undefined): Promise<void> {
+  if (mode !== "idb") throw new Error("solves aren't in IndexedDB");
+  const { list, rows } = listRows(solvesOfEntries(v2, old));
+  await enqueue((d) => d.replaceAll(rows));
+  takeList(list, rows);
 }
 
 /** Tests: a fresh page load (module state gone, storage kept). */
@@ -359,12 +449,15 @@ export function resetSolveStoreForTests(): void {
   cache = [];
   orders = new Map();
   lastOrder = -1;
+  toPut = new Set();
+  toRemove = new Set();
   pending = Promise.resolve();
+  writeFailed = null;
   healFailed = false;
 }
 
 export function getSolves(): SolveRecord[] {
-  return mode === "idb" ? cache.slice() : getLocalSolves();
+  return mode === "local" ? getLocalSolves() : cache.slice();
 }
 
 export function getSolvesForSession(sessionId: string): SolveRecord[] {
@@ -373,10 +466,13 @@ export function getSolvesForSession(sessionId: string): SolveRecord[] {
 
 /** Save a new solve. Returns how many of the oldest solves had to go to make room (0: none), or null if it couldn't be saved at all. */
 export function saveSolve(solve: SolveRecord): Dropped {
+  if (mode === "unavailable") return null;
   if (mode === "idb") {
     cache = [...cache, solve];
-    const row = rowOf(solve);
-    persist((d) => d.put([row]));
+    rowOf(solve);
+    toPut.add(solve.id);
+    toRemove.delete(solve.id);
+    flush();
     return 0;
   }
   const solves = getSolves();
@@ -407,7 +503,7 @@ export function storageFullness(userAgent: string = typeof navigator === "undefi
 
 /** Merge fields into an existing stored solve — used to self-heal legacy records (e.g. backfilling boundary lists added by newer builds, see SolveAnalysis). */
 export function patchSolve(id: string, patch: Partial<Omit<SolveRecord, "id">>): void {
-  if (mode === "idb") return patchSolves(new Map([[id, patch]]));
+  if (mode !== "local") return patchSolves(new Map([[id, patch]]));
   const solves = getSolves();
   const idx = solves.findIndex((s) => s.id === id);
   if (idx >= 0) {
@@ -419,45 +515,51 @@ export function patchSolve(id: string, patch: Partial<Omit<SolveRecord, "id">>):
 /** Merge fields into several stored solves at once (one write) — solves gone meanwhile are skipped. */
 export function patchSolves(patches: ReadonlyMap<string, Partial<Omit<SolveRecord, "id">>>): void {
   if (patches.size === 0) return;
+  if (mode === "unavailable") return;
   if (mode === "idb") {
-    const changed: SolveRecord[] = [];
+    let changed = false;
     cache = cache.map((s) => {
       const p = patches.get(s.id);
       if (!p) return s;
-      const next = { ...s, ...p };
-      changed.push(next);
-      return next;
+      changed = true;
+      toPut.add(s.id);
+      return { ...s, ...p };
     });
-    const rows = changed.map(rowOf);
-    if (rows.length) persist((d) => d.put(rows));
+    if (changed) flush();
     return;
   }
   writeSolvesWithQuotaFallback(getSolves().map((s) => (patches.has(s.id) ? { ...s, ...patches.get(s.id) } : s)));
 }
 
 function removeWhere(gone: (s: SolveRecord) => boolean): void {
+  if (mode === "unavailable") return;
   const ids = cache.filter(gone).map((s) => s.id);
   if (!ids.length) return;
   cache = cache.filter((s) => !gone(s));
-  for (const id of ids) orders.delete(id);
-  persist((d) => d.remove(ids));
+  for (const id of ids) {
+    orders.delete(id);
+    toPut.delete(id);
+    toRemove.add(id);
+  }
+  flush();
 }
 
 export function deleteSolve(id: string): void {
-  if (mode === "idb") return removeWhere((s) => s.id === id);
+  if (mode !== "local") return removeWhere((s) => s.id === id);
   writeSolvesWithQuotaFallback(getSolves().filter((s) => s.id !== id));
 }
 
 export function clearSolvesForSession(sessionId: string): void {
-  if (mode === "idb") return removeWhere((s) => s.sessionId === sessionId);
+  if (mode !== "local") return removeWhere((s) => s.sessionId === sessionId);
   writeSolvesWithQuotaFallback(getSolves().filter((s) => s.sessionId !== sessionId));
 }
 
-/** Settings → Clear all solve history: every solve and session. */
-export function clearSolveHistory(): void {
+/** Settings → Clear all solve history: every solve and session. Rejects (nothing removed) if IndexedDB couldn't be cleared. */
+export async function clearSolveHistory(): Promise<void> {
+  if (mode === "unavailable") throw new Error("solves unavailable");
   if (mode === "idb") {
-    takeList([]);
-    persist((d) => d.replaceAll([]));
+    await enqueue((d) => d.replaceAll([]));
+    takeList([], []);
   }
   localStorage.removeItem(SOLVES_KEY);
   localStorage.removeItem(OLD_SOLVES_KEY);
