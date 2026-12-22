@@ -78,6 +78,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   and the variant try-out — arm a case, hold moves made before the next one is
   armed, complete each attempt once — are the **case drill**
   (`hooks/useCaseDrill.ts`).
+- **Case setup** — a drill's case put on the cube itself first (_Set up on
+  cube_): the moves to it from the cube's current state, then the attempt until
+  the step is done on the cube, by any algorithm. Not a trainer's scramble,
+  which leads to a random case.
 - **Weak cases** — the cases of a list to practise today (its _Weakest_ filter):
   the ones due for review, then a few new ones, slowest against their goal.
   Drilled from memory: the name and the moves are hidden until asked for.
