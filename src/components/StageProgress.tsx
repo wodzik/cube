@@ -28,7 +28,7 @@ export function StageProgress({ label, stages, boundaries }: StageProgressProps)
               completed.has(stage)
                 ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]"
                 : i === nextIdx
-                  ? "bg-amber-400 animate-pulse shadow-[0_0_8px_rgba(251,191,36,0.5)]"
+                  ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]"
                   : "bg-gray-700"
             }`}
           />

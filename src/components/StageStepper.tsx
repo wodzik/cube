@@ -80,7 +80,7 @@ export function StageStepper({ stages, boundaries }: StageStepperProps) {
                   isDone
                     ? "bg-emerald-500 border-emerald-400 text-white"
                     : isCurrent
-                      ? "bg-amber-500 border-amber-400 text-black animate-pulse shadow-[0_0_10px_rgba(251,191,36,0.5)]"
+                      ? "bg-amber-500 border-amber-400 text-black shadow-[0_0_10px_rgba(251,191,36,0.5)]"
                       : "bg-gray-800/80 border-gray-700 text-gray-500"
                 }`}
               >

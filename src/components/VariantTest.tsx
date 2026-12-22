@@ -141,7 +141,7 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
 
           <div className="flex-1 p-5 flex flex-col items-center justify-center gap-3">
             <TimerDisplay time={time} state={timerState} className="text-5xl font-extrabold" />
-            {hintText && <p className="text-gray-500 text-sm tracking-wide animate-pulse text-center">{hintText}</p>}
+            {hintText && <p className="text-gray-500 text-sm tracking-wide text-center">{hintText}</p>}
 
             {attemptsMs.length > 0 && (
               <div className="w-full mt-2">
