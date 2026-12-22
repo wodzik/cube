@@ -231,6 +231,87 @@ describe("solves in IndexedDB (ADR 8)", () => {
     expect(getSolves().map((s) => s.id)).toEqual([a.id, b.id, c.id]);
   });
 
+  it("solves an older build's tab saved to localStorage after the move are taken in next start — once", async () => {
+    const a = makeSolve({ timerStartedAt: 1000 });
+    saveSolve(a);
+    await initSolveStore({ openDisk: disk });
+    const mine = makeSolve({ timerStartedAt: 2000 });
+    saveSolve(mine);
+    await whenSolvesSaved();
+    // The old tab: still on localStorage.
+    resetSolveStoreForTests();
+    const late = makeSolve({ timerStartedAt: 3000 });
+    saveSolve(late);
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual([a.id, mine.id, late.id]);
+    deleteSolve(late.id);
+    await whenSolvesSaved();
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual([a.id, mine.id]);
+  });
+
+  it("IndexedDB wiped after the move: moved again from localStorage's copy, not an empty history", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    await initSolveStore({ openDisk: disk });
+    factory = new IDBFactory();
+    await reload();
+    expect(solveStorageMode()).toBe("idb");
+    expect(getSolves().map((s) => s.id)).toEqual([a.id]);
+  });
+
+  it("starting takes too long after the open (a hanging transaction): localStorage, not marked as moved", async () => {
+    saveSolve(makeSolve());
+    const real = await disk();
+    await initSolveStore({ openDisk: async () => ({ ...real, replaceAll: () => new Promise(() => undefined) }), timeoutMs: 20 });
+    expect(solveStorageMode()).toBe("local");
+    expect(localStorage.getItem("nact_solves_in_idb")).toBeNull();
+  });
+
+  it("a solve saved while an import is written is kept", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: disk });
+    const fromBackup = makeSolve();
+    const importing = importSolvesToIndexedDb(JSON.stringify([{ ...fromBackup, moves: "R", moveMs: [1], reducedMoves: undefined, scrambleMoves: undefined }]), undefined);
+    const during = makeSolve();
+    saveSolve(during);
+    await importing;
+    expect(getSolves().map((s) => s.id)).toEqual([fromBackup.id, during.id]);
+    await whenSolvesSaved();
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual([fromBackup.id, during.id]);
+  });
+
+  it("an import's undo puts the solves back as they were", async () => {
+    const a = makeSolve();
+    saveSolve(a);
+    await initSolveStore({ openDisk: disk });
+    const undo = await importSolvesToIndexedDb(JSON.stringify([]), undefined);
+    expect(getSolves()).toEqual([]);
+    await undo();
+    expect(getSolves().map((s) => s.id)).toEqual([a.id]);
+    await reload();
+    expect(getSolves().map((s) => s.id)).toEqual([a.id]);
+  });
+
+  it("another tab's change is read without telling the tabs again (no ping-pong)", async () => {
+    await initSolveStore({ openDisk: disk });
+    const other = new BroadcastChannel("nact_solves");
+    const heard: unknown[] = [];
+    other.onmessage = (e) => heard.push(e.data);
+    const wait = () => new Promise((r) => setTimeout(r, 30));
+    saveSolve(makeSolve());
+    await whenSolvesSaved();
+    await wait();
+    expect(heard).toHaveLength(1);
+    other.postMessage("changed");
+    await wait();
+    await whenSolvesSaved();
+    await wait();
+    expect(heard).toHaveLength(1);
+    other.close();
+  });
+
   it("the same id twice in localStorage: moved once (the last), not stuck", async () => {
     const a = makeSolve();
     localStorage.setItem("nact_solves_v2", JSON.stringify([{ ...a, moves: "R", moveMs: [1] }, { ...a, timeMs: 7, moves: "R", moveMs: [1] }]));

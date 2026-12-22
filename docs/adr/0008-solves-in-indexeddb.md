@@ -11,9 +11,12 @@ Solves were one JSON array under `nact_solves_v2` in localStorage. A heavy user 
 - **Writing:** changes go to memory at once and to IndexedDB in the background, one record at a time. Other tabs hear about them on a BroadcastChannel and reload.
 - **Moving them:** on first start the localStorage solves are copied, read back and checked. Only then is `nact_solves_in_idb` set.
   - The localStorage keys are left as they were: a frozen copy, to be removed in a later release.
-  - Before the move: if IndexedDB can't be opened (5 s timeout) or the copy doesn't check out, solves stay in localStorage (the old code path), and the move is tried again next start.
+  - Solves that appear in the copy after the move are taken into IndexedDB on the next start, once. They come from a tab of an older build still open, or from a save during the move. The key records the latest start time already taken.
+  - If the database is found newly created after the move (it was wiped), the copy is moved again rather than starting empty.
+  - Before the move: if IndexedDB can't be used (the whole start has a 5 s timeout) or the copy doesn't check out, solves stay in localStorage (the old code path), and the move is tried again next start.
   - After the move IndexedDB is the only copy. If it can't be opened, the app shows a "couldn't be loaded" screen rather than run on the stale localStorage copy, whose new solves would be lost.
-- **Failures:** a background write that fails stays marked and is retried with the next change, and SolvePage says so. Imports and clearing write to IndexedDB first and change memory only after it succeeds.
+- **Failures:** a background write that fails stays marked and is tried again: on a timer (2 s up to 60 s), with the next change, and when the page is hidden. SolvePage says so. Imports and clearing write to IndexedDB first and change memory only after it succeeds. Solves saved meanwhile are kept. An import puts the solves back if the rest of the backup fails.
+- **Tabs:** only writes are announced; a tab reloading on another's message stays quiet.
 - **Backup:** the backup file still carries solves under `nact_solves_v2` in the same shape, so old and new builds read each other's backups. Importing one with solves writes them straight to IndexedDB (replacing its solves), so a history bigger than localStorage still imports.
 - **Other data** (sessions, settings, algorithm progress, trainer attempts) stays in localStorage.
 

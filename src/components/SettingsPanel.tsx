@@ -531,9 +531,15 @@ async function importData(file: File): Promise<void> {
   const data: unknown = JSON.parse(text);
   if (solveStorageMode() === "idb") {
     // Solves in IndexedDB (ADR 8): its solves (if any) go straight there — bigger than localStorage would hold — the rest as before.
+    // All or nothing: if the rest fails (quota, a bad file), the solves go back as they were.
     const { solves, rest } = splitSolves(data);
-    if (solves.v2 !== undefined || solves.old !== undefined) await importSolvesToIndexedDb(solves.v2, solves.old);
-    importBackup(rest);
+    const undo = solves.v2 !== undefined || solves.old !== undefined ? await importSolvesToIndexedDb(solves.v2, solves.old) : null;
+    try {
+      importBackup(rest);
+    } catch (err) {
+      await undo?.();
+      throw err;
+    }
   } else importBackup(data);
   // A backup from before built-in sets became read-only: move it to the current storage.
   resetAlgorithmStorageMigration();

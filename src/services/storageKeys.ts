@@ -144,6 +144,8 @@ export function splitSolves(data: unknown): { solves: { v2?: string; old?: strin
   if (!backupHasSolves(data)) return { solves: {}, rest: data };
   const obj = data as Record<string, unknown>;
   const v2 = obj.format === "act-backup";
+  // A version this build can't read: left whole, for importBackup to refuse.
+  if (v2 && obj.version !== 2) return { solves: {}, rest: data };
   const entries = (v2 ? obj.entries : obj) as Record<string, unknown>;
   const raw = (key: string) => (key in entries ? (v2 ? (entries[key] as string) : JSON.stringify(entries[key])) : undefined);
   const without = Object.fromEntries(Object.entries(entries).filter(([key]) => !SOLVES_KEYS.includes(key)));

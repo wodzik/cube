@@ -23,6 +23,8 @@ export interface SolveDisk {
   remove(ids: readonly string[]): Promise<void>;
   /** Everything gone, then `rows` — in one transaction. */
   replaceAll(rows: readonly SolveRow[]): Promise<void>;
+  /** The database didn't exist before this open (a first start, or it was wiped). */
+  readonly created: boolean;
 }
 
 const done = (tx: IDBTransaction) =>
@@ -32,16 +34,22 @@ const done = (tx: IDBTransaction) =>
     tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
   });
 
-function open(factory: IDBFactory): Promise<IDBDatabase> {
+function open(factory: IDBFactory, onClosed: () => void): Promise<{ db: IDBDatabase; created: boolean }> {
   return new Promise((resolve, reject) => {
     const req = factory.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
+    let created = false;
+    req.onupgradeneeded = (e) => {
+      created = e.oldVersion === 0;
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
     };
     req.onsuccess = () => {
-      // A newer build upgrading the database: let it (this tab's writes fail from then on — it should reload).
-      req.result.onversionchange = () => req.result.close();
-      resolve(req.result);
+      // A newer build upgrading the database: let it. The next use opens it again (this version — that fails if it was upgraded).
+      req.result.onversionchange = () => {
+        req.result.close();
+        onClosed();
+      };
+      req.result.onclose = onClosed;
+      resolve({ db: req.result, created });
     };
     req.onerror = () => reject(req.error);
     // Blocked (an older tab still has it open): wait — it closes on versionchange; solveStore's timeout bounds the wait.
@@ -50,19 +58,28 @@ function open(factory: IDBFactory): Promise<IDBDatabase> {
 
 /** The app's disk; rejects when IndexedDB can't be opened. */
 export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<SolveDisk> {
-  const db = await open(factory);
+  let db: IDBDatabase | null = null;
+  const closed = () => {
+    db = null;
+  };
+  const first = await open(factory, closed);
+  db = first.db;
+  const conn = async () => (db ??= (await open(factory, closed)).db);
   const write = async (fn: (store: IDBObjectStore) => void) => {
-    const tx = db.transaction(STORE, "readwrite");
+    const tx = (await conn()).transaction(STORE, "readwrite");
     fn(tx.objectStore(STORE));
     await done(tx);
   };
   return {
-    loadAll: () =>
-      new Promise((resolve, reject) => {
-        const req = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
+    created: first.created,
+    loadAll: async () => {
+      const store = (await conn()).transaction(STORE, "readonly").objectStore(STORE);
+      return new Promise((resolve, reject) => {
+        const req = store.getAll();
         req.onsuccess = () => resolve((req.result as SolveRow[]).sort((a, b) => a.order - b.order));
         req.onerror = () => reject(req.error);
-      }),
+      });
+    },
     put: (rows) => write((s) => rows.forEach((r) => s.put(r))),
     remove: (ids) => write((s) => ids.forEach((id) => s.delete(id))),
     replaceAll: (rows) =>
