@@ -46,8 +46,8 @@ export interface SolveDisk {
   /** Every gyro track (for a backup). */
   allTracks(): Promise<Map<string, Uint8Array>>;
   clearTracks(): Promise<void>;
-  /** Every gyro track whose solve isn't among `keep` deleted. */
-  pruneTracks(keep: ReadonlySet<string>): Promise<void>;
+  /** Every gyro track whose solve isn't on disk deleted (one transaction: a solve another tab saves meanwhile keeps its). */
+  pruneTracks(): Promise<void>;
   /** A restore of a deleted database is owed (its last try failed). */
   readonly restoreOwed: boolean;
   /** Connected, and any restore owed done (rejects if it isn't). */
@@ -187,14 +187,18 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
         req.onerror = () => reject(req.error);
       });
     },
-    pruneTracks: async (keep) => {
-      const tx = (await conn()).transaction(TRACKS, "readwrite");
-      const req = tx.objectStore(TRACKS).openKeyCursor();
-      req.onsuccess = () => {
-        const c = req.result;
-        if (!c) return;
-        if (!keep.has(String(c.key))) tx.objectStore(TRACKS).delete(c.key);
-        c.continue();
+    pruneTracks: async () => {
+      const tx = (await conn()).transaction([STORE, TRACKS], "readwrite");
+      const idsReq = tx.objectStore(STORE).getAllKeys();
+      idsReq.onsuccess = () => {
+        const keep = new Set(idsReq.result.map(String));
+        const req = tx.objectStore(TRACKS).openKeyCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (!c) return;
+          if (!keep.has(String(c.key))) tx.objectStore(TRACKS).delete(c.key);
+          c.continue();
+        };
       };
       await done(tx);
     },
