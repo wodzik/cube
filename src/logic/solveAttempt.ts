@@ -8,6 +8,7 @@
 import type { RotationRecord, SolveMethod, SolveRecord } from "../types/solve";
 import type { Phase, SessionState } from "../types/session";
 import { selectMoveCount, selectSolveTimeMs, selectTPS } from "../state/sessionSelectors";
+import { inspectionMsOf } from "./handTimes";
 import { collapseIdenticalMoves } from "./moveReduction";
 import { stagesOf } from "./solveStages";
 
@@ -60,6 +61,8 @@ export function solveRecordOf(state: SessionState, ctx: SolveContext): SolveReco
     isDNF: false,
     cube: ctx.cube,
   };
+  const inspectionMs = inspectionMsOf(state.readyTime, state.startTime);
+  if (inspectionMs !== undefined) record.inspectionMs = inspectionMs;
   if (ctx.rotations) Object.assign(record, ctx.rotations);
   return record;
 }

@@ -17,6 +17,12 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Cube connection** — the Bluetooth link to a smart cube (`SmartCubeSession`
   in cubecore). _Avoid_: session.
 - **Solve** — a timed full-cube attempt in Solve mode.
+- **Hand times** — the parts of a solve's time that are neither turning nor
+  recognising: the **pickup** (timer started → first turn) and the **put-down**
+  (last turn → timer stopped). Only with a timer worked by hand; not stages
+  (no method has them), and not phases.
+- **Inspection** — from the cube scrambled to the timer started, with a
+  countdown or without; not part of the solve's time.
 - **Starting stage** — where a session's attempts begin (`scratch`, or a manual
   setup to cross / F2L / OLL / PLL).
 

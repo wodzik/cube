@@ -26,6 +26,8 @@ export interface SolveRecord {
   firstMoveAt: number | null;
   /** firstMoveAt - timerStartedAt — reaction/pick-up time. */
   timeToFirstMoveMs: number | null;
+  /** The inspection: scrambled → timer started (logic/handTimes). Unset: not recorded (older solves), or a break longer than an inspection. */
+  inspectionMs?: number;
   endedAt: number;
   timeMs: number;
 

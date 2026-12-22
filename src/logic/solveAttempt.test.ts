@@ -57,6 +57,11 @@ describe("the solve record of a finished attempt", () => {
     expect(r.cfop.length).toBeGreaterThan(0);
   });
 
+  it("the inspection, from the cube scrambled to the start; none after a break", () => {
+    expect(solveRecordOf(done({ readyTime: 400, startTime: 1000 }), ctx())!.inspectionMs).toBe(600);
+    expect("inspectionMs" in solveRecordOf(done({ readyTime: -90_000 }), ctx())!).toBe(false);
+  });
+
   it("a pasted scramble's solve goes to the Custom Scrambles session", () => {
     expect(solveRecordOf(done(), ctx({ customScramble: true }))!.sessionId).toBe("custom");
   });

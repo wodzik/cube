@@ -7,6 +7,8 @@
  *   - executionMs   — from that first move to this stage's completing move
  *   - totalMs       — recognitionMs + executionMs (== boundary gap)
  *
+ * The first stage begins at `fromMs`: the end of the pickup (logic/handTimes).
+ *
  * Plus the move count and the actual moves performed during the stage
  * (collapsed for display via collapseIdenticalMoves, same as SolveRecord's
  * top-level reducedMoves).
@@ -48,12 +50,13 @@ export interface StageTiming {
 export function computeStageTimings(
   stages: readonly string[],
   boundaries: readonly StageBoundary[],
-  moves: readonly MoveRecord[]
+  moves: readonly MoveRecord[],
+  fromMs = 0
 ): StageTiming[] {
   const byStage = new Map(boundaries.map((b) => [b.stage, b]));
   const timings: StageTiming[] = [];
 
-  let prevTimestampMs = 0;
+  let prevTimestampMs = fromMs;
   let prevMoveIndex = -1;
 
   for (const stage of stages) {
@@ -89,13 +92,14 @@ export function computeStageTimings(
       moves: stageMoves,
       recognitionMs,
       executionMs,
-      totalMs: boundary.timestampMs - prevTimestampMs,
+      // A stage done before the first move ends at 0, before the pickup does.
+      totalMs: Math.max(0, boundary.timestampMs - prevTimestampMs),
       startMoveIndex: rawMoveCount > 0 ? prevMoveIndex + 1 : null,
       endMoveIndex: boundary.moveIndex >= 0 ? boundary.moveIndex : null,
       detail: boundary.detail,
     });
 
-    prevTimestampMs = boundary.timestampMs;
+    prevTimestampMs = Math.max(prevTimestampMs, boundary.timestampMs);
     prevMoveIndex = boundary.moveIndex;
   }
 

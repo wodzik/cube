@@ -17,6 +17,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { type OrientationSample, decodeOrientations } from "@wodzik/cubecore/timeline";
 import { loadGyroTrack } from "../services/solveStore";
+import { handTimes } from "../logic/handTimes";
 import { useReplayGyro } from "../hooks/useReplayGyro";
 import "@wodzik/cubecore/element";
 import type { CubePlayer } from "@wodzik/cubecore/element";
@@ -35,10 +36,10 @@ export interface SolveReplayRef {
   seekToStage: (stage: string, moveIndex: number) => void;
 }
 
-/** The stages as player segments: back to back from the timer start, recognition first. */
-export function stageSegmentsFor(timings: readonly StageTiming[]): Segment[] {
+/** The stages as player segments: back to back from the end of the pickup (`fromMs`), recognition first. */
+export function stageSegmentsFor(timings: readonly StageTiming[], fromMs = 0): Segment[] {
   const segments: Segment[] = [];
-  let at = 0;
+  let at = fromMs;
   for (const group of groupStageTimings(timings)) {
     const [base, alt] = stageGroupShades(group.label);
     group.timings
@@ -178,9 +179,9 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
     }, [record, reading, withTrack, samples]);
 
     useEffect(() => {
-      segmentsRef.current = stageSegmentsFor(timings);
+      segmentsRef.current = stageSegmentsFor(timings, handTimes(record).pickupMs ?? 0);
       if (player.current) player.current.segments = segmentsRef.current;
-    }, [timings]);
+    }, [timings, record]);
 
     useImperativeHandle(ref, () => ({
       seekToStage: (stage, moveIndex) => {

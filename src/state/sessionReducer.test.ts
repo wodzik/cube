@@ -111,7 +111,8 @@ describe("sessionReducer — solve mode, manual (hand) scrambling", () => {
     state = sessionReducer(state, actions.cubeMove("D'", 1100));
     expect(state.phase).toBe("setup"); // not a match, still setup
 
-    state = sessionReducer(state, actions.manualSetupDone());
+    state = sessionReducer(state, actions.manualSetupDone(500));
+    expect(state.readyTime).toBe(500);
     expect(state.phase).toBe("ready");
     expect(state.targetNotation).toBe("L D'"); // the actual moves performed, not the abandoned suggestion
   });
@@ -121,7 +122,7 @@ describe("sessionReducer — solve mode, manual (hand) scrambling", () => {
     state = sessionReducer(state, actions.targetReady("R"));
     state = sessionReducer(state, actions.cubeMove("R", 1000)); // -> ready (matched)
     const readyState = state;
-    state = sessionReducer(state, actions.manualSetupDone());
+    state = sessionReducer(state, actions.manualSetupDone(500));
     expect(state).toBe(readyState); // unchanged reference — reducer returned early
   });
 
@@ -129,14 +130,14 @@ describe("sessionReducer — solve mode, manual (hand) scrambling", () => {
     let state = configured({ mode: "algorithm" });
     state = sessionReducer(state, actions.targetReady("R U R' U'"));
     const setupState = state;
-    state = sessionReducer(state, actions.manualSetupDone());
+    state = sessionReducer(state, actions.manualSetupDone(500));
     expect(state).toBe(setupState);
   });
 
   it("allows an empty scramble (declare ready with zero moves performed)", () => {
     let state = configured({ mode: "solve" });
     state = sessionReducer(state, actions.targetReady("R U2 R2 F"));
-    state = sessionReducer(state, actions.manualSetupDone());
+    state = sessionReducer(state, actions.manualSetupDone(500));
     expect(state.phase).toBe("ready");
     expect(state.targetNotation).toBe("");
   });
@@ -161,7 +162,7 @@ describe("sessionReducer — solve mode, manual (hand) scrambling", () => {
     expect(state.phase).toBe("setup"); // still setup no matter how many moves accumulate
     expect(state.moveLog).toHaveLength(3);
 
-    state = sessionReducer(state, actions.manualSetupDone());
+    state = sessionReducer(state, actions.manualSetupDone(500));
     expect(state.phase).toBe("ready"); // only the explicit action advances it
     expect(state.targetNotation).toBe("R U F2");
   });

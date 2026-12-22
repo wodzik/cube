@@ -43,7 +43,8 @@ import { SolveTimingBar } from "./SolveTimingBar";
 import { METHOD_DETECTORS } from "../logic/stageDetection/methodRegistry";
 import { healedStages, isStale } from "../logic/solveStages";
 import { fluencyPercent, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
-import { computeStageTimings, type StageTiming } from "../logic/stageDetection/stageTiming";
+import { handTimes, stageTimingsOf, turningMs } from "../logic/handTimes";
+import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import { formatTimeMs, seriesTimeMs } from "../logic/statistics";
 import { patchSolve } from "../services/solveStore";
 import { buildShareUrl, shareBlocker } from "../logic/shareLink";
@@ -361,6 +362,16 @@ function StageTimingRow({
   );
 }
 
+/** The pickup / put-down in the steps' table (GLOSSARY: Hand times). */
+function HandTimeRow({ label, ms, title }: { label: string; ms: number; title: string }) {
+  return (
+    <div className="flex items-baseline gap-2 px-2.5 py-1.5 text-[11px]" title={title}>
+      <span className="flex-1 text-sm font-semibold text-gray-400">{label}</span>
+      <span className={`${TOTAL_COL} font-mono tabular-nums text-gray-300 font-semibold`}>{formatMs(ms)}</span>
+    </div>
+  );
+}
+
 export function SolveAnalysis({
   record,
   onClose,
@@ -411,7 +422,7 @@ export function SolveAnalysis({
 
   const detector = METHOD_DETECTORS[method];
   const boundaries = useMemo(() => BOUNDARIES_BY_METHOD[method]({ ...record, ...healed }) ?? [], [method, record, healed]);
-  const timings = useMemo(() => computeStageTimings(detector.stages, boundaries, record.moves), [detector, boundaries, record.moves]);
+  const timings = useMemo(() => stageTimingsOf(record, detector.stages, boundaries), [detector, boundaries, record]);
   // Which algorithm case each stage started from (CFOP: F2L / OLL / PLL; Roux: CMLL).
   const cases = useMemo(() => solveCases(record, method, boundaries), [record, method, boundaries]);
   // CFOP: each step against the shortest known way through it (logic/stepTags) — from the algorithm
@@ -458,8 +469,9 @@ export function SolveAnalysis({
     };
   };
   const [openCase, setOpenCase] = useState<StageCase | null>(null);
+  const hands = handTimes(record);
   // For the method currently shown (its stage split defines the pauses).
-  const fluency = fluencyPercent(timings, record.timeMs);
+  const fluency = fluencyPercent(timings, turningMs(record));
 
   // On the modal stack: the page's keys (the timer's Space) pause under it, Escape closes it when
   // it's on top (the case popup, itself a modal, closes first), focus stays in its card.
@@ -488,6 +500,12 @@ export function SolveAnalysis({
                       <span title={`y rotations (regrips) during the solve, from the gyroscope — x and z are shown in the moves but not counted${record.startRotation ? ` — picked up with ${record.startRotation}` : ""}`}>
                         {rotations} y {rotations === 1 ? "rotation" : "rotations"}
                       </span>
+                    </>
+                  )}
+                  {record.inspectionMs !== undefined && (
+                    <>
+                      {" · "}
+                      <span title="From the cube scrambled to the timer started — not part of the time">inspection {(record.inspectionMs / 1000).toFixed(1)}</span>
                     </>
                   )}
                   {cubeLabel(record.cube) && <> · {cubeLabel(record.cube)}</>}
@@ -587,7 +605,7 @@ export function SolveAnalysis({
 
             <StageProgress label={method} stages={detector.stages} boundaries={boundaries} />
 
-            {!moveCountOnly && <SolveTimingBar timings={timings} />}
+            {!moveCountOnly && <SolveTimingBar timings={timings} hands={hands} />}
 
             <div>
               <div className="flex items-baseline gap-2 mb-1.5 px-2.5 text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
@@ -600,6 +618,7 @@ export function SolveAnalysis({
                 )}
               </div>
               <div className="flex flex-col gap-0.5">
+                {!moveCountOnly && hands.pickupMs !== null && <HandTimeRow label="pickup" ms={hands.pickupMs} title="Timer started → first turn" />}
                 {timings.map((t) => (
                   <StageTimingRow
                     key={t.stage}
@@ -617,6 +636,7 @@ export function SolveAnalysis({
                     current={current}
                   />
                 ))}
+                {!moveCountOnly && hands.putDownMs !== null && <HandTimeRow label="put-down" ms={hands.putDownMs} title="Last turn → timer stopped" />}
               </div>
             </div>
 

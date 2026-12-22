@@ -8,7 +8,7 @@ import type { SolveRecord } from "../types/solve";
 import type { TrainerAttempt } from "../types/trainer";
 import type { AlgorithmCase, AlgorithmVariant } from "../types/algorithm";
 import { METHOD_DETECTORS } from "./stageDetection/methodRegistry";
-import { computeStageTimings } from "./stageDetection/stageTiming";
+import { stageTimingsOf } from "./handTimes";
 import { type CaseKind, type StageCase, caseLocation, isRealCase, solveCases } from "./solveCases";
 import { computeVariantStatsForSource, formatTime } from "./statistics";
 import { caseList } from "../services/caseList";
@@ -63,7 +63,7 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
     const entries = Object.entries(cases);
     if (!entries.length) continue;
     counted++;
-    const timings = computeStageTimings(METHOD_DETECTORS[record.method].stages, boundaries, record.moves);
+    const timings = stageTimingsOf(record, METHOD_DETECTORS[record.method].stages, boundaries);
     for (const [stage, c] of entries) {
       if (c.name === "skip") skips[c.kind]++;
       if (!isRealCase(c)) continue;
