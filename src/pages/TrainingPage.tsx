@@ -434,14 +434,16 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     arm: () => {
       if (!currentCase || !setupList) return null;
       shownAtRef.current = currentCase.name === armedNameRef.current || currentCase.name === knownRef.current ? null : 0;
-      knownRef.current = null;
+      if (knownRef.current !== currentCase.name) knownRef.current = null; // else kept until it's on the cube
       return { list: setupList, case_: currentCase, frame: setupFrame };
     },
     view,
   });
   // Seen once it's on the cube — not while it's being set up (a Reset then doesn't make it known).
   useEffect(() => {
-    if (onCube && state.phase === "ready" && currentCase) armedNameRef.current = currentCase.name;
+    if (!onCube || state.phase !== "ready" || !currentCase) return;
+    armedNameRef.current = currentCase.name;
+    knownRef.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onCube, state.phase]);
   // Held as told there, whatever the last algorithm on the screen left.
@@ -559,7 +561,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       // popup runs its own listener/session) — feeding them into the drill
       // underneath would advance/record the background case unnoticed.
       if (editingCase || !currentCase) {
-        missedMovesRef.current = true;
+        if (editingCase) missedMovesRef.current = true;
         return;
       }
       if (onCube) caseSetup.onMove(move, timestamp);

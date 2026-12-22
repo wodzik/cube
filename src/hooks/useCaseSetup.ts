@@ -84,6 +84,7 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
       if (!from) return;
       const path = await cubecoreSolver().solveBetween(from, to.caseState);
       if (planRef.current !== plan) return;
+      if (unless !== Infinity && phaseRef.current !== "setup") return; // found the way meanwhile
       const current = now();
       if (!current || !path) break;
       if (!statesEqual(current, from)) continue; // turned meanwhile
