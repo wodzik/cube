@@ -383,7 +383,7 @@ export function TrainerPanel({
                 className="size-full"
               />
               {cubeOverlay && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-gray-950/70 backdrop-blur-sm">
+                <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-gray-950/85">
                   {cubeOverlay}
                 </div>
               )}

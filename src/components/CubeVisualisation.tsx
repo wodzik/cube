@@ -141,6 +141,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     const containerRef = useRef<HTMLDivElement>(null);
     const playerRef = useRef<CubePlayer | null>(null);
     const { skin: lookSkin } = useCubeLook();
+    const skinSetRef = useRef(false);
 
     // The skin: the app's chosen look (settings / the connected cube), with floating back stickers when asked.
     const skinFor = (): Skin => {
@@ -204,7 +205,8 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       // Fit whatever box the page gives it (the element's own 200px minimum is for standalone use).
       p.style.minWidth = "0";
       p.style.minHeight = "0";
-      p.skin = skinFor();
+      p.skin = skinFor(); // before it's in the page: each skin set builds the whole cube
+      skinSetRef.current = true;
       if (setupAlg) p.setup = setupAlg;
       p.alg = alg;
       containerRef.current.appendChild(p);
@@ -263,7 +265,9 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [visualization]);
     useEffect(() => {
-      if (playerRef.current) playerRef.current.skin = skinFor();
+      // Mounted with it just now.
+      if (skinSetRef.current) skinSetRef.current = false;
+      else if (playerRef.current) playerRef.current.skin = skinFor();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [hintFacelets, hintFaceletsElevation, lookSkin, skinOverride]);
     useEffect(() => {

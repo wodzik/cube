@@ -95,6 +95,7 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
     const onCurrentRef = useRef(onCurrent);
     onCurrentRef.current = onCurrent;
     const { skin } = useCubeLook();
+    const skinSetRef = useRef(false);
     const reading = useMoveReading();
     const [gyroOn, toggleGyro] = useReplayGyro();
     // The solve's gyro track, if it has one (read for the replay only).
@@ -128,6 +129,8 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
       p.style.minHeight = "0";
       // Controls and bar are drawn in currentColor — the page's text colour.
       p.style.color = pageTheme() === "light" ? "#1f2937" : "#e5e7eb";
+      p.skin = skin; // before it's in the page: each skin set builds the whole cube
+      skinSetRef.current = true;
       host.current?.append(p);
       player.current = p;
       let shown: DisplayItem | null = null;
@@ -151,10 +154,13 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
         p.remove();
         player.current = null;
       };
+      // Mounted once; the skin's changes are the next effect's.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {
-      if (player.current) player.current.skin = skin;
+      if (skinSetRef.current) skinSetRef.current = false;
+      else if (player.current) player.current.skin = skin;
     }, [skin]);
 
     useEffect(() => {

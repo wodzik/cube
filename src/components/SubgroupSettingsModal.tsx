@@ -43,9 +43,9 @@ export function SubgroupSettingsModal({ subgroup, groupDisplayConfig, onSave, on
   // backdrop-filter ancestor (TrainLayout's sticky header) would otherwise
   // clip this `fixed` overlay to that header's box instead of the viewport.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={onClose}>
       <div
-        className="bg-gray-900/95 backdrop-blur-xl outline-none border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
+        className="bg-gray-900 outline-none border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

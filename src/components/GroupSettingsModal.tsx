@@ -62,14 +62,12 @@ export function GroupSettingsModal({ group, defaultCategory, onSave, onDelete, o
   const canSave = name.trim().length > 0;
 
   // Portalled to <body> — GroupTabs (this modal's usual caller) renders inside
-  // TrainLayout's sticky header, which has backdrop-blur-xl. A backdrop-filter
-  // ancestor becomes the containing block for `position: fixed` descendants,
-  // so without the portal this overlay would be clipped to that header's box
-  // instead of the real viewport.
+  // TrainLayout's sticky header, whose z-index is a stacking context: without
+  // the portal the app's header would lie over this overlay.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={onClose}>
       <div
-        className="bg-gray-900/95 backdrop-blur-xl outline-none border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
+        className="bg-gray-900 outline-none border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

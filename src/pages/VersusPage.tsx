@@ -537,6 +537,7 @@ function PlayerSide({
   const playerHost = useRef<HTMLDivElement>(null);
   const scrambleHost = useRef<HTMLDivElement>(null);
   const player = useRef<CubePlayer | null>(null);
+  const skinSet = useRef(false);
   const scramble = useRef<CubeScramble | null>(null);
   const { look } = useCubeLook();
   const { arrows, shape } = useTurnArrows();
@@ -564,6 +565,8 @@ function PlayerSide({
     p.setAttribute("aria-label", "Cube");
     p.style.width = "100%";
     p.style.height = "100%";
+    p.skin = skin; // before it's in the page: each skin set builds the whole cube
+    skinSet.current = true;
     playerHost.current?.append(p);
     player.current = p;
     const sc = document.createElement("cube-scramble") as CubeScramble;
@@ -575,10 +578,13 @@ function PlayerSide({
       p.remove();
       sc.remove();
     };
+    // Mounted once; the skin's changes are the next effect's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (player.current) player.current.skin = skin;
+    if (skinSet.current) skinSet.current = false;
+    else if (player.current) player.current.skin = skin;
   }, [skin]);
 
   // Live: the cube in 3D follows the smart cube; the scramble is tracked on it.

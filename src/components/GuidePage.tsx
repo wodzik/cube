@@ -292,7 +292,7 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: G
       {/* Sticky guide bar, right under the app header: where you are, and
           the two ways out (up to the index, or out of the guides
           entirely). Stays put while the long page scrolls. */}
-      <div className="sticky top-(--header-h) z-40 -mx-4 sm:-mx-8 px-4 sm:px-8 py-2 mb-4 bg-gray-950/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center gap-2">
+      <div className="sticky top-(--header-h) z-40 -mx-4 sm:-mx-8 px-4 sm:px-8 py-2 mb-4 bg-gray-950/95 border-b border-white/[0.06] flex items-center gap-2">
         <button onClick={onBack} className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-white transition-colors shrink-0" title="All guides (Esc)">
           <ArrowLeft size={14} /> Guides
         </button>

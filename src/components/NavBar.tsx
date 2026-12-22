@@ -73,7 +73,7 @@ function Menu<T extends string>({ entry, tab, onSelect }: { entry: NonNullable<N
         <div
           ref={menuRef}
           role="menu"
-          className="fixed z-[60] min-w-44 p-1 rounded-xl border border-white/10 bg-gray-900/95 backdrop-blur-xl shadow-2xl shadow-black/60 flex flex-col"
+          className="fixed z-[60] min-w-44 p-1 rounded-xl border border-white/10 bg-gray-900 shadow-2xl shadow-black/60 flex flex-col"
           style={{ top: open.bottom + 6, left: Math.max(8, Math.min(open.left, window.innerWidth - 184)) }}
         >
           {entry.items.map((i) => (
