@@ -304,6 +304,8 @@ let offPageEvents: (() => void) | null = null;
 /** The move's record, as IndexedDB has it (for writing it again if the database is deleted). */
 let movedAt = "";
 let takenIds: string[] = [];
+/** Another tab's change couldn't be read: read again when IndexedDB answers. */
+let reloadOwed = false;
 
 const rowOf = (solve: SolveRecord): SolveRow => {
   let order = orders.get(solve.id);
@@ -367,13 +369,18 @@ function flush(): void {
     const put = [...toPut];
     const remove = [...toRemove];
     if (!put.length && !remove.length) {
-      // Nothing changed here — but a restore of a deleted database may be owed: done now (or retried).
+      // Nothing changed here — but a restore of a deleted database, or a reload missed, may be owed.
+      if (!d.restoreOwed && !reloadOwed) return;
       try {
         await d.ensure();
+        if (reloadOwed) {
+          takeRows(await d.loadAll());
+          reloadOwed = false;
+        }
         retries = 0;
       } catch (err) {
         console.error("act: IndexedDB unusable (tried again)", err);
-        for (const cb of writeErrorListeners) cb(err);
+        if (d.restoreOwed) for (const cb of writeErrorListeners) cb(err);
         scheduleRetry();
       }
       return;
@@ -525,8 +532,14 @@ export async function initSolveStore({
       // Another tab wrote a change: read them all again (about a megabyte — rare), after this tab's own writes.
       channel.onmessage = () =>
         void enqueue((d) => d.loadAll())
-          .then(takeRows)
-          .catch(() => flush()); // unreadable now: flush retries (and reports) until IndexedDB answers
+          .then((rows) => {
+            takeRows(rows);
+            reloadOwed = false;
+          })
+          .catch(() => {
+            reloadOwed = true; // read again by a later flush
+            scheduleRetry();
+          });
     }
     if (typeof window !== "undefined") {
       // Leaving the page: one more try for anything not written yet.
@@ -616,6 +629,7 @@ export function resetSolveStoreForTests(): void {
   patchedDuringReplace = null;
   movedAt = "";
   takenIds = [];
+  reloadOwed = false;
   pending = Promise.resolve();
   writeErrorListeners.clear();
   healFailed = false;

@@ -38,6 +38,8 @@ export interface SolveDisk {
   loadMeta(): Promise<SolveMeta | null>;
   /** Both stores emptied, in one transaction. */
   reset(): Promise<void>;
+  /** A restore of a deleted database is owed (its last try failed). */
+  readonly restoreOwed: boolean;
   /** Connected, and any restore owed done (rejects if it isn't). */
   ensure(): Promise<void>;
   /**
@@ -110,6 +112,9 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
   };
   const disk: SolveDisk = {
     restoreWith: null,
+    get restoreOwed() {
+      return restoreOwed;
+    },
     ensure: async () => void (await conn()),
     reset: async () => {
       const tx = (await conn()).transaction([STORE, META], "readwrite");
