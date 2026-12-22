@@ -328,15 +328,32 @@ describe("migrateAlgorithmStorage", () => {
     expect(listGroups().filter((g) => g.name.startsWith("My PLL cases"))).toHaveLength(1);
   });
 
-  it("keeps no copy of the old data, and removes one an older build kept", () => {
+  it("the copy of the old data goes once the migration is done; one an older build kept goes at start", () => {
     localStorage.setItem("alg_group_pll", JSON.stringify({ full: [] }));
     migrateAlgorithmStorage();
+    expect(localStorage.getItem("nact_alg_storage_v2")).toBe("1");
     expect(localStorage.getItem("nact_alg_storage_v1_backup")).toBeNull();
     localStorage.setItem("nact_alg_storage_v1_backup", JSON.stringify({ alg_group_pll: "{}" }));
     const before = localStorage.getItem("alg_group_pll");
     migrateAlgorithmStorage();
     expect(localStorage.getItem("nact_alg_storage_v1_backup")).toBeNull();
     expect(localStorage.getItem("alg_group_pll")).toBe(before);
+  });
+
+  it("not migrated yet: the copy an older build kept stays (the way back)", () => {
+    localStorage.setItem("nact_alg_storage_v1_backup", "{\"alg_group_pll\":\"x\"}");
+    localStorage.setItem("alg_group_pll", "not json");
+    const setItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (k: string, v: string) => {
+      if (k === "nact_alg_storage_v2") throw new Error("QuotaExceededError");
+      setItem(k, v);
+    };
+    try {
+      migrateAlgorithmStorage();
+    } finally {
+      localStorage.setItem = setItem;
+    }
+    expect(localStorage.getItem("nact_alg_storage_v1_backup")).not.toBeNull();
   });
 });
 

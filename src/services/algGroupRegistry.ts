@@ -938,9 +938,9 @@ export function isAttackAvailable(g: AlgGroupMeta): boolean {
 
 const MIGRATED_KEY = "nact_alg_storage_v2";
 /**
- * The algorithm data as it was before the migration — a copy older builds kept (~1.4 M characters
- * of localStorage); nothing reads it. Removed at start, migrated or not; a migration doesn't keep
- * one (the backup file is the copy).
+ * The algorithm data as it was before the migration — a way back should it go wrong (~1.4 M
+ * characters of localStorage for a full v1 history); nothing reads it. Kept only until the
+ * migration is done: removed then, and at every start after.
  */
 const OLD_COPY_KEY = "nact_alg_storage_v1_backup";
 
@@ -978,15 +978,23 @@ function mergeBuiltIn(a: BuiltInOverlay, b: BuiltInOverlay): BuiltInOverlay {
  */
 export function migrateAlgorithmStorage(): void {
   try {
-    // First, whatever else happens: it may be what keeps a full localStorage from migrating at all.
-    localStorage.removeItem(OLD_COPY_KEY);
-  } catch {
-    // nothing to remove
-  }
-  try {
-    if (localStorage.getItem(MIGRATED_KEY)) return;
+    if (localStorage.getItem(MIGRATED_KEY)) {
+      localStorage.removeItem(OLD_COPY_KEY);
+      return;
+    }
   } catch {
     return;
+  }
+  // A copy of the old data first (if there's any and it fits) — a way back should the migration go wrong.
+  try {
+    const old: Record<string, string> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)!;
+      if (k.startsWith("alg_group_") || k.startsWith("alg_subgroup_")) old[k] = localStorage.getItem(k)!;
+    }
+    if (Object.keys(old).length && !localStorage.getItem(OLD_COPY_KEY)) localStorage.setItem(OLD_COPY_KEY, JSON.stringify(old));
+  } catch {
+    // no room for the copy — migrate anyway
   }
   const orphanBatches: { from: string; cases: AlgorithmCase[] }[] = [];
   const v1 = (key: string) => {
@@ -1027,7 +1035,8 @@ export function migrateAlgorithmStorage(): void {
   }
   try {
     localStorage.setItem(MIGRATED_KEY, "1");
+    localStorage.removeItem(OLD_COPY_KEY); // done: the copy isn't needed any more
   } catch {
-    // runs again next time — harmless
+    // runs again next time — harmless (the copy stays until then)
   }
 }
