@@ -24,6 +24,8 @@ export interface CaseReview {
   due: string;
   /** The day it was first practised. */
   since: string;
+  /** The algorithm (variant id) the passes in a row were made with; null: not one and the same; absent: the drilled one (reviews from before it was kept). */
+  with?: string | null;
 }
 
 export const PASSES = 3;

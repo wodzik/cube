@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { type CaseRating, rateCases, turnsOf } from "./caseRating";
+import { type CaseRating, goalFor, rateCases, turnsOf } from "./caseRating";
 import { type CaseReview, INTERVALS, addDays, judgeAttempt, moreWeakCases, reviewAttempt, weakCasesFor } from "./caseReview";
 import { applyRecordAttempt } from "./caseMutations";
 import { caseKeys, nextCase } from "./drillOrder";
@@ -168,4 +168,9 @@ describe("nextCase", () => {
     expect(nextCase("random", ["a"], "a", []).name).toBe("a");
     expect(nextCase("random", ["a", "b"], "c", ["c", "gone", "b"]).name).toBe("b");
   });
+});
+
+it("a case done with another algorithm has the same pace to keep, over that one's turns", () => {
+  const goal = { executionMs: 900, recognitionMs: 500 };
+  expect(goalFor(goal, "R U R'", "R U R' U R U'")).toEqual({ executionMs: 1800, recognitionMs: 500 });
 });

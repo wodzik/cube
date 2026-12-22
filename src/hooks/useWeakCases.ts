@@ -6,7 +6,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { getDefaultVariant } from "../logic/algGroupConfig";
-import { type CaseRating, type CaseResult, goalMs, rateCases } from "../logic/caseRating";
+import { type CaseRating, type CaseResult, goalFor, goalMs, rateCases } from "../logic/caseRating";
 import { type AttemptVerdict, type CaseReview, type DrillAttempt, dayOf, judgeAttempt, moreWeakCases, reviewAttempt, weakCasesFor } from "../logic/caseReview";
 import { caseKey, collectCaseStats } from "../logic/caseStats";
 import type { CaseKind } from "../logic/solveCases";
@@ -77,8 +77,6 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
   // The same, at once (attempts can follow each other within a render) — and kept here when storage is full.
   const reviewsRef = useRef(reviews);
   const [last, setLast] = useState<WeakOutcome | null>(null);
-  /** The algorithm the passes in a row were made with, per case; null: not one and the same. */
-  const passedWith = useRef(new Map<string, string | null>());
   const [finished, setFinished] = useState<ReadonlySet<string>>(new Set());
   const solved = useRef<(caseName: string) => CaseResult[]>(() => []);
 
@@ -125,25 +123,26 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
     },
     isStale: () => on && dayRef.current !== dayOf(new Date()),
     record: (case_, attempt, variantId) => {
-      const goal = ratings.get(case_.name)?.goal ?? null;
+      const drilled = getDefaultVariant(case_);
+      const used = case_.algList.find((v) => v.id === variantId) ?? drilled;
+      const caseGoal = ratings.get(case_.name)?.goal ?? null;
+      const goal = caseGoal && drilled && used ? goalFor(caseGoal, drilled.alg, used.alg) : caseGoal;
       const verdict = judgeAttempt(attempt, goal);
       const today = dayOf(new Date());
       const before = reviewsRef.current[case_.name];
       const step = reviewAttempt(before, verdict, attempt.hinted, today);
+      if (verdict === "pass" && used) {
+        const earlier = !before?.streak ? used.id : before.with === undefined ? drilled?.id : before.with;
+        step.review.with = earlier === used.id ? used.id : null;
+      }
       if (verdict !== "none") {
         saveCaseReview(group, subgroup, case_.name, step.review);
         reviewsRef.current = { ...reviewsRef.current, [case_.name]: step.review };
         setReviews(reviewsRef.current);
       }
 
-      const drilled = getDefaultVariant(case_);
-      const used = case_.algList.find((v) => v.id === variantId) ?? drilled;
-      if (verdict === "pass" && used) {
-        const earlier = (before?.streak ?? 0) > 0 ? passedWith.current.get(case_.name) : undefined;
-        passedWith.current.set(case_.name, earlier === undefined || earlier === used.id ? used.id : null);
-      }
       // Forgotten is the drilled one; finished, the one every pass was made with (none: no status changes).
-      const variant = step.forgotten ? drilled : step.finished && passedWith.current.get(case_.name) !== used?.id ? undefined : used;
+      const variant = step.forgotten ? drilled : step.finished && step.review.with !== used?.id ? undefined : used;
       const status = variant?.learningStatus ?? "not-started";
       const learned = !!variant && step.finished && status !== "learned";
       const next = step.finished ? "learned" : step.forgotten || status === "not-started" ? "learning" : status;

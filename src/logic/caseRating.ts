@@ -106,6 +106,11 @@ export function rateCases(cases: readonly AlgorithmCase[], solved: (caseName: st
   );
 }
 
+/** The goal for a case done with another of its algorithms: the same pace over that one's turns. */
+export function goalFor(goal: CaseGoal, drilledAlg: string, usedAlg: string): CaseGoal {
+  return { ...goal, executionMs: (goal.executionMs * Math.max(1, turnsOf(usedAlg))) / Math.max(1, turnsOf(drilledAlg)) };
+}
+
 /** The time an attempt has to beat: the goal, without recognition when the attempt's wasn't measured. */
 export function goalMs(goal: CaseGoal, recognitionMeasured: boolean): number {
   return goal.executionMs + (recognitionMeasured ? (goal.recognitionMs ?? 0) : 0);
