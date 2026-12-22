@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { type CaseRating, rateCases, turnsOf } from "./caseRating";
 import { type CaseReview, INTERVALS, addDays, judgeAttempt, moreWeakCases, reviewAttempt, weakCasesFor } from "./caseReview";
+import { applyRecordAttempt } from "./caseMutations";
 import { caseKeys, nextCase } from "./drillOrder";
 import type { AlgorithmAttempt, AlgorithmCase } from "../types/algorithm";
 
@@ -127,6 +128,14 @@ describe("weakCasesFor", () => {
 
   it("more on request: the weakest whatever their day, not the ones just finished", () => {
     expect(moreWeakCases([c("a", 0.5, { due: "2027-01-01" }), c("b", 0.6), c("c", 1.2), c("d", null)], new Set(["b"]))).toEqual(["a", "d"]);
+  });
+});
+
+describe("two cases of one name", () => {
+  it("an attempt goes to the one it was made on", () => {
+    const [a, b] = [kase("A"), { ...kase("A"), algList: [{ ...kase("A").algList[0], id: "second" }] }];
+    const after = applyRecordAttempt([a, b], "A", "second", { time: 1, hadErrors: false });
+    expect(after.map((c) => c.algList[0].times.length)).toEqual([0, 1]);
   });
 });
 

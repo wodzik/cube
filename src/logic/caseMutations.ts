@@ -37,7 +37,8 @@ export function applyRecordAttempt(
   variantId: string,
   attempt: AlgorithmAttempt
 ): AlgorithmCase[] {
-  const ci = cases.findIndex((c) => c.name === caseName);
+  // By the variant too: an imported group can have two cases of one name.
+  const ci = cases.findIndex((c) => c.name === caseName && c.algList.some((v) => v.id === variantId));
   if (ci < 0) return cases;
   const vi = cases[ci].algList.findIndex((v) => v.id === variantId);
   if (vi < 0) return cases;

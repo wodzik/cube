@@ -451,6 +451,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     },
   });
 
+  // The last case gone in the middle of an attempt (deselected, hidden, deleted): the attempt goes with it. A finished one stays on the timer.
+  const abandoned = !currentCase && state.phase !== "done" && state.phase !== "idle";
+  useEffect(() => {
+    if (!abandoned) return;
+    drill.clear();
+    reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abandoned]);
+
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
       // While the edit modal is open, moves belong to IT (its VariantTest
@@ -900,7 +909,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               }}
               onDelete={() => {
                 caseList(group, activeSubgroupId).remove(editingCase.name);
-                weak.forget(editingCase.name);
+                if (!builtInList) weak.forget(editingCase.name); // a built-in one is only hidden
                 setEditingCase(null);
                 reload();
               }}
