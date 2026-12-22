@@ -6,7 +6,7 @@
  *   brilliant  fewer — or the next pair(s) done along with it for the same price
  *   detour     a lot more (×1.6 and at least 4 over); never for an algorithm
  *              of the case's set done straight — that's just "+N"
- *   no-pause   recognised within 200 ms of the previous stage (not the cross)
+ *   no-pause   recognised within 200 ms of the previous stage (not the cross, nor a first stage)
  *   stumble    at most half the turning speed of the whole solve
  *
  * The reference: the shortest algorithm the case has in its set (yours
@@ -24,10 +24,9 @@
  * Computed when a solve is opened, never stored. PURE FUNCTIONS.
  */
 
-import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, moveCount, moveKind, OrientationTracker, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
+import { AlgMatcher, FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, moveCount, moveKind, OrientationTracker, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
 import { CFOP_TRAINERS, type F2LSlot } from "@wodzik/cubecore/cfop";
 import type { SolveRecord } from "../types/solve";
-import { collapseToStm } from "./moveReduction";
 import { SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
 import type { HeldToken } from "./solveRotations";
 import type { StageTiming } from "./stageDetection/stageTiming";
@@ -92,23 +91,49 @@ function stageDone(kind: StageCase["kind"], slot: F2LSlot | undefined, before: S
   return solved.has(slot) && checks.solvedPairs(before).every((p) => solved.has(p));
 }
 
-/** Turn and algorithm as one, without rotations that only end it. */
+/** Parts as one, without the U turns and rotations that only end it (the stage is done before them). */
 function written(...parts: Move[][]): Move[] {
   const moves = simplify(parts.flat());
-  while (moves.length && moveKind(moves[moves.length - 1]) === "rotation") moves.pop();
+  while (moves.length && (moves[moves.length - 1].family === "U" || moveKind(moves[moves.length - 1]) === "rotation")) moves.pop();
   return moves;
 }
 
-/** A last-layer algorithm without the U turns it's written with first (its side is searched for anyway). */
+/** An algorithm without the U turns it's written with first (every U turn is tried before it anyway). */
 function withoutAuf(alg: Move[]): Move[] {
   const from = alg.findIndex((m) => m.family !== "U" && m.family !== "y");
   return from < 0 ? [] : [...alg.slice(0, from).filter((m) => m.family === "y"), ...alg.slice(from)];
 }
 
-/** The algorithms of a case; a pair's from every slot's set (the same case, from another side). */
-function candidates(c: StageCase): string[] {
+/** An algorithm of a set, its AUF left out. */
+interface SetAlg {
+  moves: Move[];
+  /** Turns, each slice one. */
+  length: number;
+  slices: boolean;
+  /** Its face turns as runs on one axis, from each side (YS), without a U turn first — worked out when asked for. */
+  sides?: AxisRun[][];
+}
+
+const known = new Map<string, SetAlg | null>();
+function setAlg(text: string): SetAlg | null {
+  let alg = known.get(text);
+  if (alg === undefined) {
+    try {
+      const moves = written(withoutAuf(parseAlg(text.replace(/[()]/g, " "))));
+      alg = moves.length ? { moves, length: moveCount(moves, "stm"), slices: moves.some(isSlice) } : null;
+    } catch {
+      alg = null;
+    }
+    known.set(text, alg);
+  }
+  return alg;
+}
+
+/** The algorithms of a case, shortest first; a pair's from every slot's set (the same case, from another side). */
+function candidates(c: StageCase): SetAlg[] {
   const cases = c.kind === "f2l" ? SLOTS.map((slot) => algorithmsOf({ ...c, slot })) : c.kind === "af2l" ? SLOTS.map((slot) => algorithmsOf({ ...c, subgroup: SLOT_SUBGROUP[slot] })) : [algorithmsOf(c)];
-  return [...new Set(cases.flatMap((k) => k?.algList.map((v) => v.alg) ?? []))];
+  const texts = new Set(cases.flatMap((k) => k?.algList.map((v) => v.alg) ?? []));
+  return [...texts].map(setAlg).filter((x): x is SetAlg => x !== null).sort((x, y) => x.length - y.length);
 }
 
 /**
@@ -117,20 +142,14 @@ function candidates(c: StageCase): string[] {
  * began with a U turn (`turnedU`) is compared with U turn + algorithm, one
  * that didn't with the algorithm alone — neither way is held against it.
  */
-function shortestOfSet(c: StageCase, physical: State, frame: Frame, hold: Frame, turnedU: boolean): { plain: StepSolution | null; slice: StepSolution | null } {
+function shortestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, frame: Frame, hold: Frame, turnedU: boolean): { plain: StepSolution | null; slice: StepSolution | null } {
   const start = view(physical, hold);
   const slot = c.slot && slotIn(c.slot, frame, hold);
   const pair = c.kind === "f2l" || c.kind === "af2l";
   const best: Record<"plain" | "slice", (StepSolution & { rotations: number }) | null> = { plain: null, slice: null };
-  for (const text of candidates(c)) {
-    let alg: Move[];
-    try {
-      alg = parseAlg(text.replace(/[()]/g, " "));
-    } catch {
-      continue;
-    }
-    if (!pair) alg = withoutAuf(alg);
-    const kind = alg.some(isSlice) ? "slice" : "plain";
+  for (const { moves: alg, length: body, slices } of algs) {
+    const kind = slices ? "slice" : "plain";
+    if (best[kind] && best[kind].length < body) continue;
     for (const auf of pair ? AUFS : turnedU ? AUFS.slice(1) : NONE) {
       for (const y of YS) {
         const moves = written(auf, y, alg);
@@ -144,6 +163,96 @@ function shortestOfSet(c: StageCase, physical: State, frame: Frame, hold: Frame,
   }
   const plainly = (b: (StepSolution & { rotations: number }) | null): StepSolution | null => b && { moves: b.moves, length: b.length, hold: b.hold };
   return { plain: plainly(best.plain), slice: plainly(best.slice) };
+}
+
+// ─── which of the set's algorithms was done ───
+
+const AXIS: Record<string, number> = { R: 0, L: 0, U: 1, D: 1, F: 2, B: 2 };
+const quarters = (m: Move) => (m.amount + 4) % 4;
+
+/** Turns in a row on one axis — their order doesn't matter, a slice is two of them. */
+interface AxisRun {
+  axis: number;
+  /** Net quarter turns (0–3) of the axis' faces. */
+  net: Record<string, number>;
+  turns: Move[];
+}
+
+/** Face turns as runs on one axis; what cancels out (a slip undone) is dropped, its turns kept with the run around it. */
+function axisRuns(turns: readonly Move[]): AxisRun[] {
+  const runs: AxisRun[] = [];
+  let slipped: Move[] = [];
+  for (const m of turns) {
+    let run = runs[runs.length - 1];
+    if (run?.axis !== AXIS[m.family]) runs.push((run = { axis: AXIS[m.family], net: {}, turns: [] }));
+    run.turns.push(...slipped, m);
+    slipped = [];
+    run.net[m.family] = ((run.net[m.family] ?? 0) + quarters(m)) % 4;
+    if (Object.values(run.net).every((q) => q === 0)) slipped = runs.pop()!.turns;
+  }
+  if (runs.length) runs[runs.length - 1].turns.push(...slipped);
+  return runs;
+}
+
+const runKey = (r: AxisRun) => Object.keys(r.net).filter((f) => r.net[f]).sort().map((f) => f + r.net[f]).join(" ");
+
+/** Turns in a run, each slice once — unless it has slips: then every turn counts. */
+function runLength(r: AxisRun): number {
+  const amounts = new Map<string, number>();
+  for (const m of r.turns) {
+    const q = m.amount === 2 ? 2 : m.amount;
+    const before = amounts.get(m.family) ?? 0;
+    if (AXIS[m.family] !== r.axis || before * q < 0 || Math.abs(before + q) > 2) return r.turns.length;
+    amounts.set(m.family, before + q);
+  }
+  const [a = 0, b = 0] = Object.values(r.net);
+  return Math.min(...[0, 1, 2, 3].map((slice) => (slice ? 1 : 0) + ((a - slice + 4) % 4 ? 1 : 0) + ((b + slice) % 4 ? 1 : 0)));
+}
+
+interface Done {
+  /** Turns taken — slices once, when the algorithm has them. */
+  count: number;
+  slices: boolean;
+  /** The algorithm and nothing before it but an AUF. */
+  straight: boolean;
+}
+
+const onlyU = (r: AxisRun) => Object.keys(r.net).every((f) => f === "U" || !r.net[f]);
+
+function sidesOf(alg: SetAlg): AxisRun[][] {
+  return (alg.sides ??= YS.map((y) => {
+    const runs = axisRuns(toFaceTurns([...y, ...alg.moves]).moves);
+    return runs.length && onlyU(runs[0]) ? runs.slice(1) : runs;
+  }));
+}
+
+/**
+ * Did the stage's turns (as held, cross down) end with one of the case's
+ * algorithms — the turns themselves, not just their effect, from any side?
+ * The longest one that fits. Null: done another way.
+ *
+ * R L' and M' are the same to the cube: turns that may be slices count as
+ * such whenever an algorithm with slices has their effect (also one written
+ * otherwise: an H perm with U for U') — in the solver's favour.
+ */
+function doneWith(algs: readonly SetAlg[], turns: readonly Move[]): Done | null {
+  const mine = axisRuns(turns);
+  const keys = mine.map(runKey);
+  let best: { from: number; slices: boolean } | null = null;
+  for (const alg of algs)
+    for (const runs of sidesOf(alg)) {
+      const from = mine.length - runs.length;
+      if (!runs.length || from < 0 || (best && (best.from < from || (best.from === from && !best.slices)))) continue;
+      if (runs.every((r, i) => runKey(r) === keys[from + i])) best = { from, slices: alg.slices };
+    }
+  const straight = !!best && (best.from === 0 || (best.from === 1 && onlyU(mine[0])));
+  const from = best?.slices ? best.from : 0;
+  if (!best?.slices) {
+    const effects = new AlgMatcher<true>();
+    if (mine.some((r) => runLength(r) < r.turns.length)) for (const alg of algs) if (alg.slices) for (const y of YS) effects.add(formatAlg([...y, ...alg.moves]), true);
+    if (!effects.size || !effects.match(turns)) return best && { slices: false, count: turns.length, straight };
+  }
+  return { slices: true, count: mine.reduce((n, r, i) => n + (i >= from ? runLength(r) : r.turns.length), 0), straight };
 }
 
 // ─── references from the solver ───
@@ -206,7 +315,7 @@ export function solverRequests(record: SolveRecord, boundaries: readonly StageBo
     const c = cases[t.stage];
     if (!c?.slot) continue;
     if (isRealCase(c)) {
-      const set = shortestOfSet(c, state, frame, frame, at.turnedU);
+      const set = shortestOfSet(c, candidates(c), state, frame, frame, at.turnedU);
       if (set.plain ?? set.slice) continue;
     }
     const turned = frameWithSlotAtFR(frame, c.slot);
@@ -238,17 +347,13 @@ export function stepVerdicts(
     const at = startOf(record, t, boundaries, grips);
     if (!at) return;
     const { hold } = at;
-    const set = isRealCase(c) ? shortestOfSet(c, at.state, at.frame, hold, at.turnedU) : { plain: null, slice: null };
+    const algs = isRealCase(c) ? candidates(c) : [];
+    const set = isRealCase(c) ? shortestOfSet(c, algs, at.state, at.frame, hold, at.turnedU) : { plain: null, slice: null };
     const fromSolver = solved[t.stage];
     const reference = set.plain ?? set.slice ?? (fromSolver ? { moves: transformMoves(fromSolver, inverse(hold)), length: fromSolver.length, hold } : null);
 
-    let doneWithSlices = false;
-    try {
-      doneWithSlices = !!c?.done && parseAlg(c.done.alg.replace(/[()]/g, " ")).some(isSlice);
-    } catch {
-      // not readable: counted as face turns
-    }
-    const count = doneWithSlices ? collapseToStm(t.moves).length : t.moveCount;
+    const done = doneWith(algs, transformMoves(parseAlg(t.moves.join(" ")), inverse(hold)));
+    const count = done?.slices ? done.count : t.moveCount;
 
     // The next pair(s) went in with this stage: more was done than the reference does.
     const next = timings[i + 1];
@@ -262,17 +367,16 @@ export function stepVerdicts(
         if (count <= length) moveTag = "brilliant";
       } else if (count <= length) {
         // Shorter only by its slices: the set has it, nothing brilliant about it.
-        moveTag = count < length && !doneWithSlices ? "brilliant" : "clean";
+        moveTag = count < length && !done?.slices ? "brilliant" : "clean";
       } else {
         over = count - length;
-        const straight = !!c?.done && c.done.setup === 0;
-        if (!straight && count >= length * DETOUR_RATIO && over >= DETOUR_MIN_OVER) moveTag = "detour";
+        if (!done?.straight && count >= length * DETOUR_RATIO && over >= DETOUR_MIN_OVER) moveTag = "detour";
       }
     }
 
     const timeTags: TimeTag[] = [];
     if (t.moveCount >= MIN_TIMED_MOVES && t.totalMs > 0) {
-      if (t.stage !== "cross" && t.recognitionMs <= NO_PAUSE_MS) timeTags.push("no-pause");
+      if (t.stage !== "cross" && t.startMoveIndex !== 0 && t.recognitionMs <= NO_PAUSE_MS) timeTags.push("no-pause");
       if (record.tps > 0 && t.moveCount / (t.totalMs / 1000) <= STUMBLE_TPS_RATIO * record.tps) timeTags.push("stumble");
     }
 

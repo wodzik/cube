@@ -5,7 +5,8 @@ import { f2lStage } from "@wodzik/cubecore/analyze";
 import { STAGES, seededRandom, stageSolver } from "@wodzik/cubecore/solve";
 import type { MoveRecord } from "../types/session";
 import type { SolveRecord } from "../types/solve";
-import { solveCases } from "./solveCases";
+import { caseList } from "../services/caseList";
+import { SLOT_SUBGROUP, solveCases } from "./solveCases";
 import { cfopStageDetector, computeStageBoundaries, startStateOf } from "./stageDetection/methodTracker";
 import { computeStageTimings } from "./stageDetection/stageTiming";
 import { gripAt, solverRequests, stepVerdicts } from "./stepTags";
@@ -90,6 +91,58 @@ describe("stepVerdicts", () => {
     const a = verdicts(solveOf([PAIR, SUNE, T_PERM]));
     const b = verdicts(solveOf([onU(PAIR), onU(SUNE), onU(T_PERM)]));
     for (const stage of ["f2l-4", "oll", "pll"]) expect({ ...b[stage], reference: b[stage].reference!.length }).toMatchObject({ count: a[stage].count, over: a[stage].over, reference: a[stage].reference!.length });
+  });
+});
+
+describe("which algorithm was done", () => {
+  /** `raw` face turns exactly as reported. */
+  it("an M2 reported R L' L' R is one move", () => {
+    // As reported: after an odd number of M2s, the U you turn is the cube's D.
+    const m2 = "R L' L' R";
+    const s = solveOf([`${m2} D ${m2} U2 ${m2} D ${m2}`]);
+    expect(s.cases.pll?.name).toBe("H");
+    expect(verdicts(s).pll).toMatchObject({ count: 7, moveTag: "clean" });
+  });
+
+  it("a slice algorithm whose effect another one shares, listed before it: still counted by its slices", () => {
+    const s = solveOf(["r U R' U' M U2 R U2 R'", T_PERM]);
+    expect(verdicts(s).oll.count).toBe(9);
+  });
+
+  it("wandering to a PLL's effect isn't its algorithm: a detour", () => {
+    const u = "R U' R U R U R U' R' U' R2";
+    const s = solveOf([`${u} U2 ${u} U ${SUNE} U R U2 R' U' R U' R'`]);
+    const v = Object.values(verdicts(s)).find((x) => x.count > 25);
+    expect(v?.moveTag).toBe("detour");
+  });
+
+  it("no 'no pause' on a solve's first step", () => {
+    expect(verdicts(solveOf([SUNE, T_PERM])).oll.timeTags).not.toContain("no-pause");
+  });
+});
+
+describe("a pair from another side", () => {
+  const every = (["FR", "FL", "BL", "BR"] as const).flatMap((slot) => caseList("f2l", SLOT_SUBGROUP[slot]).cases().slice(0, 4).flatMap((k) => k.algList.slice(0, 2).map((v) => ({ slot, alg: v.alg.replace(/[()]/g, " ") }))));
+
+  it("every set algorithm, from every side: never brilliant or a detour, and no longer than it is", () => {
+    for (const { alg } of every)
+      for (const y of ["", "y", "y2", "y'"]) {
+        const s = solveOf([`${y} ${alg}`, SUNE]);
+        const stage = Object.keys(s.cases).find((k) => k.startsWith("f2l") && s.cases[k].kind === "f2l" && !["skip", "other"].includes(s.cases[k].name));
+        if (!stage) continue;
+        const v = verdicts(s)[stage];
+        const tag = `${y} ${alg}: ${s.cases[stage].name} ${v.count}/${v.reference?.length} ${v.moveTag}`;
+        expect(v.reference, tag).not.toBeNull();
+        expect(v.moveTag === "brilliant" || v.moveTag === "detour", tag).toBe(false);
+      }
+  });
+
+  it("the algorithm's own U turn merges with the AUF, across a y", () => {
+    // F2L 1 in FL, a U2 away: "y' R U2 R'" is there, not just "U' F U' F'".
+    const s = solveOf([formatAlg(toFaceTurns("y' R U2 R'").moves), SUNE]);
+    const v = verdicts(s)["f2l-4"];
+    expect(v.reference!.length).toBe(3);
+    expect(v.moveTag).toBe("clean");
   });
 });
 
