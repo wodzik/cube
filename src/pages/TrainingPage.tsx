@@ -437,6 +437,9 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       if (knownRef.current !== currentCase.name) knownRef.current = null; // else kept until it's on the cube
       return { list: setupList, case_: currentCase, frame: setupFrame };
     },
+    onCorrected: () => {
+      shownAtRef.current = null; // recognition not measured
+    },
     view,
   });
   // Seen once it's on the cube — not while it's being set up (a Reset then doesn't make it known).

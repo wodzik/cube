@@ -42,6 +42,8 @@ export interface CaseSetupOptions {
   armKey: string;
   /** The case to set up now; null when there's none. */
   arm: () => { list: SetupList; case_: AlgorithmCase; frame: Frame } | null;
+  /** The cube's state was corrected with the case already on it: the same case is set up again, seen or not (the state was wrong) — no telling. */
+  onCorrected: () => void;
   view: { reset: () => void; setState: (state: State) => void; addMove: (move: string) => void };
 }
 
@@ -165,8 +167,8 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
     if (resyncs === firstResync.current) return;
     firstResync.current = resyncs;
     if (!active || phaseRef.current === "done") return;
-    // Still being planned, or it couldn't be; or it was on the cube already: armed afresh (the page then knows it as seen).
-    if (!setupRef.current || phaseRef.current === "ready" || phaseRef.current === "active") return setAgain((n) => n + 1);
+    if (!setupRef.current) return setAgain((n) => n + 1); // still being planned, or it couldn't be
+    if (phaseRef.current !== "setup") optionsRef.current.onCorrected();
     void followRef.current(setupRef.current, ++planRef.current).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resyncs]);
