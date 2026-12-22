@@ -481,8 +481,8 @@ export function SolveAnalysis({
   // z-[80]: above OverlayModal (z-[70]) — this opens FROM the recent-solves
   // popup, so it must stack on top of it.
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-5xl max-h-full flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
+      <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900 border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-5xl max-h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <div>
             <h2 className="text-white font-semibold text-base font-mono tabular-nums">

@@ -64,7 +64,7 @@ export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringM
 
   return (
     <div
-      className={`fixed inset-0 ${layerClassName} flex items-center justify-center bg-black/70 backdrop-blur-sm p-4`}
+      className={`fixed inset-0 ${layerClassName} flex items-center justify-center bg-black/80 p-4`}
       onClick={onClose}
     >
       <div
@@ -72,7 +72,7 @@ export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringM
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        className="outline-none bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
+        className="outline-none bg-gray-900 border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-lg max-h-full flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] shrink-0">

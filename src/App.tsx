@@ -121,7 +121,7 @@ export default function App() {
     <SmartCubeProvider>
       <CubeLookProvider>
       <div className="app-bg min-h-dvh flex flex-col">
-        <header className="sticky top-0 z-50 h-(--header-h) pt-[env(safe-area-inset-top)] flex items-center px-2 sm:px-6 bg-gray-950/85 backdrop-blur-xl">
+        <header className="sticky top-0 z-50 h-(--header-h) pt-[env(safe-area-inset-top)] flex items-center px-2 sm:px-6 bg-gray-950/95">
           {/* Phones: brand hidden, the tab pill scrolls horizontally (it is
               wider than the viewport). ≥sm: the original centered grid. */}
           <div className="w-full flex sm:grid sm:grid-cols-[1fr_auto_1fr] items-center min-w-0">

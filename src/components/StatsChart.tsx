@@ -98,7 +98,7 @@ function CustomTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-gray-900/95 backdrop-blur border border-white/10 rounded-lg px-3 py-2 text-xs shadow-xl">
+    <div className="bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-xs shadow-xl">
       {payload.map((p) => (
         <div key={p.name} style={{ color: p.color }}>
           {p.name}: {formatValue(p.value)}

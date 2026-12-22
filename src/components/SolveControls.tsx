@@ -99,7 +99,7 @@ export function SolveControls({
         </button>
 
         {menuOpen && !useDirectCancel && (
-          <div className="absolute right-0 bottom-full mb-1.5 z-50 min-w-[172px] bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl shadow-black/60 overflow-hidden">
+          <div className="absolute right-0 bottom-full mb-1.5 z-50 min-w-[172px] bg-gray-900 border border-white/10 rounded-xl shadow-2xl shadow-black/60 overflow-hidden">
             <button
               onClick={() => {
                 setMenuOpen(false);

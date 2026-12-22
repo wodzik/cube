@@ -5,6 +5,9 @@
  * a header row (caller-provided content + close button), closed by the
  * close button, the Escape key, or clicking the backdrop.
  *
+ * No backdrop blur, here or in any other window or header: on a wide screen
+ * it took scrolling from 100 frames a second to 33.
+ *
  * placement "right": a panel along the right edge, full height (Settings —
  * opened from the header's top-right corner); full screen on phones.
  */
@@ -37,11 +40,11 @@ export function OverlayModal({ onClose, header, className = "", bodyClassName = 
 
   return (
     <div
-      className={`fixed inset-0 ${layerClassName} flex bg-black/70 backdrop-blur-sm ${right ? "items-stretch justify-end overlay-pad-right" : "items-center justify-center overlay-pad"}`}
+      className={`fixed inset-0 ${layerClassName} flex bg-black/80 ${right ? "items-stretch justify-end overlay-pad-right" : "items-center justify-center overlay-pad"}`}
       onClick={onClose}
     >
       <div
-        className={`bg-gray-900/95 backdrop-blur-xl outline-none border border-white/10 shadow-2xl shadow-black/60 flex flex-col overflow-hidden max-h-full ${
+        className={`bg-gray-900 outline-none border border-white/10 shadow-2xl shadow-black/60 flex flex-col overflow-hidden max-h-full ${
           right ? "overlay-panel-right w-full h-full sm:rounded-2xl" : "rounded-2xl"
         } ${className}`}
         onClick={(e) => e.stopPropagation()}

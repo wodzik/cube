@@ -145,7 +145,7 @@ export function AlgorithmListView({
   return (
     <div className="flex flex-col gap-4">
       {/* Filter bar */}
-      <div className="flex flex-col gap-3 px-4 sm:px-6 py-4 border-b border-white/[0.06] bg-gray-900/40 backdrop-blur-sm sticky top-0 z-20">
+      <div className="flex flex-col gap-3 px-4 sm:px-6 py-4 border-b border-white/[0.06] bg-gray-900/95 sticky top-0 z-20">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider shrink-0">Category</span>
           <div className="flex flex-wrap gap-1.5">

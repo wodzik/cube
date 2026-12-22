@@ -286,7 +286,7 @@ export function TrainLayout({ header, sequence, leftAside, center, cube, stats, 
   if (layout === "side") {
     return (
       <div className="flex flex-col text-white min-h-[calc(100dvh-var(--header-h))]">
-        <header className="sticky top-(--header-h) z-30 flex items-center justify-between px-4 sm:px-6 py-3 gap-4 flex-wrap bg-gray-950/85 backdrop-blur-xl">
+        <header className="sticky top-(--header-h) z-30 flex items-center justify-between px-4 sm:px-6 py-3 gap-4 flex-wrap bg-gray-950/95">
           {header}
         </header>
 
@@ -299,7 +299,7 @@ export function TrainLayout({ header, sequence, leftAside, center, cube, stats, 
 
   return (
     <div className="flex flex-col text-white min-h-[calc(100dvh-var(--header-h))]">
-      <header className="sticky top-(--header-h) z-30 flex items-center justify-between px-4 sm:px-6 py-3 gap-4 flex-wrap bg-gray-950/85 backdrop-blur-xl">
+      <header className="sticky top-(--header-h) z-30 flex items-center justify-between px-4 sm:px-6 py-3 gap-4 flex-wrap bg-gray-950/95">
         {header}
       </header>
 
