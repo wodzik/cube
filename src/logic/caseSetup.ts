@@ -11,7 +11,7 @@
  * it's held. Pure but for the solver, which comes in as a port.
  */
 
-import { type Frame, FRAMES, IDENTITY_FRAME, type Move, type MoveFamily, type State, applyMove, applyMoves, checks, formatAlg, invert, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
+import { type Frame, FRAMES, IDENTITY_FRAME, type Move, type MoveFamily, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, OLL_CASES, PLL_CASES } from "@wodzik/cubecore/cfop";
 import { cmll, cmllCaseState } from "@wodzik/cubecore/roux";
 import type { SolverClient } from "@wodzik/cubecore/solve";
@@ -187,6 +187,17 @@ export function waysOf(setup: CaseSetup, algs: readonly string[]): Followed[] {
     });
 }
 
+/** Each way's tracker, with the moves it has been given: only new ones are pushed (hundreds of ways, asked at every move). */
+const trackers = new WeakMap<Followed, { tracker: SequenceTracker; made: readonly string[] }>();
+function progressOn(way: Followed, moves: readonly string[]): { undo: number; done: number } {
+  let t = trackers.get(way);
+  if (!t || t.made.length > moves.length || t.made.some((m, i) => m !== moves[i])) t = { tracker: new SequenceTracker(way.notation, way.target.start, { frame: way.target.frame }), made: [] };
+  for (const m of moves.slice(t.made.length)) for (const move of parseAlg(m)) t.tracker.push(move);
+  trackers.set(way, { tracker: t.tracker, made: moves });
+  const p = t.tracker.progress;
+  return { undo: p.undo.length, done: p.done };
+}
+
 /** Longer than any algorithm with its slips: your own way, no need to compare. */
 const LONGEST = 40;
 
@@ -199,14 +210,13 @@ const SLIP = 3;
  * it's the shortest way back to; null when the moves are none of them.
  */
 export function wayFollowed(ways: readonly Followed[], moves: readonly string[], others: () => readonly Followed[] = () => []): Followed | null {
+  if (!moves.length) return ways[0] ?? null;
   let best: { way: Followed; undo: number; done: number } | null = null;
   const look = (list: readonly Followed[]): Followed | null => {
     for (const way of list) {
-      const p = sequenceProgress(way.notation, way.target, moves);
-      if (!p) continue;
-      const undo = p.undo.length;
+      const { undo, done } = progressOn(way, moves);
       if (!undo) return way;
-      if (!best || undo < best.undo || (undo === best.undo && p.done > best.done)) best = { way, undo, done: p.done };
+      if (!best || undo < best.undo || (undo === best.undo && done > best.done)) best = { way, undo, done };
     }
     return null;
   };

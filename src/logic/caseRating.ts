@@ -10,6 +10,7 @@
  * weakest cases (three in a row: never), with 20% by 21% (OLL) – 38% (PLL).
  */
 
+import { parseAlg } from "@wodzik/cubecore/core";
 import type { AlgorithmCase } from "../types/algorithm";
 import { getDefaultVariant } from "./algGroupConfig";
 import { attemptsForSource } from "./statistics";
@@ -52,6 +53,17 @@ const bestQuarter = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Mat
 
 /** An algorithm's turns (rotations and parentheses aside). */
 export function turnsOf(alg: string): number {
+  let n = turns.get(alg);
+  if (n === undefined) turns.set(alg, (n = countTurns(alg)));
+  return n;
+}
+const turns = new Map<string, number>();
+function countTurns(alg: string): number {
+  try {
+    return parseAlg(alg).filter((m) => !/^[xyz]/.test(m.family)).length;
+  } catch {
+    // not readable: its words
+  }
   return alg
     .replace(/[()]/g, " ")
     .trim()
@@ -61,10 +73,10 @@ export function turnsOf(alg: string): number {
 
 /** A case's drill attempts as results (any of its algorithms, their times as over the default one's turns; ones done with the moves shown on request left out). */
 export function drillResults(c: AlgorithmCase): CaseResult[] {
-  const turns = Math.max(1, turnsOf(getDefaultVariant(c)?.alg ?? ""));
+  const own = Math.max(1, turnsOf(getDefaultVariant(c)?.alg ?? ""));
   return c.algList.flatMap((v) => {
     if (!v.times.length) return [];
-    const scale = turns / Math.max(1, turnsOf(v.alg));
+    const scale = own / Math.max(1, turnsOf(v.alg));
     return attemptsForSource(v.times, "training")
       .filter((a) => !a.hinted)
       .map((a) => ({ at: a.at ?? 0, executionMs: a.time * 1000 * scale, ...(a.recognitionMs !== undefined ? { recognitionMs: a.recognitionMs } : {}) }));

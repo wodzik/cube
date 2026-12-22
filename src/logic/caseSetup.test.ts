@@ -97,6 +97,7 @@ describe("which algorithm did it", () => {
     const setup = at(list, T, "U");
     const ways = waysToDo(setup, T);
     let asked = 0;
+    expect(wayFollowed([], [], () => ways)).toBeNull(); // the drilled one doesn't solve it: no other in its place
     const others = () => (asked++, waysOf(setup, c.algList.map((v) => v.alg)));
     expect(wayFollowed(ways, quarter(`U ${T}`).slice(0, 5), others)).toBe(ways[0]);
     expect(asked).toBe(0);

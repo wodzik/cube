@@ -121,14 +121,14 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
     keep(null);
     setError(null);
     if (!active) return;
-    reset();
     const { arm, view } = optionsRef.current;
+    const c = arm();
+    if (c || phaseRef.current !== "done") reset(); // nothing more to do: the last result stays
     const from = now();
     if (from) {
       view.reset();
       view.setState(from);
     }
-    const c = arm();
     if (!c || !from) return;
     void (async () => {
       try {

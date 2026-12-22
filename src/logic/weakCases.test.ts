@@ -199,3 +199,10 @@ describe("the statuses of a case's algorithms", () => {
     expect(after({}, "b")).toEqual({});
   });
 });
+
+it("counts turns however the algorithm is written", () => {
+  expect(turnsOf("RUR'U'R'FR2U'R'U'RUR'F'")).toBe(14);
+  expect(turnsOf("y (R U R' U')3 x'")).toBe(12);
+  expect(turnsOf("r U2 M' (R' F R)")).toBe(6);
+  expect(turnsOf("R ? U")).toBe(3);
+});
