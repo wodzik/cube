@@ -97,6 +97,8 @@ export interface TrainerPanelProps {
   sequenceTrailing?: ReactNode;
   /** Rendered above the sequence bar — e.g. a "Next scramble" label while the previous solve's summary is still up (see SolvePage.tsx). */
   sequenceTop?: ReactNode;
+  /** Under the move sequence. */
+  sequenceBottom?: ReactNode;
   /** Per-token prefix/suffix decorations (trigger parentheses) — see MoveSequenceDisplay. */
   sequenceDecorations?: Partial<Record<number, { prefix?: string; suffix?: string }>>;
 
@@ -211,6 +213,7 @@ export function TrainerPanel({
   errorLabel,
   sequenceTrailing,
   sequenceTop,
+  sequenceBottom,
   sequenceDecorations,
   centerTop,
   isInspecting = false,
@@ -302,6 +305,7 @@ export function TrainerPanel({
               extraControls={sequenceTrailing}
             />
           )}
+          {sequenceBottom}
 
           {/* The just-finished-solve summary (stats + stage timing bar) sits
               right under the scramble — above the timer and cube, spanning

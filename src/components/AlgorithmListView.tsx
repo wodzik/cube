@@ -20,6 +20,8 @@ import type { AlgGroup, AlgorithmCase, DisplayConfig, LearningStatus } from "../
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import type { DrillOrder } from "../logic/drillOrder";
 import { getGroupMeta, resolveDisplayConfig } from "../services/algGroupRegistry";
+import type { UsedAlgorithm } from "../logic/usedAlgorithm";
+import { UsedAlgorithmBadge } from "./UsedAlgorithm";
 import { CaseCard } from "./CaseCard";
 import { CaseListItem } from "./CaseListItem";
 
@@ -38,6 +40,9 @@ export interface AlgorithmListViewProps {
   onPractice?: (case_: AlgorithmCase) => void;
   /** Add a brand-new case to this group (groups of your own — built-in sets are fixed). */
   onAddCase?: () => void;
+  /** Cases really done with another algorithm than their default, and opening one to choose. */
+  used: ReadonlyMap<string, UsedAlgorithm>;
+  onOpenUsed: (case_: AlgorithmCase) => void;
   /** Hidden built-in cases: how many, whether the list shows them (instead of the others), and the switch. */
   hiddenCount?: number;
   showingHidden?: boolean;
@@ -92,6 +97,8 @@ export function AlgorithmListView({
   onEdit,
   onPractice,
   onAddCase,
+  used,
+  onOpenUsed,
   hiddenCount = 0,
   showingHidden = false,
   onToggleHidden,
@@ -309,6 +316,7 @@ export function AlgorithmListView({
                 onSelectedChange={(selected) => onSelectedChange(c.name, selected)}
                 onEdit={() => onEdit(c)}
                 onSelect={onPractice ? () => onPractice(c) : undefined}
+                badge={used.has(c.name) ? <UsedAlgorithmBadge used={used.get(c.name)!} onOpen={() => onOpenUsed(c)} /> : undefined}
               />
             ))}
           </div>
@@ -338,6 +346,7 @@ export function AlgorithmListView({
                     {STATUS_ICON[status]}
                   </button>
                 }
+                badge={used.has(c.name) ? <UsedAlgorithmBadge used={used.get(c.name)!} onOpen={() => onOpenUsed(c)} /> : undefined}
                 right={
                   <input
                     type="checkbox"

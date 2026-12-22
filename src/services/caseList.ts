@@ -14,6 +14,8 @@ import { loadOverlayed, saveOverlay, saveOverlayStructural } from "./algOverlayS
 import { groupCaseSource } from "./algorithmStore";
 import { subgroupCaseSource } from "./algGroupRegistry";
 import { deleteCaseReview } from "./caseReviewStore";
+import { forgetDefaultChoices, noteDefaultChosen } from "./defaultChoices";
+import { getDefaultVariant } from "../logic/algGroupConfig";
 import {
   applyAddCase,
   applyClearVariantTimes,
@@ -45,17 +47,30 @@ export interface CaseList {
   setHidden(caseName: string, hidden: boolean): void;
   /** Replace a whole case (its variants edited). */
   update(updated: AlgorithmCase): void;
+  /** Makes one of the case's algorithms its default; one not started yet gets `status`. */
+  setDefault(caseName: string, variantId: string, status: LearningStatus): void;
   /** False for a built-in list or a duplicate name. */
   add(newCase: AlgorithmCase): boolean;
   /** Deletes a case of your own; hides a built-in one. */
   remove(caseName: string): void;
 }
 
+let edits = 0;
+/** Counts the changes to any list's algorithms or defaults (not attempts, status, selection) — for what's worked out from them. */
+export const caseListEdits = () => edits;
+
 export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
   const src = subgroup ? subgroupCaseSource(group, subgroup) : groupCaseSource(group);
   const load = () => loadOverlayed(src.key, src.base());
   const save = (cases: AlgorithmCase[]) => saveOverlay(src.key, cases, src.base());
-  const saveStructural = (cases: AlgorithmCase[]) => saveOverlayStructural(src.key, cases, src.base());
+  const saveStructural = (cases: AlgorithmCase[]) => {
+    edits++;
+    saveOverlayStructural(src.key, cases, src.base());
+  };
+  const defaultOf = (cases: AlgorithmCase[], caseName: string) => {
+    const c = cases.find((x) => x.name === caseName);
+    return c && getDefaultVariant(c)?.id;
+  };
   const setHidden = (caseName: string, hidden: boolean) =>
     save(load().map((c) => (c.name === caseName ? { ...c, hidden: hidden || undefined } : c)));
 
@@ -68,7 +83,23 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
     setSelected: (caseName, selected) => save(applySetCaseSelected(load(), caseName, selected)),
     setSelectedBatch: (selected, caseNames) => save(applySetSelectedBatch(load(), selected, caseNames)),
     setHidden,
-    update: (updated) => saveStructural(applyUpdateCase(load(), updated)),
+    update: (updated) => {
+      const before = load();
+      const after = applyUpdateCase(before, updated);
+      saveStructural(after);
+      if (defaultOf(before, updated.name) !== defaultOf(after, updated.name)) noteDefaultChosen(group, subgroup, updated.name);
+    },
+    setDefault: (caseName, variantId, status) => {
+      const cases = load();
+      if (!cases.some((c) => c.name === caseName && c.algList.some((v) => v.id === variantId))) return;
+      saveStructural(
+        cases.map((c) =>
+          c.name !== caseName
+            ? c
+            : { ...c, algList: c.algList.map((v) => ({ ...v, isDefault: v.id === variantId, ...(v.id === variantId && v.learningStatus === "not-started" ? { learningStatus: status } : {}) })) }
+        )
+      );
+    },
     add: (newCase) => {
       if (src.isBuiltIn()) return false;
       const next = applyAddCase(load(), newCase);
@@ -80,6 +111,7 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
       if (src.isBuiltIn()) return setHidden(caseName, true);
       saveStructural(applyDeleteCase(load(), caseName));
       deleteCaseReview(group, subgroup, caseName);
+      forgetDefaultChoices(group, subgroup, caseName);
     },
   };
 }

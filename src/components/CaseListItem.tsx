@@ -26,13 +26,15 @@ export interface CaseListItemProps {
   isActive?: boolean;
   left?: React.ReactNode;
   right?: React.ReactNode;
+  /** Before the buttons (e.g. the used-algorithm badge). */
+  badge?: React.ReactNode;
   onEdit?: () => void;
   /** Jump straight to practicing this case now (clicking the name, or the play button). */
   onSelect?: () => void;
   className?: string;
 }
 
-export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive, left, right, onEdit, onSelect, className = "" }: CaseListItemProps) {
+export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive, left, right, badge, onEdit, onSelect, className = "" }: CaseListItemProps) {
   const defV = getDefaultVariant(case_);
   const stats = defV ? computeVariantStatsForSource(defV.times, statsSource) : null;
   const displayConfig: DisplayConfig = { ...groupDisplayConfig, ...case_.displayConfigOverride };
@@ -86,6 +88,7 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
         )}
       </div>
 
+      {badge}
       {onSelect && (
         <button
           onClick={(e) => {

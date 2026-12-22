@@ -54,6 +54,11 @@ import { TrainerPanel } from "../components/TrainerPanel";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import { AlgorithmListView } from "../components/AlgorithmListView";
 import { CaseEdit } from "../components/CaseEdit";
+import { CaseAlgorithmsModal } from "../components/CaseAlgorithmsModal";
+import { AlsoWrittenAs } from "../components/UsedAlgorithm";
+import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
+import { alsoWrittenAs, isLastLayerSet } from "../logic/algorithmTurns";
+import { writeDefaultAs } from "../services/usedAlgorithms";
 import { CaseAddModal } from "../components/CaseAddModal";
 import { CaseViewToggles } from "../components/CaseViewToggles";
 import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
@@ -127,6 +132,9 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // keying on variant.id alone never reloaded and the drill stalled after
   // one attempt.
   const [drillRound, setDrillRound] = useState(0);
+  /** The case whose used algorithm is being looked at (its window). */
+  const [openUsed, setOpenUsed] = useState<string | null>(null);
+  const usedAlgorithms = useUsedAlgorithms(group, cases);
   const [editingCase, setEditingCase] = useState<AlgorithmCase | null>(null);
   const [jumpToCaseName, setJumpToCaseName] = useState<string | null>(null);
   /** "Show me how" playback for the CURRENT drill case — no need to open the edit modal. */
@@ -480,6 +488,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         time: executionMs / 1000,
         hadErrors: match.hadErrors,
         source: "training",
+        onCube: true,
         cube: activeCubeId(),
         at: Date.now(),
         ...(recognitionMs !== null && recognitionMs <= PAUSE_MS ? { recognitionMs } : {}),
@@ -905,6 +914,20 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
             </div>
           ) : undefined
         }
+        sequenceBottom={
+          currentCase && variant && isLastLayerSet(group) && !(weakOn && !hinted) ? (
+            <AlsoWrittenAs
+              key={`${currentCase.name}|${variant.id}`}
+              className="mt-2 px-1"
+              variants={alsoWrittenAs(group, currentCase, variant)}
+              onPick={(v) => {
+                writeDefaultAs(group, currentCase.name, v.id);
+                setVariantOverride(null);
+                reload();
+              }}
+            />
+          ) : undefined
+        }
         completeText="Algorithm complete!"
         centerTop={
           currentCase ? (
@@ -1031,6 +1054,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               setEditingCase(case_);
             }}
             onPractice={(case_) => practiceNow(case_.name)}
+            used={usedAlgorithms}
+            onOpenUsed={(case_) => {
+              if (weakOn && case_.name === currentCase?.name) hint(); // its moves are in there
+              setOpenUsed(case_.name);
+            }}
             onAddCase={builtInList ? undefined : () => setShowCaseAdd(true)}
             weakest={weakOn ? weak.names : null}
             onWeakest={toggleWeakest}
@@ -1042,6 +1070,10 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           />
         }
       />
+
+      {openUsed !== null && isLastLayerSet(group) && (
+        <CaseAlgorithmsModal kind={group} name={openUsed} onClose={() => setOpenUsed(null)} onDefaultChange={reload} />
+      )}
 
       <WeakFinishedNotice last={weakOn ? weak.last : null} />
 
