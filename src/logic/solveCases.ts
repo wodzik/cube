@@ -262,7 +262,7 @@ function f2lCase(record: SolveRecord, frame: Frame, before: State, slot: F2LSlot
 // ─── how a case was done ───
 
 /** The algorithms a case has in its set (yours included). */
-function algorithmsOf(c: StageCase): AlgorithmCase | undefined {
+export function algorithmsOf(c: StageCase): AlgorithmCase | undefined {
   const { group, subgroup } = caseLocation(c.kind, c.kind === "f2l" && c.slot ? SLOT_SUBGROUP[c.slot] : c.subgroup);
   const cases = caseList(group, subgroup).cases();
   return cases.find((x) => x.name === c.name);

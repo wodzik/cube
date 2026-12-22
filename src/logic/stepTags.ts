@@ -1,0 +1,307 @@
+/**
+ * Step tags (GLOSSARY): how each stage of a CFOP solve went, against its
+ * reference solution —
+ *
+ *   clean      as many moves as the reference
+ *   brilliant  fewer — or the next pair(s) done along with it for the same price
+ *   detour     a lot more (×1.6 and at least 4 over); never for an algorithm
+ *              of the case's set done straight — that's just "+N"
+ *   no-pause   recognised within 200 ms of the previous stage (not the cross)
+ *   stumble    at most half the turning speed of the whole solve
+ *
+ * The reference: the shortest algorithm the case has in its set (yours
+ * included, with the AUF this cube needs) that uses no M / S / E; a shorter
+ * one that does is only mentioned (`sliceAlg`) — shorter, not easier. The
+ * cross, and a pair that is none of the sets' cases: the solver's shortest
+ * (asked of the worker — solverRequests).
+ *
+ * Each algorithm is tried on the stage's actual start state, in the grip
+ * the stage was started in (gyroscope; else cross down) — after a y too, and
+ * for a pair every slot's algorithms — so a wrong entry in a set can't
+ * become a reference, doing it from another side costs nothing, and the
+ * algorithm reads as the set writes it.
+ *
+ * Computed when a solve is opened, never stored. PURE FUNCTIONS.
+ */
+
+import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, moveCount, moveKind, OrientationTracker, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
+import { CFOP_TRAINERS, type F2LSlot } from "@wodzik/cubecore/cfop";
+import type { SolveRecord } from "../types/solve";
+import { collapseToStm } from "./moveReduction";
+import { SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
+import type { HeldToken } from "./solveRotations";
+import type { StageTiming } from "./stageDetection/stageTiming";
+import type { StageBoundary } from "./stageDetection/types";
+import { frameForBottom } from "./trainerCatalog";
+
+export type MoveTag = "clean" | "brilliant" | "detour";
+export type TimeTag = "no-pause" | "stumble";
+export type StepTag = MoveTag | TimeTag;
+
+/** A way to do the stage, its AUF included. */
+export interface StepSolution {
+  /** As the cube is held in `hold`. */
+  moves: Move[];
+  /** The grip it starts in (canonical letter → physical face). */
+  hold: Frame;
+  /** Turns (a wide move is one; with M / S / E, each of those is one too). */
+  length: number;
+}
+
+export interface StepVerdict {
+  /** Moves the stage took — a slice counted once when it was done with an algorithm that has them. */
+  count: number;
+  /** Null: none known (or the solver is still at it). */
+  reference: StepSolution | null;
+  moveTag: MoveTag | null;
+  /** Moves over the reference (0 when not, or when the next pair came along with it). */
+  over: number;
+  timeTags: TimeTag[];
+  /** An algorithm with M / S / E shorter than the reference and than what was done. */
+  sliceAlg: StepSolution | null;
+}
+
+export const DETOUR_RATIO = 1.6;
+export const DETOUR_MIN_OVER = 4;
+export const NO_PAUSE_MS = 200;
+export const STUMBLE_TPS_RATIO = 0.5;
+const MIN_TIMED_MOVES = 2;
+
+const PAIR_STAGES = ["f2l-1", "f2l-2", "f2l-3", "f2l-4"];
+const SLOTS: F2LSlot[] = ["FR", "FL", "BL", "BR"];
+const NONE: Move[][] = [[]];
+const AUFS: Move[][] = ["", "U", "U2", "U'"].map((a) => parseAlg(a));
+const YS: Move[][] = ["", "y", "y'", "y2"].map((a) => parseAlg(a));
+
+const isSlice = (m: Move) => moveKind(m) === "slice";
+
+// ─── references from the case's set ───
+
+/** The slot of `to` that is `slot` in `from`. */
+function slotIn(slot: F2LSlot, from: Frame, to: Frame): F2LSlot {
+  const faces = ([slot[0], slot[1]] as Face[]).map((f) => from.face[f]);
+  return SLOTS.find((s) => faces.includes(to.face[s[0] as Face]) && faces.includes(to.face[s[1] as Face]))!;
+}
+
+/** Is the stage done in `s`, coming from `before` (both as held, cross down)? `slot`: the pair's, as held. */
+function stageDone(kind: StageCase["kind"], slot: F2LSlot | undefined, before: State, s: State): boolean {
+  if (kind === "oll") return checks.f2lSolved(s) && checks.topOriented(s);
+  if (kind === "pll") return checks.solvedUpToAuf(s);
+  if (!slot || !checks.crossSolved(s)) return false;
+  const solved = new Set(checks.solvedPairs(s));
+  return solved.has(slot) && checks.solvedPairs(before).every((p) => solved.has(p));
+}
+
+/** Turn and algorithm as one, without rotations that only end it. */
+function written(...parts: Move[][]): Move[] {
+  const moves = simplify(parts.flat());
+  while (moves.length && moveKind(moves[moves.length - 1]) === "rotation") moves.pop();
+  return moves;
+}
+
+/** A last-layer algorithm without the U turns it's written with first (its side is searched for anyway). */
+function withoutAuf(alg: Move[]): Move[] {
+  const from = alg.findIndex((m) => m.family !== "U" && m.family !== "y");
+  return from < 0 ? [] : [...alg.slice(0, from).filter((m) => m.family === "y"), ...alg.slice(from)];
+}
+
+/** The algorithms of a case; a pair's from every slot's set (the same case, from another side). */
+function candidates(c: StageCase): string[] {
+  const cases = c.kind === "f2l" ? SLOTS.map((slot) => algorithmsOf({ ...c, slot })) : c.kind === "af2l" ? SLOTS.map((slot) => algorithmsOf({ ...c, subgroup: SLOT_SUBGROUP[slot] })) : [algorithmsOf(c)];
+  return [...new Set(cases.flatMap((k) => k?.algList.map((v) => v.alg) ?? []))];
+}
+
+/**
+ * The case's shortest algorithms that do this stage: without slices, and
+ * with. Last layer: the side is found by a U turn or by a y. A stage that
+ * began with a U turn (`turnedU`) is compared with U turn + algorithm, one
+ * that didn't with the algorithm alone — neither way is held against it.
+ */
+function shortestOfSet(c: StageCase, physical: State, frame: Frame, hold: Frame, turnedU: boolean): { plain: StepSolution | null; slice: StepSolution | null } {
+  const start = view(physical, hold);
+  const slot = c.slot && slotIn(c.slot, frame, hold);
+  const pair = c.kind === "f2l" || c.kind === "af2l";
+  const best: Record<"plain" | "slice", (StepSolution & { rotations: number }) | null> = { plain: null, slice: null };
+  for (const text of candidates(c)) {
+    let alg: Move[];
+    try {
+      alg = parseAlg(text.replace(/[()]/g, " "));
+    } catch {
+      continue;
+    }
+    if (!pair) alg = withoutAuf(alg);
+    const kind = alg.some(isSlice) ? "slice" : "plain";
+    for (const auf of pair ? AUFS : turnedU ? AUFS.slice(1) : NONE) {
+      for (const y of YS) {
+        const moves = written(auf, y, alg);
+        const length = moveCount(moves, "stm");
+        const rotations = moves.length - length;
+        const b = best[kind];
+        if (length === 0 || (b && (b.length < length || (b.length === length && b.rotations <= rotations)))) continue;
+        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best[kind] = { moves, length, hold, rotations };
+      }
+    }
+  }
+  const plainly = (b: (StepSolution & { rotations: number }) | null): StepSolution | null => b && { moves: b.moves, length: b.length, hold: b.hold };
+  return { plain: plainly(best.plain), slice: plainly(best.slice) };
+}
+
+// ─── references from the solver ───
+
+/** One question for the solver worker (stageSolve): the stage, the cube and how it's held. */
+export interface SolverRequest {
+  stage: StageDef;
+  state: State;
+  frame: Frame;
+}
+
+const ids = (kind: "edge" | "corner", list: number[]) => list.map((id) => ({ kind, id }));
+const SLOT_IDS: Record<F2LSlot, [edge: number, corner: number]> = { FR: [8, 4], FL: [9, 5], BL: [10, 6], BR: [11, 7] };
+
+/**
+ * The FR pair with the cross and `keep`'s pairs solved. Always FR (the cube
+ * is turned to it), and bounded by its own two tables only: one set of
+ * tables, built once, serves every pair.
+ */
+function pairStage(keep: readonly F2LSlot[]): StageDef {
+  const slots: F2LSlot[] = ["FR", ...keep];
+  return {
+    name: `pair-${slots.join("+")}`,
+    pieces: [...ids("edge", [4, 5, 6, 7]), ...slots.flatMap((s) => [...ids("edge", [SLOT_IDS[s][0]]), ...ids("corner", [SLOT_IDS[s][1]])])],
+    groups: [[0, 1, 2, 3, 4], [0, 1, 2, 3, 5]],
+  };
+}
+
+/** The frame with the same bottom as `frame` whose FR slot is `frame`'s `slot`. */
+function frameWithSlotAtFR(frame: Frame, slot: F2LSlot): Frame {
+  const faces = ([slot[0], slot[1]] as Face[]).map((f) => frame.face[f]);
+  return FRAMES.find((f) => f.face.D === frame.face.D && faces.includes(f.face.F) && faces.includes(f.face.R))!;
+}
+
+/** Each stage's start, how it's held in canonical terms, and the grip it was started in (when that had the cross down). */
+function startOf(record: SolveRecord, t: StageTiming, boundaries: readonly StageBoundary[], grips: Grips) {
+  const at = stageStartOf(record, t.stage, boundaries);
+  if (!at) return null;
+  const frame = frameForBottom(at.face);
+  const grip = grips[t.stage];
+  return { state: at.start, frame, hold: grip && grip.face.D === at.face ? grip : frame, turnedU: t.moves[0]?.[0] === frame.face.U };
+}
+
+/** Stage → the grip it was started in (gripAt); none: shown cross down. */
+export type Grips = Readonly<Record<string, Frame | null | undefined>>;
+
+/** What the solver has to find for this solve: its cross, and the pairs done from none of the sets' cases. */
+export function solverRequests(record: SolveRecord, boundaries: readonly StageBoundary[], timings: readonly StageTiming[], cases: Readonly<Record<string, StageCase>>): Record<string, SolverRequest> {
+  const out: Record<string, SolverRequest> = {};
+  for (const t of timings) {
+    if (t.moveCount === 0) continue;
+    if (t.stage !== "cross" && !PAIR_STAGES.includes(t.stage)) continue;
+    const at = startOf(record, t, boundaries, {});
+    if (!at) continue;
+    const { state, frame } = at;
+    if (t.stage === "cross") {
+      out.cross = { stage: CFOP_TRAINERS.cross() as StageDef, state, frame };
+      continue;
+    }
+    const c = cases[t.stage];
+    if (!c?.slot) continue;
+    if (isRealCase(c)) {
+      const set = shortestOfSet(c, state, frame, frame, at.turnedU);
+      if (set.plain ?? set.slice) continue;
+    }
+    const turned = frameWithSlotAtFR(frame, c.slot);
+    out[t.stage] = { stage: pairStage(checks.solvedPairs(view(state, turned)) as F2LSlot[]), state, frame: turned };
+  }
+  return out;
+}
+
+const inverse = (frame: Frame): Frame => FRAMES.find((f) => (Object.keys(frame.face) as Face[]).every((x) => f.face[frame.face[x]] === x))!;
+
+// ─── verdicts ───
+
+/**
+ * Stage → its verdict (stages with moves; not the AUF). `solved`: the
+ * solver's answers to solverRequests, in the cube's own faces.
+ */
+export function stepVerdicts(
+  record: SolveRecord,
+  boundaries: readonly StageBoundary[],
+  timings: readonly StageTiming[],
+  cases: Readonly<Record<string, StageCase>>,
+  solved: Readonly<Record<string, readonly Move[] | undefined>> = {},
+  grips: Grips = {}
+): Record<string, StepVerdict> {
+  const out: Record<string, StepVerdict> = {};
+  timings.forEach((t, i) => {
+    if (t.moveCount === 0 || t.stage === "auf") return;
+    const c = cases[t.stage];
+    const at = startOf(record, t, boundaries, grips);
+    if (!at) return;
+    const { hold } = at;
+    const set = isRealCase(c) ? shortestOfSet(c, at.state, at.frame, hold, at.turnedU) : { plain: null, slice: null };
+    const fromSolver = solved[t.stage];
+    const reference = set.plain ?? set.slice ?? (fromSolver ? { moves: transformMoves(fromSolver, inverse(hold)), length: fromSolver.length, hold } : null);
+
+    let doneWithSlices = false;
+    try {
+      doneWithSlices = !!c?.done && parseAlg(c.done.alg.replace(/[()]/g, " ")).some(isSlice);
+    } catch {
+      // not readable: counted as face turns
+    }
+    const count = doneWithSlices ? collapseToStm(t.moves).length : t.moveCount;
+
+    // The next pair(s) went in with this stage: more was done than the reference does.
+    const next = timings[i + 1];
+    const tookNext = !!next && PAIR_STAGES.includes(next.stage) && next.moveCount === 0 && next.endMoveIndex !== null && next.endMoveIndex === t.endMoveIndex;
+
+    let moveTag: MoveTag | null = null;
+    let over = 0;
+    if (reference) {
+      const { length } = reference;
+      if (tookNext) {
+        if (count <= length) moveTag = "brilliant";
+      } else if (count <= length) {
+        // Shorter only by its slices: the set has it, nothing brilliant about it.
+        moveTag = count < length && !doneWithSlices ? "brilliant" : "clean";
+      } else {
+        over = count - length;
+        const straight = !!c?.done && c.done.setup === 0;
+        if (!straight && count >= length * DETOUR_RATIO && over >= DETOUR_MIN_OVER) moveTag = "detour";
+      }
+    }
+
+    const timeTags: TimeTag[] = [];
+    if (t.moveCount >= MIN_TIMED_MOVES && t.totalMs > 0) {
+      if (t.stage !== "cross" && t.recognitionMs <= NO_PAUSE_MS) timeTags.push("no-pause");
+      if (record.tps > 0 && t.moveCount / (t.totalMs / 1000) <= STUMBLE_TPS_RATIO * record.tps) timeTags.push("stumble");
+    }
+
+    const sliceAlg = set.slice && reference && set.slice.length < reference.length && set.slice.length < count ? set.slice : null;
+    out[t.stage] = { count, reference, moveTag, over, timeTags, sliceAlg };
+  });
+  return out;
+}
+
+// ─── the grip ───
+
+/** The rotation that takes a cube held white up, green front into `hold` ("x2 y"). */
+export function rotationTo(hold: Frame): string {
+  for (const tilt of ["", "x", "x2", "x'", "z", "z'"])
+    for (const turn of ["", "y", "y2", "y'"]) {
+      const text = `${tilt} ${turn}`.trim();
+      if (toFaceTurns(text).frame.id === hold.id) return text;
+    }
+  return "";
+}
+
+/** How the cube was held when raw move `from` came (canonical letter → physical face); null without rotations recorded. */
+export function gripAt(startRotation: string | undefined, tokens: readonly HeldToken[], from: number): Frame | null {
+  if (startRotation === undefined) return null;
+  const t = new OrientationTracker();
+  t.push(startRotation);
+  for (const x of tokens) {
+    if (x.kind === "rotation" ? x.after > from : x.index >= from) break;
+    t.push(x.move);
+  }
+  return t.frame;
+}

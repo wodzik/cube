@@ -50,12 +50,13 @@ import { buildShareUrl, shareBlocker } from "../logic/shareLink";
 import { copyText } from "../logic/clipboard";
 import { stageDescription } from "./stageDescriptions";
 import { type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
+import { type StepSolution, type StepTag, type StepVerdict, gripAt, rotationTo, solverRequests, stepVerdicts } from "../logic/stepTags";
+import { useStageSolutions } from "../hooks/useStageSolutions";
+import { AlgPlaybackModal } from "./AlgPlaybackModal";
+import { formatAlg } from "@wodzik/cubecore/core";
 import { drillCase } from "../logic/caseStats";
 import { openDrill } from "../services/drillNav";
-import { cubecoreSolver } from "../services/cubecoreSolver";
 import { openTrainer } from "../services/trainerNav";
-import { frameForBottom } from "../logic/trainerCatalog";
-import { CFOP_TRAINERS } from "@wodzik/cubecore/cfop";
 import { CaseAlgorithmsModal } from "./CaseAlgorithmsModal";
 
 interface SolveAnalysisProps {
@@ -146,6 +147,72 @@ function DoneWith({ stageCase }: { stageCase: StageCase }) {
   );
 }
 
+const TAG_LOOK: Record<StepTag, { label: string; look: string }> = {
+  clean: { label: "Clean", look: "bg-emerald-500/10 text-emerald-300" },
+  brilliant: { label: "Brilliant", look: "bg-cyan-500/15 text-cyan-300" },
+  detour: { label: "Detour", look: "bg-red-500/10 text-red-300" },
+  "no-pause": { label: "No pause", look: "bg-violet-500/10 text-violet-300" },
+  stumble: { label: "Stumble", look: "bg-amber-500/10 text-amber-300" },
+};
+
+function tagTitle(tag: StepTag, v: StepVerdict): string {
+  const ref = v.reference?.length;
+  switch (tag) {
+    case "clean":
+      return `${v.count} moves — as short as the shortest known here`;
+    case "brilliant":
+      return v.count < (ref ?? 0) ? `${v.count} moves — the shortest known here is ${ref}` : `${v.count} moves, and the next pair came with it`;
+    case "detour":
+      return `${v.count} moves — ${ref} would do`;
+    case "no-pause":
+      return "Recognised before the previous step was over";
+    case "stumble":
+      return "At most half the turning speed of the whole solve, pauses included";
+  }
+}
+
+/** The step's tags (GLOSSARY: Step tag) and how far over the reference it went. */
+function StepTags({ verdict, withTimes }: { verdict: StepVerdict; withTimes: boolean }) {
+  const tags: StepTag[] = [...(verdict.moveTag ? [verdict.moveTag] : []), ...(withTimes ? verdict.timeTags : [])];
+  return (
+    <>
+      {verdict.over > 0 && (
+        <span className="whitespace-nowrap text-[11px] font-semibold tabular-nums text-gray-400" title={`${verdict.over} more than the shortest known here (${verdict.reference?.length})`}>
+          +{verdict.over}
+        </span>
+      )}
+      {tags.map((t) => (
+        <span key={t} className={`whitespace-nowrap text-[11px] font-semibold rounded-md px-1.5 py-0.5 ${TAG_LOOK[t].look}`} title={tagTitle(t, verdict)}>
+          {TAG_LOOK[t].label}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** A better way through the step, ready to read and to watch from the cube as it was. */
+function BetterWay({ label, solution, onShow, title, muted = false }: { label: string; solution: StepSolution; onShow: (s: StepSolution) => void; title: string; muted?: boolean }) {
+  return (
+    <div className="flex items-baseline gap-2 mt-0.5 text-[11px]">
+      <span className={`shrink-0 ${muted ? "text-gray-500" : "text-emerald-300/90"}`} title={title}>
+        {label}
+      </span>
+      <span className={`min-w-0 font-mono break-words ${muted ? "text-gray-500" : "text-gray-100"}`}>{formatAlg(solution.moves)}</span>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onShow(solution);
+        }}
+        className="shrink-0 self-center rounded p-1 text-gray-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+        title="Watch it on the cube as it was at this step"
+        aria-label="Watch it on the cube as it was at this step"
+      >
+        <Play size={10} fill="currentColor" />
+      </button>
+    </div>
+  );
+}
+
 // The steps as a table: the time columns (recog / exec, total), the same width in the header and in each row.
 const RECOG_EXEC_COL = "w-[6.75rem] shrink-0 text-right";
 const TOTAL_COL = "w-12 shrink-0 text-right";
@@ -156,14 +223,19 @@ function StageTimingRow({
   moveCountOnly = false,
   stageCase,
   onOpenCase,
-  cross,
+  verdict,
+  solving = false,
+  onShow,
   practise,
   items,
+  held,
   current,
 }: {
   timing: StageTiming;
   /** The stage's moves as seen, rotations included (a solve with rotations recorded). */
   items: DisplayItem[];
+  /** The solve has its rotations: solutions are shown in the grip it was in. */
+  held: boolean;
   /** Where the replay is. */
   current: CurrentItem | null;
   onJump: (stage: string, moveIndex: number) => void;
@@ -171,8 +243,12 @@ function StageTimingRow({
   /** The algorithm case this stage started from (F2L / OLL / PLL / CMLL). */
   stageCase?: StageCase;
   onOpenCase?: (c: StageCase) => void;
-  /** The cross (CFOP): its optimal length (null: still computing). */
-  cross?: { optimal: number | null };
+  /** How it went against its reference solution (CFOP). */
+  verdict?: StepVerdict;
+  /** The solver is still looking for the reference. */
+  solving?: boolean;
+  /** Watch a solution from the cube as it was when the stage began. */
+  onShow: (s: StepSolution) => void;
   /** Practise this stage's exact case in Steps (the cross, an F2L pair, OLL, PLL). */
   practise?: { onClick: () => void; title: string };
 }) {
@@ -227,24 +303,8 @@ function StageTimingRow({
         {!skipped && isRealCase(stageCase) && stageCase.done !== undefined && (
           <DoneWith stageCase={stageCase} />
         )}
-        {!skipped && cross && (
-          <>
-            {cross.optimal === null ? (
-              <span className="text-[10px] text-gray-500">optimal …</span>
-            ) : timing.moveCount <= cross.optimal ? (
-              <span className="whitespace-nowrap text-[11px] font-semibold rounded-md px-1.5 py-0.5 bg-emerald-500/10 text-emerald-300" title={`The shortest cross here is ${cross.optimal} moves — yours too`}>
-                optimal ✓
-              </span>
-            ) : (
-              <span
-                className="whitespace-nowrap text-[11px] font-semibold rounded-md px-1.5 py-0.5 bg-amber-500/10 text-amber-300"
-                title={`The shortest cross here is ${cross.optimal} moves — yours took ${timing.moveCount}`}
-              >
-                optimal {cross.optimal} (+{timing.moveCount - cross.optimal})
-              </span>
-            )}
-          </>
-        )}
+        {!skipped && verdict && <StepTags verdict={verdict} withTimes={!moveCountOnly} />}
+        {!skipped && solving && <span className="text-[10px] text-gray-500">finding the shortest…</span>}
         {!skipped && stageCase?.name === "other" && (
           <span className="text-[10px] text-gray-500" title="Not one of the set's cases (e.g. a piece was in another slot)">
             not a standard case
@@ -285,6 +345,17 @@ function StageTimingRow({
             </>
           )}
         </div>
+      )}
+      {!skipped && verdict?.reference && verdict.over > 0 && (
+        <BetterWay
+          label={`Yours: ${verdict.count} · shorter (${verdict.reference.length}):`}
+          solution={verdict.reference}
+          onShow={onShow}
+          title={`The shortest known for this step${!held ? " — cross down, as the algorithm set writes it" : " — in the grip you started it in"}`}
+        />
+      )}
+      {!skipped && verdict?.sliceAlg && (
+        <BetterWay muted label={`With M/S/E (${verdict.sliceAlg.length}):`} solution={verdict.sliceAlg} onShow={onShow} title="Shorter with slices — not necessarily faster: M, S and E are harder to turn" />
       )}
     </div>
   );
@@ -339,28 +410,28 @@ export function SolveAnalysis({
   }, [healed, record.id, readOnly]);
 
   const detector = METHOD_DETECTORS[method];
-  const boundaries = BOUNDARIES_BY_METHOD[method]({ ...record, ...healed }) ?? [];
-  const timings = computeStageTimings(detector.stages, boundaries, record.moves);
+  const boundaries = useMemo(() => BOUNDARIES_BY_METHOD[method]({ ...record, ...healed }) ?? [], [method, record, healed]);
+  const timings = useMemo(() => computeStageTimings(detector.stages, boundaries, record.moves), [detector, boundaries, record.moves]);
   // Which algorithm case each stage started from (CFOP: F2L / OLL / PLL; Roux: CMLL).
-  const cases = solveCases(record, method, boundaries);
-  // CFOP: the cross's optimal length (the cross trainer's solver, the face it was built on).
+  const cases = useMemo(() => solveCases(record, method, boundaries), [record, method, boundaries]);
+  // CFOP: each step against the shortest known way through it (logic/stepTags) — from the algorithm
+  // sets, or the solver's for the cross and pairs that are none of their cases.
   const crossCase = method === "CFOP" ? crossCaseOf(record, boundaries) : null;
-  const crossKey = crossCase ? `${record.id}|${crossCase.face}` : "";
-  const [crossOptimal, setCrossOptimal] = useState<{ key: string; optimal: number } | null>(null);
-  useEffect(() => {
-    if (!crossCase) return;
-    let cancelled = false;
-    cubecoreSolver()
-      .stageDistance(CFOP_TRAINERS.cross(), crossCase.start, { frame: frameForBottom(crossCase.face) })
-      .then((d) => !cancelled && typeof d === "number" && setCrossOptimal({ key: crossKey, optimal: d }))
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [crossKey]);
-  const crossOptimalNow = crossOptimal?.key === crossKey ? crossOptimal.optimal : null;
-  const cross = crossCase ? { optimal: crossOptimalNow } : undefined;
+  const requests = useMemo(() => (method === "CFOP" ? solverRequests(record, boundaries, timings, cases) : {}), [method, record, boundaries, timings, cases]);
+  const solved = useStageSolutions(requests);
+  const verdicts = useMemo(() => {
+    if (method !== "CFOP") return {};
+    const grips = Object.fromEntries(timings.map((t) => [t.stage, held && t.startMoveIndex !== null ? gripAt(record.startRotation, held, t.startMoveIndex) : null]));
+    return stepVerdicts(record, boundaries, timings, cases, solved, grips);
+  }, [method, record, boundaries, timings, cases, solved, held]);
+  const crossOptimalNow = solved.cross?.length ?? null;
+  const [shown, setShown] = useState<{ stage: string; solution: StepSolution; setup: string } | null>(null);
+  const showFrom = (t: StageTiming) => (solution: StepSolution) =>
+    setShown({
+      stage: stageDescription(t.stage, t.detail),
+      solution,
+      setup: [record.scramble, ...record.moves.slice(0, t.startMoveIndex ?? 0).map((m) => m.move), rotationTo(solution.hold)].filter(Boolean).join(" "),
+    });
   // "Practise →": the cross — that exact cross in Steps (no algorithm to it); a case (F2L, OLL, PLL,
   // CMLL) — its algorithms in Practice → Algorithms, where the one to use is.
   const practiseFor = (stage: string): { onClick: () => void; title: string } | undefined => {
@@ -537,7 +608,10 @@ export function SolveAnalysis({
                     moveCountOnly={moveCountOnly}
                     stageCase={cases[t.stage]}
                     onOpenCase={setOpenCase}
-                    cross={t.stage === "cross" ? cross : undefined}
+                    verdict={verdicts[t.stage]}
+                    solving={t.stage in requests && !(t.stage in solved)}
+                    onShow={showFrom(t)}
+                    held={held !== null}
                     practise={practiseFor(t.stage)}
                     items={t.startMoveIndex !== null && t.endMoveIndex !== null ? displayItems(tokens, t.startMoveIndex, t.endMoveIndex) : []}
                     current={current}
@@ -560,6 +634,17 @@ export function SolveAnalysis({
 
         {openCase && (
           <CaseAlgorithmsModal kind={openCase.kind} name={openCase.name} onClose={() => setOpenCase(null)} onNavigate={onClose} layerClassName="z-[90]" />
+        )}
+
+        {shown && (
+          <AlgPlaybackModal
+            title={`${shown.stage}: ${shown.solution.length} moves`}
+            subtitle="From the cube as it was at this step"
+            alg={formatAlg(shown.solution.moves)}
+            startSetup={shown.setup}
+            onClose={() => setShown(null)}
+            layerClassName="z-[90]"
+          />
         )}
 
         {(onDelete || (onMoveToSession && ((moveTargets?.length ?? 0) > 0 || onMoveToNewSession))) && (
