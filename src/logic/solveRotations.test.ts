@@ -89,3 +89,23 @@ describe("solve rotations", () => {
     expect(s.map((t) => t.move)).toEqual(["R'", "x", "B"]);
   });
 });
+
+describe("a quick tilt and back (cubecore 0.1.21)", () => {
+  it("a stored solve's moves keep their names through it (a real solve: was R' U' R (x') r U L')", () => {
+    const moves = ([["F'", 0], ["D'", 200], ["F", 380], ["B", 3560], ["D", 3760], ["B'", 3940]] as const).map(([move, relativeMs]) => ({
+      move,
+      relativeMs,
+      timestamp: relativeMs,
+      phase: "active" as const,
+    }));
+    const tokens = heldTokens({
+      moves,
+      startRotation: "x2 y",
+      rotations: [
+        { after: 3, t: 3153, move: "x'" },
+        { after: 4, t: 3632, move: "x" },
+      ],
+    })!;
+    expect(tokens.map((t) => t.move).join(" ")).toBe("R' U' R L U L'");
+  });
+});
