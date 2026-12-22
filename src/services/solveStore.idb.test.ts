@@ -370,7 +370,7 @@ describe("solves in IndexedDB (ADR 8)", () => {
     expect(getSolves().map((s) => s.id).sort()).toEqual([a.id, during.id].sort());
   });
 
-  it("a database from before move records (solves, no meta store): its solves kept, localStorage's merged in", async () => {
+  it("a database from before move records (solves, no meta store): its solves kept as they are (deleted ones not brought back)", async () => {
     const a = makeSolve();
     saveSolve(a);
     localStorage.setItem("nact_solves_in_idb", "2026-12-22T00:00:00.000Z");
@@ -387,9 +387,9 @@ describe("solves in IndexedDB (ADR 8)", () => {
     });
     await reload();
     expect(solveStorageMode()).toBe("idb");
-    expect(getSolves().map((s) => s.id)).toEqual([onlyInIdb.id, a.id]);
+    expect(getSolves().map((s) => s.id)).toEqual([onlyInIdb.id]);
     await reload();
-    expect(getSolves().map((s) => s.id)).toEqual([onlyInIdb.id, a.id]);
+    expect(getSolves().map((s) => s.id)).toEqual([onlyInIdb.id]);
   });
 
   it("a move that finishes after the start gave up: taken back, so the next start moves afresh", async () => {
@@ -436,6 +436,22 @@ describe("solves in IndexedDB (ADR 8)", () => {
     await whenSolvesSaved();
     await reload();
     expect(getSolves().map((s) => s.id).sort()).toEqual([a.id, b.id, c.id].sort());
+  });
+
+  it("the database deleted, then the history cleared: the clear wins (the restore comes first)", async () => {
+    saveSolve(makeSolve());
+    await initSolveStore({ openDisk: disk });
+    saveSolve(makeSolve());
+    await whenSolvesSaved();
+    await new Promise<void>((r) => {
+      const req = factory.deleteDatabase("nact");
+      req.onsuccess = () => r();
+    });
+    await clearSolveHistory();
+    await whenSolvesSaved();
+    expect(getSolves()).toEqual([]);
+    await reload();
+    expect(getSolves()).toEqual([]);
   });
 
   it("the same id twice in localStorage: moved once (the last), not stuck", async () => {

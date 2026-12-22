@@ -38,8 +38,11 @@ export interface SolveDisk {
   loadMeta(): Promise<SolveMeta | null>;
   /** Both stores emptied, in one transaction. */
   reset(): Promise<void>;
-  /** Called when the database had to be created again while in use (it was deleted): its writes start afresh. */
-  onRecreated: (() => void) | null;
+  /**
+   * What to write when the database is found deleted while in use (its next use creates it again):
+   * written first, in one transaction, before that use (and again by later ones until it succeeds).
+   */
+  restoreWith: (() => { rows: SolveRow[]; meta: SolveMeta }) | null;
 }
 
 const done = (tx: IDBTransaction) =>
@@ -79,12 +82,22 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
     db = null;
   };
   db = (await open(factory, closed)).db;
+  let restoreOwed = false;
   const conn = async () => {
-    if (db) return db;
-    const again = await open(factory, closed);
-    db = again.db;
-    // Deleted while the app was open: solveStore writes everything it holds again.
-    if (again.created) queueMicrotask(() => disk.onRecreated?.());
+    if (db && !restoreOwed) return db;
+    if (!db) {
+      const again = await open(factory, closed);
+      db = again.db;
+      if (again.created) restoreOwed = true; // deleted while the app was open
+    }
+    if (restoreOwed && disk.restoreWith) {
+      const { rows, meta } = disk.restoreWith();
+      const tx = db.transaction([STORE, META], "readwrite");
+      rows.forEach((r) => tx.objectStore(STORE).put(r));
+      tx.objectStore(META).put(meta, MOVED);
+      await done(tx);
+      restoreOwed = false;
+    }
     return db;
   };
   const write = async (fn: (store: IDBObjectStore) => void, meta?: SolveMeta) => {
@@ -94,7 +107,7 @@ export async function openSolveDisk(factory: IDBFactory = indexedDB): Promise<So
     await done(tx);
   };
   const disk: SolveDisk = {
-    onRecreated: null,
+    restoreWith: null,
     reset: async () => {
       const tx = (await conn()).transaction([STORE, META], "readwrite");
       tx.objectStore(STORE).clear();
