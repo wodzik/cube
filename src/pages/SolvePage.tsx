@@ -629,7 +629,7 @@ function SolvePageInner({
   // from the session's configured solveMethod (see StoredSession) — no
   // auto-detection happens here, that's future work (methodResolvers.ts).
   // Cube rotations (gyroscope) are read back at the end. The gyro isn't snapped to a grip at the
-  // start: the cube is held at a tilt then (25° measured), and the shown cube kept it as an error.
+  // start: the cube is held at a tilt then (25° measured), and the shown cube kept it as an error (ADR 9).
   const rotationCounting = useRotationCounting();
   const countRotations = rotationCounting.active ? cube.session : null;
 
