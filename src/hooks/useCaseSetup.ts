@@ -165,7 +165,8 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
     if (resyncs === firstResync.current) return;
     firstResync.current = resyncs;
     if (!active || phaseRef.current === "done") return;
-    if (!setupRef.current) return setAgain((n) => n + 1); // still being planned, or it couldn't be
+    // Still being planned, or it couldn't be; or it was on the cube already: armed afresh (the page then knows it as seen).
+    if (!setupRef.current || phaseRef.current === "ready" || phaseRef.current === "active") return setAgain((n) => n + 1);
     void followRef.current(setupRef.current, ++planRef.current).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resyncs]);
