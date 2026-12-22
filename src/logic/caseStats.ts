@@ -80,7 +80,13 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
         recognitionMs: t.recognitionMs,
         executionMs: t.executionMs,
         moves: t.moveCount,
-        ...(c.done !== undefined ? { variantIndex: c.done?.variantIndex ?? null, setup: c.done?.setup ?? 0 } : {}),
+        // Read when asked for: matching the moves to an algorithm is the slow part (solveCases).
+        get variantIndex() {
+          return c.done === undefined ? undefined : (c.done?.variantIndex ?? null);
+        },
+        get setup() {
+          return c.done === undefined ? undefined : (c.done?.setup ?? 0);
+        },
       });
     }
   }
