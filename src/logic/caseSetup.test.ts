@@ -119,6 +119,16 @@ describe("which algorithm did it", () => {
     expect(waysToDo(setup, alg)[0].notation).toBe("U' R U' R'");
   });
 
+  it("a first turn of the top face written with a rotation or a slice, merged into the AUF", () => {
+    for (const alg of ["z R' F' B' R2 F B R' U R' D R2 U' R D' z'", "E R U R' F' R U R' U' R' F R2 U' R' z M' z'"])
+      for (const auf of ["", "U", "U2", "U'"]) {
+        const setup = at(list, alg, auf);
+        const moves = canonical(parseAlg(quarter(`${auf} ${alg}`).join(" "))).map((m) => formatAlg([m]));
+        const m = matchCase(setup, [alg], moves.slice(0, doneAfter(setup, moves)!));
+        expect([m.variantIndex, m.hadErrors], `${auf} ${alg}`).toEqual([0, false]);
+      }
+  });
+
   it("a slice or a wide move in the algorithm", () => {
     for (const [group, name] of [["pll", "Ua"], ["oll", "OLL 57"], ["oll", "OLL 1"], ["cmll", "O Diagonal"]] as const) {
       const c = caseOf(group, name);

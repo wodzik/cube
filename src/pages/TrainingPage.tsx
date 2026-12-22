@@ -434,12 +434,20 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     arm: () => {
       if (!currentCase || !setupList) return null;
       shownAtRef.current = currentCase.name === armedNameRef.current || currentCase.name === knownRef.current ? null : 0;
-      armedNameRef.current = currentCase.name;
       knownRef.current = null;
       return { list: setupList, case_: currentCase, frame: setupFrame };
     },
     view,
   });
+  // Seen once it's on the cube — not while it's being set up (a Reset then doesn't make it known).
+  useEffect(() => {
+    if (onCube && state.phase === "ready" && currentCase) armedNameRef.current = currentCase.name;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onCube, state.phase]);
+  // Held as told there, whatever the last algorithm on the screen left.
+  useEffect(() => {
+    if (onCube) setAccumulatedOrientation(identityOrientation());
+  }, [onCube]);
   const ways = useMemo(() => (onCube && caseSetup.setup && variant ? waysToDo(caseSetup.setup, variant.alg) : []), [onCube, caseSetup.setup, variant?.alg]);
 
   /** An attempt on the cube: whichever of the case's algorithms it was gets the time; none of them: not recorded, nor counted for the weak cases. */
@@ -466,7 +474,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       });
     // Your own way says nothing about knowing the algorithm: neither a pass nor a miss.
     if (weakOn && used) {
-      weak.record(currentCase, { executionMs, recognitionMs, hadErrors: match.hadErrors, hinted });
+      weak.record(currentCase, { executionMs, recognitionMs, hadErrors: match.hadErrors, hinted }, used.id);
       if (hinted) setHintedIds((ids) => new Set([...ids].filter((id) => id !== variant.id)));
     }
     setCubeResult({ caseName: currentCase.name, executionMs, recognitionMs: looked, variantName: used?.name ?? null, other: !!used && used.id !== variant.id });

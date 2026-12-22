@@ -59,8 +59,8 @@ export interface WeakCases {
   forget: (caseName: string) => void;
   /** The list was made on an earlier day. */
   isStale: () => boolean;
-  /** Judge a finished attempt (already recorded) and move its review on; the page reloads its cases after. */
-  record: (case_: AlgorithmCase, attempt: DrillAttempt) => WeakOutcome;
+  /** Judge a finished attempt (already recorded) and move its review on; the page reloads its cases after. `variantId`: the algorithm done (default the case's default one) — its learning status follows. */
+  record: (case_: AlgorithmCase, attempt: DrillAttempt, variantId?: string) => WeakOutcome;
   /** A finished case leaves (as the drill moves on). */
   leave: (caseName: string) => void;
 }
@@ -122,7 +122,7 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
       setReviews(rest);
     },
     isStale: () => on && dayRef.current !== dayOf(new Date()),
-    record: (case_, attempt) => {
+    record: (case_, attempt, variantId) => {
       const goal = ratings.get(case_.name)?.goal ?? null;
       const verdict = judgeAttempt(attempt, goal);
       const today = dayOf(new Date());
@@ -133,7 +133,7 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
         setReviews(reviewsRef.current);
       }
 
-      const variant = getDefaultVariant(case_);
+      const variant = case_.algList.find((v) => v.id === variantId) ?? getDefaultVariant(case_);
       const status = variant?.learningStatus ?? "not-started";
       const learned = step.finished && status !== "learned";
       const next = step.finished ? "learned" : step.forgotten || status === "not-started" ? "learning" : status;

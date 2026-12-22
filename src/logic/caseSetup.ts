@@ -11,7 +11,7 @@
  * it's held. Pure but for the solver, which comes in as a port.
  */
 
-import { type Frame, FRAMES, type Move, type MoveFamily, type State, applyMove, applyMoves, checks, formatAlg, invert, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
+import { type Frame, FRAMES, IDENTITY_FRAME, type Move, type MoveFamily, type State, applyMove, applyMoves, checks, formatAlg, invert, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, OLL_CASES, PLL_CASES } from "@wodzik/cubecore/cfop";
 import { cmll, cmllCaseState } from "@wodzik/cubecore/roux";
 import type { SolverClient } from "@wodzik/cubecore/solve";
@@ -220,22 +220,41 @@ function leadingAuf(moves: readonly string[], frame: Frame): number {
   return n < 0 ? moves.length : n;
 }
 
-function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly number[], moves: readonly string[]): { index: number; auf: number; start: State } | null {
+/** Turns of the top face first in the run of top / bottom turns the moves start with (they commute). */
+function topFirst(moves: readonly string[], frame: Frame): string[] {
+  const top = frame.face.U;
+  const n = moves.findIndex((m) => m[0] !== top && m[0] !== frame.face.D);
+  const run = n < 0 ? moves : moves.slice(0, n);
+  return [...run.filter((m) => m[0] === top), ...run.filter((m) => m[0] !== top), ...moves.slice(run.length)];
+}
+
+/** `alg` held in `hold` as the cube's own turns, without the top-face turn it starts with — that one can be merged into the AUF; null when it starts with none. */
+function withoutFirstTop(alg: string, hold: Frame): string | null {
+  const moves = parsed(alg);
+  if (!moves?.length) return null;
+  const turns = toFaceTurns(moves, hold).moves.map((m) => formatAlg([m]));
+  const sorted = topFirst(turns, hold);
+  const n = leadingAuf(sorted, hold);
+  return n > 0 && n < sorted.length ? sorted.slice(n).join(" ") : null;
+}
+
+function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly number[], made: readonly string[]): { index: number; auf: number; start: State } | null {
+  const moves = topFirst(made, setup.frame);
   const most = leadingAuf(moves, setup.frame);
   const starts = [setup.caseState];
   for (let i = 0; i < most; i++) starts.push(applyMoves(starts[i], moves[i]));
-  for (const index of order) {
-    // As written; else (its own first U turn merged into the AUF) without it.
-    const written = algs[index].trim();
-    const bare = written.replace(/^U(2'|2|3|')?\s+/, "");
-    for (const alg of bare === written ? [written] : [written, bare])
-      for (const hold of holdsOf(setup.frame))
+  for (const index of order)
+    for (const hold of holdsOf(setup.frame)) {
+      const bare = withoutFirstTop(algs[index], hold);
+      const written: [string, Frame][] = [[algs[index], hold]];
+      if (bare) written.push([bare, IDENTITY_FRAME]);
+      for (const [alg, frame] of written)
         for (let auf = most; auf >= 0; auf--) {
-          if (!solves(setup, alg, hold, starts[auf])) continue;
-          const p = sequenceProgress(alg, { start: starts[auf], frame: hold }, moves.slice(auf));
-          if (p && p.done > 0 && !p.hadErrors && !p.undo.length) return { index, auf, start: starts[auf] };
+          if (!solves(setup, alg, frame, starts[auf])) continue;
+          const p = sequenceProgress(alg, { start: starts[auf], frame }, moves.slice(auf));
+          if (p && p.done > 0 && !p.hadErrors && !p.undo.length) return { index, auf: Math.min(auf, leadingAuf(made, setup.frame)), start: starts[auf] };
         }
-  }
+    }
   return null;
 }
 
