@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState } from "react";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { type CaseRating, type CaseResult, goalFor, goalMs, rateCases } from "../logic/caseRating";
-import { type AttemptVerdict, type CaseReview, type DrillAttempt, dayOf, judgeAttempt, moreWeakCases, reviewAttempt, weakCasesFor } from "../logic/caseReview";
+import { type AttemptVerdict, type CaseReview, type DrillAttempt, dayOf, judgeAttempt, moreWeakCases, reviewAttempt, statusesAfter, weakCasesFor } from "../logic/caseReview";
 import { caseKey, collectCaseStats } from "../logic/caseStats";
 import type { CaseKind } from "../logic/solveCases";
 import { caseList } from "../services/caseList";
@@ -30,8 +30,10 @@ export interface WeakOutcome {
   forgotten: boolean;
   /** Finished: the day it comes back. */
   due: string;
-  /** Finished, and wasn't Learned before. */
-  learned: boolean;
+  /** Finished: its algorithm is Learned now, was already, or the passes were made with several (none is then). */
+  result: "learned" | "known" | "mixed";
+  /** The algorithm done, when it isn't the case's default one. */
+  algorithm: string | null;
 }
 
 /** Results in solves per case name; read once per start (hundreds of solves). */
@@ -141,12 +143,8 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
         setReviews(reviewsRef.current);
       }
 
-      // Forgotten is the drilled one; finished, the one every pass was made with (none: no status changes).
-      const variant = step.forgotten ? drilled : step.finished && step.review.with !== used?.id ? undefined : used;
-      const status = variant?.learningStatus ?? "not-started";
-      const learned = !!variant && step.finished && status !== "learned";
-      const next = step.finished ? "learned" : step.forgotten || status === "not-started" ? "learning" : status;
-      if (variant && next !== status) caseList(group, subgroup).setLearningStatus(case_.name, variant.id, next);
+      const statuses = drilled && used ? statusesAfter(step, case_.algList, drilled.id, used.id) : new Map<string, never>();
+      for (const [id, status] of statuses) caseList(group, subgroup).setLearningStatus(case_.name, id, status);
 
       if (step.finished) setFinished((f) => new Set(f).add(case_.name));
       const measured = attempt.recognitionMs !== null && (goal === null || goal.recognitionMs !== null);
@@ -160,7 +158,8 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
         finished: step.finished,
         forgotten: step.forgotten,
         due: step.review.due,
-        learned,
+        result: statuses.size ? "learned" : step.review.with === used?.id ? "known" : "mixed",
+        algorithm: used && used.id !== drilled?.id ? used.name : null,
       };
       setLast(outcome);
       return outcome;

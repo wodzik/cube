@@ -59,13 +59,16 @@ export function turnsOf(alg: string): number {
     .filter((t) => t && !/^[xyz]/.test(t)).length;
 }
 
-/** A case's drill attempts as results (any of its algorithms; ones done with the moves shown on request left out). */
+/** A case's drill attempts as results (any of its algorithms, their times as over the default one's turns; ones done with the moves shown on request left out). */
 export function drillResults(c: AlgorithmCase): CaseResult[] {
-  return c.algList.flatMap((v) =>
-    attemptsForSource(v.times, "training")
+  const turns = Math.max(1, turnsOf(getDefaultVariant(c)?.alg ?? ""));
+  return c.algList.flatMap((v) => {
+    if (!v.times.length) return [];
+    const scale = turns / Math.max(1, turnsOf(v.alg));
+    return attemptsForSource(v.times, "training")
       .filter((a) => !a.hinted)
-      .map((a) => ({ at: a.at ?? 0, executionMs: a.time * 1000, ...(a.recognitionMs !== undefined ? { recognitionMs: a.recognitionMs } : {}) })),
-  );
+      .map((a) => ({ at: a.at ?? 0, executionMs: a.time * 1000 * scale, ...(a.recognitionMs !== undefined ? { recognitionMs: a.recognitionMs } : {}) }));
+  });
 }
 
 /** Every case's rating, by name. `solved`: the case's results in solves. */

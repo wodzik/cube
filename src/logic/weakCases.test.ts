@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { type CaseRating, goalFor, rateCases, turnsOf } from "./caseRating";
-import { type CaseReview, INTERVALS, addDays, judgeAttempt, moreWeakCases, reviewAttempt, weakCasesFor } from "./caseReview";
+import { type CaseRating, drillResults, goalFor, rateCases, turnsOf } from "./caseRating";
+import { type CaseReview, INTERVALS, addDays, judgeAttempt, moreWeakCases, reviewAttempt, weakCasesFor, statusesAfter } from "./caseReview";
 import { applyRecordAttempt } from "./caseMutations";
 import { caseKeys, nextCase } from "./drillOrder";
 import type { AlgorithmAttempt, AlgorithmCase } from "../types/algorithm";
@@ -173,4 +173,29 @@ describe("nextCase", () => {
 it("a case done with another algorithm has the same pace to keep, over that one's turns", () => {
   const goal = { executionMs: 900, recognitionMs: 500 };
   expect(goalFor(goal, "R U R'", "R U R' U R U'")).toEqual({ executionMs: 1800, recognitionMs: 500 });
+});
+
+it("a longer algorithm's times count as over the default one's turns", () => {
+  const alg = (id: string, alg: string, time: number, isDefault: boolean) => ({ id, name: id, alg, isDefault, times: [{ time, hadErrors: false }] });
+  const c = { name: "X", category: "", algList: [alg("a", "R U R'", 0.9, true), alg("b", "R U R' U R U'", 1.8, false)] } as never;
+  expect(drillResults(c).map((r) => Math.round(r.executionMs))).toEqual([900, 900]);
+});
+
+describe("the statuses of a case's algorithms", () => {
+  const review = { streak: 0, misses: 0, step: 0, due: "", since: "" };
+  const algs = [{ id: "a", learningStatus: "learning" as const }, { id: "b", learningStatus: "learned" as const }, { id: "c" }];
+  const after = (step: { finished?: boolean; forgotten?: boolean; with?: string | null }, used: string) =>
+    Object.fromEntries(statusesAfter({ review: { ...review, with: step.with }, finished: !!step.finished, forgotten: !!step.forgotten }, algs, "a", used));
+  it("finished with one algorithm: that one is Learned; with several: none", () => {
+    expect(after({ finished: true, with: "c" }, "c")).toEqual({ c: "learned" });
+    expect(after({ finished: true, with: "b" }, "b")).toEqual({});
+    expect(after({ finished: true, with: null }, "a")).toEqual({});
+  });
+  it("forgotten: none stays Learned", () => {
+    expect(after({ forgotten: true, with: "a" }, "a")).toEqual({ b: "learning" });
+  });
+  it("first practised: Learning", () => {
+    expect(after({}, "c")).toEqual({ c: "learning" });
+    expect(after({}, "b")).toEqual({});
+  });
 });

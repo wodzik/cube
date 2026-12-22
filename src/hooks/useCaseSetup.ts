@@ -69,6 +69,8 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
   const planRef = useRef(0);
   const shownRef = useRef<State | null>(null);
   const { active, armKey } = options;
+  /** Bumped to set the case up afresh (the cube's state changed before there was a setup). */
+  const [again, setAgain] = useState(0);
 
   const keep = (s: CaseSetup | null) => {
     setupRef.current = s;
@@ -133,13 +135,13 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
         const planned = await planCaseSetup(c.list, c.case_, c.frame, from, cubecoreSolver());
         if (planRef.current !== plan) return;
         if (planned) await followRef.current(planned, plan);
-        else setError("This case can't be set up on the cube");
+        else setError("Can't set this case up — if the cube shown isn't yours, solve it and press Mark as solved");
       } catch (err) {
         if (planRef.current === plan) setError(err instanceof Error ? err.message : "Couldn't set the case up");
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, armKey]);
+  }, [active, armKey, again]);
   useEffect(
     () => () => {
       planRef.current++;
@@ -162,7 +164,8 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
   useEffect(() => {
     if (resyncs === firstResync.current) return;
     firstResync.current = resyncs;
-    if (!active || phaseRef.current === "done" || !setupRef.current) return;
+    if (!active || phaseRef.current === "done") return;
+    if (!setupRef.current) return setAgain((n) => n + 1); // still being planned, or it couldn't be
     void followRef.current(setupRef.current, ++planRef.current).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resyncs]);
