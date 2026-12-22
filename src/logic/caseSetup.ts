@@ -198,8 +198,8 @@ function progressOn(way: Followed, moves: readonly string[]): { undo: number; do
   return { undo: p.undo.length, done: p.done };
 }
 
-/** Longer than any algorithm with its slips: your own way, no need to compare. */
-const LONGEST = 40;
+/** More quarter turns than any algorithm has: your own way, no need to compare. */
+const LONGEST = 60; // the longest in the sets: 46, and an AUF
 
 /** More turns than this to take back: not a slip, another way of solving it. */
 const SLIP = 3;
@@ -276,9 +276,18 @@ function withoutFirstTop(alg: string, hold: Frame): string | null {
   return n > 0 && n < sorted.length ? sorted.slice(n).join(" ") : null;
 }
 
+/** Do the moves follow `alg` from `start` without a turn off it? */
+function followsCleanly(alg: string, start: State, frame: Frame, moves: readonly Move[]): boolean {
+  const tracker = new SequenceTracker(alg, start, { frame });
+  for (const m of moves) if (tracker.push(m).undo.length) return false;
+  return tracker.progress.done > 0;
+}
+
 function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly number[], made: readonly string[]): { index: number; auf: number; start: State } | null {
+  if (made.length > LONGEST) return null;
   const moves = topFirst(made, setup.frame);
   const most = leadingAuf(moves, setup.frame);
+  const turned = moves.map((m) => parseAlg(m));
   const starts = [setup.caseState];
   for (let i = 0; i < most; i++) starts.push(applyMoves(starts[i], moves[i]));
   for (const index of order)
@@ -289,8 +298,7 @@ function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly n
       for (const [alg, frame] of written)
         for (let auf = most; auf >= 0; auf--) {
           if (!solves(setup, alg, frame, starts[auf])) continue;
-          const p = sequenceProgress(alg, { start: starts[auf], frame }, moves.slice(auf));
-          if (p && p.done > 0 && !p.hadErrors && !p.undo.length) return { index, auf: Math.min(auf, leadingAuf(made, setup.frame)), start: starts[auf] };
+          if (followsCleanly(alg, starts[auf], frame, turned.slice(auf).flat())) return { index, auf: Math.min(auf, leadingAuf(made, setup.frame)), start: starts[auf] };
         }
     }
   return null;
@@ -303,8 +311,11 @@ export function matchCase(setup: CaseSetup, algs: readonly string[], moves: read
   if (clean) return { variantIndex: clean.index, hadErrors: false, auf: clean.auf };
   const most = leadingAuf(moves, setup.frame);
   // With the slips taken out.
-  const kept = canonical(moves.flatMap((m) => parseAlg(m))).map((m) => formatAlg([m]));
-  const slipped = cleanMatch(setup, algs, order, kept);
+  const all = moves.flatMap((m) => parseAlg(m));
+  const without = canonical(all);
+  const quarters = (ms: readonly Move[]) => ms.reduce((n, m) => n + Math.abs(m.amount), 0);
+  // (Nothing taken back: the same moves again.)
+  const slipped = quarters(without) === quarters(all) ? null : cleanMatch(setup, algs, order, without.map((m) => formatAlg([m])));
   if (!slipped) return { variantIndex: null, hadErrors: true, auf: most };
   let auf = most;
   let s = setup.caseState;

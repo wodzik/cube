@@ -178,8 +178,15 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
     if (!p?.undo.length) return;
     const to = setupRef.current;
     const back = p.undo.length + p.total - p.done;
-    const timer = setTimeout(() => void followRef.current(to, ++planRef.current, back).catch(() => undefined), REPLAN_MS);
-    return () => clearTimeout(timer);
+    let plan: number | null = null;
+    const timer = setTimeout(() => {
+      plan = ++planRef.current;
+      void followRef.current(to, plan, back).catch(() => undefined);
+    }, REPLAN_MS);
+    return () => {
+      clearTimeout(timer);
+      if (plan !== null && planRef.current === plan) planRef.current++; // turned meanwhile: `back` no longer holds
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, state.phase, moveCount]);
 

@@ -441,7 +441,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   });
   // Seen once it's on the cube — not while it's being set up (a Reset then doesn't make it known).
   useEffect(() => {
-    if (!onCube || state.phase !== "ready" || !currentCase) return;
+    // (Past "ready" too: the last setup move and the first of the solve can come at once.)
+    if (!onCube || !currentCase || state.phase === "setup" || state.phase === "idle") return;
     armedNameRef.current = currentCase.name;
     knownRef.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps

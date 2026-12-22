@@ -145,6 +145,31 @@ describe("which algorithm did it", () => {
       }
   });
 
+  it("a long solve of your own is none of them, at once; the longest algorithm still matches", () => {
+    const c = caseOf("pll", "H");
+    const l = setupListOf("pll", null)!;
+    const algs = c.algList.map((v) => v.alg);
+    const long = Array.from({ length: 120 }, (_, i) => ["F", "D", "L", "B'", "R", "U"][(i * 5 + (i >> 2)) % 6]);
+    const setup = setupOf(l, caseStates(l, c)[0]);
+    const t0 = performance.now();
+    expect(matchCase(setup, algs, long).variantIndex).toBeNull();
+    expect(performance.now() - t0).toBeLessThan(200);
+    let checked = 0;
+    for (const [group, sub] of LISTS)
+      for (const k of caseList(group, sub).cases())
+        k.algList.forEach((v, i) => {
+          if (quarter(v.alg).length < 40) return;
+          const li = setupListOf(group, sub)!;
+          const s = setupOf(li, caseStates(li, k)[0]);
+          const way = waysToDo(s, v.alg)[0];
+          if (!way) return;
+          const moves = quarter(way.notation, way.target.frame);
+          expect(matchCase(s, k.algList.map((x) => x.alg), moves.slice(0, doneAfter(s, moves)!), i).variantIndex, v.alg).toBe(i);
+          checked++;
+        });
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it("a slice or a wide move in the algorithm", () => {
     for (const [group, name] of [["pll", "Ua"], ["oll", "OLL 57"], ["oll", "OLL 1"], ["cmll", "O Diagonal"]] as const) {
       const c = caseOf(group, name);
