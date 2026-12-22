@@ -628,13 +628,10 @@ function SolvePageInner({
   // Persist exactly once per completed attempt. `method` comes straight
   // from the session's configured solveMethod (see StoredSession) — no
   // auto-detection happens here, that's future work (methodResolvers.ts).
-  // Cube rotations (gyroscope): at the start the cube is held square — snap
-  // the gyro's drift onto that grip; the rotations are read back at the end.
+  // Cube rotations (gyroscope) are read back at the end. The gyro isn't snapped to a grip at the
+  // start: the cube is held at a tilt then (25° measured), and the shown cube kept it as an error.
   const rotationCounting = useRotationCounting();
   const countRotations = rotationCounting.active ? cube.session : null;
-  useEffect(() => {
-    if (state.phase === "active" && countRotations) countRotations.alignToGrip();
-  }, [state.phase, countRotations]);
 
   // Gyro track (GLOSSARY): a cube with a gyroscope has its orientations recorded through each solve, for the replay.
   const trackSession = cube.session?.info.capabilities.gyroscope ? cube.session : null;
