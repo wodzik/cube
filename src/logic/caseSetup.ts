@@ -176,9 +176,16 @@ export function waysToDo(setup: CaseSetup, alg: string): Followed[] {
   });
 }
 
-/** The way the moves so far agree with (else the first). */
+/** The way the moves so far agree with; after a slip, the one it's the shortest way back to (then the furthest along). */
 export function wayFollowed(ways: readonly Followed[], moves: readonly string[]): Followed | null {
-  return ways.find((w) => !sequenceProgress(w.notation, w.target, moves)?.undo.length) ?? ways[0] ?? null;
+  let best: { way: Followed; undo: number; done: number } | null = null;
+  for (const way of ways) {
+    const p = sequenceProgress(way.notation, way.target, moves);
+    if (!p) continue;
+    const undo = p.undo.length;
+    if (!best || undo < best.undo || (undo === best.undo && undo > 0 && p.done > best.done)) best = { way, undo, done: p.done };
+  }
+  return best?.way ?? null;
 }
 
 const AXIS: Partial<Record<MoveFamily, number>> = { R: 0, L: 0, U: 1, D: 1, F: 2, B: 2 };

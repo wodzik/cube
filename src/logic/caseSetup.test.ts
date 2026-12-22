@@ -83,6 +83,15 @@ describe("which algorithm did it", () => {
     expect(sequenceProgress(f.notation, f.target, holds[0].slice(0, 5))!.undo).toEqual([]);
   });
 
+  it("a slip doesn't lose the way the cube is held", () => {
+    const setup = at(list, T, "U");
+    const ways = waysToDo(setup, T);
+    const moves = ["y", "y'", "y2"].map((y) => quarter(`${y} ${T}`)).find((m) => doneAfter(setup, m) !== null)!.slice(0, 6);
+    const way = wayFollowed(ways, moves);
+    expect(way).not.toBe(ways[0]);
+    expect(wayFollowed(ways, [...moves, "B"])).toBe(way);
+  });
+
   it("a slip taken back is an error in the same algorithm, on the opposite face too", () => {
     const setup = at(list, T, "U");
     const moves = quarter(T);

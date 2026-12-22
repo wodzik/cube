@@ -442,7 +442,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   });
   const ways = useMemo(() => (onCube && caseSetup.setup && variant ? waysToDo(caseSetup.setup, variant.alg) : []), [onCube, caseSetup.setup, variant?.alg]);
 
-  /** An attempt on the cube: whichever of the case's algorithms it was gets the time; none of them: not recorded. */
+  /** An attempt on the cube: whichever of the case's algorithms it was gets the time; none of them: not recorded, nor counted for the weak cases. */
   const completeOnCube = (done: typeof state) => {
     if (!currentCase || !variant || !caseSetup.setup) return;
     const log = done.moveLog.map((m) => m.move);
@@ -464,7 +464,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         ...(recognitionMs !== null && recognitionMs <= PAUSE_MS ? { recognitionMs } : {}),
         ...(weakOn && hinted ? { hinted: true } : {}),
       });
-    if (weakOn) {
+    // Your own way says nothing about knowing the algorithm: neither a pass nor a miss.
+    if (weakOn && used) {
       weak.record(currentCase, { executionMs, recognitionMs, hadErrors: match.hadErrors, hinted });
       if (hinted) setHintedIds((ids) => new Set([...ids].filter((id) => id !== variant.id)));
     }
@@ -478,7 +479,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     // The view is driven by completed tokens (the effect below), not raw moves.
     mirrorMoves: false,
     arm: () => {
-      if (!variant || onCube) return null; // set up by useCaseSetup
+      if (onCube) {
+        drill.clear(); // moves held before don't belong to a drill long after
+        return null; // set up by useCaseSetup
+      }
+      if (!variant) return null;
       animatedTokenIndexRef.current = -1;
       const known = currentCase?.name === armedNameRef.current || currentCase?.name === knownRef.current;
       shownAtRef.current = known ? null : performance.now();
@@ -671,7 +676,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const setupTokens = state.phase === "setup" ? state.targetNotation.trim().split(/\s+/).filter(Boolean) : [];
   const colourName = (face: Face) => BOTTOM_COLOURS.find(([f]) => f === face)![1].toLowerCase();
   const cubeResultText = cubeResult
-    ? `${weakOn ? "" : `${cubeResult.caseName}: `}${fmtMs(cubeResult.executionMs)} s, recognised in ${fmtMs(cubeResult.recognitionMs)} s${cubeResult.variantName === null ? " · none of its algorithms, not saved" : cubeResult.other ? ` · with ${cubeResult.variantName}` : ""}`
+    ? `${weakOn ? "" : `${cubeResult.caseName}: `}${fmtMs(cubeResult.executionMs)} s, recognised in ${fmtMs(cubeResult.recognitionMs)} s${cubeResult.variantName === null ? " · none of its algorithms, not counted" : cubeResult.other ? ` · with ${cubeResult.variantName}` : ""}`
     : null;
   const cubeHint =
     state.phase === "done"
