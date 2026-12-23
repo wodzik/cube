@@ -33,7 +33,7 @@ import type { Skin } from "@wodzik/cubecore/render";
 import type { SequenceTracking } from "./MoveSequenceDisplay";
 
 // Singles are whole moves; averages (Ao5 etc.) and axis ticks aren't.
-const formatMoveCount = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(2));
+const formatMoveCount = (v: number): string => (!Number.isFinite(v) ? "DNF" : Number.isInteger(v) ? String(v) : v.toFixed(2));
 
 /** Wraps children in a real button only when there's something to do on click — otherwise a plain container, so idle timers aren't announced as buttons. */
 function Tap({ onClick, className = "", children }: { onClick?: () => void; className?: string; children: ReactNode }) {

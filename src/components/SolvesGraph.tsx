@@ -6,8 +6,8 @@
  * at the top edge (chartExtent).
  */
 
-import { type MouseEvent, useId, useRef } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, ZIndexLayer, usePlotArea, useXAxisInverseScale, useXAxisScale, useYAxisScale } from "recharts";
+import { type MouseEvent, useEffect, useId, useRef } from "react";
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, ZIndexLayer, useIsTooltipActive, usePlotArea, useXAxisInverseScale, useXAxisScale, useYAxisScale } from "recharts";
 import { formatTimeMs } from "../logic/statistics";
 import type { Axis } from "../logic/chartAxis";
 import { type ChartMetric, type ChartPoint, indexTicks } from "../logic/chartSeries";
@@ -129,31 +129,37 @@ function Ends({ points, visible, axis, formatValue, width }: GraphProps) {
   );
 }
 
-/** How far (px) a second tap may land from the first: many solves are narrower than a finger. */
-const FINGER = 22;
+/** Solves closer together than this (px) can't be tapped one by one: a second tap this near the one shown means it. */
+const FINGER = 14;
 
 /**
  * Clicks on the graph. The solve is worked out from the click itself: the
  * chart only knows of one once the pointer has moved over it. By touch the
- * first tap shows the solve, a second near it opens it.
+ * first tap shows the solve, a second on it opens it while it's shown.
  */
 function PickArea({ from, to, onPick }: { from: number; to: number; onPick: (index: number) => void }) {
   const solveAt = useXAxisInverseScale();
+  const place = useXAxisScale();
   const plot = usePlotArea();
-  /** By touch: the solve being shown, and where the tap was. */
-  const tapped = useRef<{ index: number; x: number } | null>(null);
+  const shown = useIsTooltipActive();
+  /** By touch: the solve being shown. */
+  const tapped = useRef<number | null>(null);
+  useEffect(() => {
+    if (!shown) tapped.current = null;
+  }, [shown]);
   // (Not from the click: in older browsers it doesn't say.)
   const touch = useRef(false);
-  if (!solveAt || !plot) return null;
+  if (!solveAt || !place || !plot) return null;
   const onClick = (e: MouseEvent<SVGRectElement>) => {
-    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
-    const index = Math.min(to, Math.max(from, Math.round(Number(solveAt(plot.x + x)))));
+    const x = plot.x + e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const index = Math.min(to, Math.max(from, Math.round(Number(solveAt(x)))));
     if (!touch.current) return onPick(index);
     const before = tapped.current;
-    if (before && before.index >= from && before.index <= to && Math.abs(before.x - x) <= FINGER) {
+    const crowded = plot.width / Math.max(1, to - from) < FINGER;
+    if (before !== null && (before === index || (crowded && before >= from && before <= to && Math.abs(place(before)! - x) <= FINGER))) {
       tapped.current = null;
-      onPick(before.index);
-    } else tapped.current = { index, x };
+      onPick(before);
+    } else tapped.current = index;
   };
   return <rect x={plot.x} y={plot.y} width={plot.width} height={plot.height} fill="transparent" className="cursor-pointer" onPointerDown={(e) => (touch.current = e.pointerType === "touch")} onClick={onClick} />;
 }
