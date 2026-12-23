@@ -988,6 +988,7 @@ function SolvePageInner({
       cubeSetupAlg=""
       timesMs={sessionTimesMs}
       moveCounts={sessionMoveCounts}
+      onPickSolve={(i) => setAnalysisRecord(solves[i])}
       statsLabel={`Session: ${session.name}`}
       leftAside={
         solves.length > 0 ? (
