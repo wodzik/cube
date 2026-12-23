@@ -1,0 +1,199 @@
+/**
+ * F2L of chosen slots (Steps → F2L), solved two ways:
+ *
+ *   together     every pair at once (multislotting), as short as it gets: with
+ *                R U L — no regrips, the cube held as it is or after a y —
+ *                and with F too, where that's shorter;
+ *   pair by pair with your algorithms (each case's default), in the order
+ *                that takes the fewest turns; a pair in no standard case goes
+ *                in the shortest way.
+ *
+ * Searched with those faces only, a case takes milliseconds: all six faces
+ * need tables that take seconds to build, and rarely save a turn (`fewest`).
+ * Outside React; the solver comes in as a port (logic/trainerSession).
+ */
+
+import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, toFaceTurns } from "@wodzik/cubecore/core";
+import { type F2LSlot, recognizeF2L } from "@wodzik/cubecore/cfop";
+import type { SolverClient } from "@wodzik/cubecore/solve";
+import { heldAlg } from "./frameView";
+import { algorithmsOf } from "./solveCases";
+import { SLOTS, f2lStage } from "./trainerCatalog";
+
+type PairSolver = Pick<SolverClient, "stageSolve">;
+
+/** The any-face tables of these slots, built once and kept on the device (seconds the first time; at once after). */
+export const keepTables = async (c: PairsToSolve, solver: Pick<SolverClient, "warmUp">): Promise<void> => {
+  if (c.slots.length <= 2) await solver.warmUp([f2lStage(c.slots, c.free)]);
+};
+
+/** The F2L being solved: these slots, the others solved already or free. */
+export interface PairsToSolve {
+  /** The cube (physical). */
+  from: State;
+  frame: Frame;
+  slots: readonly F2LSlot[];
+  free: boolean;
+}
+
+export interface TogetherSolution {
+  alg: string;
+  /** Face turns. */
+  length: number;
+  /** Turns only R, U and L: no regrip. */
+  rul: boolean;
+}
+
+export interface PairStep {
+  slot: F2LSlot;
+  /** "F2L 24"; null: no standard case — put in the shortest way. */
+  name: string | null;
+  alg: string;
+  length: number;
+}
+
+export interface PairPlan {
+  steps: PairStep[];
+  length: number;
+}
+
+const RUL: Face[] = ["R", "U", "L"];
+const RULF: Face[] = [...RUL, "F"];
+/** As many of the shortest as are compared for how they turn. */
+const COMPARED = 24;
+
+/** The cross and these slots, turning only these faces. */
+function pairsStage(slots: readonly F2LSlot[], moves: Face[]): StageDef {
+  const cross = f2lStage([], true).pieces;
+  const pieces = [...cross, ...slots.flatMap((s) => f2lStage([s], true).pieces.slice(4))];
+  return { name: `pairs-${slots.join("")}-${moves.join("")}`, pieces, groups: pieces.slice(4).map((_, i) => [0, 1, 2, 3, 4 + i]), moves };
+}
+
+/** How a line turns: F and half turns cost, so do turns of the left hand a little. */
+const effort = (moves: readonly Move[]) =>
+  moves.reduce((n, m) => n + ({ R: 1, U: 1, L: 1.1, F: 1.8, D: 2, B: 3 }[m.family as Face] ?? 2) + (Math.abs(m.amount) === 2 ? 0.4 : 0), 0);
+
+/** The cube turned this many quarters (y) before starting. */
+const GRIPS = ["", "y", "y2"] as const;
+const FRONT_AFTER: Face[] = ["F", "R", "B"];
+/** Round the cube: a y brings each slot to the place before it. */
+const ROUND: F2LSlot[] = ["FL", "FR", "BR", "BL"];
+const slotAfter = (slot: F2LSlot, quarters: number): F2LSlot => ROUND[(ROUND.indexOf(slot) - quarters + 4) % 4];
+
+/** Every pair at once, shortest first. None: over three pairs, or (three) not without a regrip. */
+export async function solveTogether({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution[]> {
+  if (slots.length > 3) return [];
+  const counted = free ? slots : SLOTS;
+  const best = async (moves: Face[], quarters: number) => {
+    const front = frame.face[FRONT_AFTER[quarters]];
+    const grip = FRAMES.find((f) => f.face.D === frame.face.D && f.face.F === front)!;
+    const stage = pairsStage(SLOTS.filter((s) => counted.some((c) => slotAfter(c, quarters) === s)), moves);
+    const found = await solver.stageSolve(stage, from, { frame: grip, all: true, limit: COMPARED });
+    return found
+      .map((physical) => {
+        const text = heldAlg(physical, grip);
+        return { alg: `${GRIPS[quarters]} ${text}`.trim(), length: physical.length, rul: moves === RUL, effort: effort(parseAlg(text)) + (quarters ? 1.5 : 0) };
+      })
+      .sort((a, b) => a.effort - b.effort)[0];
+  };
+  // Pairs at the back only: F would have nothing to do there (and the search takes seconds) — turned to the front.
+  const atTheBack = slots.every((s) => s === "BR" || s === "BL");
+  const [here, afterY, withF] = await Promise.all([best(RUL, 0), best(RUL, 1), slots.length < 3 ? best(RULF, atTheBack ? 2 : 0) : undefined]);
+  const noRegrip = [here, afterY].filter((x) => x !== undefined).sort((a, b) => a.length - b.length || a.effort - b.effort)[0];
+  return [noRegrip, withF]
+    .filter((x, i) => x !== undefined && (i === 0 || !noRegrip || x.length < noRegrip.length))
+    .map((x) => ({ alg: x!.alg, length: x!.length, rul: x!.rul }))
+    .sort((a, b) => a.length - b.length);
+}
+
+/** Every pair at once in the fewest turns of any face (one or two pairs). */
+export async function solveFewest({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution | null> {
+  if (slots.length > 2) return null;
+  const [moves] = await solver.stageSolve(f2lStage(slots, free), from, { frame, all: false, limit: 1 });
+  return moves ? { alg: heldAlg(moves, frame), length: moves.length, rul: false } : null;
+}
+
+const AUFS = ["", "U", "U2", "U'"];
+const TURN_BACK = ["", "y", "y'", "y2", "x", "x'", "z", "z'", "x2", "z2"];
+
+/** The algorithm as done from here (a U turn first, the cube turned back after) — if it puts the pair in and keeps `kept`. */
+function doneBy(state: State, slot: F2LSlot, kept: readonly F2LSlot[], alg: string): { alg: string; turns: Move[] } | null {
+  for (const auf of AUFS) {
+    try {
+      const written = simplify(parseAlg(`${auf} ${alg.replace(/[()]/g, " ")}`));
+      const { moves: turns, frame } = toFaceTurns(written);
+      const after = applyMoves(state, turns);
+      if (!checks.crossSolved(after) || ![slot, ...kept].every((s) => checks.pairSolved(after, s))) continue;
+      const back = TURN_BACK.find((r) => toFaceTurns(r, frame).frame.id === FRAMES[0].id);
+      if (back === undefined) continue;
+      return { alg: `${formatAlg(written)} ${back}`.trim(), turns: simplify(turns) };
+    } catch {
+      // not an algorithm that can be read
+    }
+  }
+  return null;
+}
+
+/** Pair by pair with your algorithms, in the best order. Null: a pair couldn't be put in (the cross isn't solved…). */
+export async function solvePairByPair({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<PairPlan | null> {
+  const start = reframe(from, frame);
+  if (!checks.crossSolved(start)) return null;
+  const solvedAlready = free ? [] : SLOTS.filter((s) => !slots.includes(s));
+
+  const stepOf = async (state: State, slot: F2LSlot, kept: readonly F2LSlot[]): Promise<{ step: PairStep; after: State } | null> => {
+    const match = recognizeF2L(state, slot);
+    if (match && match !== "solved") {
+      const kase = algorithmsOf({ kind: "f2l", name: match.id, slot });
+      const variants = [...(kase?.algList ?? [])].sort((a, b) => Number(b.isDefault ?? false) - Number(a.isDefault ?? false));
+      for (const alg of [...variants.map((v) => v.alg), match.alg]) {
+        const done = doneBy(state, slot, kept, alg);
+        if (done) return { step: { slot, name: match.id, alg: done.alg, length: done.turns.length }, after: applyMoves(state, done.turns) };
+      }
+    }
+    const [moves] = await solver.stageSolve(pairsStage([...kept, slot], RULF), state, { all: false, limit: 1 });
+    return moves ? { step: { slot, name: null, alg: formatAlg(moves), length: moves.length }, after: applyMoves(state, moves) } : null;
+  };
+
+  const plan = async (state: State, left: readonly F2LSlot[], kept: readonly F2LSlot[]): Promise<PairPlan | null> => {
+    // A pair that's in by itself needs no step.
+    const todo = left.filter((s) => !checks.pairSolved(state, s));
+    const now = [...kept, ...left.filter((s) => !todo.includes(s))];
+    if (todo.length === 0) return { steps: [], length: 0 };
+    let best: PairPlan | null = null;
+    for (const slot of todo) {
+      const first = await stepOf(state, slot, now);
+      if (!first || (best && first.step.length >= best.length)) continue;
+      const rest = await plan(first.after, todo.filter((s) => s !== slot), [...now, slot]);
+      if (!rest) continue;
+      const length = first.step.length + rest.length;
+      if (!best || length < best.length) best = { steps: [first.step, ...rest.steps], length };
+    }
+    return best;
+  };
+  return plan(start, slots, solvedAlready);
+}
+
+/** What an F2L case's solutions are shown as. */
+export interface F2LSolutions {
+  /** How many pairs were asked for. */
+  pairs: number;
+  together: TogetherSolution[];
+  /** Any face: only when that's shorter than every one of `together` (or there are none). */
+  fewest: TogetherSolution | null;
+  pairByPair: PairPlan | null;
+}
+
+/** The F2L of a trainer case, from this state on; null: another step. */
+export const pairsOf = (c: { def: { id: string }; variant: string; slots: readonly F2LSlot[]; frame: Frame }, from: State): PairsToSolve | null =>
+  c.def.id === "f2l" ? { from, frame: c.frame, slots: c.slots, free: c.variant === "free" } : null;
+
+/** Every way through, but for the fewest moves of any face (`withFewest` adds it: seconds, the first time). */
+export async function f2lSolutions(c: PairsToSolve, solver: PairSolver): Promise<F2LSolutions> {
+  const [together, pairByPair] = await Promise.all([solveTogether(c, solver), solvePairByPair(c, solver)]);
+  return { pairs: c.slots.length, together, fewest: null, pairByPair };
+}
+
+export async function withFewest(found: F2LSolutions, c: PairsToSolve, solver: PairSolver): Promise<F2LSolutions> {
+  const fewest = await solveFewest(c, solver);
+  return fewest && fewest.length > 0 && found.together.every((s) => s.length > fewest.length) ? { ...found, fewest } : found;
+}

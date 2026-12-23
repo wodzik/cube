@@ -33,6 +33,11 @@ detects completion the instant the target is reached, stops the timer, and
 tells you `your moves / optimal` — with a hint (the first move of an optimal
 solution from where you are now) and the optimal solutions afterwards.
 
+In **F2L · Slots** the solution is shown several ways: the pairs **together**,
+as short as R, U, L and F turns get them (and with R, U, L alone where that
+works), and **pair by pair** with your own algorithms. Any-face solutions are
+added only when they're shorter still. All pairs at once: up to three slots.
+
 | Family | Steps | Optimal lengths |
 |---|---|---|
 | **Cross+** | Cross · XCross · XXCross · Pair | 1–8 · 2–10 · 3–10 · 1–9 |

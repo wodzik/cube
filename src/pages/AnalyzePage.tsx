@@ -18,7 +18,7 @@
 import { openTab } from "../services/tabNav";
 import { getSolves } from "../services/solveStore";
 import { PageLabel } from "../components/PageLabel";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
 import type { Analysis, AnalysisStep, CrossAnalysis, RouxAnalysis, RouxAnalysisResult, RouxStep, ZZAnalysis, ZZAnalysisResult } from "@wodzik/cubecore/analyze";
 import { type Face, type Move, formatAlg, parseAlg } from "@wodzik/cubecore/core";
@@ -137,18 +137,29 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
 
   const crosses = useMemo<Face[] | undefined>(() => (options.colours === "white" ? ["U"] : options.colours === "whiteYellow" ? ["U", "D"] : undefined), [options.colours]);
 
-  // Each method is analysed when the scramble or ITS options change (a CFOP option doesn't redo Roux).
-  const run = useCallback(<T,>(m: Method, job: () => Promise<T>, set: (v: T) => void) => {
-    let cancelled = false;
+  /** The question each method was last asked (`wanted`). */
+  const [asked, setAsked] = useState<Partial<Record<Method, string>>>({});
+  const askedRef = useRef<Partial<Record<Method, string>>>({});
+  /** One method's analysis, unless that's what it was last asked. An answer counts while nothing newer was. */
+  const run = useCallback(<T,>(m: Method, question: string, job: () => Promise<T>, result: (v: T) => Partial<Results>) => {
+    if (askedRef.current[m] === question) return;
+    askedRef.current[m] = question;
+    setAsked({ ...askedRef.current });
+    const current = () => askedRef.current[m] === question;
     setResults((r) => ({ ...r, [m]: null }));
     setPicked((p) => ({ ...p, [m]: null }));
     setBusy((b) => [...b.filter((x) => x !== m), m]);
     job()
-      .then((v) => !cancelled && set(v), (e: unknown) => !cancelled && setError(`${METHOD_LABEL[m]}: ${e instanceof Error ? e.message : String(e)}`))
-      .finally(() => !cancelled && setBusy((b) => b.filter((x) => x !== m)));
-    return () => {
-      cancelled = true;
-    };
+      .then(
+        (v) => current() && setResults((r) => ({ ...r, ...result(v) })),
+        (e: unknown) => {
+          if (!current()) return;
+          askedRef.current[m] = undefined; // opening the tab again asks again
+          setError(`${METHOD_LABEL[m]}: ${e instanceof Error ? e.message : String(e)}`);
+          setBusy((b) => b.filter((x) => x !== m));
+        },
+      )
+      .finally(() => current() && setBusy((b) => b.filter((x) => x !== m)));
   }, []);
   const valid = useMemo(() => {
     const text = scramble.trim();
@@ -164,18 +175,23 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
     if (scramble.trim() && !valid) setError("Not a scramble — check the notation.");
     else setError(null);
   }, [scramble, valid]);
+  // Only the open tab's method is worked out; another one when its tab is opened. What's done stays, and is
+  // shown for as long as the scramble and that method's options are the ones it was asked with.
+  const wanted: Record<Method, string> = {
+    cfop: [valid, options.start, options.f2l, options.colours].join("|"),
+    roux: [valid, options.colours].join("|"),
+    zz: [valid, options.zz, options.colours].join("|"),
+  };
+  const key = wanted[method];
   useEffect(() => {
     if (!valid) return;
-    return run("cfop", () => cubecoreAnalyzer().analyze(valid, { start: options.start, f2l: options.f2l, crosses }), (v) => setResults((r) => ({ ...r, cfop: v })));
-  }, [valid, options.start, options.f2l, crosses, run]);
-  useEffect(() => {
-    if (!valid) return;
-    return run("roux", () => cubecoreAnalyzer().analyzeRoux(valid, { bottoms: crosses }), (v) => setResults((r) => ({ ...r, roux: v })));
-  }, [valid, crosses, run]);
-  useEffect(() => {
-    if (!valid) return;
-    return run("zz", () => cubecoreAnalyzer().analyzeZZ(valid, { start: options.zz, crosses }), (v) => setResults((r) => ({ ...r, zz: v })));
-  }, [valid, options.zz, crosses, run]);
+    const analyzer = cubecoreAnalyzer();
+    if (method === "cfop") run("cfop", key, () => analyzer.analyze(valid, { start: options.start, f2l: options.f2l, crosses }), (v) => ({ cfop: v }));
+    else if (method === "roux") run("roux", key, () => analyzer.analyzeRoux(valid, { bottoms: crosses }), (v) => ({ roux: v }));
+    else run("zz", key, () => analyzer.analyzeZZ(valid, { start: options.zz, crosses }), (v) => ({ zz: v }));
+    // `key` stands for the options.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valid, method, key, run]);
 
   const randomScramble = async () => {
     const r = await cubecoreSolver().randomScramble({ preset: "full" });
@@ -188,11 +204,13 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   // Lines: every alternative, shortest first.
   const lines = useMemo(() => {
     const out: Record<Method, Line[]> = { cfop: [], roux: [], zz: [] };
-    if (results.cfop) out.cfop = results.cfop.byCross.map((a) => cfopLine(a, "cfop")).sort((x, y) => x.length - y.length);
-    if (results.roux) out.roux = results.roux.bySide.map(rouxLine).sort((x, y) => x.length - y.length);
-    if (results.zz) out.zz = results.zz.byCross.map((a) => cfopLine(a, "zz")).sort((x, y) => x.length - y.length);
+    const fresh = (m: Method) => asked[m] === wanted[m];
+    if (fresh("cfop") && results.cfop) out.cfop = results.cfop.byCross.map((a) => cfopLine(a, "cfop")).sort((x, y) => x.length - y.length);
+    if (fresh("roux") && results.roux) out.roux = results.roux.bySide.map(rouxLine).sort((x, y) => x.length - y.length);
+    if (fresh("zz") && results.zz) out.zz = results.zz.byCross.map((a) => cfopLine(a, "zz")).sort((x, y) => x.length - y.length);
     return out;
-  }, [results]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results, asked, wanted.cfop, wanted.roux, wanted.zz]);
   const lineOf = (m: Method): Line | undefined => lines[m].find((l) => l.id === picked[m]) ?? lines[m][0];
   const line = lineOf(method);
   const playAlg = line ? `${line.rotation} ${line.rows.map((r) => formatAlg(r.moves)).join(" ")}`.trim() : "";
@@ -278,7 +296,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
                     >
                       {METHOD_LABEL[m]}
                       <span className="text-xs font-mono tabular-nums font-normal text-gray-500">
-                        {busy.includes(m) ? <RefreshCw size={11} className="animate-spin inline" /> : best ? `${best.length}` : ""}
+                        {busy.includes(m) && asked[m] === wanted[m] ? <RefreshCw size={11} className="animate-spin inline" /> : best ? `${best.length}` : ""}
                       </span>
                     </button>
                   );

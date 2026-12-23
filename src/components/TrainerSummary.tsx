@@ -12,6 +12,8 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Repeat2 } from "lucide-react";
 import type { TrainerAttempt } from "../types/trainer";
 import { formatTimeMs } from "../logic/statistics";
+import type { F2LSolutions } from "../logic/pairSolutions";
+import { PairSolutions } from "./PairSolutions";
 
 /** One of the solver's moves in the verdict: the step's distance before and after it. */
 export interface CrossMoveAnalysis {
@@ -27,11 +29,13 @@ interface TrainerSummaryProps {
   /** Per-collapsed-move distance verdicts — empty while still computing. */
   analysis: CrossMoveAnalysis[];
   optimalSolutions: string[];
+  /** F2L: the case's ways through, instead of the list of optimal ones. */
+  pairSolutions?: F2LSolutions;
   /** Re-drill this exact case — omitted when the record lacks retry data. */
   onRetry?: () => void;
 }
 
-export function TrainerSummary({ attempt, analysis, optimalSolutions, onRetry }: TrainerSummaryProps) {
+export function TrainerSummary({ attempt, analysis, optimalSolutions, pairSolutions, onRetry }: TrainerSummaryProps) {
   const [showSolutions, setShowSolutions] = useState(false);
   // Random cases without a computed optimum (F2L of 3+ slots, CMLL): plain move count, no verdict.
   const hasOptimal = attempt.optimalLength > 0;
@@ -145,16 +149,21 @@ export function TrainerSummary({ attempt, analysis, optimalSolutions, onRetry }:
         </div>
       )}
 
-      {optimalSolutions.length > 0 && (
+      {(pairSolutions || optimalSolutions.length > 0) && (
         <div className="mt-auto">
           <button
             onClick={() => setShowSolutions((v) => !v)}
             className="flex items-center gap-1 text-xs font-semibold text-gray-400 hover:text-white transition-colors"
           >
             {showSolutions ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            Optimal solutions ({optimalSolutions.length})
+            {pairSolutions ? "Solutions" : `Optimal solutions (${optimalSolutions.length})`}
           </button>
-          {showSolutions && (
+          {showSolutions && pairSolutions && (
+            <div className="mt-1.5 max-h-72 overflow-y-auto pr-1">
+              <PairSolutions solutions={pairSolutions} />
+            </div>
+          )}
+          {showSolutions && !pairSolutions && (
             <ul className="mt-1.5 space-y-1 max-h-40 overflow-y-auto pr-1">
               {optimalSolutions.map((sol) => (
                 <li key={sol} className="text-xs font-mono text-gray-300 bg-white/[0.03] rounded-md px-2 py-1">
