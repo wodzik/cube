@@ -244,17 +244,20 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
         };
         return (
           <li key={timing.stage} className={`transition-colors ${open ? "bg-white/[0.03]" : isAt(timing, current) ? "bg-sky-500/[0.07]" : ""}`}>
-            <div className="relative flex items-center gap-3 px-3 py-3 hover:bg-white/[0.03]">
+            <div onClick={toggle} className="flex items-center gap-3 px-3 py-3 cursor-pointer hover:bg-white/[0.03]">
               <span className="size-3 shrink-0 rounded-[3px] ring-1 ring-white/10" style={{ background: stepColor(timing, timings) }} />
               <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                {/* Its hit area is the whole row; the case's button is above it. */}
-                <button onClick={toggle} aria-expanded={open} className="text-[15px] font-semibold text-gray-100 sm:w-24 text-left after:absolute after:inset-0">
+                {/* For the keyboard; a click on it is the row's. */}
+                <button aria-expanded={open} className="text-[15px] font-semibold text-gray-100 sm:w-24 text-left">
                   {name}
                 </button>
                 {realCase && (
                   <button
-                    onClick={() => onOpenCase(realCase)}
-                    className="relative text-xs font-semibold rounded-md px-2 py-1 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenCase(realCase);
+                    }}
+                    className="text-xs font-semibold rounded-md px-2 py-1 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 transition-colors"
                     title="This case's algorithms and your stats for it"
                   >
                     {caseTitle(realCase)}

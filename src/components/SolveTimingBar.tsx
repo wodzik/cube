@@ -112,7 +112,7 @@ export function SolveTimingBar({ timings, hands, large = false }: SolveTimingBar
   return (
     <div className="pb-1">
       {/* Group totals, centered over each group's span. */}
-      <div className={`relative ${large ? "h-7 text-lg" : "h-5 text-[13px]"} mb-1 font-mono tabular-nums font-semibold text-gray-100`}>
+      <div className={`relative ${large ? "h-5 text-[13px] sm:h-7 sm:text-lg" : "h-5 text-[13px]"} mb-1 font-mono tabular-nums font-semibold text-gray-100`}>
         {spans.map(({ group, groupTotalMs, startPct, widthPct }) => (
           <span
             key={group.label}

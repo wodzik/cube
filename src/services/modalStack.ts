@@ -21,6 +21,11 @@ export function modalOpened(): { id: symbol; closed: () => void } {
   };
 }
 
+/** Whether any modal is open. */
+export function isModalOpen(): boolean {
+  return stack.length > 0;
+}
+
 /** Whether this modal is the top one (the one Escape closes). */
 export function isTop(id: symbol): boolean {
   return stack[stack.length - 1] === id;

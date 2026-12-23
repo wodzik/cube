@@ -2,19 +2,42 @@
  * Popover — a button with a small window of options by it: the cube's
  * options, a solve's rarer actions. Opens under its button, or over it when
  * there's no room, and stays with it while the page scrolls. Closed by
- * Escape, a click elsewhere or the button; while open it's the top layer
- * (useModalLayer), so its keys aren't the page's.
+ * Escape, a click elsewhere or the button. In a window it's that window's top
+ * layer (useModalLayer); with `onPage` it's part of the page, whose own keys
+ * keep working — the timer's Space above all.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useModalLayer } from "../hooks/useModalLayer";
+import { isModalOpen } from "../services/modalStack";
 
 const GAP = 6;
 const EDGE = 8;
 
-function Panel({ button, label, className, onClose, children }: { button: RefObject<HTMLButtonElement | null>; label: string; className: string; onClose: () => void; children: ReactNode }) {
+/** Keys of a popover in a window. */
+function ModalKeys({ panel, onClose }: { panel: RefObject<HTMLElement | null>; onClose: () => void }) {
+  useModalLayer(onClose, panel);
+  return null;
+}
+
+/** Keys of a popover on the page: only Escape is its own. */
+function PageKeys({ onClose }: { onClose: () => void }) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || isModalOpen()) return;
+      e.stopPropagation();
+      onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  return null;
+}
+
+function Panel({ button, label, className, onPage, onClose, children }: { button: RefObject<HTMLButtonElement | null>; label: string; className: string; onPage: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  useModalLayer(onClose, ref);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -62,6 +85,7 @@ function Panel({ button, label, className, onClose, children }: { button: RefObj
       onClick={(e) => e.stopPropagation()}
       className={`fixed z-[95] max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-gray-900 shadow-2xl shadow-black/60 outline-none text-left ${className}`}
     >
+      {onPage ? <PageKeys onClose={onClose} /> : <ModalKeys panel={ref} onClose={onClose} />}
       {children}
     </div>
   );
@@ -74,10 +98,12 @@ interface PopoverProps {
   trigger: ReactNode;
   buttonClassName: string;
   className?: string;
+  /** On a page, not in a window: the page's keys keep working while it's open. */
+  onPage?: boolean;
   children: (close: () => void) => ReactNode;
 }
 
-export function Popover({ label, trigger, buttonClassName, className = "", children }: PopoverProps) {
+export function Popover({ label, trigger, buttonClassName, className = "", onPage = false, children }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
@@ -87,7 +113,7 @@ export function Popover({ label, trigger, buttonClassName, className = "", child
         {trigger}
       </button>
       {open && (
-        <Panel button={button} label={label} className={className} onClose={close}>
+        <Panel button={button} label={label} className={className} onPage={onPage} onClose={close}>
           {children(close)}
         </Panel>
       )}

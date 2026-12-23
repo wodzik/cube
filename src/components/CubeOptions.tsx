@@ -56,6 +56,7 @@ export function CubeOptions({ prefs }: { prefs?: CaseViewPrefs }) {
     <>
       <Popover
         label="Cube options"
+        onPage
         trigger={
           <>
             <SlidersHorizontal size={13} /> Cube options
