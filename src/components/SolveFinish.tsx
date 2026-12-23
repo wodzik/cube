@@ -5,7 +5,7 @@
  * instead, two bottles of champagne and a banner across the cube. Plays once
  * when mounted (key it by the solve), then draws nothing.
  *
- * Two canvases fixed over the window, in the app's root: one behind
+ * Two canvases fixed over the window, in the body: one behind
  * everything on the page, one around the cube, in front of it (under the
  * headers and the banner). They take no room, so nothing scrolls for them.
  */
@@ -124,8 +124,7 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
 
   useEffect(() => {
     const cell = spotRef.current?.parentElement;
-    const root = document.querySelector(".app-bg");
-    if (!cell || !root) return;
+    if (!cell) return;
     const box = cell.getBoundingClientRect();
     // The page may be wider than the window's visible part by a scrollbar.
     const page = { w: document.documentElement.clientWidth, h: window.innerHeight };
@@ -143,7 +142,7 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
       canvas.setAttribute("aria-hidden", "true");
       canvas.dataset.solveFinish = "";
       canvas.style.cssText = `position:fixed;pointer-events:none;transition:none;left:${left}px;top:${top}px;width:${w}px;height:${h}px;z-index:${z}`;
-      root.append(canvas);
+      document.body.append(canvas);
       const context = canvas.getContext("2d")!;
       context.lineCap = "round";
       const ready = () => {
@@ -159,12 +158,15 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
     const near = layer(...around, "10");
     const back = behind.context;
     const front = near.context;
-    // The page scrolled meanwhile: what's round the cube goes with it.
-    const scrolledFrom = window.scrollY;
-    const onScroll = () => {
-      for (const l of best ? [near] : [near, behind]) l.canvas.style.transform = `translateY(${scrolledFrom - window.scrollY}px)`;
+    /** What's round the cube goes with it: the page scrolled, or something above it changed height. False: the cube itself changed size. */
+    const follow = () => {
+      const now = cell.getBoundingClientRect();
+      if (Math.abs(now.width - box.width) > 1 || Math.abs(now.height - box.height) > 1) return false;
+      if (document.documentElement.clientWidth !== page.w) return false;
+      const move = `translate(${now.left - box.left}px, ${now.top - box.top}px)`;
+      for (const l of best ? [near] : [near, behind]) if (l.canvas.style.transform !== move) l.canvas.style.transform = move;
+      return true;
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
     const light = document.documentElement.getAttribute("data-theme") === "light";
     const cube = renderer();
     const mask = silhouette(cube);
@@ -475,14 +477,13 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
     const end = () => {
       cancelAnimationFrame(raf);
       if (!best) cube?.setExplode(0);
-      window.removeEventListener("scroll", onScroll);
       behind.canvas.remove();
       near.canvas.remove();
     };
     const frame = (now: number) => {
       startedAt ??= now;
       const ms = now - startedAt;
-      if (ms >= total) {
+      if (ms >= total || !follow()) {
         end();
         setOver(true);
         return;

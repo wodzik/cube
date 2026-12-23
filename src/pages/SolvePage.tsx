@@ -674,7 +674,8 @@ function SolvePageInner({
       if (record.sessionId === session.id) setSolves((prev) => [...prev, record]);
       setSummaryRecord(record);
       const moves = session.moveCountOnly;
-      const valueOf = (s: SolveRecord) => (moves && !s.isDNF ? s.moveCount : seriesTimeMs(s));
+      // Moves not recorded (timed without a smart cube) aren't a result.
+      const valueOf = (s: SolveRecord) => (moves && !s.isDNF ? s.moveCount || Infinity : seriesTimeMs(s));
       const bests = record.sessionId === session.id ? newBests([...solvesRef.current, record].map(valueOf), !moves) : [];
       setFinish({
         animated: !record.isDNF && solveAnimationOn(),
@@ -776,16 +777,17 @@ function SolvePageInner({
     if (notice && ((state.phase === "setup" && state.moveLog.length > 0) || state.phase === "active")) setNotice(null);
   }, [notice, state.phase, state.moveLog.length]);
 
+  // A solve given up (Save as DNF) is kept while its own attempt is still "active", for the
+  // moment before the next attempt replaces it: only a NEW attempt's start dismisses it.
+  const ownAttempt = summaryRecord !== null && state.startTime === summaryRecord.timerStartedAt;
+  const underway = (state.phase === "setup" && state.moveLog.length > 0) || (state.phase === "active" && !ownAttempt);
   useEffect(() => {
-    if (!summaryRecord && !analysisRecord) return;
-    // A solve given up (Save as DNF) is kept while its own attempt is still "active", for the
-    // moment before the next attempt replaces it: only a NEW attempt's start dismisses it.
-    const ownAttempt = summaryRecord !== null && state.startTime === summaryRecord.timerStartedAt;
-    if ((state.phase === "setup" && state.moveLog.length > 0) || (state.phase === "active" && !ownAttempt)) {
-      setSummaryRecord(null);
-      setAnalysisRecord(null);
-    }
-  }, [summaryRecord, analysisRecord, state.phase, state.moveLog.length, state.startTime]);
+    if (underway && summaryRecord) setSummaryRecord(null);
+  }, [underway, summaryRecord]);
+  // The analysis only as the attempt gets going: one opened with the cube already turned stays.
+  useEffect(() => {
+    if (underway) setAnalysisRecord(null);
+  }, [underway]);
 
   // Scrambled and waiting shows ready: the next move (or press) starts the timer.
   const timerState = timerStateOf(state.phase, { press: pressState, heldResult: holdingLastResult, showReady: true });

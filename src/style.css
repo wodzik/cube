@@ -20,6 +20,8 @@ html {
 }
 
 body {
+  /* On the body, not the app's root: the fireworks (SolveFinish) go behind the page, over this. */
+  background: var(--color-gray-950);
   /* Landscape on a notched phone: content clear of the notch and the rounded corners. */
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
@@ -188,10 +190,6 @@ body {
 
 /* ─── App shell background ───
    One flat tone everywhere — no glows, no per-section surfaces. */
-.app-bg {
-  background: var(--color-gray-950);
-}
-
 /* ─── Top nav pill ─── */
 .nav-pill {
   @apply flex gap-1 p-1;

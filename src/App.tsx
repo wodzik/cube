@@ -1,5 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { type AnalyzeRequest, onOpenAnalyze } from "./services/analyzeNav";
 import { type DrillRequest, onOpenDrill } from "./services/drillNav";
 import { onOpenTab } from "./services/tabNav";
@@ -132,8 +131,7 @@ export default function App() {
   return (
     <SmartCubeProvider>
       <CubeLookProvider>
-      {/* isolate: the fireworks (SolveFinish) go behind the page, over its background. */}
-      <div className="app-bg isolate min-h-dvh flex flex-col">
+      <div className="min-h-dvh flex flex-col">
         <header className="sticky top-0 z-50 h-(--header-h) pt-[env(safe-area-inset-top)] flex items-center px-2 sm:px-6 bg-gray-950/95">
           {/* Phones: brand hidden, the tab pill scrolls horizontally (it is
               wider than the viewport). ≥sm: the original centered grid. */}
@@ -196,15 +194,9 @@ export default function App() {
           </Suspense>
         )}
 
-        {/* Out of the app's own stacking (isolate): over any dialog. */}
-        {createPortal(
-          <>
-            {updateAvailable && <UpdateNotice />}
-            {!updateAvailable && dataUpdateAvailable && !dataNoticeDismissed && (
-              <AlgorithmDataUpdateNotice onClose={() => setDataNoticeDismissed(true)} />
-            )}
-          </>,
-          document.body
+        {updateAvailable && <UpdateNotice />}
+        {!updateAvailable && dataUpdateAvailable && !dataNoticeDismissed && (
+          <AlgorithmDataUpdateNotice onClose={() => setDataNoticeDismissed(true)} />
         )}
       </div>
       </CubeLookProvider>
