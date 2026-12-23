@@ -78,6 +78,9 @@ export default function App() {
     closeSettingsPanel();
     if (dataChanged.current) {
       dataChanged.current = false;
+      // The page starts afresh: not on what a link opened there before.
+      setDrillRequest(null);
+      setTrainerRequest(null);
       setPageEpoch((n) => n + 1);
     }
   };

@@ -29,6 +29,7 @@ import {
   goalOf,
   goalTotal,
   insightSolves,
+  mainMethod,
   parseGoalTime,
   scaleGoal,
 } from "../logic/insights";
@@ -131,8 +132,7 @@ export default function InsightsPage() {
     () => ({ CFOP: insightSolves(solves, sessions, "CFOP", sessionId), Roux: insightSolves(solves, sessions, "Roux", sessionId) }),
     [solves, sessions, sessionId]
   );
-  // Until you pick one: the method you have more solves with.
-  const method = chosen ?? (found.Roux.length > found.CFOP.length ? "Roux" : "CFOP");
+  const method = chosen ?? mainMethod(found);
   const used = found[method];
   const split = useMemo(() => averageSplit(used, method), [used, method]);
   const tempo = useMemo(() => averageTempo(used, split), [used, split]);

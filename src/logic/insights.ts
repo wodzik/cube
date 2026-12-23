@@ -88,6 +88,13 @@ export function insightSolves(solves: readonly SolveRecord[], sessions: readonly
   return found;
 }
 
+/** The method to open on: that of your latest solve, among those with enough of them (else the one closest to it). */
+export function mainMethod(found: Record<InsightMethod, readonly InsightSolve[]>): InsightMethod {
+  const enough = INSIGHT_METHODS.filter((m) => found[m].length >= MIN_INSIGHT_SOLVES);
+  const by = (m: InsightMethod) => (enough.length ? found[m][0].record.endedAt : found[m].length);
+  return (enough.length ? enough : INSIGHT_METHODS).reduce((a, b) => (by(b) > by(a) ? b : a));
+}
+
 // ─── the split ───
 
 export interface PartTime {
@@ -221,9 +228,11 @@ export function adviceFor(solves: readonly InsightSolve[], split: AverageSplit, 
 
 /** Recognition or execution: which one your fastest quarter of the stage saves more on (skips left out). */
 function slowPart(solves: readonly InsightSolve[], stage: SplitStage): Advice["because"] {
+  // (An AUF alone is still a skipped PLL.)
+  const solved = stage.parts.map((p) => p.filter((s) => s !== "auf"));
   const times = solves
+    .filter((s) => solved.some((p) => partTime(s, p).totalMs > 0))
     .map((s) => stageTime(s, stage))
-    .filter((t) => t.totalMs > 0)
     .sort((a, b) => a.totalMs - b.totalMs);
   const mean = meanTime(times);
   const fast = meanTime(times.slice(0, Math.max(1, Math.round(times.length / 4))));

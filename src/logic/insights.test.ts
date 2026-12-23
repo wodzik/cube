@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { SolveRecord, StoredSession } from "../types/solve";
 import { STAGES_VERSION } from "./stageDetection/lastLayerShared";
 import { ROUX_DETAIL_VERSION } from "./stageDetection/rouxStages";
-import { adviceFor, autoGoal, averageSplit, averageTempo, goalOf, goalTotal, insightSolves, parseGoalTime, scaleGoal } from "./insights";
+import { adviceFor, autoGoal, averageSplit, averageTempo, goalOf, goalTotal, insightSolves, mainMethod, parseGoalTime, scaleGoal } from "./insights";
 
 const STAGES = ["cross", "f2l-1", "f2l-2", "f2l-3", "f2l-4", "oll", "pll", "auf"];
 type Times = Record<string, [recognition: number, execution: number]>;
@@ -50,6 +50,16 @@ describe("insightSolves", () => {
     const found = insightSolves([...all.slice(30), ...all.slice(0, 30)], sessions, "CFOP");
     expect(found.map((s) => s.record.id)).toEqual(all.slice(10).reverse().map((s) => s.id));
     expect(insightSolves(all, sessions, "CFOP", "b")).toHaveLength(30);
+  });
+});
+
+describe("mainMethod", () => {
+  const some = (count: number, endedAt: number) => of(many(USUAL, count)).map((s) => ({ ...s, record: { ...s.record, endedAt } }));
+  it("the latest solve's, once there are enough of them; before that, the closest to it", () => {
+    expect(mainMethod({ CFOP: some(50, 1), Roux: some(50, 2) })).toBe("Roux");
+    expect(mainMethod({ CFOP: some(50, 1), Roux: some(3, 2) })).toBe("CFOP");
+    expect(mainMethod({ CFOP: some(2, 2), Roux: some(5, 1) })).toBe("Roux");
+    expect(mainMethod({ CFOP: [], Roux: [] })).toBe("CFOP");
   });
 });
 
@@ -116,6 +126,13 @@ describe("adviceFor", () => {
   it("skips don't pass for fast solves of the stage", () => {
     const advice = advise([...many({ ...USUAL, oll: [0, 0] }, 3), ...many({ ...USUAL, oll: [2000, 2000] }, 12)]);
     expect(advice).toMatchObject({ stage: { id: "oll" }, because: null });
+  });
+
+  it("a PLL skip with an AUF is a skip too", () => {
+    const fast: Times = { ...USUAL, pll: [700, 2500] };
+    const slow: Times = { ...USUAL, pll: [2500, 2500] };
+    const advice = advise([...many({ ...USUAL, pll: [0, 0] }, 3), ...many(fast, 3), ...many(slow, 9)]);
+    expect(advice).toMatchObject({ stage: { id: "pll" }, because: { what: "recognition", fastMs: 700 } });
   });
 
   it("a manual goal: over it by more than 10%", () => {
