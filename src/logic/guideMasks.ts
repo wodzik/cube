@@ -34,6 +34,8 @@ export type GuideMaskKind =
   | "cross-edge-left"
   /** First two layers in color, last layer greyed out — cubing.js's "F2L" stickering look. */
   | "f2l"
+  /** Cross + the four middle edges, every corner greyed out — Zeta Slotting with its edges done. */
+  | "f2l-edges"
   /** Same as "f2l" in the guides — kept as a distinct kind so the F2L guide can be re-styled later without touching layer-by-layer. */
   | "f2l-pair"
   /** Last-layer corners show only their yellow sticker; LL edges hidden — the orient-corners look. */
@@ -45,6 +47,10 @@ export type GuideMaskKind =
   /** Whole last layer in full color. */
   | "ll"
   | "full"
+  /** One kind of piece only — what a cube is made of. */
+  | "pieces-centres"
+  | "pieces-edges"
+  | "pieces-corners"
   /** Centres + ONE white edge (piece 0-3, the cubing.js index), everything else greyed — for "where does this one edge go" scenes. */
   | SingleWhiteEdgeKind;
 
@@ -72,8 +78,12 @@ export function guideMask(kind: GuideMaskKind): StickeringMaskOrbits {
     if (isSingleWhiteEdge(kind)) return p === Number(kind.slice(-1)) ? [REG, REG] : [OFF, OFF];
     const yellow = YELLOW_EDGES.has(p);
     switch (kind) {
+      case "pieces-centres":
+      case "pieces-corners":
+        return [OFF, OFF];
       case "full":
       case "ll":
+      case "pieces-edges":
         return [REG, REG];
       case "cross":
       case "first-layer":
@@ -83,6 +93,7 @@ export function guideMask(kind: GuideMaskKind): StickeringMaskOrbits {
       case "cross-edge-left":
         return WHITE_EDGES.has(p) || p === F2L_PAIR_LEFT.edge ? [REG, REG] : [OFF, OFF];
       case "f2l":
+      case "f2l-edges":
       case "f2l-pair":
         return yellow ? [OFF, OFF] : [REG, REG];
       case "ll-corners-orient":
@@ -96,6 +107,11 @@ export function guideMask(kind: GuideMaskKind): StickeringMaskOrbits {
     if (isSingleWhiteEdge(kind)) return [OFF, OFF, OFF];
     const yellow = YELLOW_CORNERS.has(p);
     switch (kind) {
+      case "pieces-centres":
+      case "pieces-edges":
+      case "f2l-edges":
+        return [OFF, OFF, OFF];
+      case "pieces-corners":
       case "full":
       case "ll":
       case "ll-corners":
@@ -114,12 +130,13 @@ export function guideMask(kind: GuideMaskKind): StickeringMaskOrbits {
         return yellow ? [REG, OFF, OFF] : [REG, REG, REG];
     }
   };
+  const centre = kind === "pieces-edges" || kind === "pieces-corners" ? OFF : REG;
   return {
     orbits: {
       EDGES: { pieces: Array.from({ length: 12 }, (_, p) => ({ facelets: edge(p) })) },
       CORNERS: { pieces: Array.from({ length: 8 }, (_, p) => ({ facelets: corner(p) })) },
       // Centers always in color (the reader matches pieces against them); 4 facelets each — see trainerMasks.pieceMask.
-      CENTERS: { pieces: Array.from({ length: 6 }, () => ({ facelets: [REG, REG, REG, REG] })) },
+      CENTERS: { pieces: Array.from({ length: 6 }, () => ({ facelets: [centre, centre, centre, centre] })) },
     },
   };
 }

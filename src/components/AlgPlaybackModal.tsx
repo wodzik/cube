@@ -20,6 +20,8 @@ import { X } from "lucide-react";
 import { CubeVisualisation } from "./CubeVisualisation";
 import { stripLeadingRotations, invertSequence } from "../logic/moveParser";
 import { parseDecoratedAlg } from "../data/academy";
+import type { Frame, Mask } from "@wodzik/cubecore/core";
+import { cubeAlg } from "../logic/heldAs";
 import type { StickeringMaskOrbits } from "../types/cube";
 
 interface AlgPlaybackModalProps {
@@ -31,6 +33,10 @@ interface AlgPlaybackModalProps {
   stickering?: string;
   /** …or custom mask (Academy step views). Takes precedence over `stickering`. */
   stickeringMaskOrbits?: StickeringMaskOrbits;
+  /** A cubecore mask (over the stickering props). */
+  cubeMask?: Mask;
+  /** How the cube is held — `alg` is written for that grip. */
+  heldFrame?: Frame;
   /** Start from this cube (moves from solved, how it's held included) instead of the algorithm's own case — e.g. a moment of a solve. */
   startSetup?: string;
   /** Above the modal it's opened from (default z-[60]). */
@@ -38,7 +44,7 @@ interface AlgPlaybackModalProps {
   onClose: () => void;
 }
 
-export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringMaskOrbits, startSetup, layerClassName = "z-[60]", onClose }: AlgPlaybackModalProps) {
+export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringMaskOrbits, cubeMask, heldFrame, startSetup, layerClassName = "z-[60]", onClose }: AlgPlaybackModalProps) {
   // Both `plain` (what's actually ANIMATED forward) and `setup` (the
   // inverse it starts from) must derive from the SAME token set — dropping
   // the leading rotation from setup alone while still playing the FULL alg
@@ -51,12 +57,13 @@ export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringM
   const { plain, setup } = useMemo(() => {
     const { tokens } = parseDecoratedAlg(alg);
     if (startSetup !== undefined) return { plain: tokens.join(" "), setup: startSetup };
-    const displayTokens = stripLeadingRotations(tokens);
+    const own = stripLeadingRotations(tokens);
+    const displayTokens = heldFrame ? cubeAlg(own.join(" "), heldFrame).split(" ") : own;
     return {
       plain: displayTokens.join(" "),
       setup: displayTokens.length === 0 ? "" : invertSequence(displayTokens).join(" "),
     };
-  }, [alg, startSetup]);
+  }, [alg, startSetup, heldFrame]);
 
   // On the modal stack (page keys pause, Escape closes it when on top), focus kept in its card.
   const cardRef = useRef<HTMLDivElement>(null);
@@ -96,6 +103,8 @@ export function AlgPlaybackModal({ title, subtitle, alg, stickering, stickeringM
             visualization="3D"
             stickering={stickering}
             stickeringMaskOrbits={stickeringMaskOrbits}
+            mask={cubeMask}
+            orientation={heldFrame}
             controlPanel="bottom-row"
             hintFacelets="floating"
             playbackArrows

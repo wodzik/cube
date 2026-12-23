@@ -109,8 +109,8 @@ describe("guide data integrity", () => {
       for (const { where, demo } of allDemos(g)) {
         for (const t of algTokens(demo.alg)) expect(`${where}: ${t}`).toBe(`${where}: ${parseMove(t)?.raw}`);
         for (const t of algTokens(demo.setup ?? "")) expect(`${where}: ${t}`).toBe(`${where}: ${parseMove(t)?.raw}`);
-        // Every solving-guide scene is in the z2 frame (looping single-move demos have no scene).
-        if ((g.category === "basics" || g.category === "advanced") && !demo.loop) expect(`${where}: ${demo.setup?.split(" ")[0]}`).toBe(`${where}: z2`);
+        // Every solving-guide scene is held white down.
+        if (g.category === "basics" || g.category === "advanced") expect(`${where}: ${demo.setup?.split(" ")[0]}`).toBe(`${where}: z2`);
       }
     }
   });
@@ -392,6 +392,23 @@ describe("Last layer — permute edges", () => {
     expect(edgeAt(s, "UL")).toBe(home("UF"));
     expect(edgeAt(s, "UB")).toBe(home("UR"));
     expect(edgeAt(s, "UR")).toBe(home("UB"));
+  });
+  it("the Z note: Ua from any angle leaves one Ua or Ub case, from Z and from H alike", () => {
+    const [ua, ub] = [caseById(g, "ep-ua").alg, caseById(g, "ep-ub").alg];
+    for (const id of ["ep-z", "ep-h"]) {
+      for (const angle of ["", "U", "U2", "U'"]) {
+        const p = scene(caseById(g, id).demo).applyAlg(`${angle} ${ua}`);
+        const oneMore = ["", "U", "U2", "U'"].some((pre) => ["", "U", "U2", "U'"].some((post) => [ua, ub].some((alg) => isSolved(p.applyAlg(`${pre} ${alg} ${post}`)))));
+        expect(`${id} ${angle}: ${oneMore}`).toBe(`${id} ${angle}: true`);
+      }
+    }
+  });
+  it("the all-flipped note: the adjacent algorithm from any angle leaves two opposite flipped edges", () => {
+    for (const angle of ["", "U", "U2", "U'"]) {
+      const faces = yellowEdgeFaces(scene(caseById(g, "eo-all").demo).applyAlg(`${angle} ${caseById(g, "eo-adjacent").alg}`));
+      const up = Object.keys(faces).filter((slot) => faces[slot] === "U").sort().join();
+      expect(["UB,UF", "UL,UR"]).toContain(up);
+    }
   });
   it("all four end solved", () => {
     for (const id of ["ep-ua", "ep-ub", "ep-h", "ep-z"]) expect(isSolved(after(caseById(g, id).demo))).toBe(true);
