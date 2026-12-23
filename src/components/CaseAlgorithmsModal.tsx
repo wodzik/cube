@@ -13,13 +13,15 @@ import { getGroupMeta, resolveDisplayConfig, resolveStickeringProps } from "../s
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { openDrill } from "../services/drillNav";
 import { getSolves } from "../services/solveStore";
-import { type CaseKind, CASE_KIND_LABEL, caseLocation, caseTitle } from "../logic/solveCases";
+import type { F2LSlot } from "@wodzik/cubecore/cfop";
+import { SLOT_NAME } from "../logic/f2lUsed";
+import { type CaseKind, CASE_KIND_LABEL, SLOT_SUBGROUP, caseLocation, caseTitle } from "../logic/solveCases";
 import { type CaseRecognizeStats, type CaseSolveStats, caseKey, collectCaseStats, drillCase, fmtMs, fmtSec, recognizeStats, variantStats } from "../logic/caseStats";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { formatRelativeTime } from "../logic/statistics";
 import { alsoWrittenAs, isAlgorithmSet, writtenAs } from "../logic/algorithmTurns";
 import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
-import { f2lDoneIn, writeDefaultAs } from "../services/usedAlgorithms";
+import { f2lPlaces, writeDefaultAs } from "../services/usedAlgorithms";
 import { AlsoWrittenAs, UsedAlgorithmOffer } from "./UsedAlgorithm";
 
 interface CaseAlgorithmsModalProps {
@@ -68,19 +70,23 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
   // Algorithms you've drilled (and the default one) first; the rest of the set on request.
   const [showAll, setShowAll] = useState(false);
   // How each algorithm went in your solves (by its place in the list; F2L: those done in this slot, as seen).
-  const inSolves = useMemo(() => {
+  const { by: inSolves, elsewhere } = useMemo(() => {
     const by = new Map<number | null, number[]>();
-    const here = kind === "f2l" && kase && location.subgroup ? f2lDoneIn(location.subgroup, name) : null;
+    const elsewhere = new Map<F2LSlot | null, number>();
+    const placeOf = kind === "f2l" && kase ? f2lPlaces(name) : null;
     for (const s of stats?.seen ?? []) {
       let at: number | null | undefined;
-      if (here && kase) {
-        const turns = s.pair && here(s.pair);
-        at = turns ? kase.algList.indexOf(writtenAs("f2l", kase, turns)[0]) : turns === null ? null : undefined;
+      if (placeOf && kase) {
+        if (!s.pair) continue;
+        const { rotated, ...seen } = placeOf(s.pair);
+        const here = [rotated, seen].find((p) => p?.slot && SLOT_SUBGROUP[p.slot] === location.subgroup);
+        if (here) at = here.turns ? kase.algList.indexOf(writtenAs("f2l", kase, here.turns)[0]) : null;
+        else elsewhere.set(seen.slot, (elsewhere.get(seen.slot) ?? 0) + 1);
       } else at = s.variantIndex;
       if (at === undefined) continue;
       by.set(at, [...(by.get(at) ?? []), s.executionMs]);
     }
-    return by;
+    return { by, elsewhere };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stats, kase, revision, location.subgroup]);
   const solveUse = (index: number | null) => {
@@ -246,6 +252,12 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
                 {ownWay && (
                   <p className="text-[11px] text-gray-400 px-2.5" title="The moves did none of these algorithms — intuitive, or one you haven't added">
                     Your own way in solves: {ownWay.count}× · execution {fmtMs(ownWay.mean)} s
+                  </p>
+                )}
+                {elsewhere.size > 0 && (
+                  <p className="text-[11px] text-gray-400 px-2.5" title="The slot as you saw it. Without a gyroscope the same turns can be another slot's algorithm">
+                    In solves, not in {location.subgroup?.replace("-", " ")}:{" "}
+                    {[...elsewhere].map(([slot, count]) => `${slot ? SLOT_NAME[slot] : "slot not known"} ${count}×`).join(" · ")}
                   </p>
                 )}
                 <p className="text-[10px] text-gray-500 mt-1 flex items-center gap-3">

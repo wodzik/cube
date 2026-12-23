@@ -35,7 +35,7 @@ import { recognizeCmllAnywhere, secondBlock } from "@wodzik/cubecore/roux";
 import type { SolveRecord } from "../types/solve";
 import { frameForBottom } from "./trainerCatalog";
 import type { StageBoundary } from "./stageDetection/types";
-import { HOLDS, isLastLayerSet, turnsKey, writtenAs } from "./algorithmTurns";
+import { HOLDS, isLastLayerSet, rotatedKey, turnsKey, writtenAs } from "./algorithmTurns";
 import { canonical } from "./caseSetup";
 import { heldTokens, trueGripAt } from "./solveRotations";
 
@@ -79,6 +79,8 @@ export interface PairDone {
   held: boolean;
   /** Held: as it was seen (none: with the cross not down). Else from each of the four sides it can have been. */
   seen: PairSeen[];
+  /** Held, and turned before the pair began: the slot it was seen in before that, and the turns as an algorithm starting with the rotation. */
+  rotated?: PairSeen;
 }
 
 export interface CaseExecution {
@@ -348,8 +350,15 @@ function pairDone(record: SolveRecord, frame: Frame, slot: F2LSlot, from: number
   const grip = tokens && trueGripAt(record, tokens, from + Math.max(0, first));
   if (!grip) return { held: false, seen: HOLDS.map(seenAs) };
   if (grip.face.D !== frame.face.D) return { held: true, seen: [] };
-  const letterOf = (physical: Face) => (Object.keys(grip.face) as Face[]).find((f) => grip.face[f] === physical)!;
-  return { held: true, seen: [seenAs(Object.fromEntries((Object.keys(frame.face) as Face[]).map((f) => [f, letterOf(frame.face[f])])) as Record<Face, Face>)] };
+  const letterIn = (hold: Frame, physical: Face) => (Object.keys(hold.face) as Face[]).find((f) => hold.face[f] === physical)!;
+  const seenIn = (hold: Frame) => seenAs(Object.fromEntries((Object.keys(frame.face) as Face[]).map((f) => [f, letterIn(hold, frame.face[f])])) as Record<Face, Face>);
+  const done: PairDone = { held: true, seen: [seenIn(grip)] };
+  const start = trueGripAt(record, tokens!, from, "before");
+  if (start && start.id !== grip.id && start.face.D === grip.face.D) {
+    const { slot: at, turns } = seenIn(start);
+    done.rotated = { slot: at, turns: rotatedKey(letterIn(start, grip.face.U), letterIn(start, grip.face.F), turns) };
+  }
+  return done;
 }
 
 type CaseMatcher = AlgMatcher<{ index: number }>;

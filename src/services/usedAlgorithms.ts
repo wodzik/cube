@@ -7,7 +7,7 @@
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { type AlgorithmSet, type LastLayerSet, algorithmKey, algorithmStatus, isLastLayerSet, sameAlgorithm } from "../logic/algorithmTurns";
 import { getDefaultVariant } from "../logic/algGroupConfig";
-import { type F2LSource, type PairUse, type SlotCases, doneIn, f2lUsed } from "../logic/f2lUsed";
+import { type F2LSource, type PairPlace, type PairUse, type SlotCases, f2lUsed, pairPlaces } from "../logic/f2lUsed";
 import { type PairDone, SLOT_SUBGROUP, type StageCase, isRealCase, solveCases } from "../logic/solveCases";
 import { type CaseUse, type UsedAlgorithm, drillUses, usedAlgorithm } from "../logic/usedAlgorithm";
 import type { SolveRecord } from "../types/solve";
@@ -71,13 +71,6 @@ function f2lSlots(): F2LSource["slots"] {
     ) as SlotCases;
 }
 
-/** How F2L pairs of a case went in one slot (logic/f2lUsed.doneIn). */
-export function f2lDoneIn(subgroup: string, caseName: string): (pair: PairDone) => string | null | undefined {
-  const slot = slotOf(subgroup);
-  const slots = f2lSlots()(caseName);
-  return (pair) => (slot && slots[slot] ? doneIn(slot, slots, pair) : undefined);
-}
-
 /** The same for F2L pairs, with every slot's list. */
 function f2lSource(): F2LSource {
   const pairs = new Map<string, PairUse[]>();
@@ -85,6 +78,12 @@ function f2lSource(): F2LSource {
     for (const c of Object.values(cases)) if (c.kind === "f2l" && isRealCase(c) && c.slot && !c.after) push(pairs, c.name, { at, slot: c.slot, get pair() { return c.pair ?? { held: true, seen: [] }; } });
   });
   return { pairs: (name) => pairs.get(name) ?? [], slots: f2lSlots() };
+}
+
+/** Tells where an F2L case's pairs were done (logic/f2lUsed.pairPlaces). */
+export function f2lPlaces(caseName: string): (pair: PairDone) => PairPlace {
+  const source = f2lSource();
+  return pairPlaces(source.slots(caseName), source.pairs(caseName));
 }
 
 /** Per case name: the algorithm used where it isn't the default (`only`: just that case). */

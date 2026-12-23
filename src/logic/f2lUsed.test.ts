@@ -4,7 +4,7 @@ import { IDENTITY_FRAME, applyMoves, formatAlg, invert, parseAlg, solvedState, t
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { caseList } from "../services/caseList";
 import { defaultChoices } from "../services/defaultChoices";
-import { acceptUsed, f2lDoneIn, keepMine, usedAlgorithms, usedInStage, writeDefaultAs } from "../services/usedAlgorithms";
+import { acceptUsed, f2lPlaces, keepMine, usedAlgorithms, usedInStage, writeDefaultAs } from "../services/usedAlgorithms";
 import { saveSolve } from "../services/solveStore";
 import type { SolveRecord } from "../types/solve";
 import { algorithmKey, algorithmMark, alsoWrittenAs, startsRotated } from "./algorithmTurns";
@@ -98,7 +98,7 @@ describe("the slot a pair is seen going into", () => {
         for (const [turned, gyro] of [["", ""], ["y", ""], ["y'", "y2"], ["", "y'"], ["y2", "y"]]) {
           const stage = pairOf(solveWith(alg, { turned, gyro }));
           expect(stage.name, alg).toBe(c.name);
-          expect(stage.pair, `${slot} ${alg} ${turned} ${gyro}`).toEqual({ held: true, seen: [{ slot, turns: key(alg) }] });
+          expect(stage.pair, `${slot} ${alg} ${turned} ${gyro}`).toMatchObject({ held: true, seen: [{ slot, turns: key(alg) }] });
         }
       }
   });
@@ -173,7 +173,7 @@ describe("cases a review found", () => {
     const slip = ["F", "F'"].map((move) => ({ move, timestamp: 0, relativeMs: r.moves[at - 1].relativeMs, phase: "active" as const }));
     const moves = [...r.moves.slice(0, at), ...slip, ...r.moves.slice(at)];
     const slipped = { ...r, id: "slip", moves, rotations: [{ after: at + 2, t: 0, move: "y" }], cfop: computeStageBoundaries(cfopStageDetector, moves, startStateOf(r.scramble)) };
-    expect(pairOf(slipped).pair).toEqual({ held: true, seen: [{ slot: "FR", turns: "R U R'" }] });
+    expect(pairOf(slipped).pair).toMatchObject({ held: true, seen: [{ slot: "FR", turns: "R U R'" }] });
   });
 
   it("hold not known: a default starting with a rotation is the default", () => {
@@ -211,14 +211,48 @@ describe("cases a review found", () => {
     expect(tried).toBeGreaterThan(3);
   });
 
-  it("the case window counts what was done in its slot, your own way too", () => {
+  it("the case window: the slot seen, the default with its rotation, and what can't be told", () => {
     const { alg } = otherOf("FR", "F2L 5");
     const { pair } = pairOf(solveWith(alg, { turned: "y", gyro: "" }));
-    expect(f2lDoneIn("front-right", "F2L 5")(pair!)).toBe(key(alg));
-    expect(f2lDoneIn("front-left", "F2L 5")(pair!)).toBeUndefined();
-    const own = { held: true, seen: [{ slot: "FL" as const, turns: "own" }] };
-    expect(f2lDoneIn("front-left", "F2L 5")(own)).toBeNull();
-    expect(f2lDoneIn("front-right", "F2L 5")(own)).toBeUndefined();
+    expect(f2lPlaces("F2L 5")(pair!)).toEqual({ slot: "FR", turns: key(alg) });
+    expect(f2lPlaces("F2L 5")({ held: true, seen: [{ slot: "FL", turns: "own" }] })).toEqual({ slot: "FL", turns: null });
+    // L' U' L in front left is F' U' F in front right: no saying which without the hold.
+    const both = pairOf(solveWith("L' U' L"));
+    expect(f2lPlaces(both.name)(both.pair!)).toEqual({ slot: null, turns: null });
+  });
+
+  it("a default starting with a rotation, done so: used in its slot", () => {
+    let tried = 0;
+    for (const slot of SLOTS)
+      for (const c of casesOf(slot)) {
+        const { alg } = getDefaultVariant(c)!;
+        const start = alg.replace(/[()]/g, "").match(/^(y['2]?) (.*)$/);
+        if (!start) continue;
+        tried++;
+        const stage = pairOf(solveWith(start[2].replace(/ y['2]?$/, ""), { turned: start[1], gyro: "y" }));
+        expect(stage.name).toBe(c.name);
+        expect(stage.pair!.rotated, alg).toEqual({ slot, turns: key(alg) });
+        expect(f2lPlaces(c.name)(stage.pair!).rotated).toEqual({ slot, turns: key(alg) });
+      }
+    expect(tried).toBeGreaterThan(5);
+  });
+
+  it("no gyro: a habit is counted where it was offered", () => {
+    const { alg } = otherOf("FR", "F2L 5");
+    let last = save(alg);
+    for (let i = 0; i < 8; i++) last = save(alg, { turned: i % 2 ? "" : "y" });
+    expect(used("FR", "F2L 5")).toBeDefined();
+    expect(f2lPlaces("F2L 5")(pairOf(last).pair!)).toEqual({ slot: "FR", turns: key(alg) });
+  });
+
+  it("chosen by hand after an offer was accepted: yours again", () => {
+    const { alg } = otherOf("FR", "F2L 5");
+    for (let i = 0; i < 4; i++) save(alg, { gyro: "" });
+    acceptUsed(listOf("FR"), "F2L 5", used("FR", "F2L 5")!);
+    const x = getDefaultVariant(caseOf("FR", "F2L 5"))!;
+    writeDefaultAs("f2l", "front-right", "F2L 5", caseOf("FR", "F2L 5").algList.find((v) => key(v.alg) !== key(x.alg))!.id);
+    writeDefaultAs("f2l", "front-right", "F2L 5", x.id);
+    expect(defaultChoices("f2l", "front-right")["F2L 5"]).toEqual({ chosenAt: expect.any(Number) });
   });
 });
 

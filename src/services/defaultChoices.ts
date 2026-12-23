@@ -50,7 +50,7 @@ function patch(group: AlgGroup, subgroup: string | null | undefined, caseName: s
 }
 
 export function noteDefaultChosen(group: AlgGroup, subgroup: string | null | undefined, caseName: string, at = Date.now()): void {
-  patch(group, subgroup, caseName, (c) => ({ ...c, chosenAt: at }));
+  patch(group, subgroup, caseName, ({ accepted: _before, ...c }) => ({ ...c, chosenAt: at }));
 }
 
 export function keepDefault(group: AlgGroup, subgroup: string | null | undefined, caseName: string, turns: string): void {

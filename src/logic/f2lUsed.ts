@@ -17,7 +17,7 @@ import type { DefaultChoices } from "../services/defaultChoices";
 import type { AlgorithmCase } from "../types/algorithm";
 import { algorithmKey, startsRotated, turnsKey, turnsOnly } from "./algorithmTurns";
 import { getDefaultVariant } from "./algGroupConfig";
-import type { PairDone } from "./solveCases";
+import type { PairDone, PairSeen } from "./solveCases";
 import { type CaseUse, type UsedAlgorithm, ENOUGH, drillUses, latestUses, mostOf, offered, usedAlgorithm } from "./usedAlgorithm";
 
 /** One time the case came up in a solve: where the pair was on the cube, and how it was done. */
@@ -63,27 +63,49 @@ const lists = (slots: SlotCases) => new Map(ORDER.map((s) => [s, new Set(slots[s
 /** The slot it's taken for by the turns alone; undefined: no slot's algorithm. */
 const likelySlot = (pair: PairDone, known: ReturnType<typeof lists>) => ORDER.find((s) => pair.seen.some((x) => x.slot === s && known.get(s)!.has(x.turns)));
 
-/** How a pair went in this slot: the algorithm's turns, null for your own way, undefined when it was done in another. An own way with the hold not known is told in the first slot only. */
-export function doneIn(slot: F2LSlot, slots: SlotCases, pair: PairDone): string | null | undefined {
+/** Where a pair was done and with which of the slot's algorithms (null: your own way); `slot` null: can't be told. */
+export interface PairPlace {
+  slot: F2LSlot | null;
+  turns: string | null;
+  /** It's also an algorithm of the slot it was seen in before a rotation, one starting with it. */
+  rotated?: PairSeen;
+}
+
+/** Tells where each of a case's pairs was done. */
+export function pairPlaces(slots: SlotCases, pairs: readonly PairUse[]): (pair: PairDone) => PairPlace {
   const known = lists(slots);
-  const at = pair.held ? pair.seen[0]?.slot : (chosenSlot(pair, slots) ?? likelySlot(pair, known) ?? ORDER[0]);
-  if (at !== slot) return undefined;
-  const turns = pair.seen.find((s) => s.slot === slot)!.turns;
-  const mine = defaultKey(slots[slot]!);
-  if (!pair.held && mine && turns === turnsOnly(mine)) return mine; // (it may have started with the default's rotation)
-  return known.get(slot)!.has(turns) ? turns : null;
+  const inSlots = ORDER.filter((s) => slots[s]);
+  let habit: PairSeen | null | undefined;
+  const habitual = () => (habit ??= inSlots.flatMap((s) => slotUses(s, slots, pairs).guess ?? []).map((g) => ({ slot: g.slot, turns: g.turns }))[0] ?? null);
+  return (pair) => {
+    if (pair.held) {
+      const [seen] = pair.seen;
+      if (!seen) return { slot: null, turns: null };
+      const rotated = pair.rotated && known.get(pair.rotated.slot)!.has(pair.rotated.turns) ? pair.rotated : undefined;
+      return { slot: seen.slot, turns: known.get(seen.slot)!.has(seen.turns) ? seen.turns : null, ...(rotated ? { rotated } : {}) };
+    }
+    const by = chosenSlot(pair, slots);
+    if (by) return { slot: by, turns: defaultKey(slots[by]!) };
+    const often = habitual();
+    if (often && pair.seen.some((s) => s.slot === often.slot && s.turns === turnsOnly(often.turns))) return often;
+    const fits = pair.seen.filter((s) => known.get(s.slot)!.has(s.turns));
+    return fits.length === 1 ? fits[0] : { slot: null, turns: null };
+  };
 }
 
 interface SlotUses {
   uses: CaseUse[];
   /** Told by habit. */
-  guess: { turns: string; count: number; of: number } | null;
+  guess: { slot: F2LSlot; turns: string; count: number; of: number } | null;
 }
 
 function slotUses(slot: F2LSlot, slots: SlotCases, pairs: readonly PairUse[]): SlotUses {
   const uses: CaseUse[] = [...drillUses("f2l", slots[slot]!.kase)];
   const open: PairUse[] = [];
   for (const p of pairs) {
+    const { rotated } = p.pair;
+    // (The default done as it's written, from its rotation on: that says it's used, though the slot after it counts the turns.)
+    if (rotated?.slot === slot && rotated.turns === defaultKey(slots[slot]!)) uses.push({ at: p.at, turns: rotated.turns });
     const at = p.pair.held ? p.pair.seen[0]?.slot : chosenSlot(p.pair, slots);
     if (at === slot) uses.push({ at: p.at, turns: p.pair.held ? turnsIn(p, slot)! : defaultKey(slots[slot]!)! });
     else if (!p.pair.held && !at) open.push(p);
@@ -110,7 +132,7 @@ function guess(slot: F2LSlot, slots: SlotCases, open: readonly PairUse[]): SlotU
   // The default's turns: it's the default, whether or not it starts with a rotation.
   const turns = turnsIn(done[0], slot)!;
   const mine = defaultKey(slots[slot]!) ?? "";
-  return { turns: turns === turnsOnly(mine) ? mine : turns, count, of: latest.length };
+  return { slot, turns: turns === turnsOnly(mine) ? mine : turns, count, of: latest.length };
 }
 
 /** What the uses say; null: nothing, or the default already. */
@@ -119,7 +141,7 @@ function usedIn(slot: F2LSlot, slots: SlotCases, { uses, guess }: SlotUses): Use
   const used = usedAlgorithm("f2l", kase, uses, choices);
   if (used || !guess || latestUses("f2l", kase, uses, choices).length >= ENOUGH) return used;
   const variant = offered("f2l", kase, guess.turns, choices);
-  return variant && { variant, ...guess };
+  return variant && { variant, turns: guess.turns, count: guess.count, of: guess.of };
 }
 
 // ─── the mirror ───

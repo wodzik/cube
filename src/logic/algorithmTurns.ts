@@ -61,6 +61,8 @@ function startRotation(moves: readonly Move[]): string | null {
 /** Between the rotation an F2L algorithm starts with and its turns. */
 const HELD = "|";
 export const startsRotated = (key: string): boolean => key.includes(HELD);
+/** The key of turns made after a rotation that puts these faces (letters before it) on top and in front. */
+export const rotatedKey = (top: Face, front: Face, turns: string): string => `${top}${front}${HELD}${turns}`;
 /** The turns alone — all the cube can tell. */
 export const turnsOnly = (key: string): string => key.slice(key.indexOf(HELD) + 1);
 

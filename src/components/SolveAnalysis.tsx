@@ -50,7 +50,7 @@ import { patchSolve } from "../services/solveStore";
 import { buildShareUrl, shareBlocker } from "../logic/shareLink";
 import { copyText } from "../logic/clipboard";
 import { stageDescription } from "./stageDescriptions";
-import { type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
+import { SLOT_SUBGROUP, type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
 import { type StepSolution, type StepTag, type StepVerdict, rotationTo, solverRequests, stepVerdicts } from "../logic/stepTags";
 import { useStageSolutions } from "../hooks/useStageSolutions";
 import { AlgPlaybackModal } from "./AlgPlaybackModal";
@@ -678,7 +678,7 @@ export function SolveAnalysis({
         </div>
 
         {openCase && (
-          <CaseAlgorithmsModal kind={openCase.kind} name={openCase.name} onClose={() => setOpenCase(null)} onNavigate={onClose} onDefaultChange={() => setDefaultsRevision((r) => r + 1)} layerClassName="z-[90]" />
+          <CaseAlgorithmsModal kind={openCase.kind} name={openCase.name} subgroup={openCase.kind === "f2l" && openCase.pair?.held && openCase.pair.seen[0] ? SLOT_SUBGROUP[openCase.pair.seen[0].slot] : undefined} onClose={() => setOpenCase(null)} onNavigate={onClose} onDefaultChange={() => setDefaultsRevision((r) => r + 1)} layerClassName="z-[90]" />
         )}
 
         {shown && (

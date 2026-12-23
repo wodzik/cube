@@ -36,13 +36,13 @@ export function heldTokens(record: Pick<SolveRecord, "moves" | "startRotation" |
   );
 }
 
-/** How the cube was held when raw move `from` came (canonical letter → physical face); null without rotations recorded. `then`: a rotation of the point of view after it. */
-export function gripAt(startRotation: string | undefined, tokens: readonly HeldToken[], from: number, then = ""): Frame | null {
+/** How the cube was held when raw move `from` came (canonical letter → physical face); null without rotations recorded. `then`: a rotation of the point of view after it. `rotations`: with or before those made just then. */
+export function gripAt(startRotation: string | undefined, tokens: readonly HeldToken[], from: number, then = "", rotations: "with" | "before" = "with"): Frame | null {
   if (startRotation === undefined) return null;
   const t = new OrientationTracker();
   t.push(startRotation);
   for (const x of tokens) {
-    if (x.kind === "rotation" ? x.after > from : x.index >= from) break;
+    if (x.kind === "rotation" ? x.after > from || (rotations === "before" && x.after === from) : x.index >= from) break;
     t.push(x.move);
   }
   if (then) t.push(then);
@@ -54,9 +54,9 @@ export function gripAt(startRotation: string | undefined, tokens: readonly HeldT
  * out turned, but the scramble is made with white on top and green in front.
  * Null without the scramble's grip recorded.
  */
-export function trueGripAt(record: Pick<SolveRecord, "moves" | "startRotation" | "rotations" | "scrambleGrip">, tokens: readonly HeldToken[], from: number): Frame | null {
+export function trueGripAt(record: Pick<SolveRecord, "moves" | "startRotation" | "rotations" | "scrambleGrip">, tokens: readonly HeldToken[], from: number, rotations: "with" | "before" = "with"): Frame | null {
   if (record.scrambleGrip === undefined) return null;
-  return gripAt(record.startRotation, tokens, from, record.scrambleGrip && formatAlg(invert(parseAlg(record.scrambleGrip))));
+  return gripAt(record.startRotation, tokens, from, record.scrambleGrip && formatAlg(invert(parseAlg(record.scrambleGrip))), rotations);
 }
 
 /** The y's in a rotation token ("x y" = 1): an x or z is usually part of an algorithm, a y is a regrip. */
