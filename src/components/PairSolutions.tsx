@@ -28,7 +28,7 @@ export function PairSolutions({ solutions }: { solutions: F2LSolutions }) {
   return (
     <div className="flex flex-col gap-1.5 w-full max-w-md">
       {together.map((s) => (
-        <Way key={s.alg} title={`${pairs === 1 ? "Shortest" : pairs === 2 ? "Both pairs at once" : "All pairs at once"}${s.rul ? " · only R, U, L" : ""}`} length={s.length}>
+        <Way key={s.alg} title={pairs === 1 ? (s.rul ? "Only R, U, L" : "With R, U, L and F") : `${pairs === 2 ? "Both" : "All"} pairs at once${s.rul ? " · only R, U, L" : ""}`} length={s.length}>
           <Alg>{s.alg}</Alg>
         </Way>
       ))}
