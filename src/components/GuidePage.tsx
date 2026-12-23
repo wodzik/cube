@@ -337,7 +337,7 @@ export function GuidePage({ guide, onBack, onClose, closeLabel, onOpenGuide, onP
           <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 transition-colors" title="Back to top">
             <ArrowUp size={14} />
           </button>
-          <button onClick={onClose} className="btn-secondary text-xs" title="Close the guide">
+          <button onClick={onClose} data-tour="guide-close" className="btn-secondary text-xs" title="Close the guide">
             <X size={13} /> {closeLabel}
           </button>
         </div>

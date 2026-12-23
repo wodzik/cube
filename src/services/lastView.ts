@@ -10,6 +10,7 @@
  */
 
 import { ACADEMY_LESSONS } from "../data/academy";
+import { pathStage } from "../data/academyPath";
 import { getGroupMeta, isAttackAvailable } from "./algGroupRegistry";
 
 export const PRACTICE_VIEW_KEY = "nact_last_view_practice";
@@ -62,16 +63,22 @@ export function saveGroupView(key: string, group: string, subgroup: string | nul
 export interface AcademyView {
   lesson: string;
   step: string;
+  /** The first solve's step that was open, when the page was left there and not at a drill. */
+  stage?: string;
 }
 
 export function loadAcademyView(): AcademyView | null {
-  const raw = readJson(ACADEMY_VIEW_KEY) as { lesson?: unknown; step?: unknown } | null;
+  const raw = readJson(ACADEMY_VIEW_KEY) as { lesson?: unknown; step?: unknown; stage?: unknown } | null;
   if (!raw || typeof raw.lesson !== "string" || typeof raw.step !== "string") return null;
-  const lesson = ACADEMY_LESSONS.find((l) => l.id === raw.lesson);
+  // "First two layers" was one lesson before each layer had its own.
+  const lessonId = raw.lesson === "two-first-layers" ? (raw.step === "edges" ? "second-layer" : "first-layer") : raw.lesson;
+  const lesson = ACADEMY_LESSONS.find((l) => l.id === lessonId);
   const step = lesson?.steps.find((s) => s.id === raw.step);
-  return lesson && step ? { lesson: lesson.id, step: step.id } : null;
+  if (!lesson || !step) return null;
+  const stage = typeof raw.stage === "string" ? pathStage(raw.stage)?.id : undefined;
+  return { lesson: lesson.id, step: step.id, ...(stage ? { stage } : {}) };
 }
 
-export function saveAcademyView(lesson: string, step: string): void {
-  writeJson(ACADEMY_VIEW_KEY, { lesson, step });
+export function saveAcademyView(lesson: string, step: string, stage?: string): void {
+  writeJson(ACADEMY_VIEW_KEY, { lesson, step, stage });
 }

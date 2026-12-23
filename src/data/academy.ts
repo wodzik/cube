@@ -26,9 +26,9 @@
  *    SAME algorithm data the guide reads via helpers.academyAlg, so guide
  *    and drill can't drift apart.
  *
- * FIRST_LAYER and SECOND_LAYER stay exported as their own (non-top-level)
- * AcademyLesson values purely so their `.steps[0]` can be reused by
- * "First two layers" below without a duplicate object literal.
+ * Layer by layer is three lessons, one a layer: FIRST_LAYER, SECOND_LAYER
+ * and the last layer's four looks — the steps of the first solve
+ * (data/academyPath.ts), whose drills they are.
  *
  * Alg notation may contain "(...)" trigger grouping — e.g.
  * "F (R U R' U') F'" marks the sexy move. Parentheses are DISPLAY-ONLY:
@@ -360,16 +360,6 @@ const ZETA_EDGES_STEP: AcademyStep = {
   ],
 };
 
-export const TWO_FIRST_LAYERS: AcademyLesson = {
-  id: "two-first-layers",
-  section: "basics",
-  title: "First two layers",
-  description:
-    "Layer by layer's first two steps: corners into the first layer with the sexy move, then edges into the " +
-    "second. See the \"Layer by layer\" guide.",
-  steps: [FIRST_LAYER.steps[0], SECOND_LAYER.steps[0]],
-};
-
 export const ZETA_SLOTTING: AcademyLesson = {
   id: "zeta-slotting",
   section: "advanced",
@@ -482,4 +472,4 @@ export const BLINDFOLDED: AcademyLesson = {
   ],
 };
 
-export const ACADEMY_LESSONS: AcademyLesson[] = [TWO_FIRST_LAYERS, FOUR_LOOK_LL_CORNERS_FIRST, ZETA_SLOTTING, F2L_METHOD, BLINDFOLDED];
+export const ACADEMY_LESSONS: AcademyLesson[] = [FIRST_LAYER, SECOND_LAYER, FOUR_LOOK_LL_CORNERS_FIRST, ZETA_SLOTTING, F2L_METHOD, BLINDFOLDED];

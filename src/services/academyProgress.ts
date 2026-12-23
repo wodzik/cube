@@ -4,19 +4,24 @@
  */
 
 import { useSyncExternalStore } from "react";
-import { type AcademyProgress, NO_PROGRESS, withDone, withPass } from "../logic/academyPath";
+import { type AcademyProgress, NO_PROGRESS, withDone } from "../logic/academyPath";
 
 const KEY = "nact_academy_path";
 
 function read(): AcademyProgress {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<AcademyProgress> | null;
-    if (!raw || !Array.isArray(raw.done) || typeof raw.passes !== "object" || raw.passes === null) return NO_PROGRESS;
-    return { done: raw.done.filter((d): d is string => typeof d === "string"), passes: Object.fromEntries(Object.entries(raw.passes).filter(([, n]) => typeof n === "number")) };
+    if (!raw || !Array.isArray(raw.done)) return NO_PROGRESS;
+    const done = raw.done.filter((d): d is string => typeof d === "string");
+    // Before the last layer's stages were done on a case: an algorithm ticked off, or drilled three times.
+    const drilled = Object.entries((raw as { passes?: Record<string, unknown> }).passes ?? {}).flatMap(([id, n]) => (typeof n === "number" && n >= 3 ? [id] : []));
+    return { done: [...new Set([...done, ...drilled].map((id) => EARLIER_IDS[id] ?? id))] };
   } catch {
     return NO_PROGRESS;
   }
 }
+
+const EARLIER_IDS: Record<string, string> = { "co/sun": "corners-up", "eo/oll28": "edges-up", "cp/a-plus-b": "corners-home", "epll/ua": "edges-home" };
 
 let current: AcademyProgress | null = null;
 const listeners = new Set<() => void>();
@@ -34,7 +39,6 @@ function write(next: AcademyProgress): void {
 }
 
 export const markPathDone = (id: string, done = true): void => write(withDone(academyProgress(), id, done));
-export const addPathPass = (id: string): void => write(withPass(academyProgress(), id));
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);

@@ -46,7 +46,7 @@ export const ZETA_SLOTTING_GUIDE: Guide = {
       eyebrow: "Before you start",
       blocks: [
         { kind: "p", text: "Build the white cross exactly as in Layer by layer — nothing changes there." },
-        { kind: "guideLink", guideId: "layer-by-layer", label: "Layer by layer · Step 1", text: "The white cross, if you need a refresher." },
+        { kind: "guideLink", guideId: "layer-by-layer", label: "The first two layers · Step 1", text: "The white cross, if you need a refresher." },
         { kind: "callout", tone: "tip", title: "Corners wait", text: ["Leave the four white corners wherever the cross left them — top layer, bottom layer, doesn't matter. You won't touch a single one until every edge is in."] },
       ],
     },

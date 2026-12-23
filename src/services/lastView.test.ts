@@ -56,8 +56,22 @@ describe("remembered Academy view", () => {
   it("rejects an unknown lesson, or a step that belongs to another lesson", () => {
     saveAcademyView("nope", "corners");
     expect(loadAcademyView()).toBeNull();
-    saveAcademyView("zeta-slotting", "corners"); // "corners" is a step of two-first-layers
+    saveAcademyView("zeta-slotting", "corners"); // "corners" is a step of first-layer
     expect(loadAcademyView()).toBeNull();
+  });
+
+  it("reads the earlier First two layers lesson as the layer its step is in", () => {
+    saveAcademyView("two-first-layers", "edges");
+    expect(loadAcademyView()).toEqual({ lesson: "second-layer", step: "edges" });
+    saveAcademyView("two-first-layers", "corners");
+    expect(loadAcademyView()).toEqual({ lesson: "first-layer", step: "corners" });
+  });
+
+  it("keeps the first solve's step that was open, if there is such a step", () => {
+    saveAcademyView("first-layer", "corners", "corners-up");
+    expect(loadAcademyView()).toEqual({ lesson: "first-layer", step: "corners", stage: "corners-up" });
+    saveAcademyView("first-layer", "corners", "co/sun");
+    expect(loadAcademyView()).toEqual({ lesson: "first-layer", step: "corners" });
   });
 
   it("garbage in storage is ignored", () => {

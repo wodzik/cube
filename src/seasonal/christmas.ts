@@ -1,12 +1,13 @@
 /**
  * The Christmas look: snow that falls, settles on the window's bottom edge
  * and is brushed off by the mouse or a finger; a tree whose lights change
- * their pattern when clicked; and now and then Santa — over the page in his
+ * their pattern when clicked; a snowman in the other corner, who hops when
+ * clicked; and now and then Santa — over the page in his
  * sleigh, losing presents, or on foot through the snow. While a timer runs
  * the snow keeps falling, and Santa stays away.
  */
 
-import { TREE_LIGHTS, cube, sleigh, tree, walker } from "./christmasArt";
+import { TREE_LIGHTS, cube, sleigh, snowman, tree, walker } from "./christmasArt";
 import { type Scene, type Stage, between, sprite } from "./stage";
 
 const COLOURS = ["#ef4444", "#facc15", "#22c55e", "#3b82f6", "#f97316", "#f8fafc"];
@@ -75,6 +76,9 @@ export function christmas(): Scene {
   let wind = 0;
   let stage: Stage | null = null;
   let pine = sprite(tree, 200);
+  let frosty = sprite(snowman, 110);
+  /** Since the snowman was clicked (s): he hops for a moment. */
+  let hopped = 9;
   const fly = [sprite(sleigh(0), 92), sprite(sleigh(1), 92)];
   const walk = [sprite(walker(0), 84), sprite(walker(1), 84)];
   const gift = sprite(`<svg viewBox="0 0 24 24">${cube(12, 12, 11)}</svg>`, 20);
@@ -112,6 +116,24 @@ export function christmas(): Scene {
     c.lineTo(s.w, s.h);
     c.fill();
     c.globalAlpha = 1;
+  };
+
+  // In the corner the tree isn't in, standing on the snow.
+  const snowmanAt = (s: Stage) => {
+    const x = s.small ? 6 : 34;
+    return { x, y: top(x + frosty.w / 2) - frosty.h + 7 };
+  };
+  const drawSnowman = (c: CanvasRenderingContext2D, s: Stage, dt: number) => {
+    if (!frosty.image.complete) return;
+    hopped += dt;
+    const at = snowmanAt(s);
+    const hop = hopped < 0.9 && !s.still ? Math.abs(Math.sin(hopped * 10.5)) * 12 * (1 - hopped / 0.9) : 0;
+    c.save();
+    c.globalAlpha = s.ground;
+    c.translate(at.x + frosty.w / 2, at.y + frosty.h - hop);
+    if (hop) c.rotate(Math.sin(hopped * 10.5) * 0.06);
+    c.drawImage(frosty.image, -frosty.w / 2, -frosty.h, frosty.w, frosty.h);
+    c.restore();
   };
 
   const drawTree = (c: CanvasRenderingContext2D, s: Stage) => {
@@ -186,6 +208,7 @@ export function christmas(): Scene {
     resize(s) {
       stage = s;
       pine = sprite(tree, Math.round(Math.min(s.small ? 130 : 230, s.h * 0.3)));
+      frosty = sprite(snowman, Math.round(Math.min(s.small ? 64 : 112, s.h * 0.15)));
       deepest = s.small ? 20 : 34;
       const columns = Math.ceil(s.w / COLUMN) + 1;
       if (columns !== snow.length) {
@@ -200,6 +223,8 @@ export function christmas(): Scene {
       if (!stage || stage.ground < 0.5) return;
       const at = treeAt(stage);
       if (x > at.x && x < at.x + pine.w && y > at.y && y < at.y + pine.h) pattern = (pattern + 1) % PATTERNS.length;
+      const man = snowmanAt(stage);
+      if (x > man.x && x < man.x + frosty.w && y > man.y && y < man.y + frosty.h) hopped = 0;
     },
     move(x, y) {
       if (!stage || stage.ground < 0.5 || y < top(x) - 16) return;
@@ -243,6 +268,7 @@ export function christmas(): Scene {
         }
       }
       drawTree(c, s);
+      drawSnowman(c, s, dt);
       drawVisit(c, s, dt);
 
       presents = presents.filter((p) => p.landed < 45);

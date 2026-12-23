@@ -42,9 +42,9 @@ import { GuidesIndex } from "../components/GuidesIndex";
 import { Tour, type TourNote } from "../components/Tour";
 import { AcademyPathBar } from "../components/AcademyPathBar";
 import { AcademyStage } from "../components/AcademyStage";
-import { type PathItem, type StageId, pathAlg, pathStage } from "../data/academyPath";
-import { PASSES_TO_LEARN, itemDone, passesOf } from "../logic/academyPath";
-import { addPathPass, markPathDone, useAcademyProgress } from "../services/academyProgress";
+import { FIRST_SOLVE, type PathItem, type StageId, pathStage, stageOfDrill } from "../data/academyPath";
+import { nextItem } from "../logic/academyPath";
+import { academyProgress } from "../services/academyProgress";
 import { GuidePage } from "../components/GuidePage";
 import { guideById } from "../data/guides";
 import type { SessionConfig } from "../types/session";
@@ -55,24 +55,29 @@ import { frameForBottom } from "../logic/trainerCatalog";
 import { academyStepMask } from "../logic/trainer/trainerMasks";
 import { loadAcademyView, saveAcademyView } from "../services/lastView";
 
+const FIRST_SOLVE_TAB = "first-solve";
+/** The guide a first visit reads first: the tour ends in it. */
+const GUIDES_FIRST = "getting-started";
 const TOUR_SEEN_KEY = "nact_academy_tour_seen";
 
 /** The first visit's tour of the page (components/Tour): each note beside its `data-tour` part. */
 const TOUR: readonly TourNote[] = [
   {
+    view: "solve",
     target: "first-solve",
     title: "Your first solve, counted",
-    text: "Seven things take you from a scrambled cube to a solved one: three steps done on the cube, then four algorithms. Each is ticked off here as you get it.",
+    text: "Every step from a scrambled cube to a solved one, with the algorithms it takes under it. A step is ticked off here as you get it.",
   },
   {
+    view: "solve",
     target: "first-solve-items",
     title: "Start with step 1",
-    text: "A click opens it. A step gives you a case to do with a smart cube — or do it on your own cube and tick it off. An algorithm opens its drill.",
+    text: "A click opens it. It gives you a case to do with a smart cube — or do it on your own cube and tick it off.",
   },
   {
     target: "drills",
     title: "The drills",
-    text: "One case at a time, with its moves shown. Pick the lesson and its step here; the cases are listed under the cube.",
+    text: "Layer by layer has each step's algorithms, one case at a time with its moves shown. Pick the layer and its step here; the line under them says which step of your first solve they're for.",
   },
   {
     target: "guides",
@@ -83,13 +88,19 @@ const TOUR: readonly TourNote[] = [
     view: "guides",
     target: "guides-back",
     title: "The way back",
-    text: "This closes the guides and brings you back to practice. Inside a guide the same button is at the top right.",
+    text: "This closes the guides and brings you back to practice.",
   },
   {
     view: "guides",
     target: "first-guide",
     title: "Begin here",
-    text: "Getting started: the pieces, how to hold the cube and how moves are written. Then the guides below it, in order. The Tour button on the practice page shows these notes again.",
+    text: "Getting started: the pieces, how to hold the cube and how moves are written. Then the guides below it, in order. The next note opens it.",
+  },
+  {
+    view: "guide",
+    target: "guide-close",
+    title: "Inside a guide",
+    text: "Read it top to bottom; its pictures play, and its buttons take you to the step or the drill they're about. This button closes the guide and brings you back to practice. The Tour button there shows these notes again.",
   },
 ];
 
@@ -149,44 +160,62 @@ function AcademyInner() {
   const [lessonId, setLessonId] = useState(() => restoredView?.lesson ?? ACADEMY_LESSONS[0].id);
   const lesson = ACADEMY_LESSONS.find((l) => l.id === lessonId) ?? ACADEMY_LESSONS[0];
   const [stepId, setStepId] = useState(() => restoredView?.step ?? lesson.steps[0].id);
-  useEffect(() => {
-    saveAcademyView(lessonId, stepId);
-  }, [lessonId, stepId]);
   const [stored, setStored] = useState<Record<string, string[]>>(loadSelected);
   const [drillIdx, setDrillIdx] = useState(0);
   const [drillRound, setDrillRound] = useState(0);
   /** Session-scratch attempt times per alg id — never persisted (see sessionAttemptsCache). */
   const [attemptsMs, setAttemptsMs] = useState<Record<string, number[]>>(() => sessionAttemptsCache);
   const [showPlayback, setShowPlayback] = useState(false);
-  const [academyView, setAcademyView] = useState<AcademyView>("drill");
+  // A first visit opens on the first solve; later ones where the page was left.
+  const [academyView, setAcademyView] = useState<AcademyView>(() => {
+    const stage = restoredView ? restoredView.stage : (nextItem(academyProgress()) ?? FIRST_SOLVE[0]).id;
+    return stage && pathStage(stage) ? { stage: stage as StageId } : "drill";
+  });
+  /** The first solve's step last open: its tab comes back to it. */
+  const [solveStage, setSolveStage] = useState<StageId | null>(() => restoredView?.stage as StageId | undefined ?? null);
+  const openStage = typeof academyView === "object" && "stage" in academyView ? academyView.stage : null;
+  useEffect(() => {
+    if (openStage) setSolveStage(openStage);
+  }, [openStage]);
+  const showFirstSolve = () => {
+    drill.clear();
+    setAcademyView({ stage: solveStage ?? (nextItem(academyProgress()) ?? FIRST_SOLVE[0]).id });
+  };
 
   // The tour, once, on the very first visit — afterwards from its button.
   // Marked seen at once (not when it ends), so leaving the page midway doesn't bring it back.
-  // It ends in the guides, where a first visit starts reading.
+  // It ends in the first guide, where a first visit starts reading.
   /** The note the tour is at; null: no tour. */
   const [tourAt, setTourAt] = useState<number | null>(null);
+  const endTour = useCallback(() => setTourAt(null), []);
+  /** To a note, and the view its part is in: the first solve, the guides, else the drills of Layer by layer. */
+  const tourTo = (at: number) => {
+    setTourAt(at);
+    const where = TOUR[at]?.view;
+    if (where === "solve") return showFirstSolve();
+    if (where === "guides") return setAcademyView("guides");
+    if (where === "guide") return setAcademyView({ guide: GUIDES_FIRST });
+    if (lesson.section !== "basics") switchLesson(ACADEMY_LESSONS[0].id);
+    setAcademyView("drill");
+  };
+  const startTour = () => tourTo(0);
   useEffect(() => {
     if (localStorage.getItem(TOUR_SEEN_KEY)) return;
     localStorage.setItem(TOUR_SEEN_KEY, "true");
-    // In the section the first solve is in, as from the button: someone who was here before may have left another open.
-    if (lesson.section !== "basics") {
-      setLessonId(ACADEMY_LESSONS[0].id);
-      setStepId(ACADEMY_LESSONS[0].steps[0].id);
-    }
-    setTourAt(0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the lesson the page opened on
-  }, []);
-  const endTour = useCallback(() => setTourAt(null), []);
-  /** To a note, and the view its part is in. */
-  const tourTo = useCallback((at: number) => {
-    setTourAt(at);
-    setAcademyView(TOUR[at]?.view === "guides" ? "guides" : "drill");
-  }, []);
-  const startTour = () => {
-    // Where the first solve is: the tour is about it.
-    if (lesson.section !== "basics") switchLesson(ACADEMY_LESSONS[0].id);
     tourTo(0);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, []);
+  // Where the page is left, for the next visit: a drill, or a step of the first solve. Guides are passed through.
+  // The tour's own way through the page isn't the user's: it leaves no trace.
+  const atPractice = (academyView === "drill" || openStage !== null) && tourAt === null;
+  /** The first solve's step practice was last at, or null: a drill. Guides close back to it. */
+  const [practiceStage, setPracticeStage] = useState<StageId | null>(openStage);
+  useEffect(() => {
+    if (!atPractice) return;
+    setPracticeStage(openStage);
+    saveAcademyView(lessonId, stepId, openStage ?? undefined);
+  }, [lessonId, stepId, openStage, atPractice]);
+  const backToPractice = () => setAcademyView(practiceStage ? { stage: practiceStage } : "drill");
   const tour = tourAt !== null && <Tour notes={TOUR} at={tourAt} onAt={tourTo} onDone={endTour} />;
 
   // Back at the drill its cube is a new one: the case is put on it again.
@@ -209,8 +238,8 @@ function AcademyInner() {
   const alg = selectedAlgs[Math.min(drillIdx, Math.max(selectedAlgs.length - 1, 0))];
   const decorated = useMemo(() => (alg ? parseDecoratedAlg(alg.alg) : null), [alg]);
   // Counted towards the first solve.
-  const pathItem = alg ? pathAlg(lesson.id, step.id, alg.id) : undefined;
-  const pathProgress = useAcademyProgress();
+  /** The first solve's step these cases belong to. */
+  const pathItem = stageOfDrill(lesson.id, step.id);
 
   const setSelection = (algId: string, selected: boolean) => {
     const next = { ...stored, [step.id]: selectedIds.filter((id) => id !== algId).concat(selected ? [algId] : []) };
@@ -255,10 +284,8 @@ function AcademyInner() {
   };
 
   const openPathItem = (item: PathItem) => {
-    if (item.kind === "stage") {
-      drill.clear();
-      setAcademyView({ stage: item.id });
-    } else openAlg(item.lessonId, item.stepId, item.algId);
+    drill.clear();
+    setAcademyView({ stage: item.id });
   };
 
   const practiceNow = (algId: string) => {
@@ -284,7 +311,6 @@ function AcademyInner() {
     },
     onComplete: ({ timeMs }) => {
       if (!alg) return;
-      if (pathItem) addPathPass(pathItem.id);
       setAttemptsMs((prev) => {
         const next = { ...prev, [alg.id]: [...(prev[alg.id] ?? []), timeMs] };
         sessionAttemptsCache = next;
@@ -331,14 +357,16 @@ function AcademyInner() {
         ? "Nice — next one coming up…"
         : null;
 
-  const sectionTabs = (leaveStage: boolean) => (
+  // The first solve beside the sections: what to get, then what to drill for it and after it.
+  const sectionTabs = (
     <Tabs
       label="Section"
-      items={ACADEMY_SECTIONS.map(({ id, title }) => ({ id, label: title }))}
-      value={lesson.section}
+      items={[{ id: FIRST_SOLVE_TAB, label: "Your first solve" }, ...ACADEMY_SECTIONS.map(({ id, title }) => ({ id: id as string, label: title }))]}
+      value={openStage ? FIRST_SOLVE_TAB : lesson.section}
       onChange={(id) => {
+        if (id === FIRST_SOLVE_TAB) return showFirstSolve();
         if (id !== lesson.section) switchLesson(ACADEMY_LESSONS.find((l) => l.section === id)!.id);
-        if (leaveStage) setAcademyView("drill");
+        setAcademyView("drill");
       }}
     />
   );
@@ -357,25 +385,18 @@ function AcademyInner() {
     const stage = pathStage(academyView.stage);
     if (stage) {
       return (
+        <>
+        {tour}
         <AcademyStage
           key={stage.id}
           stage={stage}
           header={
             <>
-              <PageBar title="Academy" tabs={sectionTabs(true)} right={guidesButton}>
-                <Pills
-                  label="Lesson"
-                  items={lessonsHere.map((l) => ({ id: l.id, label: l.title, title: l.description }))}
-                  value=""
-                  onChange={(id) => {
-                    switchLesson(id);
-                    setAcademyView("drill");
-                  }}
-                />
-              </PageBar>
+              <PageBar title="Academy" tabs={sectionTabs} right={guidesButton} />
               <AcademyPathBar current={stage.id} onOpen={openPathItem} />
             </>
           }
+          paused={tourAt !== null}
           onOpenGuide={(guide, section) => setAcademyView({ guide, section, from: stage.id })}
           onDrill={(targetLessonId, targetStepId) => {
             switchLesson(targetLessonId);
@@ -384,6 +405,7 @@ function AcademyInner() {
           }}
           onOpen={openPathItem}
         />
+        </>
       );
     }
   }
@@ -392,7 +414,7 @@ function AcademyInner() {
     return (
       <>
         {tour}
-        <GuidesIndex onOpen={(id) => setAcademyView({ guide: id })} onBack={() => setAcademyView("drill")} />
+        <GuidesIndex onOpen={(id) => setAcademyView({ guide: id })} onBack={backToPractice} />
       </>
     );
   }
@@ -400,12 +422,14 @@ function AcademyInner() {
     const guide = guideById(academyView.guide);
     if (guide) {
       return (
+        <>
+        {tour}
         <GuidePage
           guide={guide}
           section={academyView.section}
           onStage={(stage) => setAcademyView({ stage })}
           onBack={() => setAcademyView(academyView.from ? { stage: academyView.from } : "guides")}
-          onClose={() => setAcademyView(academyView.from ? { stage: academyView.from } : "drill")}
+          onClose={() => (academyView.from ? setAcademyView({ stage: academyView.from }) : backToPractice())}
           closeLabel={academyView.from ? "Back to the step" : "Back to practice"}
           onOpenGuide={(id) => setAcademyView({ guide: id, from: academyView.from })}
           onPractice={(targetLessonId, targetStepId) => {
@@ -414,6 +438,7 @@ function AcademyInner() {
             setAcademyView("drill");
           }}
         />
+        </>
       );
     }
   }
@@ -435,7 +460,7 @@ function AcademyInner() {
       layout="side"
       header={
         <>
-        <PageBar title="Academy" tabs={sectionTabs(false)} right={guidesButton}>
+        <PageBar title="Academy" tabs={sectionTabs} right={guidesButton}>
           <div data-tour="drills" className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
           {lessonsHere.length > 1 && (
             <>
@@ -446,7 +471,14 @@ function AcademyInner() {
           <Pills label="Step" items={lesson.steps.map((s) => ({ id: s.id, label: s.title }))} value={step.id} onChange={switchStep} />
           </div>
         </PageBar>
-        {lesson.section === "basics" && <AcademyPathBar current={nameHidden ? undefined : pathItem?.id} onOpen={openPathItem} />}
+        {pathItem && (
+          <p className="px-4 sm:px-6 py-1.5 text-xs text-gray-400 border-b border-white/[0.08]">
+            These cases are for{" "}
+            <button onClick={() => openPathItem(pathItem)} className="font-semibold text-gray-100 underline underline-offset-2 decoration-white/30 hover:text-white" title="Do the step on a random case">
+              step {FIRST_SOLVE.indexOf(pathItem) + 1} of your first solve: {pathItem.title}
+            </button>
+          </p>
+        )}
         </>
       }
       moves={decorated?.tokens ?? []}
@@ -470,24 +502,6 @@ function AcademyInner() {
             >
               {alg.required ? "required" : "nice to know"}
             </span>
-            {pathItem && (
-              <span className="flex items-center gap-1.5 text-[11px] text-gray-400">
-                {itemDone(pathItem, pathProgress) ? (
-                  <span className="flex items-center gap-1 font-semibold text-emerald-300">
-                    <Check size={12} strokeWidth={3} /> got it — counted in your first solve
-                  </span>
-                ) : (
-                  <span className="tabular-nums">
-                    first solve: done {passesOf(pathItem, pathProgress)} of {PASSES_TO_LEARN} times
-                  </span>
-                )}
-                {!cube.connected && (
-                  <button onClick={() => markPathDone(pathItem.id, !itemDone(pathItem, pathProgress))} className="underline underline-offset-2 hover:text-white">
-                    {itemDone(pathItem, pathProgress) ? "not yet" : "I know it"}
-                  </button>
-                )}
-              </span>
-            )}
             {nameHidden ? (
               <p className="text-sm text-gray-400 max-w-md leading-relaxed">Name it, then do it. The eye by the moves shows the name and the algorithm again.</p>
             ) : (
