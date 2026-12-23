@@ -26,7 +26,8 @@
  * connected at once is up to the computer's Bluetooth (usually 5–7).
  */
 
-import { PageLabel } from "../components/PageLabel";
+import { PageBar } from "../components/PageBar";
+import { Tabs } from "../components/Tabs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bluetooth, BluetoothConnected, CheckCheck, RefreshCw, RotateCcw, Trophy } from "lucide-react";
 import "@wodzik/cubecore/element";
@@ -353,8 +354,30 @@ export default function VersusPage() {
   const cols = count === 3 ? 3 : 2;
 
   return (
-    <main className="w-full px-4 sm:px-6 py-3 flex flex-col gap-4">
-      <PageLabel className="pt-1.5">Versus</PageLabel>
+    <>
+      <PageBar
+        title="Versus"
+        tabs={
+          <>
+            <div title="Solve: a full scramble, solve the cube. Cases: a step case (cross, F2L, OLL, PLL) on the screen — recognise it and solve it.">
+              {/* Cases: nothing scrambled to lose — a change just deals a new case. */}
+              <Tabs label="Game" items={[{ id: "solve", label: "Solve" }, { id: "cases", label: "Cases" }]} value={mode} onChange={setMode} disabled={mode === "solve" && (phase === "countdown" || phase === "running")} />
+            </div>
+            <Tabs label="Players" items={[2, 3, 4].map((n) => ({ id: n, label: `${n} players` }))} value={count} onChange={setCount} disabled={phase === "countdown" || phase === "running"} />
+          </>
+        }
+        right={
+          <>
+          <button onClick={() => void newRound()} disabled={phase === "loading" || phase === "countdown"} className="btn-secondary text-xs">
+            <RefreshCw size={13} /> {phase === "done" ? "Next round" : mode === "cases" ? "New case" : "New scramble"}
+          </button>
+          <button onClick={() => setScore(Array(MAX_PLAYERS).fill(0))} className="btn-secondary text-xs" title="Start the score again">
+            <RotateCcw size={13} /> Reset score
+          </button>
+          </>
+        }
+      />
+      <main className="w-full px-4 sm:px-6 py-4 flex flex-col gap-4">
       {/* Score */}
       <div className="flex flex-col items-center gap-2">
         <div className={`panel px-3 sm:px-6 py-3 flex flex-wrap items-center justify-center ${count === 2 ? "gap-3" : "gap-1"} sm:gap-6`}>
@@ -382,42 +405,6 @@ export default function VersusPage() {
               </div>
             ))
           )}
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5" title="Solve: a full scramble, solve the cube. Cases: a step case (cross, F2L, OLL, PLL) on the screen — recognise it and solve it.">
-            {([
-              ["solve", "Solve"],
-              ["cases", "Cases"],
-            ] as const).map(([m, label]) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                // Cases: nothing scrambled to lose — a change just deals a new case.
-                disabled={mode === "solve" && (phase === "countdown" || phase === "running")}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${mode === m ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5" title="How many players">
-            {[2, 3, 4].map((n) => (
-              <button
-                key={n}
-                onClick={() => setCount(n)}
-                disabled={phase === "countdown" || phase === "running"}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${count === n ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
-              >
-                {n} players
-              </button>
-            ))}
-          </div>
-          <button onClick={() => void newRound()} disabled={phase === "loading" || phase === "countdown"} className="btn-secondary text-xs">
-            <RefreshCw size={13} /> {phase === "done" ? "Next round" : mode === "cases" ? "New case" : "New scramble"}
-          </button>
-          <button onClick={() => setScore(Array(MAX_PLAYERS).fill(0))} className="btn-secondary text-xs" title="Start the score again">
-            <RotateCcw size={13} /> Reset score
-          </button>
         </div>
         {mode === "cases" && (
           <CasePoolPicker pool={pool} onChange={setPool} toggleIn={toggleIn} />
@@ -473,7 +460,8 @@ export default function VersusPage() {
           />
         ))}
       </div>
-    </main>
+      </main>
+    </>
   );
 }
 

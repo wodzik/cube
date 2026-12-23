@@ -16,10 +16,14 @@ import { CFOP_MASKS } from "@wodzik/cubecore/cfop";
 import { renderSvg } from "@wodzik/cubecore/image";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
+import { BottomColourRow } from "../components/BottomColourRow";
+import { ChoiceRow, PageOptions, SwitchRow } from "../components/OptionRows";
+import { PageBar } from "../components/PageBar";
+import { Tabs } from "../components/Tabs";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { formatTimeMs } from "../logic/statistics";
 import { timerTime } from "../logic/timerState";
-import { BOTTOM_COLOURS, frameForBottom } from "../logic/trainerCatalog";
+import { frameForBottom } from "../logic/trainerCatalog";
 import { isPageKey } from "../services/modalStack";
 import { loadAlgGroup } from "../services/algorithmStore";
 import {
@@ -258,50 +262,26 @@ export default function RecognitionPage() {
       // after the mode does.
       holdSequenceSpace
       sequenceSpaceKey={shown?.mode ?? mode}
-      title="Recognition"
       header={
-        <div className="w-full overflow-x-auto">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5 shrink-0">
-              {RECOG_MODES.map((m) => (
-                <button key={m} onClick={() => setSettings({ mode: m })} className={chip(mode === m)}>
-                  {MODE_LABEL[m]}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">On</span>
-              {BOTTOM_COLOURS.map(([face, name, colour]) => (
-                <button
-                  key={face}
-                  onClick={() => setSettings({ bottom: face })}
-                  title={`${name} cross (down)`}
-                  aria-pressed={bottom === face}
-                  className={`icon-hit ${bottom === face ? "" : "opacity-50 hover:opacity-100"} transition-opacity`}
-                >
-                  <span className={`size-5 rounded-md border transition-transform ${bottom === face ? "border-white/80 scale-110" : "border-white/10"}`} style={{ background: colour }} />
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5 shrink-0" title="The cube: a flat picture, or 3D from the same corner (not turnable)">
-              {(["2d", "3d"] as const).map((v) => (
-                <button key={v} onClick={() => setSettings({ view: v })} className={chip(settings.view === v)}>
-                  {v.toUpperCase()}
-                </button>
-              ))}
-            </div>
-            {mode === "auf" && (
-              <button
-                onClick={() => setSettings({ back: !settings.back })}
-                className={chip(settings.back)}
-                aria-pressed={settings.back}
-                title="The back faces too (the cube in 3D)"
-              >
-                Back: {settings.back ? "on" : "off"}
-              </button>
-            )}
-          </div>
-        </div>
+        <PageBar
+          title="Recognition"
+          tabs={<Tabs label="What to recognise" items={RECOG_MODES.map((m) => ({ id: m, label: MODE_LABEL[m] }))} value={mode} onChange={(m) => setSettings({ mode: m })} />}
+          right={
+            <PageOptions>
+              <BottomColourRow label="Colour down" value={bottom} onChange={(face) => setSettings({ bottom: face })} />
+              <ChoiceRow
+                label="The cube"
+                items={[
+                  { id: "2d", label: "2D", title: "A flat picture" },
+                  { id: "3d", label: "3D", title: "In 3D from the same corner (not turnable)" },
+                ]}
+                value={settings.view}
+                onChange={(view) => setSettings({ view })}
+              />
+              {mode === "auf" && <SwitchRow label="Back faces" hint="The cube from behind too (in 3D)" on={settings.back} onToggle={() => setSettings({ back: !settings.back })} />}
+            </PageOptions>
+          }
+        />
       }
       moves={[]}
       progress={null}

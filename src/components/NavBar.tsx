@@ -15,6 +15,8 @@ export interface NavItem<T extends string> {
   label: string;
   /** Shown instead of the label on phones (the label from `sm` up). */
   icon?: ReactNode;
+  /** In a menu: what the page is for, under its name. */
+  hint?: string;
 }
 
 export interface NavEntry<T extends string> {
@@ -73,8 +75,8 @@ function Menu<T extends string>({ entry, tab, onSelect }: { entry: NonNullable<N
         <div
           ref={menuRef}
           role="menu"
-          className="fixed z-[60] min-w-44 p-1 rounded-xl border border-white/10 bg-gray-900 shadow-2xl shadow-black/60 flex flex-col"
-          style={{ top: open.bottom + 6, left: Math.max(8, Math.min(open.left, window.innerWidth - 184)) }}
+          className="fixed z-[60] w-72 p-1 rounded-xl border border-white/10 bg-gray-900 shadow-2xl shadow-black/60 flex flex-col"
+          style={{ top: open.bottom + 6, left: Math.max(8, Math.min(open.left, window.innerWidth - 296)) }}
         >
           {entry.items.map((i) => (
             <button
@@ -89,6 +91,7 @@ function Menu<T extends string>({ entry, tab, onSelect }: { entry: NonNullable<N
               }`}
             >
               {i.label}
+              {i.hint && <span className="block text-xs font-normal text-gray-500 mt-0.5">{i.hint}</span>}
             </button>
           ))}
         </div>

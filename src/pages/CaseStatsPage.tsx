@@ -10,7 +10,8 @@
  */
 
 import { openTab } from "../services/tabNav";
-import { PageLabel } from "../components/PageLabel";
+import { PageBar } from "../components/PageBar";
+import { Pills, Tabs } from "../components/Tabs";
 import { type ReactNode, useMemo, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import { getSolves } from "../services/solveStore";
@@ -121,23 +122,6 @@ function CasePicture({ kind, kase }: { kind: CaseKind; kase?: AlgorithmCase }) {
   );
 }
 
-function Tabs<T extends string>({ items, value, onChange }: { items: readonly (readonly [T, ReactNode, string?])[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <div className="flex items-center gap-1 bg-white/[0.04] rounded-lg p-0.5">
-      {items.map(([id, label, title]) => (
-        <button
-          key={id}
-          onClick={() => onChange(id)}
-          title={title}
-          className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${value === id ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export default function CaseStatsPage() {
   const solves = useMemo(() => collectCaseStats(getSolves()), []);
   const recognized = useMemo(() => recognizeStats(getTrainerAttempts()), []);
@@ -219,12 +203,14 @@ export default function CaseStatsPage() {
   };
 
   return (
-    <main className="w-full px-4 sm:px-6 py-3 flex flex-col gap-4">
-      <PageLabel className="pt-1.5">Stats</PageLabel>
-      <div className="flex flex-wrap items-center gap-3">
-        <Tabs items={SOURCES} value={source} onChange={(s) => { setSource(s); setSortBy("count"); }} />
-        <Tabs
-          items={kinds.map((k) => [k, <>{CASE_KIND_LABEL[k]} <span className="text-gray-500 font-mono">{counts[k]}</span></>] as const)}
+    <>
+      <PageBar
+        title="Stats"
+        tabs={<Tabs label="Where from" items={SOURCES.map(([id, label, title]) => ({ id, label, title }))} value={source} onChange={(s) => { setSource(s); setSortBy("count"); }} />}
+      >
+        <Pills
+          label="Cases"
+          items={kinds.map((k) => ({ id: k, label: <>{CASE_KIND_LABEL[k]} <span className="text-gray-500 font-mono">{counts[k]}</span></> }))}
           value={shownKind}
           onChange={setKind}
         />
@@ -258,7 +244,8 @@ export default function CaseStatsPage() {
         {source === "drill" && (shownKind === "f2l" || shownKind === "af2l") && (
           <span className="text-[11px] text-gray-500 ml-auto">{CASE_KIND_LABEL[shownKind]}: the Front Right set</span>
         )}
-      </div>
+      </PageBar>
+      <main className="w-full px-4 sm:px-6 py-4 flex flex-col gap-4">
 
       {sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center text-gray-500">
@@ -326,6 +313,7 @@ export default function CaseStatsPage() {
           key={openRow?.name}
         />
       )}
-    </main>
+      </main>
+    </>
   );
 }

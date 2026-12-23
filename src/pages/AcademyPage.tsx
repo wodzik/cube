@@ -30,7 +30,9 @@ import { useCaseDrill } from "../hooks/useCaseDrill";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
-import { ConnectionPanel } from "../components/ConnectionPanel";
+import { PageBar } from "../components/PageBar";
+import { Pills, Tabs } from "../components/Tabs";
+import { ACADEMY_SECTIONS } from "../data/academySections";
 import { AcademyAlgCard } from "../components/AcademyAlgCard";
 import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
 import { GuidesIndex } from "../components/GuidesIndex";
@@ -118,6 +120,7 @@ function AcademyInner() {
     setAcademyView("guides");
   }, []);
 
+  const lessonsHere = ACADEMY_LESSONS.filter((l) => l.section === lesson.section);
   const step: AcademyStep = lesson.steps.find((s) => s.id === stepId) ?? lesson.steps[0];
   const stepMask = useMemo(() => academyStepMask(step.view), [step.view]);
   // First-layer/second-layer cases turn on where a sticker points relative
@@ -251,44 +254,31 @@ function AcademyInner() {
     )}
     <TrainerPanel
       layout="side"
-      title="Academy"
       header={
-        <div className="flex items-center gap-1 w-full overflow-x-auto">
-          <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.03] shrink-0">
-            {ACADEMY_LESSONS.map((l) => (
-              <button
-                key={l.id}
-                onClick={() => switchLesson(l.id)}
-                title={l.description}
-                className={`px-3 py-1 text-xs font-semibold rounded-[10px] transition ${
-                  lessonId === l.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300"
-                }`}
-                style={lessonId === l.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
-              >
-                {l.title}
-              </button>
-            ))}
-          </div>
-          <div className="w-px h-5 bg-white/[0.08] mx-1.5 shrink-0" />
-          {lesson.steps.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => switchStep(s.id)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition shrink-0 ${
-                stepId === s.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
-              }`}
-              style={stepId === s.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
-            >
-              {s.title}
-            </button>
-          ))}
-          <div className="ml-auto flex items-center gap-2 shrink-0">
-            <button onClick={() => setAcademyView("guides")} className="btn-secondary text-xs" title="Tutorials: getting started, layer by layer, last layer, F2L">
+        <PageBar
+          title="Academy"
+          tabs={
+            <Tabs
+              label="Section"
+              items={ACADEMY_SECTIONS.map(({ id, title }) => ({ id, label: title }))}
+              value={lesson.section}
+              onChange={(id) => id !== lesson.section && switchLesson(ACADEMY_LESSONS.find((l) => l.section === id)!.id)}
+            />
+          }
+          right={
+            <button onClick={() => setAcademyView("guides")} className="btn-secondary" title="What to read before practising: every method explained step by step">
               <BookOpen size={13} /> Guides
             </button>
-            <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-          </div>
-        </div>
+          }
+        >
+          {lessonsHere.length > 1 && (
+            <>
+              <Pills label="Lesson" items={lessonsHere.map((l) => ({ id: l.id, label: l.title, title: l.description }))} value={lessonId} onChange={switchLesson} />
+              <span className="hidden sm:block w-px h-5 bg-white/[0.12]" />
+            </>
+          )}
+          <Pills label="Step" items={lesson.steps.map((s) => ({ id: s.id, label: s.title }))} value={step.id} onChange={switchStep} />
+        </PageBar>
       }
       moves={decorated?.tokens ?? []}
       progress={progress}

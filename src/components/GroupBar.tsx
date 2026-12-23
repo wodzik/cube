@@ -1,15 +1,14 @@
 /**
- * GroupTabs — shared, registry-driven group tab row for Practice and Attack.
- * Replaces both pages' old hardcoded group lists (Practice's flat `GROUPS`
- * array, Attack's two-level `ATTACK_TABS` + F2L-slot sub-picker) with one
- * component reading src/services/algGroupRegistry.ts.
+ * GroupBar — the page's bar (PageBar) of Practice → Algorithms and Time
+ * Attack: the category, the groups in it, and — in a group with subgroups —
+ * those, all read from services/algGroupRegistry.
  *
- * Practice passes `managementEnabled` (create/import/export/settings/delete
- * live there); Attack renders the same tabs read-only.
+ * Algorithms passes `managementEnabled` (create/import/export/settings/delete
+ * live there); Attack renders the same bar read-only.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { Plus, Upload, Settings } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, Plus, Upload, Settings } from "lucide-react";
 import {
   listGroups,
   isAttackAvailable,
@@ -25,15 +24,23 @@ import {
 import type { AlgGroupMeta, AlgCategory, DisplayConfig } from "../types/algorithm";
 import { GroupSettingsModal } from "./GroupSettingsModal";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
+import { ActionRow, PageOptions } from "./OptionRows";
+import { PageBar } from "./PageBar";
+import { Pills, Tabs, pillClass } from "./Tabs";
 
-interface GroupTabsProps {
+interface GroupBarProps {
+  title: string;
   activeId: string;
   onSelect: (id: string) => void;
   managementEnabled?: boolean;
   /** Attack-mode filtering: for a subgroup-less group, only show it with availableInAttack !== false; for a group with subgroups, only show it when at least one subgroup opts in (see AlgSubgroup.availableInAttack). */
   attackContext?: boolean;
-  /** Rendered at the end of the top (category) row — e.g. the connect-cube panel, so it doesn't end up misaligned against a now-two-row tab block. */
-  rightSlot?: React.ReactNode;
+  /** The page's own controls, at the right end. */
+  right?: ReactNode;
+  /** The page's own rows in the Options window, above the group ones. */
+  options?: ReactNode;
+  /** In a group with subgroups, one of them open: the subgroups to switch between, and the way back to all of them. */
+  subgroups?: { items: { id: string; name: string }[]; activeId: string; onOpen: (id: string) => void; onBack: () => void };
 }
 
 /** Fixed display order — not a general user-extensible taxonomy, just the 3 folders the group-tab row is split into. */
@@ -53,7 +60,7 @@ function downloadJson(filename: string, json: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function GroupTabs({ activeId, onSelect, managementEnabled = false, attackContext = false, rightSlot }: GroupTabsProps) {
+export function GroupBar({ title, activeId, onSelect, managementEnabled = false, attackContext = false, right, options, subgroups }: GroupBarProps) {
   const [allGroups, setAllGroups] = useState<AlgGroupMeta[]>(() => listGroups());
   const groups = attackContext ? allGroups.filter(isAttackAvailable) : allGroups;
   const categories = attackContext ? CATEGORIES.filter((c) => groups.some((g) => groupCategory(g) === c)) : CATEGORIES;
@@ -132,103 +139,92 @@ export function GroupTabs({ activeId, onSelect, managementEnabled = false, attac
 
   const visibleGroups = groups.filter((g) => groupCategory(g) === selectedCategory);
 
+  const openCategory = (c: AlgCategory) => {
+    setSelectedCategory(c);
+    // The active group stays selected across a category switch
+    // (so its content keeps showing while you browse), UNLESS
+    // it isn't even in the category you just switched to — then
+    // jump to that category's first group instead of leaving a
+    // stale, unrelated group's content on screen with no visible
+    // tab to explain it.
+    if (groupCategory(allGroups.find((g) => g.id === activeId)) !== c) {
+      const first = groups.find((g) => groupCategory(g) === c);
+      if (first) onSelect(first.id);
+    }
+  };
+
   return (
     <>
-      <div className="flex items-center gap-1 shrink-0">
-        {categories.map((c) => (
-          <button
-            key={c}
-            onClick={() => {
-              setSelectedCategory(c);
-              // The active group stays selected across a category switch
-              // (so its content keeps showing while you browse), UNLESS
-              // it isn't even in the category you just switched to — then
-              // jump to that category's first group instead of leaving a
-              // stale, unrelated group's content on screen with no visible
-              // tab to explain it.
-              if (groupCategory(allGroups.find((g) => g.id === activeId)) !== c) {
-                const first = groups.find((g) => groupCategory(g) === c);
-                if (first) onSelect(first.id);
-              }
-            }}
-            className={`px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide rounded-lg transition-colors shrink-0 ${
-              selectedCategory === c ? "text-white bg-white/[0.08]" : "text-gray-600 hover:text-gray-300 hover:bg-white/[0.03]"
-            }`}
-          >
-            {c}
-          </button>
-        ))}
-        {rightSlot && <div className="ml-auto shrink-0">{rightSlot}</div>}
-      </div>
-
-      <div className="flex items-center gap-1 shrink-0 mt-1">
-        {visibleGroups.map((g) => (
-          <div key={g.id} className="relative group/tab shrink-0">
-            <button
-              onClick={() => onSelect(g.id)}
-              className={`flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-semibold rounded-xl transition ${
-                activeId === g.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
-              } ${managementEnabled ? "pr-6" : ""}`}
-              style={activeId === g.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
-            >
-              <span className="w-5 h-5 rounded-md overflow-hidden shrink-0 bg-gray-950/40">
-                <GroupTabIcon group={g} />
-              </span>
-              {g.name}
-            </button>
-            {managementEnabled && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSettingsFor(g);
-                }}
-                title="Group settings (rename, camera/stickering, export, delete)"
-                className={`icon-hit absolute right-0.5 top-1/2 -translate-y-1/2 rounded-md text-gray-600 hover:text-gray-200 transition-opacity ${
-                  activeId === g.id ? "opacity-70 hover:opacity-100" : "opacity-0 group-hover/tab:opacity-100"
-                }`}
-              >
-                <Settings size={11} />
-              </button>
+      <PageBar
+        title={title}
+        tabs={categories.length > 1 && <Tabs label="Category" items={categories.map((c) => ({ id: c, label: c }))} value={selectedCategory} onChange={openCategory} />}
+        right={
+          <>
+            {right}
+            {(options || managementEnabled) && (
+              <PageOptions>
+                {options}
+                {managementEnabled && (
+                  <div className={options ? "mt-1.5 pt-1.5 border-t border-white/[0.06]" : ""}>
+                    <ActionRow icon={<Plus size={14} />} label="New group" onClick={() => setSettingsFor("new")} />
+                    <ActionRow icon={<Upload size={14} />} label="Import a group (JSON)" onClick={() => fileInputRef.current?.click()} />
+                  </div>
+                )}
+              </PageOptions>
             )}
-          </div>
-        ))}
-
-        {visibleGroups.length === 0 && !managementEnabled && (
-          <p className="text-xs text-gray-600 py-1">No {attackContext ? "Attack-enabled " : ""}groups in {selectedCategory}.</p>
-        )}
-
-        {managementEnabled && (
-          <div className="flex items-center gap-0.5 ml-1 pl-2 border-l border-white/[0.08] shrink-0">
-            <button
-              onClick={() => setSettingsFor("new")}
-              title="New group"
-              className="p-1.5 rounded-lg text-gray-500 hover:text-gray-200 hover:bg-white/[0.04] transition-colors"
-            >
-              <Plus size={14} />
+          </>
+        }
+      >
+        <div className="nav-scroll flex items-center gap-1 max-w-full overflow-x-auto" role="group" aria-label="Group">
+          {visibleGroups.map((g) => (
+            <div key={g.id} className="relative group/tab shrink-0">
+              <button onClick={() => onSelect(g.id)} aria-pressed={activeId === g.id} className={`${pillClass(activeId === g.id)} !pl-1.5 ${managementEnabled ? "!pr-7" : ""}`}>
+                <span className="w-5 h-5 rounded-md overflow-hidden shrink-0 bg-gray-950/40">
+                  <GroupTabIcon group={g} />
+                </span>
+                {g.name}
+              </button>
+              {managementEnabled && (
+                <button
+                  onClick={() => setSettingsFor(g)}
+                  title="Group settings (rename, camera/stickering, export, delete)"
+                  className={`icon-hit absolute right-0.5 top-1/2 -translate-y-1/2 rounded-md text-gray-600 hover:text-gray-200 transition-opacity ${
+                    activeId === g.id ? "opacity-70 hover:opacity-100" : "opacity-0 group-hover/tab:opacity-100"
+                  }`}
+                >
+                  <Settings size={11} />
+                </button>
+              )}
+            </div>
+          ))}
+          {visibleGroups.length === 0 && (
+            <p className="text-xs text-gray-600 py-1">No {attackContext ? "Attack-enabled " : ""}groups in {selectedCategory}.</p>
+          )}
+        </div>
+        {subgroups && (
+          <div className="w-full flex items-center gap-1 min-w-0">
+            <button onClick={subgroups.onBack} title="All the subgroups" className={`${pillClass(false)} !pl-1`}>
+              <ChevronLeft size={13} /> All
             </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json"
-              className="hidden"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (file) await handleImportFile(file);
-                e.target.value = "";
-              }}
-            />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              title="Import group from JSON"
-              className="p-1.5 rounded-lg text-gray-500 hover:text-gray-200 hover:bg-white/[0.04] transition-colors"
-            >
-              <Upload size={14} />
-            </button>
+            <span className="w-px h-5 bg-white/[0.1] mx-1 shrink-0" />
+            <Pills label="Subgroup" items={subgroups.items.map((sg) => ({ id: sg.id, label: sg.name }))} value={subgroups.activeId} onChange={subgroups.onOpen} />
           </div>
         )}
-      </div>
-
-      {importError && <p className="text-[11px] text-red-400 mt-1">{importError}</p>}
+        {importError && <p className="w-full text-[11px] text-red-400">{importError}</p>}
+      </PageBar>
+      {managementEnabled && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json"
+          className="hidden"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (file) await handleImportFile(file);
+            e.target.value = "";
+          }}
+        />
+      )}
 
       {settingsFor && (
         <GroupSettingsModal

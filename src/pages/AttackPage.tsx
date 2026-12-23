@@ -51,11 +51,10 @@ import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { CompactRecentList } from "../components/CompactRecentList";
-import { ConnectionPanel } from "../components/ConnectionPanel";
 import { CaseListItem } from "../components/CaseListItem";
 import { CaseEdit } from "../components/CaseEdit";
 import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
-import { GroupTabs } from "../components/GroupTabs";
+import { GroupBar } from "../components/GroupBar";
 import { SubgroupCard } from "../components/SubgroupCard";
 import type { SessionConfig } from "../types/session";
 import type { AlgGroup, AlgorithmCase, DisplayConfig } from "../types/algorithm";
@@ -360,19 +359,29 @@ function AttackPageInner() {
   const timerState: "idle" | "solving" | "solved" =
     justFinished ? "solved" : state.phase === "active" ? "solving" : "idle";
 
+  const attackSubgroups = (groupMeta?.subgroups ?? []).filter((sg) => sg.availableInAttack === true);
+  const bar = (
+    <GroupBar
+      title="Time Attack"
+      activeId={group}
+      onSelect={selectGroup}
+      attackContext
+      right={
+        isSubgroupHome ? undefined : (
+          <span className="text-xs text-gray-400 tabular-nums font-mono" title="Cases done">
+            {displayedCompleted.length} / {cases.length}
+          </span>
+        )
+      }
+      subgroups={activeSubgroup ? { items: attackSubgroups, activeId: activeSubgroupId ?? "", onOpen: openSubgroup, onBack: backToFolders } : undefined}
+    />
+  );
+
   if (isSubgroupHome) {
-    const attackSubgroups = (groupMeta?.subgroups ?? []).filter((sg) => sg.availableInAttack === true);
     return (
       <>
-        <div className="w-full overflow-x-auto px-4 sm:px-6 py-4">
-          <GroupTabs
-            activeId={group}
-            onSelect={selectGroup}
-            attackContext
-            rightSlot={<ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />}
-          />
-        </div>
-        <div className="px-4 sm:px-6 pb-10">
+        {bar}
+        <div className="px-4 sm:px-6 py-4 pb-10">
           {attackSubgroups.length === 0 && (
             <p className="text-sm text-gray-600">
               No subgroups of {groupMeta?.name} are available in Attack yet — enable one from its settings on the Practice tab.
@@ -396,69 +405,7 @@ function AttackPageInner() {
   return (
     <>
     <TrainerPanel
-      title="Time Attack"
-      header={
-        activeSubgroup ? (
-          <div className="w-full overflow-x-auto">
-            <GroupTabs
-              activeId={group}
-              onSelect={selectGroup}
-              attackContext
-              rightSlot={
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-gray-500 tabular-nums font-mono shrink-0">
-                    {displayedCompleted.length} / {cases.length}
-                  </span>
-                  <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-                </div>
-              }
-            />
-            {/* Third tab level — the group's Attack-enabled subgroups, styled
-                identically to the group-tab row above it rather than one
-                ambiguous "‹ Front Right" button (read as "go back TO Front
-                Right" instead of "you're IN Front Right, go back"). */}
-            <div className="flex items-center gap-1 shrink-0 mt-1">
-              <button
-                onClick={backToFolders}
-                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-xl text-gray-500 hover:text-gray-300 hover:bg-white/[0.03] transition shrink-0"
-              >
-                <ChevronLeft size={13} /> Back
-              </button>
-              <div className="w-px h-5 bg-white/[0.08] mx-1 shrink-0" />
-              {(groupMeta?.subgroups ?? [])
-                .filter((sg) => sg.availableInAttack === true)
-                .map((sg) => (
-                  <button
-                    key={sg.id}
-                    onClick={() => openSubgroup(sg.id)}
-                    className={`px-3 py-1 text-xs font-semibold rounded-xl transition shrink-0 ${
-                      activeSubgroupId === sg.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
-                    }`}
-                    style={activeSubgroupId === sg.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
-                  >
-                    {sg.name}
-                  </button>
-                ))}
-            </div>
-          </div>
-        ) : (
-          <div className="w-full overflow-x-auto">
-            <GroupTabs
-              activeId={group}
-              onSelect={selectGroup}
-              attackContext
-              rightSlot={
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-gray-500 tabular-nums font-mono shrink-0">
-                    {displayedCompleted.length} / {cases.length}
-                  </span>
-                  <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-                </div>
-              }
-            />
-          </div>
-        )
-      }
+      header={bar}
       moves={targetTokens}
       progress={progress}
       tracking={selectTracking(state)}

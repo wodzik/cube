@@ -5,7 +5,8 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { ChevronRight, Lightbulb } from "lucide-react";
-import { PageLabel } from "../components/PageLabel";
+import { PageBar } from "../components/PageBar";
+import { Tabs } from "../components/Tabs";
 import { TempoChart } from "../components/TempoChart";
 import { stageGroupShades } from "../components/stageGroups";
 import { getSessions, getSolves } from "../services/solveStore";
@@ -151,21 +152,15 @@ export default function InsightsPage() {
   const hands = [split.pickupMs !== null && `Pickup ${fmtMs(split.pickupMs)}`, split.putDownMs !== null && `Put-down ${fmtMs(split.putDownMs)}`].filter(Boolean).join(" · ");
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-3 sm:px-6">
-      <PageLabel className="pt-1.5">Insights</PageLabel>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] p-0.5">
-          {INSIGHT_METHODS.map((m) => (
-            <button
-              key={m}
-              onClick={() => setChosen(m)}
-              aria-pressed={m === method}
-              className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${m === method ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
+    <>
+      <PageBar
+        title="Insights"
+        tabs={<Tabs label="Method" items={INSIGHT_METHODS.map((m) => ({ id: m, label: m }))} value={method} onChange={setChosen} />}
+        right={
+          <>
+        {enough && (
+          <span className="hidden sm:inline text-[11px] text-gray-500">{used.length === INSIGHT_SOLVES ? `Your last ${INSIGHT_SOLVES} solves` : `${used.length} solves`}</span>
+        )}
         <select
           value={sessionId ?? ""}
           onChange={(e) => setSessionId(e.target.value || null)}
@@ -181,10 +176,10 @@ export default function InsightsPage() {
               </option>
             ))}
         </select>
-        {enough && (
-          <span className="ml-auto text-[11px] text-gray-500">{used.length === INSIGHT_SOLVES ? `Your last ${INSIGHT_SOLVES} solves` : `${used.length} solves`}</span>
-        )}
-      </div>
+          </>
+        }
+      />
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-4 sm:px-6">
 
       {!enough ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center text-gray-500">
@@ -297,6 +292,7 @@ export default function InsightsPage() {
           </section>
         </>
       )}
-    </main>
+      </main>
+    </>
   );
 }

@@ -6,7 +6,13 @@
   /* The app header's height, with the status bar / notch above it when the
      page runs edge to edge (viewport-fit=cover; an installed web app). Sticky
      page headers sit below it. */
-  --header-h: calc(4rem + env(safe-area-inset-top, 0px));
+  --header-h: calc(5.5rem + env(safe-area-inset-top, 0px));
+}
+/* One row instead of two (App.tsx). */
+@media (min-width: 640px) {
+  :root {
+    --header-h: calc(4rem + env(safe-area-inset-top, 0px));
+  }
 }
 
 html {

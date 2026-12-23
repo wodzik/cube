@@ -165,3 +165,16 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Mask** — which stickers a view hides or dims (stickering).
 - **Versus** — 2–4 smart cubes racing.
 - **BLD** — blindfolded: letter pairs, setups, the swaps drill.
+
+## The app's screen
+
+- **Header** — the app's top strip, the same everywhere: the name (to Speed
+  Solve), the tabs, the cube and timer buttons, Settings.
+- **Page bar** — under the header, a page's own strip, always in one order:
+  its name, its main choice, its options on the right; under them the second
+  choice (`PageBar`). _Avoid_: header.
+- **Options** — the window on a page bar with what's set once and left. What
+  changes from attempt to attempt stays on the bar.
+- **Academy section** — Layer by layer, More advanced or Blindfolded: what
+  lessons and guides are split into (`data/academySections.ts`). Only Layer by
+  layer is a path, read in order.

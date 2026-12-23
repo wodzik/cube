@@ -41,7 +41,7 @@ export function SubgroupGrid({ groupId, groupDisplayConfig, subgroups, onOpen, o
   };
 
   return (
-    <div className="px-4 sm:px-6 pb-10">
+    <div className="px-4 sm:px-6 pt-4 pb-10">
       {subgroups.length === 0 && (
         <p className="text-sm text-gray-600 mb-4">No subgroups yet — create one to start organizing this group into folders.</p>
       )}

@@ -18,7 +18,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, CheckCircle2, Clock, Dumbbell, Info, Lightbulb, TriangleAlert, X } from "lucide-react";
 import { GuideCubeDemo } from "./GuideCubeDemo";
 import { openTab } from "../services/tabNav";
-import { GUIDES, guideById, type Guide, type GuideBlock, type GuideCase, type GuideDemo } from "../data/guides";
+import { ACADEMY_SECTIONS } from "../data/academySections";
+import { guideById, guidesIn, type Guide, type GuideBlock, type GuideCase, type GuideDemo } from "../data/guides";
 
 interface GuidePageProps {
   guide: Guide;
@@ -282,9 +283,12 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: G
     return () => window.removeEventListener("keydown", onKey);
   }, [onBack]);
 
-  const index = GUIDES.findIndex((g) => g.id === guide.id);
-  const prev = index > 0 ? GUIDES[index - 1] : null;
-  const next = index >= 0 && index < GUIDES.length - 1 ? GUIDES[index + 1] : null;
+  // Before / after it in its own section: the sections aren't steps after each other.
+  const siblings = guidesIn(guide.category);
+  const index = siblings.findIndex((g) => g.id === guide.id);
+  const prev = siblings[index - 1] ?? null;
+  const next = siblings[index + 1] ?? null;
+  const section = ACADEMY_SECTIONS.find((s) => s.id === guide.category)?.title ?? "Reference";
   const activeSection = guide.sections.find((s) => s.id === active);
 
   return (
@@ -344,7 +348,7 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: G
             <div className="flex flex-col md:flex-row gap-6 md:items-start">
               <div className="flex-1 min-w-0">
                 <p className="text-[10px] font-bold text-[var(--accent-bright)] uppercase tracking-widest mb-2">
-                  {guide.category === "learn" ? `Learn to solve · Part ${index + 1}` : guide.category === "blind" ? "Blindfolded" : "Reference"}
+                  {guide.category === "basics" ? `${section} · Part ${index + 1}` : section}
                 </p>
                 <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">{guide.title}</h1>
                 <p className="text-sm text-gray-400 mt-2 max-w-2xl">{guide.tagline}</p>

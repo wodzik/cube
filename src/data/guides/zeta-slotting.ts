@@ -29,7 +29,7 @@ export const ZETA_SLOTTING_GUIDE: Guide = {
   id: "zeta-slotting",
   title: "Zeta Slotting",
   tagline: "Insert every edge before touching a single corner — then a small set of F2L algorithms drops each corner in around the edge that's already there.",
-  category: "learn",
+  category: "advanced",
   readingTime: "~25 min",
   prerequisites: ["layer-by-layer"],
   // Step 1's simple edge insert, corners hidden — this method's first move.
