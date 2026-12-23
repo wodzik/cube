@@ -59,14 +59,22 @@ export function algorithmKey(set: LastLayerSet, alg: string): string | null {
   return key;
 }
 
+/** One algorithm, maybe written two ways (outside the last-layer sets only the same text is). */
+export function sameAlgorithm(group: string, a: string, b: string): boolean {
+  if (a === b) return true;
+  const key = isLastLayerSet(group) ? algorithmKey(group, a) : null;
+  return key !== null && isLastLayerSet(group) && key === algorithmKey(group, b);
+}
+
 const rotations = (alg: string) => alg.match(/[xyz]/g)?.length ?? 0;
 
-/** The case's algorithms with these turns: the one they count for first (the default, else the one with the fewest rotations). */
+/** The case's algorithms with these turns, the one they count for first: the default, else one you've worked on (its status, its times), else the one with the fewest rotations. */
 export function writtenAs(set: LastLayerSet, kase: AlgorithmCase, key: string): AlgorithmVariant[] {
   const chosen = getDefaultVariant(kase);
+  const mine = (v: AlgorithmVariant) => (v.id === chosen?.id ? 4 : 0) + (v.learningStatus !== "not-started" ? 2 : 0) + (v.times.length ? 1 : 0);
   return kase.algList
     .filter((v) => algorithmKey(set, v.alg) === key)
-    .sort((a, b) => Number(b.id === chosen?.id) - Number(a.id === chosen?.id) || rotations(a.alg) - rotations(b.alg));
+    .sort((a, b) => mine(b) - mine(a) || rotations(a.alg) - rotations(b.alg));
 }
 
 /** The same algorithm written differently: the case's others with `variant`'s turns. */

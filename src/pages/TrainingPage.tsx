@@ -923,7 +923,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               className="mt-2 px-1"
               variants={alsoWrittenAs(group, currentCase, variant)}
               onPick={(v) => {
-                writeDefaultAs(group, currentCase.name, v.id);
+                writeDefaultAs(group, currentCase.name, variant.id, v.id);
                 setVariantOverride(null);
                 reload();
               }}

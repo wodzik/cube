@@ -3,7 +3,7 @@
  * (logic/usedAlgorithm), and your answer to them. PURE FUNCTIONS — no React hooks.
  */
 
-import { type LastLayerSet, algorithmKey, isLastLayerSet } from "../logic/algorithmTurns";
+import { type LastLayerSet, sameAlgorithm } from "../logic/algorithmTurns";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { isRealCase, solveCases } from "../logic/solveCases";
 import { type CaseUse, type UsedAlgorithm, drillUses, usedAlgorithm } from "../logic/usedAlgorithm";
@@ -53,14 +53,15 @@ export function keepMine(set: LastLayerSet, caseName: string, used: UsedAlgorith
   keepDefault(set, null, caseName, used.turns);
 }
 
-/** One way of writing an algorithm made the default. The default's own: the same algorithm, so its status goes along; another's: a default you chose. */
-export function writeDefaultAs(group: string, caseName: string, variantId: string): void {
+/** `variantId`, another way of writing `writtenId`, made the default: the same algorithm, so the status goes along. When it wasn't the default's algorithm, that's a default you chose. */
+export function writeDefaultAs(group: string, caseName: string, writtenId: string, variantId: string): void {
   const list = caseList(group);
   const kase = list.cases().find((c) => c.name === caseName);
   const mine = kase && getDefaultVariant(kase);
   const next = kase?.algList.find((v) => v.id === variantId);
-  if (!mine || !next || !isLastLayerSet(group)) return;
-  const same = algorithmKey(group, mine.alg) === algorithmKey(group, next.alg);
-  list.setDefault(caseName, variantId, same ? mine.learningStatus : next.learningStatus);
+  if (!mine || !next) return;
+  const same = sameAlgorithm(group, mine.alg, next.alg);
+  const from = same ? mine : kase.algList.find((v) => v.id === writtenId);
+  list.setDefault(caseName, variantId, same || (from && from.learningStatus !== "not-started") ? from!.learningStatus : next.learningStatus);
   if (!same) noteDefaultChosen(group, null, caseName);
 }

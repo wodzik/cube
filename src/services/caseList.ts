@@ -16,6 +16,7 @@ import { subgroupCaseSource } from "./algGroupRegistry";
 import { deleteCaseReview } from "./caseReviewStore";
 import { forgetDefaultChoices, noteDefaultChosen } from "./defaultChoices";
 import { getDefaultVariant } from "../logic/algGroupConfig";
+import { sameAlgorithm } from "../logic/algorithmTurns";
 import {
   applyAddCase,
   applyClearVariantTimes,
@@ -69,7 +70,7 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
   };
   const defaultOf = (cases: AlgorithmCase[], caseName: string) => {
     const c = cases.find((x) => x.name === caseName);
-    return c && getDefaultVariant(c)?.id;
+    return (c && getDefaultVariant(c)?.alg) ?? "";
   };
   const setHidden = (caseName: string, hidden: boolean) =>
     save(load().map((c) => (c.name === caseName ? { ...c, hidden: hidden || undefined } : c)));
@@ -85,9 +86,14 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
     setHidden,
     update: (updated) => {
       const before = load();
-      const after = applyUpdateCase(before, updated);
+      const was = new Map(before.find((c) => c.name === updated.name)?.algList.map((v) => [v.id, v.alg]));
+      // An algorithm rewritten into another: its attempts on the cube weren't uses of the new one.
+      const algList = updated.algList.map((v) =>
+        v.times.some((t) => t.onCube) && !sameAlgorithm(group, was.get(v.id) ?? v.alg, v.alg) ? { ...v, times: v.times.map(({ onCube: _was, ...t }) => t) } : v
+      );
+      const after = applyUpdateCase(before, { ...updated, algList });
       saveStructural(after);
-      if (defaultOf(before, updated.name) !== defaultOf(after, updated.name)) noteDefaultChosen(group, subgroup, updated.name);
+      if (!sameAlgorithm(group, defaultOf(before, updated.name), defaultOf(after, updated.name))) noteDefaultChosen(group, subgroup, updated.name);
     },
     setDefault: (caseName, variantId, status) => {
       const cases = load();

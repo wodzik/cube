@@ -10,6 +10,7 @@ import { type CaseRating, type CaseResult, goalFor, goalMs, rateCases } from "..
 import { type AttemptVerdict, type CaseReview, type DrillAttempt, dayOf, judgeAttempt, moreWeakCases, reviewAttempt, statusesAfter, weakCasesFor } from "../logic/caseReview";
 import { caseKey, collectCaseStats } from "../logic/caseStats";
 import type { CaseKind } from "../logic/solveCases";
+import { sameAlgorithm } from "../logic/algorithmTurns";
 import { caseList } from "../services/caseList";
 import { caseReviews, saveCaseReview } from "../services/caseReviewStore";
 import { getSolves } from "../services/solveStore";
@@ -135,7 +136,9 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
       const step = reviewAttempt(before, verdict, attempt.hinted, today);
       if (verdict === "pass" && used) {
         const earlier = !before?.streak ? used.id : before.with === undefined ? drilled?.id : before.with;
-        step.review.with = earlier === used.id ? used.id : null;
+        // (Another way of writing it is the same algorithm.)
+        const other = case_.algList.find((v) => v.id === earlier);
+        step.review.with = earlier === used.id || (other && sameAlgorithm(group, other.alg, used.alg)) ? used.id : null;
       }
       if (verdict !== "none") {
         saveCaseReview(group, subgroup, case_.name, step.review);

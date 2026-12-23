@@ -210,7 +210,7 @@ export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognize
                         className="mt-1"
                         variants={r.twins}
                         onPick={(v) => {
-                          writeDefaultAs(location.group, name, v.id);
+                          writeDefaultAs(location.group, name, r.variant.id, v.id);
                           chosen();
                         }}
                       />

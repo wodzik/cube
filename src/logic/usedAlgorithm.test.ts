@@ -136,11 +136,11 @@ describe("the algorithm really used", () => {
     const mine = getDefaultVariant(c)!;
     caseList("pll").setLearningStatus("T", mine.id, "learning");
     const twin = alsoWrittenAs("pll", c, mine)[0];
-    writeDefaultAs("pll", "T", twin.id);
+    writeDefaultAs("pll", "T", mine.id, twin.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: twin.id, learningStatus: "learning" });
     // Back again, learned meanwhile.
     caseList("pll").setLearningStatus("T", twin.id, "learned");
-    writeDefaultAs("pll", "T", mine.id);
+    writeDefaultAs("pll", "T", twin.id, mine.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: mine.id, learningStatus: "learned" });
     expect(defaultChoices("pll").T).toBeUndefined();
   });
@@ -149,8 +149,46 @@ describe("the algorithm really used", () => {
     const { a } = setUp();
     const c = caseOf("pll", "T");
     const other = c.algList.find((v) => key("pll", v.alg) === a)!;
-    writeDefaultAs("pll", "T", other.id);
+    writeDefaultAs("pll", "T", other.id, other.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: other.id, learningStatus: "not-started" });
+    expect(defaultChoices("pll").T.chosenAt).toBeGreaterThan(0);
+  });
+
+  it("the way of writing you've worked on stands for the algorithm, and its status goes to another picked under it", () => {
+    const c = caseOf("pll", "T");
+    const mine = getDefaultVariant(c)!;
+    const groups = new Map<string, typeof c.algList>();
+    for (const v of c.algList) groups.set(key("pll", v.alg), [...(groups.get(key("pll", v.alg)) ?? []), v]);
+    const [k, twins] = [...groups].find(([x, vs]) => x !== key("pll", mine.alg) && vs.length > 1)!;
+    const last = writtenAs("pll", c, k).at(-1)!;
+    caseList("pll").setLearningStatus("T", last.id, "learned");
+    expect(writtenAs("pll", caseOf("pll", "T"), k)[0].id).toBe(last.id);
+    const picked = twins.find((v) => v.id !== last.id)!;
+    writeDefaultAs("pll", "T", last.id, picked.id);
+    expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: picked.id, learningStatus: "learned" });
+  });
+
+  it("the editor: starring another way of writing isn't a choice, rewriting the default into another algorithm is, and old attempts aren't its uses", () => {
+    const list = caseList("pll");
+    const c = caseOf("pll", "T");
+    const mine = getDefaultVariant(c)!;
+    const { a, b } = setUp();
+    const alg = (k: string) => c.algList.find((v) => key("pll", v.alg) === k)!.alg;
+    const twin = alsoWrittenAs("pll", c, mine)[0];
+    list.update({ ...c, algList: c.algList.map((v) => ({ ...v, isDefault: v.id === twin.id })) });
+    expect(defaultChoices("pll").T).toBeUndefined();
+    const own = { ...mine, id: "u-own", name: "Own", alg: alg(a), builtIn: undefined, isDefault: false, times: [1, 2, 3, 4].map((at) => ({ time: 1, hadErrors: false, at, onCube: true })) };
+    const withOwn = { ...c, algList: [...c.algList, own] };
+    list.update(withOwn);
+    expect(drillUses("pll", caseOf("pll", "T"))).toHaveLength(4);
+    list.update({ ...withOwn, algList: withOwn.algList.map((v) => (v.id === own.id ? { ...v, alg: `${alg(b)} U` } : v)) });
+    expect(drillUses("pll", caseOf("pll", "T"))).toEqual([]);
+    expect(caseOf("pll", "T").algList.find((v) => v.id === own.id)!.times).toHaveLength(4);
+    forgetDefaultChoices("pll");
+    const starred = caseOf("pll", "T").algList.map((v) => ({ ...v, isDefault: v.id === own.id }));
+    list.update({ ...c, algList: starred });
+    forgetDefaultChoices("pll");
+    list.update({ ...c, algList: starred.map((v) => (v.id === own.id ? { ...v, alg: alg(a) } : v)) });
     expect(defaultChoices("pll").T.chosenAt).toBeGreaterThan(0);
   });
 
@@ -193,7 +231,7 @@ describe("in solves", () => {
     const twin = alsoWrittenAs("pll", c, mine)[0];
     const cases = solveCases(solveOf(["R U R' U R U2 R'", mine.alg], "CFOP"), "CFOP");
     expect(cases.pll.done?.variantId).toBe(mine.id);
-    writeDefaultAs("pll", "Ga", twin.id);
+    writeDefaultAs("pll", "Ga", mine.id, twin.id);
     expect(cases.pll.done?.variantId).toBe(twin.id);
   });
 
