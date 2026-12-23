@@ -69,7 +69,8 @@ import {
   trainerById,
 } from "../logic/trainerCatalog";
 import { heldAlg } from "../logic/frameView";
-import { type F2LSolutions, f2lSolutions, type HintLine, type PairsToSolve, hintLine, keepTables, pairsOf, nextTurn, pairsOut, withFewest } from "../logic/pairSolutions";
+import { type F2LSolutions, f2lSolutions, type HintLine, type PairsToSolve, hintLine, keepTables, pairsOf, isDone, nextTurn } from "../logic/pairSolutions";
+import { pairSolver } from "../services/pairSolver";
 import { PairSolutions } from "../components/PairSolutions";
 import { LADDER_THRESHOLD, LADDER_WINDOW, type TrainerCase, drawCase, earnsLevelUp, judgeAttempt, solutionsFrom as solutionsOf } from "../logic/trainerSession";
 import { cubecoreSolver } from "../services/cubecoreSolver";
@@ -427,14 +428,13 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       // On the way the last hint came from: its next turn. Else a way from here.
       let first = pairs && hintLineRef.current ? nextTurn(hintLineRef.current, pairs) : null;
       if (pairs && !first) {
-        await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
-        const line = await hintLine(pairs, cubecoreSolver());
+        const line = await hintLine(pairs, pairSolver());
         if (positionRef.current !== position) return;
         hintLineRef.current = line;
         first = line && nextTurn(line, pairs);
       } else if (!pairs) first = (await solutionsFrom(current, nowState(current), 1))[0]?.split(" ")[0] ?? null;
       if (positionRef.current !== position) return;
-      setNoWay(!first && !(pairs && pairsOut(pairs).length === 0)); // a case that's solved already isn't a dead end
+      setNoWay(!first && !(pairs && isDone(pairs)));
       if (first) {
         setHint(first);
         hintUsedRef.current = true;
@@ -450,30 +450,28 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     setIsRevealLoading(true);
     const reveal = ++revealRef.current;
     setRevealedPairs(null);
+    setRevealed(null);
     setNoWay(false);
     const position = positionRef.current;
     try {
       const pairs = pairsOf(current, nowState(current));
       if (pairs) {
-        const quick = await f2lSolutions(pairs, cubecoreSolver());
-        if (positionRef.current !== position) return;
-        const any = quick.together.length > 0 || !!quick.pairByPair?.steps.length;
-        if (any) {
-          setRevealedPairs(quick);
-          setIsRevealLoading(false);
-          hintUsedRef.current = true;
-        }
-        await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
-        const all = await withFewest(quick, pairs, cubecoreSolver());
-        if (positionRef.current !== position) return;
-        setNoWay(!any && !all.fewest && pairsOut(pairs).length > 0);
-        if (any || all.fewest) {
-          setRevealedPairs(all);
-          hintUsedRef.current = true;
-        }
+        const found = await f2lSolutions(pairs, pairSolver(), (sofar) => {
+          if (positionRef.current !== position) return false;
+          if (sofar.together.length || sofar.fewest || sofar.pairByPair?.steps.length) {
+            setRevealedPairs(sofar);
+            hintUsedRef.current = true;
+          }
+          // The fewest moves of any face may still come: a wait of seconds, the first time.
+          if (sofar.together.length && revealRef.current === reveal) setIsRevealLoading(false);
+          return true;
+        });
+        if (positionRef.current === position) setNoWay(!found.together.length && !found.fewest && !found.pairByPair && !isDone(pairs));
         return;
       }
       const sols = await solutionsFrom(current, nowState(current), OPTIMAL_SOLUTIONS_SHOWN);
+      if (positionRef.current !== position) return;
+      setNoWay(sols.length === 0);
       if (sols.length) {
         setRevealed(sols);
         hintUsedRef.current = true;
@@ -484,12 +482,9 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     }
   };
 
-  /** The last case's ways through. Only when its Solutions are opened: the one solver also draws the next case. */
+  /** The last case's ways through, when its Solutions are opened. */
   const lastPairs = summary?.pairs;
-  const findPairs = useCallback(async () => {
-    const found = await f2lSolutions(lastPairs!, cubecoreSolver());
-    return withFewest(found, lastPairs!, cubecoreSolver());
-  }, [lastPairs]);
+  const findPairs = useCallback(() => f2lSolutions(lastPairs!, pairSolver()), [lastPairs]);
 
   // A hint is for the state it was asked in — the next move makes it stale.
   const solveMoveCount = state.moveLog.length;

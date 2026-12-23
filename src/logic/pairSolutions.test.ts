@@ -49,6 +49,16 @@ describe("pairs together", () => {
     expect(await hintLine(c, solver)).toBeNull();
   });
 
+  it("two on one side: turned to the front where that's shorter", async () => {
+    // Shorter after a y (FL and FR then): R U L F there is R U L and what was at the back here.
+    for (const [alg, slots] of [["y F U F' U2 L' U L U R U' R' y'", ["FR", "BR"]], ["y' F U F' U2 L' U L U R U' R' y", ["FL", "BL"]]] as [string, F2LSlot[]][]) {
+      const c = caseOf(alg, slots);
+      const found = await solveTogether(c, solver);
+      expect(found[0].length).toBeLessThanOrEqual(11);
+      for (const s of found) expect(checks.f2lSolved(after(c, s.alg))).toBe(true);
+    }
+  });
+
   it("four slots, two of their pairs out: those two", async () => {
     expect((await solveTogether({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).map((x) => x.length)).toEqual([11, 12]);
   });
