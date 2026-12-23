@@ -8,7 +8,7 @@
 import { FRAMES, IDENTITY_FRAME, type Face, type Move, applyMoves, formatAlg, invert, parseAlg, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import type { AlgorithmCase, AlgorithmVariant, LearningStatus } from "../types/algorithm";
 import { getDefaultVariant } from "./algGroupConfig";
-import { canonical, doneAfter } from "./caseSetup";
+import { canonical, doneAfter, waysToDo } from "./caseSetup";
 
 /** The sets compared this way. */
 export type LastLayerSet = "oll" | "pll" | "cmll";
@@ -64,6 +64,22 @@ export function sameAlgorithm(group: string, a: string, b: string): boolean {
   if (a === b) return true;
   const key = isLastLayerSet(group) ? algorithmKey(group, a) : null;
   return key !== null && isLastLayerSet(group) && key === algorithmKey(group, b);
+}
+
+/** Does it solve the case (the state one of its algorithms is for)? A mistyped one doesn't. */
+function solvesCase(set: LastLayerSet, kase: AlgorithmCase, alg: string): boolean {
+  const known = kase.algList.find((v) => v.builtIn) ?? kase.algList[0];
+  try {
+    const caseState = applyMoves(set === "cmll" ? EDGES_LEFT : solvedState(), invert(toFaceTurns(parseAlg(known.alg), IDENTITY_FRAME).moves));
+    return waysToDo({ list: { set }, frame: IDENTITY_FRAME, caseState }, alg).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Is `b` another algorithm for the case than `a` — not `a` written another way, nor either of them mistyped? */
+export function anotherAlgorithm(group: string, kase: AlgorithmCase, a: string, b: string): boolean {
+  return isLastLayerSet(group) && !sameAlgorithm(group, a, b) && solvesCase(group, kase, a) && solvesCase(group, kase, b);
 }
 
 /** A short mark of what an algorithm does, kept with an attempt: the algorithm's text can be edited later. */

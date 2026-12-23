@@ -199,6 +199,11 @@ describe("the algorithm really used", () => {
     list.update({ ...now, algList: [...now.algList, typo] });
     list.update({ ...now, algList: [...now.algList, { ...typo, alg: alg(b) }] });
     expect(writtenAs("pll", caseOf("pll", "T"), b).every((v) => v.learningStatus === "learned")).toBe(true);
+    // Rewritten into another algorithm: that one isn't Learned for it.
+    const third = [...new Set(c.algList.map((v) => key("pll", v.alg)))].find((k) => ![key("pll", mine.alg), a, b].includes(k))!;
+    list.update({ ...now, algList: [...now.algList, { ...typo, alg: alg(third) }] });
+    expect(writtenAs("pll", caseOf("pll", "T"), third).every((v) => v.learningStatus === "not-started")).toBe(true);
+    expect(writtenAs("pll", caseOf("pll", "T"), b).every((v) => v.learningStatus === "learned")).toBe(true);
     const own = { ...mine, id: "u-own", name: "Own", alg: alg(a), builtIn: undefined, isDefault: false, times: [1, 2, 3, 4].map((at) => ({ time: 1, hadErrors: false, at, onCube: algorithmMark("pll", alg(a)) })) };
     const withOwn = { ...c, algList: [...c.algList, own] };
     list.update(withOwn);
