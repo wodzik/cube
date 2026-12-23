@@ -325,6 +325,10 @@ function SolvePageInner({
   // freshly generated next scramble stays visible — dismissed by the first
   // move of that next scramble (see the effect below the completion one).
   const { skin } = useCubeLook();
+  // How that solve's end is shown (SolveFinish): settled as it's saved — deleting or moving solves later doesn't change it.
+  const [finish, setFinish] = useState<{ animated: boolean; best: { result: string; what: string } | null } | null>(null);
+  const solvesRef = useRef(solves);
+  solvesRef.current = solves;
   const [summaryRecord, setSummaryRecord] = useState<SolveRecord | null>(null);
   // Said in the hint line until the next attempt gets going: the last solve wasn't saved (its
   // cube times couldn't be trusted — see the save effect), or storage is (nearly) full.
@@ -587,15 +591,6 @@ function SolvePageInner({
   const holdingLastResult = summaryRecord !== null && state.phase !== "active";
   // While no summary is up, an invisible one (the session's last solve) holds its place under the
   // scramble — so the first solve's summary doesn't push the timer and cube down.
-  // What the solve just finished beat in its session (one kept in another session isn't in this list).
-  const bests = useMemo(() => {
-    const at = summaryRecord && !summaryRecord.isDNF ? solves.findIndex((s) => s.id === summaryRecord.id) : -1;
-    if (at < 0) return [];
-    const upTo = solves.slice(0, at + 1);
-    return session.moveCountOnly ? newBests(upTo.map((s) => (s.isDNF ? Infinity : s.moveCount)), false) : newBests(upTo.map(seriesTimeMs));
-  }, [summaryRecord, solves, session.moveCountOnly]);
-  const bestsText = bests.map((b) => `${b.what} −${session.moveCountOnly ? b.by : (b.by / 1000).toFixed(b.by < 10 ? 3 : 2)}`).join(" · ");
-  const animated = useMemo(() => summaryRecord !== null && !summaryRecord.isDNF && solveAnimationOn(), [summaryRecord]);
   const reserveRecord = summaryRecord ? null : (solves.at(-1) ?? null);
   // The attempt's time (TimerDisplay ticks it while running — the page doesn't re-render per frame);
   // timerTime gives the final value once start and end are set (the "done" case).
@@ -678,6 +673,19 @@ function SolvePageInner({
       // by switching to that session instead.
       if (record.sessionId === session.id) setSolves((prev) => [...prev, record]);
       setSummaryRecord(record);
+      const moves = session.moveCountOnly;
+      const valueOf = (s: SolveRecord) => (moves && !s.isDNF ? s.moveCount : seriesTimeMs(s));
+      const bests = record.sessionId === session.id ? newBests([...solvesRef.current, record].map(valueOf), !moves) : [];
+      setFinish({
+        animated: !record.isDNF && solveAnimationOn(),
+        best: bests.length
+          ? {
+              // The solve's own time, or the average when only that is a best one.
+              result: moves ? `${bests[0].value} moves` : formatTimeMs(bests[0].value),
+              what: bests.map((b) => `${b.what} −${moves ? b.by : (b.by / 1000).toFixed(b.by < 10 ? 3 : 2)}`).join(" · "),
+            }
+          : null,
+      });
       // Auto-advance: the next attempt is started right away, so its scramble
       // is immediately visible next to the inline summary — the summary (its
       // own snapshot of `record`, independent of live session state) stays up
@@ -685,7 +693,7 @@ function SolvePageInner({
       // dismissing effect below).
       startNextAttempt();
     },
-    [session.id, startNextAttempt],
+    [session.id, session.moveCountOnly, startNextAttempt],
   );
 
   // The moves of the cube's stream the scramble was made with: how it was held through them (mostGrip).
@@ -971,15 +979,11 @@ function SolvePageInner({
         ) : undefined
       }
       timerNote={
-        holdingLastResult && bests.length > 0 ? (
-          <span className="new-best">
-            New best {bestsText}
-          </span>
-        ) : undefined
+        holdingLastResult && finish?.best ? <span className="new-best">New best {finish.best.what}</span> : undefined
       }
       cubeEffect={
-        animated && holdingLastResult && summaryRecord ? (
-          <SolveFinish key={summaryRecord.id} best={bests.length > 0 ? { result: session.moveCountOnly ? `${summaryRecord.moveCount} moves` : formatTimeMs(summaryRecord.timeMs), what: bestsText } : null} colors={skin.stickers.colors} sideBySide={viewPrefs.backView === "side-by-side"} renderer={() => cubeRef.current?.renderer() ?? null} />
+        holdingLastResult && summaryRecord && finish?.animated ? (
+          <SolveFinish key={summaryRecord.id} best={finish.best} colors={skin.stickers.colors} sideBySide={viewPrefs.backView === "side-by-side"} renderer={() => cubeRef.current?.renderer() ?? null} />
         ) : undefined
       }
       cubeRef={cubeRef}

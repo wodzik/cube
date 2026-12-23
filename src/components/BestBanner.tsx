@@ -14,7 +14,7 @@ const TAIL = "M4 76 Q50 64 104 62 L104 160 Q50 162 4 174 L27 124 Z";
 const FOLD = "M62 148 L104 139 L104 160 Z";
 const MIRROR = "matrix(-1 0 0 1 480 0)";
 
-export function BestBanner({ result, what, left }: { result: string; what: string; left: string }) {
+export function BestBanner({ result, what, left, maxWidth }: { result: string; what: string; left: string; maxWidth: number }) {
   const id = useId();
   const ref = (name: string) => `url(#${id}${name})`;
   /** Printed into the cloth: a light edge under dark letters. */
@@ -41,7 +41,7 @@ export function BestBanner({ result, what, left }: { result: string; what: strin
     ));
 
   return (
-    <div role="status" className="best-banner" style={{ left }}>
+    <div role="status" className="best-banner" style={{ left, maxWidth }}>
       <span className="sr-only">
         New best: {result}, {what}
       </span>

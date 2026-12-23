@@ -4,6 +4,8 @@ import { best, wcaAverage } from "./statistics";
 
 export interface NewBest {
   what: "single" | "ao5" | "ao12";
+  /** The new best itself: the solve, or the average it made. */
+  value: number;
   /** By how much (the series' unit: ms or moves). */
   by: number;
 }
@@ -17,7 +19,7 @@ export function newBests(series: readonly number[], averages = true): NewBest[] 
   const before = series.slice(0, -1);
   const out: NewBest[] = [];
   const judge = (what: NewBest["what"], now: number | null, earlier: number | null) => {
-    if (now !== null && earlier !== null && Number.isFinite(now) && now < earlier) out.push({ what, by: earlier - now });
+    if (now !== null && earlier !== null && Number.isFinite(now) && now < earlier) out.push({ what, value: now, by: earlier - now });
   };
   judge("single", series[series.length - 1], best([...before]));
   if (!averages) return out;

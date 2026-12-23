@@ -10,11 +10,13 @@ describe("newBests", () => {
     expect(bests[0].by).toBe(1000);
     // The second fast one in a row brings the averages down too.
     expect(newBests([...eleven, 10_000, 10_000]).map((b) => b.what)).toEqual(["ao5", "ao12"]);
+    // An average's own value, not the solve's.
+    expect(newBests([...eleven, 10_000, 11_000])[0]).toMatchObject({ what: "ao5", value: 11_666.666666666666 });
   });
 
   it("from the fifth solve of a session", () => {
     expect(newBests([12_000, 13_000, 12_000, 9000])).toEqual([]);
-    expect(newBests([12_000, 13_000, 12_000, 12_000, 9000])).toEqual([{ what: "single", by: 3000 }]);
+    expect(newBests([12_000, 13_000, 12_000, 12_000, 9000])).toEqual([{ what: "single", value: 9000, by: 3000 }]);
   });
 
   it("an equal time, a slower one and a DNF beat nothing", () => {

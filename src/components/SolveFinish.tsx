@@ -10,7 +10,7 @@
  * headers and the banner). They take no room, so nothing scrolls for them.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BestBanner } from "./BestBanner";
 import type { CubeRenderer } from "@wodzik/cubecore/render";
 
@@ -111,6 +111,16 @@ function silhouette(renderer: CubeRenderer | null): HTMLCanvasElement | null {
 
 export function SolveFinish({ best = null, colors, sideBySide = false, renderer }: SolveFinishProps) {
   const spotRef = useRef<HTMLSpanElement>(null);
+  const [over, setOver] = useState(false);
+  // The banner within the page on both sides of the cube: no sideways scroll for it.
+  const [bannerWidth, setBannerWidth] = useState(0);
+  useLayoutEffect(() => {
+    const box = spotRef.current?.parentElement?.getBoundingClientRect();
+    if (!box) return;
+    const cx = box.left + box.width * (sideBySide ? 0.25 : 0.5);
+    setBannerWidth(2 * Math.min(cx, document.documentElement.clientWidth - cx) * 0.98);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const cell = spotRef.current?.parentElement;
@@ -132,7 +142,7 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
       canvas.height = Math.round(h * ratio);
       canvas.setAttribute("aria-hidden", "true");
       canvas.dataset.solveFinish = "";
-      canvas.style.cssText = `position:fixed;pointer-events:none;left:${left}px;top:${top}px;width:${w}px;height:${h}px;z-index:${z}`;
+      canvas.style.cssText = `position:fixed;pointer-events:none;transition:none;left:${left}px;top:${top}px;width:${w}px;height:${h}px;z-index:${z}`;
       root.append(canvas);
       const context = canvas.getContext("2d")!;
       context.lineCap = "round";
@@ -472,7 +482,11 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
     const frame = (now: number) => {
       startedAt ??= now;
       const ms = now - startedAt;
-      if (ms >= total) return end();
+      if (ms >= total) {
+        end();
+        setOver(true);
+        return;
+      }
       behind.ready();
       near.ready();
       gleam(ms);
@@ -496,8 +510,8 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
   return (
     <>
       <span ref={spotRef} hidden />
-      {best && (
-        <BestBanner {...best} left={sideBySide ? "25%" : "50%"} />
+      {best && !over && (
+        <BestBanner {...best} maxWidth={bannerWidth} left={sideBySide ? "25%" : "50%"} />
       )}
     </>
   );

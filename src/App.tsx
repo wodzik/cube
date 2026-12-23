@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type AnalyzeRequest, onOpenAnalyze } from "./services/analyzeNav";
 import { type DrillRequest, onOpenDrill } from "./services/drillNav";
 import { onOpenTab } from "./services/tabNav";
@@ -195,9 +196,15 @@ export default function App() {
           </Suspense>
         )}
 
-        {updateAvailable && <UpdateNotice />}
-        {!updateAvailable && dataUpdateAvailable && !dataNoticeDismissed && (
-          <AlgorithmDataUpdateNotice onClose={() => setDataNoticeDismissed(true)} />
+        {/* Out of the app's own stacking (isolate): over any dialog. */}
+        {createPortal(
+          <>
+            {updateAvailable && <UpdateNotice />}
+            {!updateAvailable && dataUpdateAvailable && !dataNoticeDismissed && (
+              <AlgorithmDataUpdateNotice onClose={() => setDataNoticeDismissed(true)} />
+            )}
+          </>,
+          document.body
         )}
       </div>
       </CubeLookProvider>

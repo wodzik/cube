@@ -536,7 +536,7 @@ cube-player:focus-visible {
   top: 54%;
   z-index: 20;
   /* A little wider than the cube, whatever the cell (its height is the cube's view). */
-  width: min(27rem, 94vw);
+  width: 27rem;
   transform: translate(-50%, -50%);
   pointer-events: none;
   animation: best-banner 4s ease-in-out both;
