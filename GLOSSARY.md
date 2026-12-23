@@ -60,6 +60,16 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Gyro track** — the cube's orientation recorded through a solve, for its
   replay (the cube turning as it was held).
 
+- **Stage split** — how a solve's time divides between its stages; the
+  _average split_ is that over your latest full solves with one method
+  (Insights). Hand times aren't part of it.
+- **Goal split** — the time each stage should take. _Automatic_: 10% under your
+  average, in the usual shares, and it moves with the average; _manual_: typed
+  in for a stage, and it stays; typed in for the whole solve, it sets every
+  stage's goal in proportion.
+- **Balanced** — no stage takes much more than its share (over a manual goal:
+  than its goal).
+
 ## Algorithms
 
 - **Group** — an algorithm set (OLL, PLL, ZBLL, a user's own). Built-in groups

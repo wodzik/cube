@@ -1,12 +1,19 @@
 /**
- * Opening a trainer on one case — e.g. a solve's cross, in the cross
- * trainer's Recognize mode at its optimal length. App listens and switches.
+ * Opening a trainer — on one case (a solve's cross, in the cross trainer's
+ * Recognize mode at its optimal length), or as you left it. App listens and
+ * switches.
  */
 
 import type { Face, State } from "@wodzik/cubecore/core";
 import type { TrainerType } from "../types/trainer";
 
-export interface TrainerRequest {
+/** Just the trainer: its level, colour and mode stay as they are. */
+export interface TrainerOnly {
+  type: TrainerType;
+  caseState?: undefined;
+}
+
+export interface TrainerCaseRequest {
   type: TrainerType;
   /** The optimal length (the trainer's level) — for trainers with levels. */
   level?: number;
@@ -22,6 +29,8 @@ export interface TrainerRequest {
   /** The case itself (the whole cube, as in the solve). */
   caseState: State;
 }
+
+export type TrainerRequest = TrainerOnly | TrainerCaseRequest;
 
 const EVENT = "act-open-trainer";
 

@@ -1,0 +1,331 @@
+/**
+ * Insights (GLOSSARY): the average **stage split** of your latest full solves
+ * with one method, against **goal splits**, the one thing to work on, and the
+ * average turning speed along the solve. PURE FUNCTIONS.
+ *
+ * Solves timed from the first turn to the last: the hand times are apart.
+ */
+
+import type { SolveRecord, StoredSession } from "../types/solve";
+import type { TrainerType } from "../types/trainer";
+import { detectorForMethod } from "./stageDetection/methodRegistry";
+import type { StageTiming } from "./stageDetection/stageTiming";
+import { handTimes, stageTimingsOf } from "./handTimes";
+import { solveEndedAt } from "../services/solveStore";
+
+export type InsightMethod = "CFOP" | "Roux";
+export const INSIGHT_METHODS: readonly InsightMethod[] = ["CFOP", "Roux"];
+
+/** The latest solves looked at, and how many it takes to say anything. */
+export const INSIGHT_SOLVES = 50;
+export const MIN_INSIGHT_SOLVES = 12;
+/** An automatic goal: this much of your average. */
+const AUTO_GOAL = 0.9;
+/** A stage this far over is worth a word; under it the split is balanced. */
+const NOTABLE = 0.1;
+
+export interface SplitStage {
+  id: string;
+  label: string;
+  /** Its parts, each a list of the method's stages timed as one (the F2L pairs; PLL with its AUF). */
+  parts: readonly (readonly string[])[];
+  /** Its usual share of a solve (examples given by solvers, not a rule). */
+  share: number;
+  /** Where to practise it: a trainer, or the weakest cases of an algorithm set. */
+  train: { trainer: TrainerType } | { weakest: "oll" | "pll" | "cmll" };
+}
+
+export const SPLIT_STAGES: Record<InsightMethod, readonly SplitStage[]> = {
+  CFOP: [
+    { id: "cross", label: "Cross", parts: [["cross"]], share: 0.12, train: { trainer: "cross" } },
+    { id: "f2l", label: "F2L", parts: [["f2l-1"], ["f2l-2"], ["f2l-3"], ["f2l-4"]], share: 0.52, train: { trainer: "f2l" } },
+    { id: "oll", label: "OLL", parts: [["oll"]], share: 0.17, train: { weakest: "oll" } },
+    { id: "pll", label: "PLL", parts: [["pll", "auf"]], share: 0.19, train: { weakest: "pll" } },
+  ],
+  Roux: [
+    { id: "fb", label: "FB", parts: [["fb"]], share: 0.2, train: { trainer: "fb" } },
+    { id: "sb", label: "SB", parts: [["sb"]], share: 0.3, train: { trainer: "ss" } },
+    { id: "cmll", label: "CMLL", parts: [["cmll"]], share: 0.2, train: { weakest: "cmll" } },
+    { id: "lse", label: "LSE", parts: [["lse"]], share: 0.3, train: { trainer: "lse" } },
+  ],
+};
+
+// ─── the solves ───
+
+export interface InsightSolve {
+  record: SolveRecord;
+  timings: ReadonlyMap<string, StageTiming>;
+}
+
+/** The solve with its stages (as stored: outdated ones are brought up to date in the background, services/stageHeal) timed; null: not a full solve of the method. */
+function fullSolve(record: SolveRecord, method: InsightMethod): InsightSolve | null {
+  if (record.isDNF || record.method !== method || record.moves.length === 0) return null;
+  const boundaries = method === "CFOP" ? record.cfop : record.roux;
+  const done = new Map((boundaries ?? []).map((b) => [b.stage, b]));
+  const { stages } = detectorForMethod(method);
+  // Its first stage was there before a turn was made: it started partway.
+  if ((done.get(stages[0])?.moveIndex ?? -1) < 0) return null;
+  if (stages.some((s) => s !== "auf" && !done.has(s))) return null;
+  return { record, timings: new Map(stageTimingsOf(record, stages, boundaries).map((t) => [t.stage, t])) };
+}
+
+/** When it ended; 0 for solves of older builds, which kept no date. */
+const endedAt = (r: SolveRecord) => solveEndedAt(r) ?? 0;
+
+/**
+ * The latest full solves with a method, newest first (undated ones last, as
+ * stored): all sessions, or one. Whether one is full its own stages say: the
+ * session's starting stage may have been changed since.
+ */
+export function insightSolves(solves: readonly SolveRecord[], sessions: readonly StoredSession[], method: InsightMethod, sessionId: string | null = null): InsightSolve[] {
+  const sessionOf = new Map(sessions.map((s) => [s.id, s]));
+  const found: InsightSolve[] = [];
+  const newest = solves
+    .filter((r) => r.method === method && !r.isDNF && (sessionId === null || r.sessionId === sessionId))
+    .reverse()
+    .sort((a, b) => endedAt(b) - endedAt(a));
+  for (const record of newest) {
+    if (sessionOf.get(record.sessionId)?.moveCountOnly) continue;
+    const solve = fullSolve(record, method);
+    if (solve) found.push(solve);
+    if (found.length === INSIGHT_SOLVES) break;
+  }
+  return found;
+}
+
+/** The method to open on: that of your latest solve, among those with enough of them (else the one closest to it). */
+export function mainMethod(found: Record<InsightMethod, readonly InsightSolve[]>): InsightMethod {
+  const enough = INSIGHT_METHODS.filter((m) => found[m].length >= MIN_INSIGHT_SOLVES);
+  const by = (m: InsightMethod) => (enough.length ? endedAt(found[m][0].record) : found[m].length);
+  return (enough.length ? enough : INSIGHT_METHODS).reduce((a, b) => (by(b) > by(a) ? b : a));
+}
+
+// ─── the split ───
+
+export interface PartTime {
+  totalMs: number;
+  recognitionMs: number;
+  executionMs: number;
+}
+
+const ZERO: PartTime = { totalMs: 0, recognitionMs: 0, executionMs: 0 };
+const add = (a: PartTime, b: PartTime): PartTime => ({
+  totalMs: a.totalMs + b.totalMs,
+  recognitionMs: a.recognitionMs + b.recognitionMs,
+  executionMs: a.executionMs + b.executionMs,
+});
+
+const partTime = (solve: InsightSolve, part: readonly string[]): PartTime => part.map((s) => solve.timings.get(s) ?? ZERO).reduce<PartTime>(add, ZERO);
+const stageTime = (solve: InsightSolve, stage: SplitStage): PartTime => stage.parts.map((p) => partTime(solve, p)).reduce(add, ZERO);
+
+function meanTime(times: readonly PartTime[]): PartTime {
+  const sum = times.reduce(add, ZERO);
+  const n = times.length || 1;
+  return { totalMs: sum.totalMs / n, recognitionMs: sum.recognitionMs / n, executionMs: sum.executionMs / n };
+}
+
+export interface StageAverage extends PartTime {
+  stage: SplitStage;
+  /** The same per part, where it has several (the F2L pairs). */
+  parts: PartTime[];
+}
+
+export interface AverageSplit {
+  stages: StageAverage[];
+  /** From the first turn to the last: the stages together. */
+  total: PartTime;
+  /** Timer started → first turn, last turn → timer stopped: averages of the solves that have them; null: none does (the cube timed them). */
+  pickupMs: number | null;
+  putDownMs: number | null;
+}
+
+/** A skipped stage counts as 0 s, so the stages add up to the solve. */
+export function averageSplit(solves: readonly InsightSolve[], method: InsightMethod): AverageSplit {
+  const stages = SPLIT_STAGES[method].map((stage) => ({
+    stage,
+    ...meanTime(solves.map((s) => stageTime(s, stage))),
+    parts: stage.parts.length > 1 ? stage.parts.map((p) => meanTime(solves.map((s) => partTime(s, p)))) : [],
+  }));
+  const hands = solves.map((s) => handTimes(s.record));
+  const mean = (times: (number | null)[]) => {
+    const had = times.filter((t) => t !== null);
+    return had.length ? had.reduce((a, b) => a + b, 0) / had.length : null;
+  };
+  return {
+    stages,
+    total: stages.reduce<PartTime>(add, ZERO),
+    pickupMs: mean(hands.map((h) => h.pickupMs)),
+    putDownMs: mean(hands.map((h) => h.putDownMs)),
+  };
+}
+
+// ─── the goal ───
+
+/** Stage id → goal, ms. */
+export type GoalSplit = Record<string, number>;
+
+export const goalTotal = (goal: GoalSplit): number => Object.values(goal).reduce((a, b) => a + b, 0);
+
+/** 10% under your average, shared out the usual way. */
+export const autoGoal = (method: InsightMethod, averageMs: number): GoalSplit =>
+  Object.fromEntries(SPLIT_STAGES[method].map((s) => [s.id, averageMs * AUTO_GOAL * s.share]));
+
+/** The goals you typed in, and the automatic ones of the other stages. */
+export const goalOf = (method: InsightMethod, averageMs: number, typed: GoalSplit): GoalSplit => ({ ...autoGoal(method, averageMs), ...typed });
+
+/** The goal with another total: every stage in proportion. */
+export function scaleGoal(goal: GoalSplit, totalMs: number): GoalSplit {
+  const before = goalTotal(goal);
+  return Object.fromEntries(Object.entries(goal).map(([id, ms]) => [id, before > 0 ? (ms * totalMs) / before : totalMs / Object.keys(goal).length]));
+}
+
+/** A time typed in, in ms: "12.5", "12,5", "1:02.3". Null: not a time (or none at all). */
+export function parseGoalTime(text: string): number | null {
+  const m = /^(?:(\d{1,2}):(?=\d{2}(?:\.|$)))?(\d{1,3}(?:\.\d*)?|\.\d+)$/.exec(text.trim().replace(",", "."));
+  if (!m) return null;
+  const seconds = Number(m[2]);
+  if (m[1] !== undefined && seconds >= 60) return null;
+  const ms = Math.round((Number(m[1] ?? 0) * 60 + seconds) * 1000);
+  return ms > 0 ? ms : null;
+}
+
+// ─── the advice ───
+
+export interface Advice {
+  stage: SplitStage;
+  /** Its average, and its goal. */
+  meanMs: number;
+  goalMs: number;
+  /** The goal was typed in (else automatic). */
+  typed: boolean;
+  /** Its share of your solve. */
+  share: number;
+  /** What sets your usual solves apart from your fastest ones at this stage; null: neither. */
+  because: { what: "recognition" | "execution"; meanMs: number; fastMs: number } | null;
+}
+
+/**
+ * The stage furthest over its goal, by more than 10%; null: balanced. An
+ * automatic goal is itself 10% under the average, so against it a stage counts
+ * as over only by what it takes beyond its usual share of the solve.
+ */
+export function adviceFor(solves: readonly InsightSolve[], split: AverageSplit, method: InsightMethod, typed: GoalSplit): Advice | null {
+  const goal = goalOf(method, split.total.totalMs, typed);
+  let worst: { average: StageAverage; over: number } | null = null;
+  for (const average of split.stages) {
+    const goalMs = goal[average.stage.id];
+    if (!(goalMs > 0)) continue;
+    const even = average.stage.id in typed ? 1 : 1 / AUTO_GOAL;
+    const over = average.totalMs / goalMs / even - 1;
+    if (over > NOTABLE && (!worst || over > worst.over)) worst = { average, over };
+  }
+  if (!worst) return null;
+  const { average } = worst;
+  return {
+    stage: average.stage,
+    meanMs: average.totalMs,
+    goalMs: goal[average.stage.id],
+    typed: average.stage.id in typed,
+    share: average.totalMs / split.total.totalMs,
+    because: slowPart(solves, average.stage),
+  };
+}
+
+/** Recognition or execution: which one your fastest quarter of the stage saves more on (skips left out). */
+function slowPart(solves: readonly InsightSolve[], stage: SplitStage): Advice["because"] {
+  // (An AUF alone is still a skipped PLL.)
+  const solved = stage.parts.map((p) => p.filter((s) => s !== "auf"));
+  const times = solves
+    .filter((s) => solved.some((p) => partTime(s, p).totalMs > 0))
+    .map((s) => stageTime(s, stage))
+    .sort((a, b) => a.totalMs - b.totalMs);
+  const mean = meanTime(times);
+  const fast = meanTime(times.slice(0, Math.max(1, Math.round(times.length / 4))));
+  const recognition = mean.recognitionMs - fast.recognitionMs;
+  const execution = mean.executionMs - fast.executionMs;
+  if (Math.max(recognition, execution) < 1) return null;
+  return recognition > execution
+    ? { what: "recognition", meanMs: mean.recognitionMs, fastMs: fast.recognitionMs }
+    : { what: "execution", meanMs: mean.executionMs, fastMs: fast.executionMs };
+}
+
+// ─── the turning speed along the solve ───
+
+/** A turn is spread over the time it took: from the turn before it, at most this long. */
+const TURN_MS = 300;
+/** About this many points along a solve. */
+const POINTS = 60;
+
+export interface TempoPoint {
+  /** Ms into the average solve (from the first stage's start). */
+  atMs: number;
+  tps: number;
+}
+/** One stage of the average solve: as wide as its average time. */
+export interface TempoStage {
+  stage: SplitStage;
+  fromMs: number;
+  toMs: number;
+  points: TempoPoint[];
+}
+
+/** Turns per second along the average solve. Each part of a stage is stretched to its average length, so the solves line up at the stage ends. */
+export function averageTempo(solves: readonly InsightSolve[], split: AverageSplit): TempoStage[] {
+  const out: TempoStage[] = [];
+  let at = 0;
+  for (const { stage, totalMs, parts } of split.stages) {
+    const fromMs = at;
+    const points: TempoPoint[] = [];
+    stage.parts.forEach((part, i) => {
+      const length = parts[i]?.totalMs ?? totalMs;
+      if (length <= 0) return;
+      const count = Math.max(3, Math.round((POINTS * length) / split.total.totalMs));
+      const tps = partTempo(solves, part, count);
+      tps.forEach((v, k) => points.push({ atMs: at + ((k + 0.5) * length) / count, tps: v }));
+      at += length;
+    });
+    out.push({ stage, fromMs, toMs: at, points });
+  }
+  return out;
+}
+
+/** Turns per second in each of `count` equal slices of a part, over all the solves. */
+function partTempo(solves: readonly InsightSolve[], part: readonly string[], count: number): number[] {
+  const turns = new Array<number>(count).fill(0);
+  let time = 0;
+  for (const solve of solves) {
+    const { totalMs } = partTime(solve, part);
+    if (totalMs <= 0) continue;
+    time += totalMs;
+    const timings = part.flatMap((s) => solve.timings.get(s) ?? []).filter((t) => t.startMoveIndex !== null && t.endMoveIndex !== null);
+    if (!timings.length) continue;
+    const { moves } = solve.record;
+    const endMs = moves[timings[timings.length - 1].endMoveIndex!].relativeMs;
+    const startMs = endMs - totalMs;
+    for (const t of timings) {
+      const first = t.startMoveIndex!;
+      const last = t.endMoveIndex!;
+      // R R counts as one turn (R2), as everywhere.
+      const weight = t.moveCount / (last - first + 1);
+      // The solve's first turn started the clock: none of the time is its own.
+      for (let i = Math.max(first, 1); i <= last; i++) {
+        const to = (moves[i].relativeMs - startMs) / totalMs;
+        const from = (Math.max(startMs, moves[i - 1]?.relativeMs ?? startMs, moves[i].relativeMs - TURN_MS) - startMs) / totalMs;
+        spread(turns, from, to, weight);
+      }
+    }
+  }
+  return turns.map((n) => (time > 0 ? n / (time / count / 1000) : 0));
+}
+
+/** Adds `weight` to the slices between `from` and `to` (0–1 of the whole), in proportion. */
+function spread(slices: number[], from: number, to: number, weight: number): void {
+  const n = slices.length;
+  const a = Math.min(Math.max(from, 0), 1) * n;
+  const b = Math.min(Math.max(to, 0), 1) * n;
+  if (b - a < 1e-6) {
+    slices[Math.min(n - 1, Math.floor(b))] += weight;
+    return;
+  }
+  for (let k = Math.floor(a); k < Math.min(n, Math.ceil(b)); k++) slices[k] += (weight * (Math.min(b, k + 1) - Math.max(a, k))) / (b - a);
+}

@@ -21,6 +21,7 @@ No backend, no accounts — everything is stored locally in your browser.
 | **Versus** | Two smart cubes, one scramble, 3-2-1 and race. |
 | **Analyze → Analyze a scramble** | A scramble through CFOP, Roux and ZZ, step by step (optimal cross / blocks, pairs, last-layer cases), each playable on the 3D cube — also opened from any of your solves. |
 | **Analyze → Stats** | Per case: how often it came up in your solves and how fast you solved it, your drill times, your recognition times. Each case opens its algorithms with their stats — ⚡ the fastest, 🏆 the most consistent — and a Drill button. |
+| **Analyze → Insights** | Your last 50 full CFOP or Roux solves (from 12 up): the average time of each stage against a goal, the one stage to work on with a link to its training, and your turning speed along the solve. The goal is 10% under your average until you type your own. |
 | **Academy** | Guides to learn solving, from the first layer to F2L. |
 | **Settings** | Cube look (skins, stickers, finish, a logo of your own), your smart cubes each with its own settings, turn arrows, backup (export / import). |
 
