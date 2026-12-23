@@ -136,6 +136,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const [openUsed, setOpenUsed] = useState<string | null>(null);
   const usedAlgorithms = useUsedAlgorithms(group, cases);
   const [editingCase, setEditingCase] = useState<AlgorithmCase | null>(null);
+  /** A case's window is over the drill. */
+  const caseWindow = editingCase !== null || openUsed !== null;
   const [jumpToCaseName, setJumpToCaseName] = useState<string | null>(null);
   /** "Show me how" playback for the CURRENT drill case — no need to open the edit modal. */
   const [showPlayback, setShowPlayback] = useState(false);
@@ -404,12 +406,12 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   /** Weak cases: when the case was shown, null when it was known before (the same one again, or picked by name). */
   const shownAtRef = useRef<number | null>(null);
   const armedNameRef = useRef<string | null>(null);
-  /** Variants whose moves were asked for: shown until an attempt at them is done, which then doesn't pass — a reset or another case in between doesn't take it back. */
-  const [hintedIds, setHintedIds] = useState<ReadonlySet<string>>(new Set());
-  const hinted = !!variant && hintedIds.has(variant.id);
+  /** Cases whose moves were asked for: shown until an attempt at them is done, which then doesn't pass — a reset or another case in between doesn't take it back. */
+  const [hintedCases, setHintedCases] = useState<ReadonlySet<string>>(new Set());
+  const hinted = !!currentCase && hintedCases.has(currentCase.name);
   const hint = () => {
     // Done: its moves are shown anyway, and the next attempt is another one.
-    if (variant && state.phase !== "done") setHintedIds((ids) => new Set(ids).add(variant.id));
+    if (currentCase && state.phase !== "done") setHintedCases((names) => new Set(names).add(currentCase.name));
   };
   // ─── the case set up on the cube itself ("Set up on cube") ───
 
@@ -497,7 +499,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     // Your own way says nothing about knowing the algorithm: neither a pass nor a miss.
     if (weakOn && used) {
       weak.record(currentCase, { executionMs, recognitionMs, hadErrors: match.hadErrors, hinted }, used.id);
-      if (hinted) setHintedIds((ids) => new Set([...ids].filter((id) => id !== variant.id)));
+      if (hinted) setHintedCases((names) => new Set([...names].filter((name) => name !== currentCase.name)));
     }
     setCubeResult({ caseName: currentCase.name, executionMs, recognitionMs: looked, variantName: used?.name ?? null, other: !!used && used.id !== variant.id });
     reload();
@@ -545,7 +547,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       caseList(group, activeSubgroupId).recordAttempt(currentCase.name, variant.id, attempt);
       if (weakOn) {
         weak.record(currentCase, { executionMs: done.endTime! - done.startTime!, recognitionMs, hadErrors, hinted });
-        if (hinted) setHintedIds((ids) => new Set([...ids].filter((id) => id !== variant.id)));
+        if (hinted) setHintedCases((names) => new Set([...names].filter((name) => name !== currentCase.name)));
       }
       reload();
 
@@ -577,25 +579,25 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
-      // While the edit modal is open, moves belong to IT (its VariantTest
+      // While a case's window is open, moves belong to IT (the editor's VariantTest
       // popup runs its own listener/session) — feeding them into the drill
       // underneath would advance/record the background case unnoticed.
-      if (editingCase || !currentCase) {
-        if (editingCase) missedMovesRef.current = true;
+      if (caseWindow || !currentCase) {
+        if (caseWindow) missedMovesRef.current = true;
         return;
       }
       if (onCube) caseSetup.onMove(move, timestamp);
       else drill.onMove(move, timestamp);
     },
   });
-  // Turned while the edit window was open: the case is set up again from where the cube is now.
+  // Turned while the window was open: the case is set up again from where the cube is now.
   const missedMovesRef = useRef(false);
   useEffect(() => {
-    if (editingCase || !missedMovesRef.current) return;
+    if (caseWindow || !missedMovesRef.current) return;
     missedMovesRef.current = false;
     if (onCube && currentCase) resetAttempt();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingCase]);
+  }, [caseWindow]);
 
   // On the cube the result leaves out the AUF: shown so once it's done.
   const time = onCube && state.phase === "done" && cubeResult ? timerTime(0, cubeResult.executionMs, false) : timerTime(state.startTime, state.endTime, state.phase === "active");
@@ -661,7 +663,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const drillWeak = (names: string[] | null) => {
     setShowHidden(false);
     setShowPlayback(false); // it would show the first case's moves
-    setHintedIds(new Set());
+    setHintedCases(new Set());
     reset(); // with no case to arm, nothing else ends an attempt under way
     setFocusCase(null);
     setVariantOverride(null);
@@ -682,7 +684,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // Left open past midnight: another day's cases (never in the middle of an attempt).
   const renewRef = useRef(() => {});
   renewRef.current = () => {
-    if (state.phase !== "active" && !editingCase && weak.isStale()) drillWeak(weak.start());
+    if (state.phase !== "active" && !caseWindow && weak.isStale()) drillWeak(weak.start());
   };
   useEffect(() => {
     if (!weakOn) return;

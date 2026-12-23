@@ -9,7 +9,7 @@ import { isRealCase, solveCases } from "../logic/solveCases";
 import { type CaseUse, type UsedAlgorithm, drillUses, usedAlgorithm } from "../logic/usedAlgorithm";
 import type { AlgorithmCase } from "../types/algorithm";
 import { caseList } from "./caseList";
-import { defaultChoices, keepDefault } from "./defaultChoices";
+import { defaultChoices, keepDefault, noteDefaultChosen } from "./defaultChoices";
 import { getSolves, solveEndedAt } from "./solveStore";
 
 /** How each case of the set was done in your solves (their turns worked out when read). */
@@ -44,7 +44,8 @@ export function usedAlgorithms(set: LastLayerSet, only?: string, cases: readonly
 
 /** "Set as default": you know it, so it's Learned unless you marked it otherwise. */
 export function acceptUsed(set: LastLayerSet, caseName: string, used: UsedAlgorithm): void {
-  caseList(set).setDefault(caseName, used.variant.id, "learned");
+  const { id, learningStatus } = used.variant;
+  caseList(set).setDefault(caseName, id, learningStatus === "not-started" ? "learned" : learningStatus);
 }
 
 /** "Keep mine": this algorithm isn't offered for the case again. */
@@ -52,12 +53,14 @@ export function keepMine(set: LastLayerSet, caseName: string, used: UsedAlgorith
   keepDefault(set, null, caseName, used.turns);
 }
 
-/** Another way of writing an algorithm made the default: the same algorithm, so it keeps its status if it was the default. */
+/** One way of writing an algorithm made the default. The default's own: the same algorithm, so its status goes along; another's: a default you chose. */
 export function writeDefaultAs(group: string, caseName: string, variantId: string): void {
   const list = caseList(group);
   const kase = list.cases().find((c) => c.name === caseName);
   const mine = kase && getDefaultVariant(kase);
   const next = kase?.algList.find((v) => v.id === variantId);
   if (!mine || !next || !isLastLayerSet(group)) return;
-  list.setDefault(caseName, variantId, algorithmKey(group, mine.alg) === algorithmKey(group, next.alg) ? mine.learningStatus : "not-started");
+  const same = algorithmKey(group, mine.alg) === algorithmKey(group, next.alg);
+  list.setDefault(caseName, variantId, same ? mine.learningStatus : next.learningStatus);
+  if (!same) noteDefaultChosen(group, null, caseName);
 }

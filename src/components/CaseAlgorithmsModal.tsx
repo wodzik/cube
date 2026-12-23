@@ -81,14 +81,18 @@ export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognize
   const rows = useMemo(() => {
     if (!kase || !variants) return [];
     const under = new Set<string>();
-    const all = variants.rows.map((r) => ({ ...r, twins: isLastLayerSet(kind) ? alsoWrittenAs(kind, kase, r.variant) : [] }));
+    const all = variants.rows.map((r) => ({ ...r, folded: [] as string[], twins: isLastLayerSet(kind) ? alsoWrittenAs(kind, kase, r.variant) : [] }));
     for (const r of [...all].sort((a, b) => Number(b.variant.isDefault) - Number(a.variant.isDefault) || b.count - a.count)) {
       if (under.has(r.variant.id)) continue;
-      for (const t of r.twins) if (!t.isDefault && !t.times.length) under.add(t.id);
+      for (const t of r.twins)
+        if (!t.isDefault && !t.times.length && !under.has(t.id)) {
+          under.add(t.id);
+          r.folded.push(t.id);
+        }
     }
     return all.filter((r) => !under.has(r.variant.id));
   }, [kase, variants, kind]);
-  const useOf = (r: (typeof rows)[number]) => solveUse(indexOf(r.variant.id)) ?? r.twins.filter((t) => !rows.some((x) => x.variant.id === t.id)).map((t) => solveUse(indexOf(t.id))).find((u) => u) ?? null;
+  const useOf = (r: (typeof rows)[number]) => solveUse(indexOf(r.variant.id)) ?? r.folded.map((id) => solveUse(indexOf(id))).find((u) => u) ?? null;
   const listed = rows.filter((r) => showAll || r.count > 0 || r.variant.isDefault || useOf(r) !== null);
   const ownWay = solveUse(null);
   const hidden = rows.length - listed.length;

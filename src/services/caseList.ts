@@ -47,7 +47,7 @@ export interface CaseList {
   setHidden(caseName: string, hidden: boolean): void;
   /** Replace a whole case (its variants edited). */
   update(updated: AlgorithmCase): void;
-  /** Makes one of the case's algorithms its default; one not started yet gets `status`. */
+  /** Makes one of the case's algorithms its default, with this learning status. */
   setDefault(caseName: string, variantId: string, status: LearningStatus): void;
   /** False for a built-in list or a duplicate name. */
   add(newCase: AlgorithmCase): boolean;
@@ -96,7 +96,7 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
         cases.map((c) =>
           c.name !== caseName
             ? c
-            : { ...c, algList: c.algList.map((v) => ({ ...v, isDefault: v.id === variantId, ...(v.id === variantId && v.learningStatus === "not-started" ? { learningStatus: status } : {}) })) }
+            : { ...c, algList: c.algList.map((v) => ({ ...v, isDefault: v.id === variantId, ...(v.id === variantId ? { learningStatus: status } : {}) })) }
         )
       );
     },

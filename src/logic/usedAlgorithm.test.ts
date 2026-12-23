@@ -138,6 +138,20 @@ describe("the algorithm really used", () => {
     const twin = alsoWrittenAs("pll", c, mine)[0];
     writeDefaultAs("pll", "T", twin.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: twin.id, learningStatus: "learning" });
+    // Back again, learned meanwhile.
+    caseList("pll").setLearningStatus("T", twin.id, "learned");
+    writeDefaultAs("pll", "T", mine.id);
+    expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: mine.id, learningStatus: "learned" });
+    expect(defaultChoices("pll").T).toBeUndefined();
+  });
+
+  it("a way of writing another algorithm picked as the default: chosen by hand, uses before it don't count", () => {
+    const { a } = setUp();
+    const c = caseOf("pll", "T");
+    const other = c.algList.find((v) => key("pll", v.alg) === a)!;
+    writeDefaultAs("pll", "T", other.id);
+    expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: other.id, learningStatus: "not-started" });
+    expect(defaultChoices("pll").T.chosenAt).toBeGreaterThan(0);
   });
 
   it("a default chosen in the editor is noted; choices go with the case or the group", () => {
