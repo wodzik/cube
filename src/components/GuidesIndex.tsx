@@ -1,17 +1,19 @@
 /**
- * GuidesIndex — the Academy's list of guides (data/guides), grouped into
- * the "learn to solve" path (in order) and reference pages, each as a card
- * with a looping cube preview.
+ * GuidesIndex — the Academy's list of guides (data/guides) by section
+ * (academySections), then the reference pages; each a card with a looping cube
+ * preview. Only "Layer by layer" is numbered: it's the one read in order.
  */
 
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
-import { GUIDES, type Guide } from "../data/guides";
+import { ACADEMY_SECTIONS } from "../data/academySections";
+import { type Guide, guidesIn } from "../data/guides";
 import { GuideCubeDemo } from "./GuideCubeDemo";
+import { PageBar } from "./PageBar";
 
 interface GuidesIndexProps {
   onOpen: (guideId: string) => void;
-  /** Back to the Academy drill — omitted on the very first visit, when there's nothing to go back to yet. */
-  onBack?: () => void;
+  /** Back to the Academy drill. */
+  onBack: () => void;
 }
 
 function GuideCard({ guide, step, onOpen }: { guide: Guide; step?: number; onOpen: () => void }) {
@@ -38,49 +40,34 @@ function GuideCard({ guide, step, onOpen }: { guide: Guide; step?: number; onOpe
 }
 
 export function GuidesIndex({ onOpen, onBack }: GuidesIndexProps) {
-  const learn = GUIDES.filter((g) => g.category === "learn");
-  const reference = GUIDES.filter((g) => g.category === "reference");
-  const blind = GUIDES.filter((g) => g.category === "blind");
+  const reference = guidesIn("reference");
+  const sections = [
+    ...ACADEMY_SECTIONS.map((s) => ({ ...s, guides: guidesIn(s.id), numbered: s.id === "basics" })),
+    ...(reference.length ? [{ id: "reference", title: "Reference", about: "", guides: reference, numbered: false }] : []),
+  ];
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-8 py-6">
-      {onBack && (
-        <button onClick={onBack} className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-gray-200 transition-colors mb-4">
-          <ArrowLeft size={14} /> Back to the Academy
-        </button>
-      )}
-      <h1 className="text-3xl font-extrabold tracking-tight text-white">Guides</h1>
-      <p className="text-sm text-gray-400 mt-2 max-w-2xl">
-        Read them in order: the basics, then the first two layers, then the last layer — that's your first solve. Part 4 replaces the middle of the solve with F2L once you're ready to get faster.
-      </p>
-
-      <h2 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-8 mb-3">Learn to solve</h2>
-      <div className="grid gap-3">
-        {learn.map((g, i) => (
-          <GuideCard key={g.id} guide={g} step={i + 1} onOpen={() => onOpen(g.id)} />
+    <>
+      <PageBar
+        title="Guides"
+        right={
+          <button onClick={onBack} className="btn-secondary">
+            <ArrowLeft size={13} /> Academy practice
+          </button>
+        }
+      />
+      <div className="max-w-5xl mx-auto px-4 sm:px-8 pb-10">
+        {sections.map((s) => (
+          <section key={s.id} className="pt-8 first:pt-6">
+            <h2 className="text-lg font-bold text-white">{s.title}</h2>
+            {s.about && <p className="text-sm text-gray-400 mt-1 max-w-2xl">{s.about}</p>}
+            <div className="grid gap-3 mt-3">
+              {s.guides.map((g, i) => (
+                <GuideCard key={g.id} guide={g} step={s.numbered ? i + 1 : undefined} onOpen={() => onOpen(g.id)} />
+              ))}
+            </div>
+          </section>
         ))}
       </div>
-
-      {blind.length > 0 && (
-        <>
-          <h2 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-8 mb-3">Blindfolded</h2>
-          <div className="grid gap-3">
-            {blind.map((g) => (
-              <GuideCard key={g.id} guide={g} onOpen={() => onOpen(g.id)} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {reference.length > 0 && (
-        <>
-          <h2 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-8 mb-3">Reference</h2>
-          <div className="grid gap-3">
-            {reference.map((g) => (
-              <GuideCard key={g.id} guide={g} onOpen={() => onOpen(g.id)} />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+    </>
   );
 }

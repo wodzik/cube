@@ -22,7 +22,7 @@ export const LAST_LAYER_GUIDE: Guide = {
   id: "last-layer",
   title: "The last layer, corners first",
   tagline: "Four looks — orient the corners, orient the edges, permute the corners, permute the edges — built from the sexy move and two blocks, A and B, that do double duty.",
-  category: "learn",
+  category: "basics",
   readingTime: "~30 min",
   prerequisites: ["layer-by-layer"],
   // Look 1's headlights case: F, one sexy move, F' — corners' yellow stickers only.

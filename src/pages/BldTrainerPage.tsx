@@ -34,7 +34,9 @@ import { useSolveScramble } from "../hooks/useSolveScramble";
 import { useSolvedDetection } from "../hooks/useSolvedDetection";
 import { useSpacebar } from "../hooks/useSpacebar";
 import { TrainerPanel } from "../components/TrainerPanel";
-import { ConnectionPanel } from "../components/ConnectionPanel";
+import { ChoiceRow, PageOptions, SwitchRow } from "../components/OptionRows";
+import { PageBar } from "../components/PageBar";
+import { Tabs } from "../components/Tabs";
 import { SolveControls } from "../components/SolveControls";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
 import { formatTimeMs } from "../logic/statistics";
@@ -132,23 +134,16 @@ export default function BldTrainerPage() {
     }
   };
   const modeSwitch = (
-    <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5 shrink-0">
-      {(
-        [
-          ["solve", "Full solve"],
-          ["letters", "Letter pairs"],
-          ["setups", "Setups"],
-        ] as const
-      ).map(([m, label]) => (
-        <button
-          key={m}
-          onClick={() => setMode(m)}
-          className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${mode === m ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <Tabs
+      label="Exercise"
+      items={[
+        { id: "solve", label: "Full solve" },
+        { id: "letters", label: "Letter pairs" },
+        { id: "setups", label: "Setups" },
+      ]}
+      value={mode}
+      onChange={setMode}
+    />
   );
   if (mode === "letters") return <BldLettersTrainer modeSwitch={modeSwitch} />;
   if (mode === "setups") return <BldSetupsTrainer modeSwitch={modeSwitch} />;
@@ -312,51 +307,31 @@ function BldInner({ modeSwitch }: { modeSwitch: ReactNode }) {
   const successRate = times.length ? Math.round((solvedTimes.length / times.length) * 100) : null;
   const best = solvedTimes.length ? Math.min(...solvedTimes.map((t) => t.memoMs + t.execMs)) : null;
 
-  const chip = (active: boolean) =>
-    `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
-  const chipStyle = (active: boolean) => (active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined);
-  const group = (label: string, options: readonly (readonly [string, string])[], value: string, set: (v: string) => void): ReactNode => (
-    <div className="flex items-center gap-1 shrink-0">
-      <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">{label}</span>
-      {options.map(([v, l]) => (
-        <button key={v} onClick={() => set(v)} className={chip(value === v)} style={chipStyle(value === v)}>
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-
   // Once the timer runs, the letters take the scramble's place.
   const showLetters = state.phase === "active" || state.phase === "done";
 
   return (
     <TrainerPanel
-      title="Blindfolded"
       header={
-        <div className="w-full overflow-x-auto">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {modeSwitch}
-            {group("Letters", [["speffz", "Speffz"], ["ruwix", "ruwix"]], settings.scheme, (v) => setSettings({ scheme: v as Scheme }))}
-            {group("Hold", HOLDS, settings.hold, (v) => setSettings({ hold: v }))}
-            {group("First", [["edges", "Edges"], ["corners", "Corners"]], settings.order, (v) => setSettings({ order: v as Order }))}
-            <div className="ml-auto flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => setSettings({ speak: !settings.speak })}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
-                  settings.speak ? "text-sky-300 bg-sky-500/10" : "text-gray-500 hover:text-gray-200 hover:bg-white/[0.04]"
-                }`}
-                title="While solving, Space says the letters due (so you know where you are, blindfolded)"
-              >
-                Read letters (Space): {settings.speak ? "on" : "off"}
-              </button>
-              <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-1">
-            {group("Cube", [["colours", "Colours"], ["letters", "Letters"], ["lettersOnly", "Letters only"], ["hidden", "Hidden"]], settings.view, (v) => setSettings({ view: v as View }))}
-            {group("Memo letters", [["all", "Shown"], ["done", "Once done"], ["none", "Hidden"]], settings.reveal, (v) => setSettings({ reveal: v as Reveal }))}
-          </div>
-        </div>
+        <PageBar
+          title="Blindfolded"
+          tabs={modeSwitch}
+          right={
+            <PageOptions>
+              <ChoiceRow label="Letters" items={[{ id: "speffz", label: "Speffz" }, { id: "ruwix", label: "ruwix" }]} value={settings.scheme} onChange={(scheme) => setSettings({ scheme })} />
+              <ChoiceRow label="Hold" items={HOLDS.map(([id, label]) => ({ id, label }))} value={settings.hold} onChange={(hold) => setSettings({ hold })} />
+              <ChoiceRow label="Memorise first" items={[{ id: "edges", label: "Edges" }, { id: "corners", label: "Corners" }]} value={settings.order} onChange={(order) => setSettings({ order })} />
+              <ChoiceRow
+                label="The cube on screen"
+                items={[{ id: "colours", label: "Colours" }, { id: "letters", label: "Letters" }, { id: "lettersOnly", label: "Letters only" }, { id: "hidden", label: "Hidden" }]}
+                value={settings.view}
+                onChange={(view) => setSettings({ view })}
+              />
+              <ChoiceRow label="Memo letters" items={[{ id: "all", label: "Shown" }, { id: "done", label: "Once done" }, { id: "none", label: "Hidden" }]} value={settings.reveal} onChange={(reveal) => setSettings({ reveal })} />
+              <SwitchRow label="Read the letters aloud" hint="While solving, Space says the letters due" on={settings.speak} onToggle={() => setSettings({ speak: !settings.speak })} />
+            </PageOptions>
+          }
+        />
       }
       moves={state.targetNotation.trim().split(/\s+/).filter(Boolean)}
       progress={selectCurrentProgress(state)}

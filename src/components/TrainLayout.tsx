@@ -2,7 +2,7 @@
  * TrainLayout — unified page skeleton for all trainer modes.
  *
  * Named slot props compose the page structure:
- *   header    — sticky top bar (session panel, navigation, connection panel)
+ *   header    — the page's bar (PageBar)
  *   leftAside — a page's own persistent sidebar, e.g. a recent-times list — runs the FULL height of everything below the header (left, fixed width, optional)
  *   sequence  — scramble/algorithm strip: a full-width row of its own above the columns, centered
  *   center    — timer row (timer + its controls), plus the just-finished-solve summary under it
@@ -286,9 +286,7 @@ export function TrainLayout({ header, sequence, leftAside, center, cube, stats, 
   if (layout === "side") {
     return (
       <div className="flex flex-col text-white min-h-[calc(100dvh-var(--header-h))]">
-        <header className="sticky top-(--header-h) z-30 flex items-center justify-between px-4 sm:px-6 py-3 gap-4 flex-wrap bg-gray-950/95">
-          {header}
-        </header>
+        {header}
 
         <SplitRow leftAside={leftAside} sequence={sequence} center={center} cube={cube} stats={stats} />
 
@@ -299,9 +297,7 @@ export function TrainLayout({ header, sequence, leftAside, center, cube, stats, 
 
   return (
     <div className="flex flex-col text-white min-h-[calc(100dvh-var(--header-h))]">
-      <header className="sticky top-(--header-h) z-30 flex items-center justify-between px-4 sm:px-6 py-3 gap-4 flex-wrap bg-gray-950/95">
-        {header}
-      </header>
+      {header}
 
       {sequenceRow}
 

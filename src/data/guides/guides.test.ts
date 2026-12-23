@@ -110,7 +110,7 @@ describe("guide data integrity", () => {
         for (const t of algTokens(demo.alg)) expect(`${where}: ${t}`).toBe(`${where}: ${parseMove(t)?.raw}`);
         for (const t of algTokens(demo.setup ?? "")) expect(`${where}: ${t}`).toBe(`${where}: ${parseMove(t)?.raw}`);
         // Every solving-guide scene is in the z2 frame (looping single-move demos have no scene).
-        if (g.category === "learn" && !demo.loop) expect(`${where}: ${demo.setup?.split(" ")[0]}`).toBe(`${where}: z2`);
+        if ((g.category === "basics" || g.category === "advanced") && !demo.loop) expect(`${where}: ${demo.setup?.split(" ")[0]}`).toBe(`${where}: z2`);
       }
     }
   });

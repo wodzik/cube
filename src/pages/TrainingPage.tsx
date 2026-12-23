@@ -51,7 +51,6 @@ import { caseList } from "../services/caseList";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
-import { ConnectionPanel } from "../components/ConnectionPanel";
 import { AlgorithmListView } from "../components/AlgorithmListView";
 import { CaseEdit } from "../components/CaseEdit";
 import { CaseAlgorithmsModal } from "../components/CaseAlgorithmsModal";
@@ -61,7 +60,8 @@ import { algorithmMark, alsoWrittenAs, isAlgorithmSet } from "../logic/algorithm
 import { writeDefaultAs } from "../services/usedAlgorithms";
 import { CaseAddModal } from "../components/CaseAddModal";
 import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
-import { GroupTabs } from "../components/GroupTabs";
+import { GroupBar } from "../components/GroupBar";
+import { ActionRow, SwitchRow } from "../components/OptionRows";
 import { SubgroupGrid } from "../components/SubgroupGrid";
 import type { SessionConfig, SessionState } from "../types/session";
 import type { AlgGroup, AlgorithmCase } from "../types/algorithm";
@@ -746,7 +746,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         ? `${moveCount} moves`
         : null;
 
-  const orientationControls = (
+  const setupControls = (
     <>
       {setupList && setupPrefs.on && (
         <div className="flex items-center gap-0.5" role="group" aria-label="Colour down">
@@ -776,43 +776,30 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           <Box size={12} /> Set up on cube
         </button>
       )}
-      {!onCube && (<button
-        onClick={toggleTracking}
-        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
-          trackingEnabled ? "text-emerald-300 bg-emerald-500/10" : "text-gray-500 hover:text-gray-200 hover:bg-white/[0.04]"
-        }`}
-        title="Track cube orientation across algorithms with net whole-cube rotation (Roux M/E/S) and show the case setup rotated to match"
-      >
-        <Compass size={12} /> Centers
-      </button>)}
-      {trackingEnabled && !onCube && (
-        <button
-          onClick={resyncOrientation}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-gray-500 hover:text-gray-200 hover:bg-white/[0.04] transition-colors"
-          title="My physical cube's orientation is canonical again — reset tracking"
-        >
-          <RotateCcw size={12} /> Resync
-        </button>
-      )}
     </>
+  );
+  const orientationOptions = onCube ? undefined : (
+    <>
+      <SwitchRow label="Centers" hint="Follow the cube's turns as a whole (Roux M/E/S) and show the next case turned to match" on={trackingEnabled} onToggle={toggleTracking} />
+      {trackingEnabled && <ActionRow icon={<RotateCcw size={14} />} label="My cube is held straight again" onClick={resyncOrientation} />}
+    </>
+  );
+  const bar = (
+    <GroupBar
+      title="Algorithms"
+      activeId={group}
+      onSelect={selectGroup}
+      managementEnabled
+      right={setupControls}
+      options={orientationOptions}
+      subgroups={activeSubgroup ? { items: groupMeta?.subgroups ?? [], activeId: activeSubgroupId ?? "", onOpen: openSubgroup, onBack: backToFolders } : undefined}
+    />
   );
 
   if (isSubgroupHome) {
     return (
       <>
-        <div className="w-full overflow-x-auto px-4 sm:px-6 py-4">
-          <GroupTabs
-            activeId={group}
-            onSelect={selectGroup}
-            managementEnabled
-            rightSlot={
-              <div className="flex items-center gap-2">
-                {orientationControls}
-                <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-              </div>
-            }
-          />
-        </div>
+        {bar}
         <SubgroupGrid
           groupId={group}
           groupDisplayConfig={resolveDisplayConfig(groupMeta)}
@@ -827,66 +814,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   return (
     <>
       <TrainerPanel
-        title="Algorithms"
-        header={
-          activeSubgroup ? (
-            <div className="w-full overflow-x-auto">
-              <GroupTabs
-                activeId={group}
-                onSelect={selectGroup}
-                managementEnabled
-                rightSlot={
-                  <div className="flex items-center gap-2">
-                    {orientationControls}
-                    <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-                  </div>
-                }
-              />
-              {/* Third tab level — the group's own subgroups (e.g. F2L's 4
-                  slots), styled identically to the group-tab row above it
-                  rather than one ambiguous "‹ Front Right" button, which
-                  read as "go back TO Front Right" instead of "you're
-                  IN Front Right, go back" — separate "‹ Back" (to the
-                  folder-grid overview) plus a normal tab row that also lets
-                  you jump straight to a sibling subgroup. */}
-              <div className="flex items-center gap-1 shrink-0 mt-1">
-                <button
-                  onClick={backToFolders}
-                  className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-xl text-gray-500 hover:text-gray-300 hover:bg-white/[0.03] transition shrink-0"
-                >
-                  <ChevronLeft size={13} /> Back
-                </button>
-                <div className="w-px h-5 bg-white/[0.08] mx-1 shrink-0" />
-                {(groupMeta?.subgroups ?? []).map((sg) => (
-                  <button
-                    key={sg.id}
-                    onClick={() => openSubgroup(sg.id)}
-                    className={`px-3 py-1 text-xs font-semibold rounded-xl transition shrink-0 ${
-                      activeSubgroupId === sg.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
-                    }`}
-                    style={activeSubgroupId === sg.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
-                  >
-                    {sg.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="w-full overflow-x-auto">
-              <GroupTabs
-                activeId={group}
-                onSelect={selectGroup}
-                managementEnabled
-                rightSlot={
-                  <div className="flex items-center gap-2">
-                    {orientationControls}
-                    <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-                  </div>
-                }
-              />
-            </div>
-          )
-        }
+        header={bar}
         moves={!onCube ? targetTokens : settingUp ? setupTokens : way ? way.notation.split(/\s+/) : []}
         progress={onCube && way ? sequenceProgress(way.notation, way.target, caseMoves.map((m) => m.move)) : progress}
       tracking={onCube && !settingUp ? (way ? { ...way, moves: caseMoves } : null) : selectTracking(state)}

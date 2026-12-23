@@ -37,7 +37,7 @@ import { useMethodProgress } from "../hooks/useMethodProgress";
 import { useMaskMoves } from "../hooks/useMaskMoves";
 import { useInspectionBeeps } from "../hooks/useInspectionBeeps";
 import { TrainerPanel } from "../components/TrainerPanel";
-import { ConnectionPanel } from "../components/ConnectionPanel";
+import { PageBar } from "../components/PageBar";
 import { SolveControls } from "../components/SolveControls";
 import { StageStepper } from "../components/StageStepper";
 import { SolveAnalysis } from "../components/SolveAnalysis";
@@ -822,11 +822,10 @@ function SolvePageInner({
     <>
     <TrainerPanel
       layout="side"
-      title="Speed Solve"
       header={
-        <div className="flex items-center gap-3 w-full min-w-0">
-          {/* Wraps on a narrow phone (a long session name, 320px): the cube/timer buttons go under the picker instead of off the screen. */}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 min-w-0">
+        <PageBar
+          title="Speed Solve"
+          beside={
             <SessionPicker
               sessions={sessions}
               activeSessionId={activeSessionId}
@@ -835,16 +834,8 @@ function SolvePageInner({
               onEdit={onEditSession}
               onDelete={onDeleteSession}
             />
-            <ConnectionPanel
-              cube={cube}
-              onConnectCube={cube.connect}
-              onDisconnectCube={cube.disconnect}
-              timer={timer}
-              onConnectTimer={timer.connect}
-              onDisconnectTimer={timer.disconnect}
-            />
-          </div>
-        </div>
+          }
+        />
       }
       moves={targetTokens}
       progress={progress}

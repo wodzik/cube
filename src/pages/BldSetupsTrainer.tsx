@@ -18,7 +18,9 @@ import { useSmartCube } from "../hooks/useSmartCube";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
-import { ConnectionPanel } from "../components/ConnectionPanel";
+import { PageOptions, SwitchRow } from "../components/OptionRows";
+import { PageBar } from "../components/PageBar";
+import { Pills } from "../components/Tabs";
 import { formatTimeMs } from "../logic/statistics";
 import { timerTime } from "../logic/timerState";
 import { BLD_METHODS, type BldMethodId, letterPosition, setupDone, setupLetters, solveLetter, stickerName } from "../data/bld";
@@ -153,10 +155,6 @@ export function BldSetupsTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
       .slice(0, 8);
   }, [ofMethod]);
 
-  const chip = (active: boolean) =>
-    `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
-  const chipStyle = (active: boolean) => (active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined);
-
   const hintText = !session
     ? "Connect a smart cube to be checked — or do it in your head and press Next"
     : !prompt
@@ -167,32 +165,27 @@ export function BldSetupsTrainer({ modeSwitch }: { modeSwitch: ReactNode }) {
 
   return (
     <TrainerPanel
-      title="Blindfolded"
       header={
-        <div className="w-full overflow-x-auto">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {modeSwitch}
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">Method</span>
-              {Object.values(BLD_METHODS).map((m) => (
-                <button key={m.id} onClick={() => setSettings({ method: m.id })} className={chip(settings.method === m.id)} style={chipStyle(settings.method === m.id)}>
-                  {m.id === "op-edges" ? "Edges (OP)" : m.id === "op-corners" ? "Corners (OP)" : "Edges (M2)"}
-                </button>
-              ))}
-            </div>
-            <div className="ml-auto flex items-center gap-2 shrink-0">
-              <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-1">
-            <button onClick={() => setSettings({ showSetup: !settings.showSetup })} className={chip(settings.showSetup)} style={chipStyle(settings.showSetup)}>
-              Setup: {settings.showSetup ? "shown" : "hidden"}
-            </button>
-            <span className="text-[11px] text-gray-600">
-              Speffz · swap spot {SWAP_SPOT[settings.method]} · letters with their own algorithm ({Object.keys(method.direct).join(", ") || "none"}) aren't drilled here
-            </span>
-          </div>
-        </div>
+        <PageBar
+          title="Blindfolded"
+          tabs={modeSwitch}
+          right={
+            <PageOptions>
+              <SwitchRow label="Show the setup" hint="The moves that bring the letter to the swap spot" on={settings.showSetup} onToggle={() => setSettings({ showSetup: !settings.showSetup })} />
+            </PageOptions>
+          }
+        >
+          <Pills
+            caption
+            label="Method"
+            items={Object.values(BLD_METHODS).map((m) => ({ id: m.id, label: m.id === "op-edges" ? "Edges (OP)" : m.id === "op-corners" ? "Corners (OP)" : "Edges (M2)" }))}
+            value={settings.method}
+            onChange={(method) => setSettings({ method })}
+          />
+          <span className="text-[11px] text-gray-500">
+            Speffz · swap spot {SWAP_SPOT[settings.method]} · letters with their own algorithm ({Object.keys(method.direct).join(", ") || "none"}) aren't drilled here
+          </span>
+        </PageBar>
       }
       moves={[]}
       progress={null}

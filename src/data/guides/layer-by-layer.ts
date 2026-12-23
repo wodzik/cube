@@ -20,7 +20,7 @@ export const LAYER_BY_LAYER_GUIDE: Guide = {
   id: "layer-by-layer",
   title: "Layer by layer",
   tagline: "The first two layers, the beginner way: white cross, first-layer corners, second-layer edges — mostly intuitive, one trigger to learn.",
-  category: "learn",
+  category: "basics",
   readingTime: "~30 min",
   prerequisites: ["getting-started"],
   // The "white facing up" corner: three sexy moves, first layer in colour.

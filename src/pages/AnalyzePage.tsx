@@ -17,7 +17,7 @@
 
 import { openTab } from "../services/tabNav";
 import { getSolves } from "../services/solveStore";
-import { PageLabel } from "../components/PageLabel";
+import { PageBar } from "../components/PageBar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
 import type { Analysis, AnalysisStep, CrossAnalysis, RouxAnalysis, RouxAnalysisResult, RouxStep, ZZAnalysis, ZZAnalysisResult } from "@wodzik/cubecore/analyze";
@@ -234,8 +234,9 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   const colourWord = method === "roux" ? "Bottom" : "Cross";
 
   return (
-    <main className="w-full min-w-0 px-4 sm:px-6 py-3 flex flex-col gap-4">
-      <PageLabel className="pt-1.5">Analyze</PageLabel>
+    <>
+      <PageBar title="Analyze a scramble" />
+      <main className="w-full min-w-0 px-4 sm:px-6 py-4 flex flex-col gap-4">
       {/* Scramble */}
       <form
         className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0"
@@ -368,7 +369,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
           </div>
 
           {/* The cube: the scramble, then the line of the method shown */}
-          <div className="lg:sticky lg:top-24 flex flex-col items-center gap-2 min-w-0">
+          <div className="lg:sticky lg:top-[calc(var(--header-h)+4.5rem)] flex flex-col items-center gap-2 min-w-0">
             <div className="w-full max-w-80 aspect-square">
               <CubeVisualisation key={`${scramble}|${playAlg}`} setupAlg={scramble} alg={playAlg} controlPanel="bottom-row" tempoScale={2} className="size-full" />
             </div>
@@ -381,6 +382,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
           </div>
         </div>
       )}
-    </main>
+      </main>
+    </>
   );
 }

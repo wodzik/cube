@@ -14,6 +14,7 @@
  * notation — see GuidePage's renderInline.
  */
 
+import type { AcademySectionId } from "../academySections";
 import type { GuideMaskKind } from "../../logic/guideMasks";
 
 export interface GuideDemo {
@@ -81,8 +82,8 @@ export interface Guide {
   tagline: string;
   /** Opening paragraphs under the title. */
   intro: string[];
-  /** Grouping on the index page. */
-  category: "learn" | "reference" | "blind";
+  /** Where it is on the guides page: an Academy section, or the reference pages after them. */
+  category: AcademySectionId | "reference";
   /** e.g. "~45 min", shown on the index card and header. */
   readingTime: string;
   /** Guide ids the reader should have done first — rendered as chips linking to them. */

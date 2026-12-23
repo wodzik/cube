@@ -80,7 +80,10 @@ import { useSmartCube } from "../hooks/useSmartCube";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
-import { ConnectionPanel } from "../components/ConnectionPanel";
+import { BottomColourRow } from "../components/BottomColourRow";
+import { PageOptions, SwitchRow } from "../components/OptionRows";
+import { PageBar } from "../components/PageBar";
+import { PillCaption, Pills, Tabs, pillClass } from "../components/Tabs";
 import { SolveControls } from "../components/SolveControls";
 import { TrainerSummary } from "../components/TrainerSummary";
 import { AlgCaseVisualisation } from "../components/AlgCaseVisualisation";
@@ -664,126 +667,76 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     : (genError ?? (shown?.virtual ? "Recognize — no scramble: the case is on the screen; recognise it and solve it from there" : undefined));
   const canHint = shown && (["cmll", "oll", "pll", "f2l"].includes(shown.def.id) || shown.def.stage(shown.variant, shown.slots) !== null);
 
-  const chip = (active: boolean) =>
-    `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
-  const chipStyle = (active: boolean) => (active ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined);
-
   return (
     <TrainerPanel
-      title="Steps"
       header={
-        <div className="w-full overflow-x-auto">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="flex items-center gap-0.5 shrink-0 rounded-xl bg-white/[0.03] p-0.5">
-              {FAMILIES.map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => changeFamily(f.id)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-[10px] transition ${family === f.id ? "text-white bg-white/[0.1]" : "text-gray-500 hover:text-gray-300"}`}
-                  style={family === f.id ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">On</span>
-              {BOTTOM_COLOURS.map(([face, name, colour]) => (
-                <button
-                  key={face}
-                  onClick={() => changeBottom(face)}
-                  title={`${name} down`}
-                  aria-pressed={bottom === face}
-                  // The swatch drawn inside a 24px hit area.
-                  className={`icon-hit ${bottom === face ? "" : "opacity-50 hover:opacity-100"} transition-opacity`}
-                >
-                  <span
-                    className={`size-5 rounded-md border transition-transform ${bottom === face ? "border-white/80 scale-110" : "border-white/10"}`}
-                    style={{ background: colour }}
+        <PageBar
+          title="Steps"
+          tabs={<Tabs label="Part of the solve" items={FAMILIES} value={family} onChange={changeFamily} />}
+          right={
+            <>
+              <div title="Scramble: the case scrambled on your cube. Recognize: the case on the screen — recognise it and solve it from there (the time to your first turn is measured).">
+                <Tabs
+                  label="How the case comes"
+                  items={[
+                    { id: "scramble", label: "Scramble" },
+                    { id: "recognize", label: "Recognize" },
+                  ]}
+                  value={settings.virtual ? "recognize" : "scramble"}
+                  onChange={(v) => setSettings({ virtual: v === "recognize" })}
+                />
+              </div>
+              <PageOptions>
+                <BottomColourRow label={family === "roux" ? "Block's bottom colour" : "Colour down"} value={bottom} onChange={changeBottom} />
+                {def.levels && (
+                  <SwitchRow
+                    label="Ladder"
+                    hint={`One move longer once ${LADDER_THRESHOLD * 100}% of your last ${LADDER_WINDOW} attempts at this length were optimal; it never goes down`}
+                    on={ladderEnabled}
+                    onToggle={toggleLadder}
                   />
+                )}
+              </PageOptions>
+            </>
+          }
+        >
+          <Pills
+            label="Trainer"
+            items={TRAINERS.filter((t) => t.family === family).map((t) => ({
+              id: t.id,
+              label: t.label,
+              icon: (
+                <span className="w-5 h-5 rounded-md overflow-hidden shrink-0 bg-gray-950/40">
+                  <TrainerIcon def={t} />
+                </span>
+              ),
+            }))}
+            value={def.id}
+            onChange={changeType}
+          />
+          {def.id === "f2l" && (
+            <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Slots">
+              <PillCaption>Slots</PillCaption>
+              {SLOTS.map((s) => (
+                <button key={s} onClick={() => toggleSlot(s)} aria-pressed={settings.slots.includes(s)} title="Toggle this slot — selected slots get scrambled together" className={pillClass(settings.slots.includes(s))}>
+                  {s}
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-0.5 shrink-0 rounded-xl bg-white/[0.03] p-0.5" title="Scramble: the case scrambled on your cube. Recognize: the case on the screen — recognise it and solve it from there (the time to your first turn is measured).">
-              {([
-                [false, "Scramble"],
-                [true, "Recognize"],
-              ] as const).map(([virtual, label]) => (
-                <button
-                  key={label}
-                  onClick={() => setSettings({ virtual })}
-                  className={`px-2.5 py-1 text-[11px] font-bold rounded-[10px] transition ${settings.virtual === virtual ? "text-white bg-white/[0.1]" : "text-gray-500 hover:text-gray-300"}`}
-                  style={settings.virtual === virtual ? { boxShadow: "inset 0 0 0 1px var(--accent-glow)" } : undefined}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="ml-auto flex items-center gap-2 shrink-0">
-              {def.levels && (
-                <button
-                  onClick={toggleLadder}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
-                    ladderEnabled ? "text-emerald-300 bg-emerald-500/10" : "text-gray-500 hover:text-gray-200 hover:bg-white/[0.04]"
-                  }`}
-                  title={`Ladder: after each attempt, if at least ${LADDER_THRESHOLD * 100}% of your last ${LADDER_WINDOW} attempts at this optimal length were solved optimally, go one move longer (it never goes down)`}
-                >
-                  <TrendingUp size={12} /> Ladder
-                </button>
-              )}
-              <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-1">
-            <div className="flex items-center gap-1 shrink-0">
-              {TRAINERS.filter((t) => t.family === family).map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => changeType(t.id)}
-                  className={`flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-semibold rounded-xl transition ${
-                    def.id === t.id ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"
-                  }`}
-                  style={chipStyle(def.id === t.id)}
-                >
-                  <span className="w-5 h-5 rounded-md overflow-hidden shrink-0 bg-gray-950/40">
-                    <TrainerIcon def={t} />
-                  </span>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            {def.id === "f2l" && (
-              <div className="flex items-center gap-1 shrink-0">
-                <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">Slots</span>
-                {SLOTS.map((s) => (
-                  <button key={s} onClick={() => toggleSlot(s)} title="Toggle this slot — selected slots get scrambled together" className={chip(settings.slots.includes(s))} style={chipStyle(settings.slots.includes(s))}>
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
-            {def.variants && (
-              <div className="flex items-center gap-1 shrink-0">
-                <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">{def.variants.label}</span>
-                {def.variants.options.map(([v, label]) => (
-                  <button key={v} onClick={() => changeVariant(v)} className={`${chip(variant === v)} capitalize`} style={chipStyle(variant === v)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {def.levels && (
-              <div className="flex items-center gap-1 shrink-0">
-                <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">Optimal</span>
-                {Array.from({ length: def.levels.max - def.levels.min + 1 }, (_, i) => i + def.levels!.min).map((n) => (
-                  <button key={n} onClick={() => changeLevel(n)} className={`${chip(level === n)} tabular-nums`} style={chipStyle(level === n)}>
-                    {n}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+          )}
+          {def.variants && (
+            <Pills caption label={def.variants.label} items={def.variants.options.map(([v, label]) => ({ id: v, label: <span className="capitalize">{label}</span> }))} value={variant} onChange={changeVariant} />
+          )}
+          {def.levels && (
+            <Pills
+              caption
+              label="Optimal length"
+              items={Array.from({ length: def.levels.max - def.levels.min + 1 }, (_, i) => i + def.levels!.min).map((n) => ({ id: n, label: <span className="tabular-nums">{n}</span> }))}
+              value={level ?? def.levels.min}
+              onChange={changeLevel}
+            />
+          )}
+        </PageBar>
       }
       moves={targetTokens}
       progress={progress}

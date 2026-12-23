@@ -6,7 +6,13 @@
   /* The app header's height, with the status bar / notch above it when the
      page runs edge to edge (viewport-fit=cover; an installed web app). Sticky
      page headers sit below it. */
-  --header-h: calc(4rem + env(safe-area-inset-top, 0px));
+  --header-h: calc(5.5rem + env(safe-area-inset-top, 0px));
+}
+/* One row instead of two (App.tsx). */
+@media (min-width: 640px) {
+  :root {
+    --header-h: calc(4rem + env(safe-area-inset-top, 0px));
+  }
 }
 
 html {
@@ -548,4 +554,27 @@ cube-player:focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   .new-best { animation: none; }
+}
+
+/* Midnight on New Year's Eve (seasonal/newYear): over the city, under the headers. */
+.new-year-sign {
+  position: fixed;
+  left: 50%;
+  bottom: 18dvh;
+  z-index: 20;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: clamp(1.75rem, 6vw, 4.5rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #facc15;
+  text-shadow: 0 2px 0 #92400e, 0 0 40px rgba(250, 204, 21, 0.45);
+  animation: new-year-sign 22s ease-out both;
+}
+@keyframes new-year-sign {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.5); }
+  3% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  5%, 92% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; }
 }

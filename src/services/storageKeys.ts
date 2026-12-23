@@ -83,6 +83,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_logos", backup: true },
   { key: "nact_theme", backup: true },
   { key: "nact_solve_animation", backup: true },
+  { key: "nact_season", backup: true },
   { key: "nact_turn_arrows", backup: true },
   { key: "nact_turn_arrows_shape", backup: true },
   { key: "nact_gyro", backup: true },

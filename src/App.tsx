@@ -4,6 +4,7 @@ import { type DrillRequest, onOpenDrill } from "./services/drillNav";
 import { onOpenTab } from "./services/tabNav";
 import { type TrainerRequest, onOpenTrainer } from "./services/trainerNav";
 import { SmartCubeProvider } from "./hooks/useSmartCube";
+import { TimerDeviceProvider } from "./hooks/useTimerDevice";
 import { CubeLookProvider } from "./hooks/useCubeLook";
 import { useVersionCheck } from "./hooks/useVersionCheck";
 import { useAlgorithmDataVersionCheck } from "./hooks/useAlgorithmDataVersionCheck";
@@ -12,8 +13,12 @@ import { useSharedSolve } from "./hooks/useSharedSolve";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { AlgorithmDataUpdateNotice } from "./components/AlgorithmDataUpdateNotice";
 import { AppLogo } from "./components/AppLogo";
+import { DeviceButtons } from "./components/DeviceButtons";
+import { HeaderLights, SeasonalHat } from "./components/SeasonalHeader";
+import { Wordmark } from "./components/Wordmark";
 import { AcademyIcon, NavBar, type NavEntry } from "./components/NavBar";
 import { Settings } from "lucide-react";
+import { useSeason } from "./hooks/useSeason";
 import { useTheme } from "./hooks/useTheme";
 import { useBackClosable } from "./hooks/useBackClosable";
 
@@ -32,6 +37,8 @@ const CaseStatsPage = lazy(() => import("./pages/CaseStatsPage"));
 const InsightsPage = lazy(() => import("./pages/InsightsPage"));
 const AcademyPage = lazy(() => import("./pages/AcademyPage"));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
+// Loaded without being asked for: if it can't be (offline, a newer deploy), the app goes on without it.
+const SeasonalLook = lazy(() => import("./seasonal/SeasonalLook").catch(() => ({ default: () => null })));
 const DebugPage = lazy(() => import("./pages/DebugPage"));
 // The read-only preview a share link opens (#s=…) — loaded only when there is one.
 const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
@@ -44,11 +51,11 @@ const NAV: NavEntry<Tab>[] = [
     menu: {
       label: "Practice",
       items: [
-        { id: "training", label: "Algorithms" },
-        { id: "trainer", label: "Steps" },
-        { id: "recognition", label: "Recognition" },
-        { id: "bld", label: "Blindfolded" },
-        { id: "attack", label: "Time Attack" },
+        { id: "training", label: "Algorithms", hint: "Learn and drill sets: F2L, OLL, PLL, CMLL…" },
+        { id: "trainer", label: "Steps", hint: "Cross, pairs, blocks — against the shortest" },
+        { id: "recognition", label: "Recognition", hint: "Name the case fast, no turning" },
+        { id: "bld", label: "Blindfolded", hint: "Memo, letter pairs, whole blind solves" },
+        { id: "attack", label: "Time Attack", hint: "A whole set in one run, against the clock" },
       ],
     },
   },
@@ -57,9 +64,9 @@ const NAV: NavEntry<Tab>[] = [
     menu: {
       label: "Analyze",
       items: [
-        { id: "analyze", label: "Analyze a scramble" },
-        { id: "stats", label: "Stats" },
-        { id: "insights", label: "Insights" },
+        { id: "analyze", label: "Analyze a scramble", hint: "Short CFOP, Roux and ZZ solutions" },
+        { id: "stats", label: "Stats", hint: "How fast you are on every case" },
+        { id: "insights", label: "Insights", hint: "Where your time goes, what to practise" },
       ],
     },
   },
@@ -85,6 +92,7 @@ export default function App() {
     }
   };
   const theme = useTheme();
+  const season = useSeason();
   // Analyze a scramble from anywhere (a solve's analysis…): switch to the tab with it filled in.
   const [analyzeRequest, setAnalyzeRequest] = useState<AnalyzeRequest | null>(null);
   useEffect(
@@ -130,22 +138,26 @@ export default function App() {
 
   return (
     <SmartCubeProvider>
+      <TimerDeviceProvider>
       <CubeLookProvider>
       <div className="min-h-dvh flex flex-col">
         <header className="sticky top-0 z-50 h-(--header-h) pt-[env(safe-area-inset-top)] flex items-center px-2 sm:px-6 bg-gray-950/95">
-          {/* Phones: brand hidden, the tab pill scrolls horizontally (it is
-              wider than the viewport). ≥sm: the original centered grid. */}
-          <div className="w-full flex sm:grid sm:grid-cols-[1fr_auto_1fr] items-center min-w-0">
-            <div className="flex items-center gap-2 shrink-0">
-              <AppLogo className="hidden sm:block size-12 shrink-0" />
-              <span className="hidden lg:block text-sm font-bold tracking-wide text-gray-200 select-none whitespace-nowrap">
-                (ANOTHER) Cube trainer
-              </span>
+          {/* Phones: two rows, the name and the devices over the tabs. ≥sm: one row, the tabs in the middle. */}
+          <div className="w-full flex flex-wrap sm:grid sm:grid-cols-[1fr_auto_1fr] items-center gap-y-0.5 min-w-0">
+            <div className="flex items-center min-w-0">
+              <button onClick={() => goTo("solve")} title="Speed Solve" className="flex items-center gap-2 rounded-xl px-1 sm:px-0 text-gray-300 hover:text-white">
+                <span className="relative hidden sm:block shrink-0">
+                  <AppLogo className="size-12" />
+                  {season && <SeasonalHat season={season} />}
+                </span>
+                <Wordmark className="sm:hidden xl:block h-[min(2.25rem,9.5vw)] xl:h-10 w-auto" />
+              </button>
             </div>
-            <div className="min-w-0 flex-1 sm:flex-none overflow-x-auto nav-scroll">
+            <div className="order-last sm:order-none basis-full sm:basis-auto min-w-0 overflow-x-auto nav-scroll">
               <NavBar entries={NAV} tab={tab} onSelect={goTo} />
             </div>
-            <div className="flex items-center justify-end shrink-0">
+            <div className="ml-auto flex items-center justify-end gap-1.5 shrink-0">
+              <DeviceButtons />
               <button
                 onClick={openSettings}
                 title="Settings"
@@ -158,6 +170,7 @@ export default function App() {
               </button>
             </div>
           </div>
+          {season === "christmas" && <HeaderLights />}
         </header>
         <Suspense key={pageEpoch} fallback={null}>
           {tab === "solve" && <SolvePage />}
@@ -173,6 +186,12 @@ export default function App() {
           {tab === "academy" && <AcademyPage />}
           {tab === "debug" && <DebugPage />}
         </Suspense>
+
+        {season && (
+          <Suspense fallback={null}>
+            <SeasonalLook season={season} />
+          </Suspense>
+        )}
 
         {settingsOpen && (
           <Suspense fallback={null}>
@@ -200,6 +219,7 @@ export default function App() {
         )}
       </div>
       </CubeLookProvider>
+      </TimerDeviceProvider>
     </SmartCubeProvider>
   );
 }

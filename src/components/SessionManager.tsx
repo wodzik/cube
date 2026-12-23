@@ -80,7 +80,7 @@ export function SessionPicker({ sessions, activeSessionId, onSwitch, onCreate, o
   if (!active) return null;
 
   return (
-    <div ref={rootRef} className="relative flex items-center gap-1">
+    <div ref={rootRef} className="relative ml-auto sm:ml-0 min-w-0 flex items-center gap-1">
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
@@ -109,7 +109,7 @@ export function SessionPicker({ sessions, activeSessionId, onSwitch, onCreate, o
       )}
 
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-64 bg-gray-800 border border-white/15 rounded-xl shadow-2xl shadow-black/80 z-50 overflow-hidden">
+        <div className="absolute right-0 sm:right-auto sm:left-0 top-full mt-1.5 w-64 bg-gray-800 border border-white/15 rounded-xl shadow-2xl shadow-black/80 z-50 overflow-hidden">
           <div className="max-h-72 overflow-y-auto py-1">
             {sessions.map((s) => {
               const isCustom = s.name === CUSTOM_SCRAMBLES_SESSION_NAME;

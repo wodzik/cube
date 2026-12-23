@@ -1,21 +1,15 @@
 /**
- * Bluetooth connection panel — cube (required) + timer (optional, solve mode only).
- * Purely presentational: receives connection state + callbacks. (Mark as
- * solved / turn arrows live by the cube — CubeOptions.)
+ * The smart cube's button in a window that covers the app's header
+ * (VariantTest). On the pages themselves it's in the header: DeviceButtons.
  */
 
-import { Bluetooth, BluetoothConnected, BatteryFull, BatteryMedium, BatteryLow, Timer } from "lucide-react";
+import { Bluetooth, BluetoothConnected, BatteryFull, BatteryMedium, BatteryLow } from "lucide-react";
 import type { DeviceConnection } from "../types/hardware";
 
 interface ConnectionPanelProps {
   cube: DeviceConnection;
   onConnectCube: () => void;
   onDisconnectCube: () => void;
-
-  /** Omit entirely on pages that don't use a separate BT timer. */
-  timer?: DeviceConnection;
-  onConnectTimer?: () => void;
-  onDisconnectTimer?: () => void;
 }
 
 function BatteryIcon({ level }: { level: number | null }) {
@@ -66,32 +60,6 @@ function DeviceButton({
   );
 }
 
-export function ConnectionPanel({
-  cube,
-  onConnectCube,
-  onDisconnectCube,
-  timer,
-  onConnectTimer,
-  onDisconnectTimer,
-}: ConnectionPanelProps) {
-  return (
-    <div className="flex items-center gap-2">
-      <DeviceButton
-        connection={cube}
-        label="Cube"
-        icon={<Bluetooth size={13} />}
-        onConnect={onConnectCube}
-        onDisconnect={onDisconnectCube}
-      />
-      {timer && onConnectTimer && onDisconnectTimer && (
-        <DeviceButton
-          connection={timer}
-          label="Timer"
-          icon={<Timer size={13} />}
-          onConnect={onConnectTimer}
-          onDisconnect={onDisconnectTimer}
-        />
-      )}
-    </div>
-  );
+export function ConnectionPanel({ cube, onConnectCube, onDisconnectCube }: ConnectionPanelProps) {
+  return <DeviceButton connection={cube} label="Cube" icon={<Bluetooth size={13} />} onConnect={onConnectCube} onDisconnect={onDisconnectCube} />;
 }

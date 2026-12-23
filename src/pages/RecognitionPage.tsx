@@ -5,21 +5,28 @@
  * algorithm — arrow keys or the arrow buttons) and OLL (the name, among the
  * cases with the same top pattern — number keys).
  *
- * A right answer moves on by itself; a wrong one shows the answer and the
+ * Nothing runs until Start (the button, Space or Enter); Stop or Escape ends
+ * it, the case on screen uncounted. A right answer moves on by itself; a wrong one shows the answer and the
  * case from the top, and waits (Space / Enter / Next). Results per case
  * (share right, average time of right answers) are kept per mode.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { buildMask, type Face } from "@wodzik/cubecore/core";
+import { Play, Square } from "lucide-react";
+import { buildMask, solvedState, type Face } from "@wodzik/cubecore/core";
 import { CFOP_MASKS } from "@wodzik/cubecore/cfop";
 import { renderSvg } from "@wodzik/cubecore/image";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
+import { BottomColourRow } from "../components/BottomColourRow";
+import { ChoiceRow, PageOptions, SwitchRow } from "../components/OptionRows";
+import { PageBar } from "../components/PageBar";
+import { RecogCasePicker } from "../components/RecogCasePicker";
+import { Tabs } from "../components/Tabs";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { formatTimeMs } from "../logic/statistics";
 import { timerTime } from "../logic/timerState";
-import { BOTTOM_COLOURS, frameForBottom } from "../logic/trainerCatalog";
+import { frameForBottom } from "../logic/trainerCatalog";
 import { isPageKey } from "../services/modalStack";
 import { loadAlgGroup } from "../services/algorithmStore";
 import {
@@ -45,12 +52,12 @@ interface Settings {
   bottom: Face;
   /** Selected cases per mode (null: all). */
   selected: Record<RecogMode, string[] | null>;
-  /** The cube: a flat 2-side picture, or 3D (seen from the same corner, not turnable). */
-  view: "2d" | "3d";
+  /** The cube: 3D (seen from the 2-side picture's corner, not turnable), or that flat picture. (Kept as `view` while the flat one was the default.) */
+  look: "2d" | "3d";
   /** AUF: the back faces shown too (3D). */
   back: boolean;
 }
-const DEFAULTS: Settings = { mode: "pll", bottom: "U", selected: { pll: null, auf: null, oll: null }, view: "2d", back: false };
+const DEFAULTS: Settings = { mode: "pll", bottom: "U", selected: { pll: null, auf: null, oll: null }, look: "3d", back: false };
 
 /** The 3D camera: from over the front-right corner, as in the 2-side picture. */
 const CAMERA = { latitude: 30, longitude: 45 };
@@ -111,11 +118,21 @@ export default function RecognitionPage() {
     setAnswered(null);
   }, [mode, pool, bottom, algs]);
 
-  useEffect(() => next(), [next]);
+  // Started: a case, and a new one when what's asked for changes. Stopped: none.
+  const [started, setStarted] = useState(false);
+  const running = started && pool.length > 0;
+  const stop = useCallback(() => setStarted(false), []);
+  useEffect(() => {
+    if (running) return next();
+    // No cases left: it's over, not waiting for the next one picked.
+    setStarted(false);
+    setShown(null);
+    setAnswered(null);
+  }, [running, next]);
 
   // The picture: the case as held, the last layer in colour (OLL: only the top colour's stickers).
   useEffect(() => {
-    if (shown) cubeRef.current?.setState(shown.state);
+    cubeRef.current?.setState(shown?.state ?? solvedState());
   }, [shown, cubeRef]);
   const mask = useMemo(() => (shown ? buildMask(shown.mode === "oll" ? CFOP_MASKS.oll : CFOP_MASKS.pll, shown.frame) : null), [shown]);
 
@@ -145,7 +162,17 @@ export default function RecognitionPage() {
   // Keys: AUF arrows, OLL numbers, Space / Enter for the next case after a wrong answer.
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
-    if (!isPageKey(e) || !shown || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!isPageKey(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!running) {
+      // On a focused button they press it.
+      if ((e.key === " " || e.key === "Enter") && pool.length > 0 && !(e.target as HTMLElement).closest?.("button, a, select, summary")) {
+        e.preventDefault();
+        setStarted(true);
+      }
+      return;
+    }
+    if (e.key === "Escape") return stop();
+    if (!shown) return;
     if (answered) {
       if (!answered.right && (e.key === " " || e.key === "Enter")) {
         e.preventDefault();
@@ -169,11 +196,9 @@ export default function RecognitionPage() {
 
   // ─── pieces of the page ───
 
-  const chip = (active: boolean) =>
-    `px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${active ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`;
-
   const choiceClass = (id: string) => {
-    if (!answered || !shown) return "btn-secondary";
+    if (!shown) return "btn-secondary opacity-40";
+    if (!answered) return "btn-secondary";
     if (shown.correct.includes(id)) return "btn-secondary !bg-emerald-500/25 !text-emerald-200";
     if (id === answered.given) return "btn-secondary !bg-red-500/25 !text-red-200";
     return "btn-secondary opacity-40";
@@ -192,10 +217,10 @@ export default function RecognitionPage() {
 
   // PLL: buttons with the case's picture, across the page above the cube.
   const pllButtons =
-    shown?.mode === "pll" ? (
+    (shown?.mode ?? mode) === "pll" ? (
       <div className="flex flex-wrap justify-center gap-1 sm:gap-1.5 max-w-5xl">
-        {shown.choices.map((id) => (
-          <button key={id} onMouseDown={noFocus} onClick={() => answer(id)} className={`${choiceClass(id)} flex flex-col items-center gap-0.5 p-0.5 sm:p-1.5 w-[2.6rem] sm:w-[4.25rem]`}>
+        {(shown?.choices ?? recogPool("pll", null)).map((id) => (
+          <button key={id} onMouseDown={noFocus} onClick={() => answer(id)} disabled={!shown} className={`${choiceClass(id)} flex flex-col items-center gap-0.5 p-0.5 sm:p-1.5 w-[2.6rem] sm:w-[4.25rem]`}>
             {pictures.get(id) && <span className="block size-8 sm:size-14 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: pictures.get(id)! }} />}
             <span className="text-[10px] sm:text-xs font-semibold">{id}</span>
           </button>
@@ -249,7 +274,7 @@ export default function RecognitionPage() {
 
   const modeResults = results[mode] ?? {};
   const withBack = mode === "auf" && settings.back;
-  const threeD = settings.view === "3d" || withBack;
+  const threeD = settings.look === "3d" || withBack;
 
   return (
     <TrainerPanel
@@ -258,57 +283,39 @@ export default function RecognitionPage() {
       // after the mode does.
       holdSequenceSpace
       sequenceSpaceKey={shown?.mode ?? mode}
-      title="Recognition"
       header={
-        <div className="w-full overflow-x-auto">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5 shrink-0">
-              {RECOG_MODES.map((m) => (
-                <button key={m} onClick={() => setSettings({ mode: m })} className={chip(mode === m)}>
-                  {MODE_LABEL[m]}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">On</span>
-              {BOTTOM_COLOURS.map(([face, name, colour]) => (
-                <button
-                  key={face}
-                  onClick={() => setSettings({ bottom: face })}
-                  title={`${name} cross (down)`}
-                  aria-pressed={bottom === face}
-                  className={`icon-hit ${bottom === face ? "" : "opacity-50 hover:opacity-100"} transition-opacity`}
-                >
-                  <span className={`size-5 rounded-md border transition-transform ${bottom === face ? "border-white/80 scale-110" : "border-white/10"}`} style={{ background: colour }} />
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5 shrink-0" title="The cube: a flat picture, or 3D from the same corner (not turnable)">
-              {(["2d", "3d"] as const).map((v) => (
-                <button key={v} onClick={() => setSettings({ view: v })} className={chip(settings.view === v)}>
-                  {v.toUpperCase()}
-                </button>
-              ))}
-            </div>
-            {mode === "auf" && (
-              <button
-                onClick={() => setSettings({ back: !settings.back })}
-                className={chip(settings.back)}
-                aria-pressed={settings.back}
-                title="The back faces too (the cube in 3D)"
-              >
-                Back: {settings.back ? "on" : "off"}
-              </button>
-            )}
-          </div>
-        </div>
+        <PageBar
+          title="Recognition"
+          tabs={<Tabs label="What to recognise" items={RECOG_MODES.map((m) => ({ id: m, label: MODE_LABEL[m] }))} value={mode} onChange={(m) => {
+                if (m === mode) return;
+                stop();
+                setSettings({ mode: m });
+              }} />}
+          right={
+            <PageOptions>
+              <BottomColourRow label="Colour down" value={bottom} onChange={(face) => setSettings({ bottom: face })} />
+              <ChoiceRow
+                label="The cube"
+                items={[
+                  { id: "3d", label: "3D", title: "In 3D from the same corner (not turnable)" },
+                  { id: "2d", label: "2D", title: "A flat picture" },
+                ]}
+                value={settings.look}
+                onChange={(look) => setSettings({ look })}
+              />
+              {mode === "auf" && <SwitchRow label="Back faces" hint="The cube from behind too (in 3D)" on={settings.back} onToggle={() => setSettings({ back: !settings.back })} />}
+            </PageOptions>
+          }
+        />
       }
       moves={[]}
       progress={null}
       sequenceContent={
         <div className="scramble-card flex flex-col items-center gap-1 py-2 min-h-[4.5rem] justify-center">
-          {!shown ? (
+          {pool.length === 0 ? (
             <p className="text-sm text-gray-400">No cases selected — pick some in the list</p>
+          ) : !shown ? (
+            pllButtons ?? <p className="text-lg text-gray-300">{mode === "auf" ? "Which U turn before the algorithm?" : "Which OLL?"}</p>
           ) : shown.mode === "auf" ? (
             <>
               <p className="font-bold text-3xl text-white">{shown.caseId}</p>
@@ -334,7 +341,11 @@ export default function RecognitionPage() {
       time={timerTime(shown ? shownAt : null, answered ? shownAt + answered.ms : null, !!shown && !answered)}
       timerState={shown && !answered ? "solving" : "idle"}
       hintText={
-        answered && !answered.right
+        !running
+          ? pool.length > 0
+            ? "Start, or press Space"
+            : null
+          : answered && !answered.right
           ? "Space or Enter for the next case"
           : shown?.mode === "auf"
             ? "The U turn before this algorithm: ← U · → U' · ↑ U2 · ↓ none"
@@ -344,10 +355,20 @@ export default function RecognitionPage() {
       }
       controls={
         <div className="flex flex-col items-center gap-3">
+          {!running && (
+            <button onClick={() => setStarted(true)} disabled={pool.length === 0} className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors">
+              <Play size={15} /> Start
+            </button>
+          )}
           {answerButtons}
           {answered && !answered.right && (
             <button onMouseDown={noFocus} onClick={next} className="btn-secondary text-xs">
               Next
+            </button>
+          )}
+          {running && (
+            <button onMouseDown={noFocus} onClick={stop} title="Stop (Esc)" className="btn-secondary text-xs">
+              <Square size={11} /> Stop
             </button>
           )}
         </div>
@@ -367,39 +388,7 @@ export default function RecognitionPage() {
       showAo12={false}
       layout="side"
       leftAside={
-        <div className="panel p-4 h-full flex flex-col gap-3 text-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Cases</p>
-            <button onClick={() => setOn(recogPool(mode, null), selected !== null)} className="text-gray-500 hover:text-gray-300">
-              {selected === null ? "None" : "All"}
-            </button>
-          </div>
-          {groups.map((g) => (
-            <details key={g.group} open={mode !== "oll"}>
-              <summary className="cursor-pointer select-none flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={g.ids.every(isOn)}
-                  ref={(el) => {
-                    if (el) el.indeterminate = !g.ids.every(isOn) && g.ids.some(isOn);
-                  }}
-                  onChange={(e) => setOn(g.ids, e.target.checked)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-                <span className="text-gray-300 font-semibold">{g.group}</span>
-                <span className="text-gray-600">{g.ids.filter(isOn).length}/{g.ids.length}</span>
-              </summary>
-              <div className="grid grid-cols-3 gap-x-2 gap-y-1 mt-1 pl-5">
-                {g.ids.map((id) => (
-                  <label key={id} className="flex items-center gap-1 text-gray-400">
-                    <input type="checkbox" checked={isOn(id)} onChange={(e) => setOn([id], e.target.checked)} />
-                    {id.replace("OLL ", "")}
-                  </label>
-                ))}
-              </div>
-            </details>
-          ))}
-        </div>
+        <RecogCasePicker groups={groups} isOn={isOn} onChange={setOn} />
       }
       statsAside={
         <div className="panel p-4 h-full flex flex-col gap-2 text-xs overflow-auto">

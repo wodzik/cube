@@ -39,7 +39,7 @@ export const BEGINNER_F2L_GUIDE: Guide = {
   id: "beginner-f2l",
   title: "Beginner F2L",
   tagline: "Solve the first two layers in corner–edge pairs. Four inserts and a few set-up moves cover every case — nothing to memorise.",
-  category: "learn",
+  category: "advanced",
   readingTime: "~45 min",
   prerequisites: ["layer-by-layer"],
   // The matched insert — the first of the four basic F2L inserts, pair in colour.

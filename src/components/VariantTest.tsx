@@ -31,6 +31,7 @@ import { CubeVisualisation, type CubeVisualisationRef } from "./CubeVisualisatio
 import { ConnectionPanel } from "./ConnectionPanel";
 import { TimerDisplay } from "./TimerDisplay";
 import { timerTime } from "../logic/timerState";
+import { timerRuns } from "../services/timing";
 import type { SessionConfig } from "../types/session";
 import type { DisplayConfig } from "../types/algorithm";
 
@@ -92,6 +93,8 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
   const tokens = alg.trim().split(/\s+/).filter(Boolean);
   const bestMs = attemptsMs.length > 0 ? Math.min(...attemptsMs) : null;
 
+  const timing = "since" in time;
+  useEffect(() => (timing ? timerRuns() : undefined), [timing]);
   const timerState: "idle" | "solving" | "solved" =
     state.phase === "active" ? "solving" : state.phase === "done" ? "solved" : "idle";
   const hintText = !cube.connected

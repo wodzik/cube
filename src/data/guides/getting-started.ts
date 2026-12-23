@@ -22,7 +22,7 @@ export const GETTING_STARTED_GUIDE: Guide = {
   id: "getting-started",
   title: "Getting started",
   tagline: "The pieces, how to hold the cube, how moves are written, and the four-move triggers every algorithm in this app is built from.",
-  category: "learn",
+  category: "basics",
   readingTime: "~20 min",
   intro: [
     "Ten minutes here saves an hour later. This guide covers what a cube actually is (fewer moving parts than it looks), the one way of holding it that all the other guides assume, and the tiny alphabet algorithms are written in.",

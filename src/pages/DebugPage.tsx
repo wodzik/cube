@@ -16,7 +16,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Trash2, RotateCcw, Box } from "lucide-react";
 import { useSmartCube } from "../hooks/useSmartCube";
-import { ConnectionPanel } from "../components/ConnectionPanel";
 import { CubeVisualisation, type CubeVisualisationRef } from "../components/CubeVisualisation";
 import { TryAlgorithmPanel } from "../components/TryAlgorithmPanel";
 import { GyroDebugPanel } from "../components/GyroDebugPanel";
@@ -130,8 +129,6 @@ export default function DebugPage() {
               </button>
             </>
           )}
-
-          <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
         </div>
       </div>
 

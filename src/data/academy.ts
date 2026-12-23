@@ -37,6 +37,8 @@
  * MoveSequenceDisplay.
  */
 
+import type { AcademySectionId } from "./academySections";
+
 export interface AcademyAlg {
   id: string;
   name: string;
@@ -67,6 +69,7 @@ export interface AcademyStep {
 
 export interface AcademyLesson {
   id: string;
+  section: AcademySectionId;
   title: string;
   description: string;
   steps: AcademyStep[];
@@ -116,6 +119,7 @@ export function parseDecoratedAlg(notation: string): DecoratedAlg {
  */
 export const FIRST_LAYER: AcademyLesson = {
   id: "first-layer",
+  section: "basics",
   title: "First layer",
   description: "Drop the four first-layer corners in with the sexy move — one, three, or the reverse trigger, depending on which way the white sticker points.",
   steps: [
@@ -147,6 +151,7 @@ export const FIRST_LAYER: AcademyLesson = {
  */
 export const SECOND_LAYER: AcademyLesson = {
   id: "second-layer",
+  section: "basics",
   title: "Second layer",
   description: "Insert the middle-layer edges from the top: line up the front sticker with its centre, then send the edge right or left.",
   steps: [
@@ -174,6 +179,7 @@ export const SECOND_LAYER: AcademyLesson = {
  */
 export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
   id: "4lll-corners-first",
+  section: "basics",
   title: "Last layer",
   description:
     "Finish the last layer in four looks, corners before edges in both phases: " +
@@ -353,6 +359,7 @@ const ZETA_EDGES_STEP: AcademyStep = {
 
 export const TWO_FIRST_LAYERS: AcademyLesson = {
   id: "two-first-layers",
+  section: "basics",
   title: "Two first layers",
   description:
     "Layer by layer's first two steps: corners into the first layer with the sexy move, then edges into the " +
@@ -362,6 +369,7 @@ export const TWO_FIRST_LAYERS: AcademyLesson = {
 
 export const ZETA_SLOTTING: AcademyLesson = {
   id: "zeta-slotting",
+  section: "advanced",
   title: "Zeta Slotting",
   description:
     "Edges into the first two layers before any corners, then a small set of F2L algorithms drops each corner in " +
@@ -379,6 +387,7 @@ export const ZETA_SLOTTING: AcademyLesson = {
  */
 export const F2L_METHOD: AcademyLesson = {
   id: "f2l",
+  section: "advanced",
   title: "F2L",
   description:
     "Intuitive F2L: solve the first two layers in corner-edge pairs instead of one piece at a time. See the " +
@@ -429,6 +438,7 @@ export const F2L_METHOD: AcademyLesson = {
  */
 export const BLINDFOLDED: AcademyLesson = {
   id: "blindfolded",
+  section: "blind",
   title: "Blindfolded",
   description: "The swaps of Old Pochmann and M2 — the algorithms every letter comes down to.",
   steps: [
