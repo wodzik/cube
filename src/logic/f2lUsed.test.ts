@@ -237,25 +237,50 @@ describe("cases a review found", () => {
     expect(tried).toBeGreaterThan(5);
   });
 
-  it("turned back after the pair before: not the start of this one's algorithm", () => {
-    // Pair 1 in back left as "y R' U' R y'", then pair 2 in front left.
-    const parts = ["z2 D F2 L2 B D2", "y", "R' U' R", "y'", "L' U L U2 L' U' L", "R U R' U R U2 R' R U R' U' R' F R2 U' R' U' R U R' F'"];
+  /** A gyro solve of these parts, a rotation on its own; its pairs. */
+  const pairsOf = (...parts: string[]) => {
     const moves: { move: string; timestamp: number; relativeMs: number; phase: "active" }[] = [];
     const rotations: { after: number; t: number; move: string }[] = [];
     let { frame } = toFaceTurns(parseAlg("z2"));
-    for (const [i, part] of parts.entries()) {
-      const { moves: turns, frame: next } = toFaceTurns(parseAlg(i ? part : part.slice(3)), frame);
+    for (const part of [...parts, "R U R' U R U2 R' R U R' U' R' F R2 U' R' U' R U R' F'"]) {
+      const { moves: turns, frame: next } = toFaceTurns(parseAlg(part), frame);
       frame = next;
       if (/^y/.test(part)) rotations.push({ after: moves.length, t: 0, move: part });
       for (const m of turns) for (let k = 0; k < Math.abs(m.amount); k++) moves.push({ move: formatAlg([{ ...m, amount: m.amount < 0 ? -1 : 1 }]), timestamp: 0, relativeMs: moves.length * 100, phase: "active" });
     }
     const scramble = formatAlg(invert(parseAlg(moves.map((m) => m.move).join(" "))));
-    const r = { id: "back", method: "CFOP", scramble, moves, scrambleGrip: "", startRotation: "z2", rotations, cfop: computeStageBoundaries(cfopStageDetector, moves, startStateOf(scramble)) } as unknown as SolveRecord;
-    const pairs = Object.values(solveCases(r, "CFOP")).filter((c) => c.kind === "f2l" && c.pair);
+    const r = { id: `parts-${n++}`, method: "CFOP", scramble, moves, scrambleGrip: "", startRotation: "z2", rotations, cfop: computeStageBoundaries(cfopStageDetector, moves, startStateOf(scramble)) } as unknown as SolveRecord;
+    return Object.values(solveCases(r, "CFOP")).filter((c) => c.kind === "f2l" && c.pair).map((c) => c.pair!);
+  };
+  const CROSS = "D F2 L2 B D2";
+  const LEFT = "L' U L U2 L' U' L";
+
+  it("turned back after the pair before: not the start of this one's algorithm", () => {
+    const pairs = pairsOf(CROSS, "y", "R' U' R", "y'", LEFT);
     expect(pairs).toHaveLength(2);
-    expect(pairs[0].pair!.rotated?.turns).toBe(key("y R' U' R"));
-    expect(pairs[1].pair!.seen).toEqual([{ slot: "FL", turns: key("L' U L U2 L' U' L") }]);
-    expect(pairs[1].pair!.rotated).toBeUndefined();
+    expect(pairs[0].rotated?.turns).toBe(key("y R' U' R"));
+    expect(pairs[1]).toEqual({ held: true, seen: [{ slot: "FL", turns: key(LEFT) }] });
+  });
+
+  it("the same rotation again after turning back starts an algorithm, and so does one after a rotation in the cross", () => {
+    const pairs = pairsOf(CROSS, "y", "R' U' R", "y'", LEFT, "y", "R U R' U' R U R'");
+    expect(pairs).toHaveLength(3);
+    expect(pairs[2].rotated?.turns).toBe(key("y R U R' U' R U R'"));
+    const [first] = pairsOf("D F2", "y", "L2 B D2", "y'", LEFT);
+    expect(first.rotated?.turns).toBe(key(`y' ${LEFT}`));
+  });
+
+  it("no hold: the only slot with exactly the turns as its default; among rotated ones the one you've drilled", () => {
+    const fr = pairOf(solveWith("U' R' F R F' R U R'"));
+    expect(fr.name).toBe("F2L 25");
+    expect(f2lPlaces("F2L 25")(fr.pair!)).toEqual({ slot: "FR", turns: key("U' R' F R F' R U R'") });
+    const [a, b] = ["y L' U' L U' L' U L U' L' U L", "y' R' U' R U' R' U R U' R' U R"];
+    const stage = pairOf(solveWith(a.slice(2), { turned: "y" }));
+    const slot = caseOf("FR", stage.name).algList.find((v) => key(v.alg) === key(b));
+    expect(slot).toBeDefined();
+    expect(f2lPlaces(stage.name)(stage.pair!).turns).not.toBe(key(a));
+    caseList("f2l", "front-right").recordAttempt(stage.name, slot!.id, { time: 1, hadErrors: false });
+    expect(f2lPlaces(stage.name)(stage.pair!)).toEqual({ slot: "FR", turns: key(b) });
   });
 
   it("no hold, no slot's algorithm: your own way; one that starts with a rotation fits its slot too", () => {

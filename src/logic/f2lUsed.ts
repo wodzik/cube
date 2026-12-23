@@ -90,14 +90,23 @@ export function pairPlaces(slots: SlotCases, pairs: readonly PairUse[]): (pair: 
     if (by) return { slot: by, turns: defaultKey(slots[by]!) };
     const often = habitual();
     if (often && pair.seen.some((s) => s.slot === often.slot && s.turns === turnsOnly(often.turns))) return often;
-    // (Turns after a rotation look the same to the cube: an algorithm starting with one fits too.)
+    // Turns after a rotation look the same to the cube: an algorithm starting with one fits too …
     const fits = pair.seen.flatMap((s) => {
-      const keys = [...known.get(s.slot)!].filter((k) => k !== null && turnsOnly(k) === s.turns) as string[];
-      const mine = defaultKey(slots[s.slot]!);
-      const turns = keys.find((k) => k === mine) ?? keys.find((k) => k === s.turns) ?? keys[0];
-      return turns ? [{ slot: s.slot, turns }] : [];
+      const c = slots[s.slot];
+      const like = c?.kase.algList.filter((v) => turnsOnly(algorithmKey("f2l", v.alg) ?? "") === s.turns) ?? [];
+      return c && like.length ? [{ slot: s.slot, turns: s.turns, c, like }] : [];
     });
-    return fits.length === 1 ? fits[0] : { slot: null, turns: null, ...(fits.length ? {} : { own: true }) };
+    if (!fits.length) return { slot: null, turns: null, own: true };
+    // … but the only slot that has exactly these turns, as its default, is where they were made.
+    const exact = fits.filter((f) => known.get(f.slot)!.has(f.turns));
+    const fit = fits.length === 1 ? fits[0] : exact.length === 1 && exact[0].turns === defaultKey(exact[0].c) ? exact[0] : null;
+    if (!fit) return { slot: null, turns: null };
+    // Which of the slot's: the default, the plain one, the one you've drilled, or the only one.
+    const keys = [...new Set(fit.like.map((v) => algorithmKey("f2l", v.alg)!))];
+    const drilled = fit.like.find((v) => v.times.length);
+    const turns =
+      keys.find((k) => k === defaultKey(fit.c)) ?? keys.find((k) => k === fit.turns) ?? (drilled ? algorithmKey("f2l", drilled.alg) : keys.length === 1 ? keys[0] : null);
+    return turns ? { slot: fit.slot, turns } : { slot: null, turns: null };
   };
 }
 

@@ -225,10 +225,13 @@ function cfopCases(record: SolveRecord, boundaries: readonly StageBoundary[]): R
     return b && p ? ([doneAt(p), doneAt(b)] as const) : null;
   };
   const previous: Record<string, string> = { "f2l-1": "cross", "f2l-2": "f2l-1", "f2l-3": "f2l-2", "f2l-4": "f2l-3", oll: "f2l-4", pll: "oll" };
+  let lastPair: StageCase | undefined;
   for (const [stage, c] of Object.entries(out)) {
     if (!isRealCase(c)) continue;
+    const pairBefore = lastPair;
+    if (stage.startsWith("f2l-")) lastPair = c;
     const r = range(stage, previous[stage]);
-    if (r && r[1] > r[0]) howDone(record, frame, c, r[0], r[1], range(previous[stage], previous[previous[stage]])?.[0]);
+    if (r && r[1] > r[0]) howDone(record, frame, c, r[0], r[1], pairBefore);
   }
   return out;
 }
@@ -313,8 +316,8 @@ function lazy<T>(c: StageCase, name: keyof StageCase, compute: () => T, stale: (
   });
 }
 
-/** (`previous`: where the stage before began.) `c.done` (again after the algorithms or their default change) and, for the last layer, `c.turns`. */
-function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, to: number, previous = 0): void {
+/** (`previous`: the pair before.) `c.done` (again after the algorithms or their default change) and, for the last layer, `c.turns`. */
+function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, to: number, previous?: StageCase): void {
   const set = c.kind;
   // (Not a pair that had to be taken out of another slot first: no F2L case's algorithm does that.)
   if (set === "f2l" && c.slot && !c.after) lazy(c, "pair", () => pairDone(record, frame, c.slot!, from, to, previous));
@@ -335,7 +338,10 @@ function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, 
 
 const SLOTS: readonly F2LSlot[] = ["FR", "FL", "BL", "BR"];
 
-function pairDone(record: SolveRecord, frame: Frame, slot: F2LSlot, from: number, to: number, previous: number): PairDone {
+/** How the cube was held before a pair's own rotation, and for its turns. */
+const pairHolds = new WeakMap<PairDone, { start: Frame; grip: Frame }>();
+
+function pairDone(record: SolveRecord, frame: Frame, slot: F2LSlot, from: number, to: number, previous?: StageCase): PairDone {
   const moves = record.moves.slice(from, to).flatMap((m) => parseAlg(heldLetter(frame, m.move)));
   /** Seen with the canonical faces looking like `face` says. */
   const seenAs = (face: Record<Face, Face>): PairSeen => ({
@@ -353,10 +359,13 @@ function pairDone(record: SolveRecord, frame: Frame, slot: F2LSlot, from: number
   const letterIn = (hold: Frame, physical: Face) => (Object.keys(hold.face) as Face[]).find((f) => hold.face[f] === physical)!;
   const seenIn = (hold: Frame) => seenAs(Object.fromEntries((Object.keys(frame.face) as Face[]).map((f) => [f, letterIn(hold, frame.face[f])])) as Record<Face, Face>);
   const done: PairDone = { held: true, seen: [seenIn(grip)] };
-  // Turned back after the pair before: that belongs to it, not to this one's algorithm.
+  // Turned for the pair before and now back: that ends its algorithm. (Or starts this one's: the cube
+  // can't tell. Turning back is what most algorithms that start with a rotation end with.)
   const holds = trueGripsAt(record, tokens!, from);
-  const [heldBefore] = trueGripsAt(record, tokens!, previous);
-  const start = holds.find((h) => h.id === heldBefore?.id) ?? holds[0];
+  const last = previous?.pair && pairHolds.get(previous.pair);
+  const back = last && last.start.id !== last.grip.id ? holds.find((h) => h.id === last.start.id) : undefined;
+  const start = back ?? holds[0];
+  if (start) pairHolds.set(done, { start, grip });
   if (start && start.id !== grip.id && start.face.D === grip.face.D) {
     const { slot: at, turns } = seenIn(start);
     done.rotated = { slot: at, turns: rotatedKey(letterIn(start, grip.face.U), letterIn(start, grip.face.F), turns) };
