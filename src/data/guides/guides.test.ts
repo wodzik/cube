@@ -300,10 +300,10 @@ describe("Last layer — orient corners (edges ignored)", () => {
     expect(isSolved(after(c.demo))).toBe(true);
   });
 
-  it("the cases run 1, 2, 3 sexy moves first, then A and B, then Sune and Antisune", () => {
+  it("Sune first (the first solve's one), then the shortcuts by how many corners are yellow: none, one, two", () => {
     const orient = g.sections.find((sec) => sec.id === "orient-corners")!;
     const ids = orient.blocks.flatMap((b) => (b.kind === "cases" ? b.cases.map((c) => c.id) : []));
-    expect(ids).toEqual(["co-headlights", "co-pi", "co-h", "co-a", "co-b", "co-sune", "co-antisune"]);
+    expect(ids).toEqual(["co-sune", "co-pi", "co-h", "co-antisune", "co-headlights", "co-a", "co-b"]);
     const sexyCount = (id: string) => algTokens(caseById(g, id).alg).join(" ").split("R U R' U'").length - 1;
     expect([sexyCount("co-headlights"), sexyCount("co-pi"), sexyCount("co-h")]).toEqual([1, 2, 3]);
   });

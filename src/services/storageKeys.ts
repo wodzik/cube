@@ -110,6 +110,9 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_last_view_academy", backup: false },
   { key: "nact_academy_selected", backup: false },
   { key: "nact_academy_onboarding_seen", backup: false },
+  // The first solve: stages done, algorithms got (services/academyProgress).
+  { key: "nact_academy_path", backup: true },
+  { key: "nact_academy_stage_note_read", backup: false },
   { key: "nact_solve_chart_width", backup: false },
   { key: "nact_side_chart_width", backup: false },
 ];

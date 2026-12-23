@@ -179,6 +179,13 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   lessons and guides are split into (`data/academySections.ts`). Each has the
   colour held down: white, or yellow for Blindfolded. Only Layer by
   layer is a path, read in order.
+- **First solve** — what a beginner has to get, counted and shown as a bar in
+  the Layer by layer section: three **stages** (white cross, first layer,
+  second layer) and the last layer's required algorithms, one a look
+  (`data/academyPath.ts`). A stage is done on a case on the screen, as a
+  trainer's _Recognize_, or ticked off by hand without a smart cube; an
+  algorithm after three attempts in the drill. Kept in the browser, unlike
+  Academy attempt times.
 - **Seasonal look** — Christmas or New Year decorations behind the page, by the
   date or kept on in Settings (`logic/season.ts`, `seasonal/`). Not a theme: the
   theme is dark or light, and either can have one.
