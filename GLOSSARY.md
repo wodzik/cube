@@ -69,8 +69,18 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   subgroup.
 - **Case list** — the cases of a group, or of one of its subgroups; the same
   operations either way (`services/caseList.ts`).
-- **Variant** — one algorithm for a case, with a stable id, times and learning
-  status.
+- **Variant** — one algorithm for a case, as it's written, with a stable id,
+  times and learning status (in OLL, PLL and CMLL the status goes for every
+  variant with the same turns).
+- **Default algorithm** — the variant a case is drilled and shown with; the
+  user's choice, else the set's.
+- **Turns** — what an algorithm does to the cube's faces, turn by turn, however
+  it's written or held and with any AUF. Variants with the same turns are one
+  algorithm, **also written as** each other.
+- **Used algorithm** — the one the user really does a case with: 4 of its last 5
+  recognised uses, in solves and with _Set up on cube_. Offered as the default
+  where it isn't. **Own way**: turns that are none of the case's algorithms; not
+  a use of any.
 - **Overlay** — the user's sparse data (times, status, selection, own variants,
   hidden cases) layered over the bundled case JSON.
 - **Drill** — repeated execution of selected cases from a set-up position

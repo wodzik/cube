@@ -1,0 +1,68 @@
+/**
+ * The algorithms you really use, read from your solves and drills
+ * (logic/usedAlgorithm), and your answer to them. PURE FUNCTIONS — no React hooks.
+ */
+
+import { type LastLayerSet, algorithmStatus, sameAlgorithm } from "../logic/algorithmTurns";
+import { getDefaultVariant } from "../logic/algGroupConfig";
+import { isRealCase, solveCases } from "../logic/solveCases";
+import { type CaseUse, type UsedAlgorithm, drillUses, usedAlgorithm } from "../logic/usedAlgorithm";
+import type { AlgorithmCase } from "../types/algorithm";
+import { caseList } from "./caseList";
+import { defaultChoices, keepDefault, noteDefaultChosen } from "./defaultChoices";
+import { getSolves, solveEndedAt } from "./solveStore";
+
+/** How each case of the set was done in your solves (their turns worked out when read). */
+function solveUses(set: LastLayerSet): Map<string, CaseUse[]> {
+  const method = set === "cmll" ? "Roux" : "CFOP";
+  const out = new Map<string, CaseUse[]>();
+  for (const record of getSolves()) {
+    if (record.isDNF || record.method !== method) continue;
+    const c = solveCases(record, method)[set];
+    const at = solveEndedAt(record);
+    if (!isRealCase(c) || !at) continue;
+    const use = { at, get turns() { return c.turns ?? ""; } };
+    const list = out.get(c.name);
+    if (list) list.push(use);
+    else out.set(c.name, [use]);
+  }
+  return out;
+}
+
+/** Per case name: the algorithm used where it isn't the default (`only`: just that case). */
+export function usedAlgorithms(set: LastLayerSet, only?: string, cases: readonly AlgorithmCase[] = caseList(set).cases()): Map<string, UsedAlgorithm> {
+  const solves = solveUses(set);
+  const choices = defaultChoices(set);
+  const out = new Map<string, UsedAlgorithm>();
+  for (const kase of cases) {
+    if (only !== undefined && kase.name !== only) continue;
+    const used = usedAlgorithm(set, kase, [...(solves.get(kase.name) ?? []), ...drillUses(set, kase)], choices[kase.name]);
+    if (used) out.set(kase.name, used);
+  }
+  return out;
+}
+
+/** "Set as default": you know it, so it's Learned unless you've marked it otherwise. */
+export function acceptUsed(set: LastLayerSet, caseName: string, used: UsedAlgorithm): void {
+  const list = caseList(set);
+  const kase = list.cases().find((c) => c.name === caseName);
+  if (!kase) return;
+  const status = algorithmStatus(set, kase, used.variant.alg);
+  list.setDefault(caseName, used.variant.id, status === "not-started" ? "learned" : status);
+}
+
+/** "Keep mine": this algorithm isn't offered for the case again. */
+export function keepMine(set: LastLayerSet, caseName: string, used: UsedAlgorithm): void {
+  keepDefault(set, null, caseName, used.turns);
+}
+
+/** One way of writing an algorithm made the default, as far learned as the algorithm is. Not the default's algorithm: a default you chose. */
+export function writeDefaultAs(group: string, caseName: string, variantId: string): void {
+  const list = caseList(group);
+  const kase = list.cases().find((c) => c.name === caseName);
+  const mine = kase && getDefaultVariant(kase);
+  const next = kase?.algList.find((v) => v.id === variantId);
+  if (!mine || !next) return;
+  list.setDefault(caseName, variantId, algorithmStatus(group, kase, next.alg));
+  if (!sameAlgorithm(group, mine.alg, next.alg)) noteDefaultChosen(group, null, caseName);
+}

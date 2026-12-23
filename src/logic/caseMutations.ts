@@ -6,7 +6,7 @@
  * drifting copy.
  */
 
-import type { AlgorithmCase, AlgorithmVariant, AlgorithmAttempt, LearningStatus } from "../types/algorithm";
+import type { AlgorithmCase, AlgorithmVariant, AlgorithmAttempt } from "../types/algorithm";
 import { computeVariantStatsAttempts } from "./statistics";
 
 /**
@@ -46,23 +46,6 @@ export function applyRecordAttempt(
   const algList = [...next[ci].algList];
   const times = algList[vi].times;
   algList[vi] = recalcStats({ ...algList[vi], times: [...times, withRunLengthCube(times, attempt)] });
-  next[ci] = { ...next[ci], algList };
-  return next;
-}
-
-export function applySetLearningStatus(
-  cases: AlgorithmCase[],
-  caseName: string,
-  variantId: string,
-  status: LearningStatus
-): AlgorithmCase[] {
-  const ci = cases.findIndex((c) => c.name === caseName);
-  if (ci < 0) return cases;
-  const vi = cases[ci].algList.findIndex((v) => v.id === variantId);
-  if (vi < 0) return cases;
-  const next = [...cases];
-  const algList = [...next[ci].algList];
-  algList[vi] = { ...algList[vi], learningStatus: status };
   next[ci] = { ...next[ci], algList };
   return next;
 }

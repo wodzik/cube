@@ -28,6 +28,8 @@ export interface CaseSeen {
   moves: number;
   /** The algorithm it was done with (its place in the case's list); null: your own way; undefined: not known. */
   variantIndex?: number | null;
+  /** OLL, PLL, CMLL: the turns it was done with (algorithmTurns). */
+  turns?: string;
   /** Moves before the algorithm (setup / extraction). */
   setup?: number;
   /** F2L: the case came up only after this many of the stage's moves (a stuck piece taken out first) — its times include them. */
@@ -86,6 +88,9 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
         // Read when asked for: matching the moves to an algorithm is the slow part (solveCases).
         get variantIndex() {
           return c.done === undefined ? undefined : (c.done?.variantIndex ?? null);
+        },
+        get turns() {
+          return c.turns;
         },
         get setup() {
           return c.done === undefined ? undefined : (c.done?.setup ?? 0);

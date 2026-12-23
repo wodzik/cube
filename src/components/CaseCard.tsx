@@ -38,9 +38,11 @@ export interface CaseCardProps {
   onEdit: () => void;
   /** Jump straight to practicing this case now. */
   onSelect?: () => void;
+  /** Next to the algorithm (e.g. the used-algorithm badge). */
+  badge?: React.ReactNode;
 }
 
-export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChange, onSelectedChange, onEdit, onSelect }: CaseCardProps) {
+export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChange, onSelectedChange, onEdit, onSelect, badge }: CaseCardProps) {
   const defaultVariant = getDefaultVariant(case_);
   const cleanAlg = defaultVariant?.alg.replace(/[()]/g, "").replace(/\s+/g, " ").trim() ?? "";
   const stats = defaultVariant ? computeVariantStatsForSource(defaultVariant.times, statsSource) : null;
@@ -141,6 +143,7 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
         <span className="text-[9px] text-gray-600 font-mono truncate" title={defaultVariant?.alg}>
           {defaultVariant?.alg ?? ""}
         </span>
+        {badge}
         <input
           type="checkbox"
           checked={!!case_.selected}

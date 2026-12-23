@@ -17,6 +17,10 @@ import { type CaseKind, CASE_KIND_LABEL, caseLocation, caseTitle } from "../logi
 import { type CaseRecognizeStats, type CaseSolveStats, caseKey, collectCaseStats, drillCase, fmtMs, fmtSec, recognizeStats, variantStats } from "../logic/caseStats";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { formatRelativeTime } from "../logic/statistics";
+import { alsoWrittenAs, isLastLayerSet } from "../logic/algorithmTurns";
+import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
+import { writeDefaultAs } from "../services/usedAlgorithms";
+import { AlsoWrittenAs, UsedAlgorithmOffer } from "./UsedAlgorithm";
 
 interface CaseAlgorithmsModalProps {
   kind: CaseKind;
@@ -28,6 +32,8 @@ interface CaseAlgorithmsModalProps {
   recognizeStats?: CaseRecognizeStats | null;
   /** Called before switching to Algorithms (e.g. to close the modal it was opened from). */
   onNavigate?: () => void;
+  /** The offer was answered or a default chosen here (`changed`: there's another default now). */
+  onDefaultChange?: (changed: boolean) => void;
   layerClassName?: string;
 }
 
@@ -40,9 +46,17 @@ function Stat({ label, value, title }: { label: string; value: string; title?: s
   );
 }
 
-export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognizeStats: recognizedIn, onNavigate, layerClassName }: CaseAlgorithmsModalProps) {
+export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognizeStats: recognizedIn, onNavigate, onDefaultChange, layerClassName }: CaseAlgorithmsModalProps) {
   const location = caseLocation(kind);
-  const kase = useMemo(() => drillCase(kind, name), [kind, name]);
+  /** Bumped when a default is chosen here. */
+  const [revision, setRevision] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const kase = useMemo(() => drillCase(kind, name), [kind, name, revision]);
+  const used = useUsedAlgorithms(kind, revision, name).get(name);
+  const chosen = (changed: boolean) => {
+    setRevision((r) => r + 1);
+    onDefaultChange?.(changed);
+  };
   const stats = useMemo(() => (solveStats !== undefined ? solveStats : (collectCaseStats(getSolves()).cases.get(caseKey({ kind, name })) ?? null)), [kind, name, solveStats]);
   const variants = useMemo(() => (kase ? variantStats(kase) : null), [kase]);
   const recognized = useMemo(
@@ -56,15 +70,32 @@ export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognize
     const by = new Map<number | null, number[]>();
     for (const s of stats?.seen ?? []) if (s.variantIndex !== undefined) by.set(s.variantIndex, [...(by.get(s.variantIndex) ?? []), s.executionMs]);
     return by;
-  }, [stats]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stats, revision]);
   const solveUse = (index: number | null) => {
     const xs = inSolves.get(index);
     return xs?.length ? { count: xs.length, mean: xs.reduce((a, b) => a + b, 0) / xs.length } : null;
   };
   const indexOf = (id: string) => kase?.algList.findIndex((v) => v.id === id) ?? -1;
-  const listed = variants ? variants.rows.filter((r) => showAll || r.count > 0 || r.variant.isDefault || solveUse(indexOf(r.variant.id)) !== null) : [];
+  // One written like another in the list stands under it, unless you've drilled it as it is.
+  const rows = useMemo(() => {
+    if (!kase || !variants) return [];
+    const under = new Set<string>();
+    const all = variants.rows.map((r) => ({ ...r, folded: [] as string[], twins: isLastLayerSet(kind) ? alsoWrittenAs(kind, kase, r.variant) : [] }));
+    for (const r of [...all].sort((a, b) => Number(b.variant.isDefault) - Number(a.variant.isDefault) || b.count - a.count)) {
+      if (under.has(r.variant.id)) continue;
+      for (const t of r.twins)
+        if (!t.isDefault && !t.times.length && !under.has(t.id)) {
+          under.add(t.id);
+          r.folded.push(t.id);
+        }
+    }
+    return all.filter((r) => !under.has(r.variant.id));
+  }, [kase, variants, kind]);
+  const useOf = (r: (typeof rows)[number]) => solveUse(indexOf(r.variant.id)) ?? r.folded.map((id) => solveUse(indexOf(id))).find((u) => u) ?? null;
+  const listed = rows.filter((r) => showAll || r.count > 0 || r.variant.isDefault || useOf(r) !== null);
   const ownWay = solveUse(null);
-  const hidden = variants ? variants.rows.length - listed.length : 0;
+  const hidden = rows.length - listed.length;
 
   const groupMeta = getGroupMeta(location.group);
   const subgroupMeta = location.subgroup ? groupMeta?.subgroups?.find((s) => s.id === location.subgroup) : undefined;
@@ -148,6 +179,7 @@ export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognize
               <p className="text-xs text-gray-500">This case isn't in your Algorithms set.</p>
             ) : (
               <div className="flex flex-col gap-1">
+                {used && isLastLayerSet(kind) && <UsedAlgorithmOffer set={kind} caseName={name} used={used} onAnswer={chosen} />}
                 {listed.map((r) => (
                   <div key={r.variant.id} className="flex items-center gap-3 px-2.5 py-2 rounded-lg bg-white/[0.03]">
                     <div className="flex-1 min-w-0">
@@ -167,13 +199,21 @@ export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognize
                       </div>
                       <p className="text-[11px] font-mono text-gray-100 break-words">{r.variant.alg}</p>
                       {(() => {
-                        const u = solveUse(indexOf(r.variant.id));
+                        const u = useOf(r);
                         return u ? (
-                          <p className="text-[10px] text-emerald-300/80 mt-0.5" title="Recognised in your solves by what the moves did (setups and slips aside)">
+                          <p className="text-[10px] text-emerald-300/80 mt-0.5" title={isLastLayerSet(kind) ? "Recognised in your solves turn by turn (the AUF and slips aside)" : "Recognised in your solves by what the moves did (setups and slips aside)"}>
                             in your solves: {u.count}× · execution {fmtMs(u.mean)} s
                           </p>
                         ) : null;
                       })()}
+                      <AlsoWrittenAs
+                        className="mt-1"
+                        variants={r.twins}
+                        onPick={(v) => {
+                          writeDefaultAs(location.group, name, v.id);
+                          chosen(true);
+                        }}
+                      />
                     </div>
                     <div className="shrink-0 grid grid-cols-5 gap-3 text-right text-[11px] font-mono tabular-nums">
                       <Stat label="Tries" value={String(r.count)} />
@@ -187,9 +227,9 @@ export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognize
                     </button>
                   </div>
                 ))}
-                {(hidden > 0 || showAll) && variants.rows.some((r) => r.count === 0 && !r.variant.isDefault) && (
+                {(hidden > 0 || showAll) && rows.some((r) => r.count === 0 && !r.variant.isDefault) && (
                   <button onClick={() => setShowAll((v) => !v)} className="text-[11px] text-gray-400 hover:text-gray-200 self-start px-2.5 py-1">
-                    {showAll ? "Only the ones you've drilled" : `Show all ${variants.rows.length} algorithms (${hidden} not drilled yet)`}
+                    {showAll ? "Only the ones you've drilled" : `Show all ${rows.length} algorithms (${hidden} not drilled yet)`}
                   </button>
                 )}
                 {ownWay && (

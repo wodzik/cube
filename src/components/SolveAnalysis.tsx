@@ -59,6 +59,9 @@ import { drillCase } from "../logic/caseStats";
 import { openDrill } from "../services/drillNav";
 import { openTrainer } from "../services/trainerNav";
 import { CaseAlgorithmsModal } from "./CaseAlgorithmsModal";
+import { isLastLayerSet } from "../logic/algorithmTurns";
+import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
+import { UsedAlgorithmOffer } from "./UsedAlgorithm";
 
 interface SolveAnalysisProps {
   record: SolveRecord;
@@ -148,6 +151,18 @@ function DoneWith({ stageCase }: { stageCase: StageCase }) {
   );
 }
 
+/** Under a stage done with the algorithm you really use for its case, not the default. */
+function StageUsedAlgorithm({ stageCase, revision, onAnswer }: { stageCase: StageCase; revision: number; onAnswer: () => void }) {
+  const { kind, name } = stageCase;
+  const used = useUsedAlgorithms(kind, revision, name).get(name);
+  if (!used || used.turns !== stageCase.turns || !isLastLayerSet(kind)) return null;
+  return (
+    <div className="mt-1.5">
+      <UsedAlgorithmOffer set={kind} caseName={name} used={used} onAnswer={onAnswer} />
+    </div>
+  );
+}
+
 const TAG_LOOK: Record<StepTag, { label: string; look: string }> = {
   clean: { label: "Clean", look: "bg-emerald-500/10 text-emerald-300" },
   brilliant: { label: "Brilliant", look: "bg-cyan-500/15 text-cyan-300" },
@@ -231,8 +246,11 @@ function StageTimingRow({
   items,
   held,
   current,
+  extra,
 }: {
   timing: StageTiming;
+  /** Under the stage. */
+  extra?: React.ReactNode;
   /** The stage's moves as seen, rotations included (a solve with rotations recorded). */
   items: DisplayItem[];
   /** The solve has its rotations: solutions are shown in the grip it was in. */
@@ -358,6 +376,7 @@ function StageTimingRow({
       {!skipped && verdict?.sliceAlg && (
         <BetterWay muted label={`With M/S/E (${verdict.sliceAlg.length}):`} solution={verdict.sliceAlg} onShow={onShow} title="Shorter with slices — not necessarily faster: M, S and E are harder to turn" />
       )}
+      {!skipped && extra}
     </div>
   );
 }
@@ -469,6 +488,8 @@ export function SolveAnalysis({
     };
   };
   const [openCase, setOpenCase] = useState<StageCase | null>(null);
+  /** Bumped when a case's default algorithm is chosen here. */
+  const [defaultsRevision, setDefaultsRevision] = useState(0);
   const hands = handTimes(record);
   // For the method currently shown (its stage split defines the pauses).
   const fluency = fluencyPercent(timings, turningMs(record));
@@ -634,6 +655,11 @@ export function SolveAnalysis({
                     practise={practiseFor(t.stage)}
                     items={t.startMoveIndex !== null && t.endMoveIndex !== null ? displayItems(tokens, t.startMoveIndex, t.endMoveIndex) : []}
                     current={current}
+                    extra={
+                      !readOnly && isRealCase(cases[t.stage]) && isLastLayerSet(cases[t.stage].kind) ? (
+                        <StageUsedAlgorithm stageCase={cases[t.stage]} revision={defaultsRevision} onAnswer={() => setDefaultsRevision((r) => r + 1)} />
+                      ) : undefined
+                    }
                   />
                 ))}
                 {!moveCountOnly && hands.putDownMs !== null && <HandTimeRow label="put-down" ms={hands.putDownMs} title="Last turn → timer stopped" />}
@@ -653,7 +679,7 @@ export function SolveAnalysis({
         </div>
 
         {openCase && (
-          <CaseAlgorithmsModal kind={openCase.kind} name={openCase.name} onClose={() => setOpenCase(null)} onNavigate={onClose} layerClassName="z-[90]" />
+          <CaseAlgorithmsModal kind={openCase.kind} name={openCase.name} onClose={() => setOpenCase(null)} onNavigate={onClose} onDefaultChange={() => setDefaultsRevision((r) => r + 1)} layerClassName="z-[90]" />
         )}
 
         {shown && (

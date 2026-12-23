@@ -41,6 +41,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_case_reviews", backup: true },
   { key: "nact_drill_order", backup: true },
   { key: "nact_case_setup", backup: true },
+  { key: "nact_default_choices", backup: true },
   { key: "nact_centers_tracking_", prefix: true, backup: true },
   { key: "attack_sessions_", prefix: true, backup: true },
   { key: "nact_attack_order_", prefix: true, backup: true },

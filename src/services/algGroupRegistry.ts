@@ -29,10 +29,11 @@
 
 import type { AlgGroupMeta, AlgSubgroup, AlgorithmCase, AlgorithmAttempt, DisplayConfig, LearningStatus, StickeringConfig, AlgCategory } from "../types/algorithm";
 import { clearCaseReviews } from "./caseReviewStore";
+import { forgetDefaultChoices } from "./defaultChoices";
 import type { StickeringMaskOrbits, VisualizationMode } from "../types/cube";
 import type { CaseSource } from "./caseList";
 import { loadAlgGroup, saveAlgGroupStructural, resetAlgGroup, hydrateCasesFromRaw, bundledCases, type RawCase } from "./algorithmStore";
-import { type BuiltInOverlay, type CasesOverlay, loadOverlayed, migrateToBuiltIn, readRawOverlay, saveOverlay, saveOverlayStructural, takeOrphanCases, writeOverlayWithQuotaFallback } from "./algOverlayStore";
+import { type BuiltInOverlay, type CasesOverlay, loadOverlayed, migrateToBuiltIn, readRawOverlay, saveOverlay, saveOverlayStructural, takeOrphanCases, writeOverlayWithQuotaFallback, noteCaseListEdit } from "./algOverlayStore";
 import { buildMaskFromPieceGroups } from "../logic/maskPieceGroups";
 import { rouxBlocksStickeringMask } from "../logic/trainer/trainerMasks";
 import zbllJson from "../algs/zbll.json";
@@ -681,6 +682,8 @@ export function resetBuiltInGroup(id: string): void {
   const meta = getGroupMeta(id);
   if (!meta?.isBuiltIn) return;
   clearCaseReviews(id);
+  forgetDefaultChoices(id);
+  noteCaseListEdit();
   if (!meta.hasSubgroups) {
     resetAlgGroup(id);
     return;
@@ -763,7 +766,9 @@ export function deleteGroup(id: string): boolean {
   const meta = groups.find((g) => g.id === id);
   if (!meta || meta.isBuiltIn) return false;
   writeRegistry(groups.filter((g) => g.id !== id));
-  clearCaseReviews(id); // a new group of the same name gets the same id
+  clearCaseReviews(id);
+  forgetDefaultChoices(id); // a new group of the same name gets the same id
+  noteCaseListEdit();
   if (meta.hasSubgroups) {
     for (const sg of meta.subgroups ?? []) localStorage.removeItem(subgroupKey(id, sg.id));
   } else {
@@ -800,6 +805,8 @@ export function deleteSubgroup(groupId: string, subgroupId: string): void {
   writeRegistry(groups);
   localStorage.removeItem(subgroupKey(groupId, subgroupId));
   clearCaseReviews(groupId, subgroupId);
+  forgetDefaultChoices(groupId, subgroupId);
+  noteCaseListEdit();
 }
 
 /** One subgroup's cases, hydrated from its own overlay + bundled base — the targeted read, doesn't touch any sibling subgroup. */

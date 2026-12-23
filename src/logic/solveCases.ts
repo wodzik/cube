@@ -12,8 +12,9 @@
  * one of the Advanced F2L set's (recognised from its own algorithms); else
  * the case the pair became once the piece was out ("after" n moves).
  *
- * How each case was DONE: the stage's moves (as the cube was held, cross
- * down) matched by effect (cubecore AlgMatcher — any notation, slips and
+ * How each case was DONE. OLL, PLL, CMLL: the stage's turns are one of the
+ * case's algorithms, turn by turn (algorithmTurns.ts, ADR 10). F2L: the
+ * stage's moves (as the cube was held, cross down) matched by effect (cubecore AlgMatcher — any notation, slips and
  * slice halves in any order) against the case's algorithms, the ones you
  * added included; the longest ending that is one of them, the moves before
  * it a setup. None matching: done your own way (intuitive, or an algorithm
@@ -26,12 +27,14 @@ import { type Face, FRAMES, type Frame, type Move, type State, applyMove, applyM
 import { AlgMatcher } from "@wodzik/cubecore/core";
 import { F2LCaseTable, type F2LSlot, isTrappedF2L, recognizeF2L, recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
 import advancedF2lJson from "../algs/advanced-f2l.json";
+import { caseListEdits } from "../services/algOverlayStore";
 import { caseList } from "../services/caseList";
 import type { AlgorithmCase } from "../types/algorithm";
 import { recognizeCmllAnywhere, secondBlock } from "@wodzik/cubecore/roux";
 import type { SolveRecord } from "../types/solve";
 import { frameForBottom } from "./trainerCatalog";
 import type { StageBoundary } from "./stageDetection/types";
+import { isLastLayerSet, turnsKey, writtenAs } from "./algorithmTurns";
 
 export type CaseKind = "f2l" | "af2l" | "oll" | "pll" | "cmll";
 
@@ -56,6 +59,8 @@ export interface StageCase {
   after?: number;
   /** How it was done — the case's algorithm its moves matched (see the file's comment); null: none of them. Unset: not checked. */
   done?: CaseExecution | null;
+  /** OLL, PLL, CMLL: the stage's turns (algorithmTurns.turnsKey), whichever algorithm they are. */
+  turns?: string;
 }
 
 export interface CaseExecution {
@@ -203,7 +208,7 @@ function cfopCases(record: SolveRecord, boundaries: readonly StageBoundary[]): R
   for (const [stage, c] of Object.entries(out)) {
     if (!isRealCase(c)) continue;
     const r = range(stage, previous[stage]);
-    if (r && r[1] > r[0]) lazyDone(c, () => execution(record, frame, c, r[0], r[1]));
+    if (r && r[1] > r[0]) howDone(record, frame, c, r[0], r[1]);
   }
   return out;
 }
@@ -274,14 +279,36 @@ const heldLetter = (frame: Frame, move: string) => {
   return canonical ? canonical + move.slice(1) : move;
 };
 
-/** `c.done`, worked out when first read: most readers (the case stats over a whole history) never ask. */
-function lazyDone(c: StageCase, compute: () => CaseExecution | null): void {
-  let found: CaseExecution | null | undefined;
-  Object.defineProperty(c, "done", {
+/** A property worked out when first read: most readers (the case stats over a whole history) never ask. */
+function lazy<T>(c: StageCase, name: keyof StageCase, compute: () => T, stale: () => unknown = () => 0): void {
+  let found: { value: T; at: unknown } | null = null;
+  Object.defineProperty(c, name, {
     enumerable: true,
     configurable: true,
-    get: () => (found === undefined ? (found = compute()) : found),
+    get: () => {
+      const at = stale();
+      if (!found || found.at !== at) found = { value: compute(), at };
+      return found.value;
+    },
   });
+}
+
+/** `c.done` (again after the algorithms or their default change) and, for the last layer, `c.turns`. */
+function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, to: number): void {
+  const set = c.kind;
+  if (!isLastLayerSet(set)) return lazy(c, "done", () => execution(record, frame, c, from, to), caseListEdits);
+  lazy(c, "turns", () => {
+    try {
+      return turnsKey(record.moves.slice(from, to).flatMap((m) => parseAlg(heldLetter(frame, m.move))));
+    } catch {
+      return "";
+    }
+  });
+  lazy(c, "done", (): CaseExecution | null => {
+    const kase = algorithmsOf(c);
+    const variant = kase && c.turns ? writtenAs(set, kase, c.turns)[0] : undefined;
+    return variant ? { variantId: variant.id, variantIndex: kase!.algList.indexOf(variant), variantName: variant.name, alg: variant.alg, setup: 0 } : null;
+  }, caseListEdits);
 }
 
 type CaseMatcher = AlgMatcher<{ index: number }>;
@@ -317,10 +344,15 @@ function execution(record: SolveRecord, frame: Frame, c: StageCase, from: number
 function rouxCases(record: SolveRecord, boundaries: readonly StageBoundary[]): Record<string, StageCase> {
   const sb = boundaries.find((b) => b.stage === "sb");
   if (!sb || !boundaries.some((b) => b.stage === "cmll" && b.moveIndex >= 0)) return {};
-  const s = statesAt(record, [doneAt(sb)]).get(doneAt(sb));
+  const from = doneAt(sb);
+  const s = statesAt(record, [from]).get(from);
   const found = s ? recognizeCmllAnywhere(s, secondBlock) : null;
   if (!found) return {};
-  return { cmll: found.match === "skip" ? { kind: "cmll", name: "skip" } : { kind: "cmll", name: found.match.id, preAuf: found.match.preAuf } };
+  if (found.match === "skip") return { cmll: { kind: "cmll", name: "skip" } };
+  const cmll: StageCase = { kind: "cmll", name: found.match.id, preAuf: found.match.preAuf };
+  const to = doneAt(boundaries.find((b) => b.stage === "cmll")!);
+  if (to > from) howDone(record, found.frame, cmll, from, to);
+  return { cmll };
 }
 
 // ─── public ───
