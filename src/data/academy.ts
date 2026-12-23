@@ -140,9 +140,9 @@ export const FIRST_LAYER: AcademyLesson = {
         { id: "corner-right", name: "White right", alg: "R U R'", required: true, description: "The corner's white sticker points right. It's a sexy move without its last U' — that turn only moves the top layer, so it isn't needed." },
         { id: "corner-up", name: "White up · ×3", alg: "(R U R' U') (R U R' U') (R U R' U')", required: true, description: "The corner's white sticker points up." },
         { id: "corner-front", name: "White front · reverse", alg: "U R U' R'", required: true, description: "The corner's white sticker points at you. Five sexy moves also work." },
-        { id: "corner-left-sexy", side: "left", name: "Left hand · ×1", alg: "(L' U' L U)", required: false, description: "Same as \"white right\", mirrored: slot at the front-left, white facing left." },
-        { id: "corner-left-up", side: "left", name: "Left hand · ×3", alg: "(L' U' L U) (L' U' L U) (L' U' L U)", required: false, description: "Same as \"white up\", mirrored: slot at the front-left, white facing up." },
-        { id: "corner-left-front", side: "left", name: "Left hand · reverse", alg: "U' L' U L", required: false, description: "Same as \"white front\", mirrored: slot at the front-left, white facing you." },
+        { id: "corner-left-sexy", side: "left", name: "White left · left hand", alg: "(L' U' L U)", required: false, description: "Same as \"white right\", mirrored: slot at the front-left, white facing left." },
+        { id: "corner-left-up", side: "left", name: "White up · left hand", alg: "(L' U' L U) (L' U' L U) (L' U' L U)", required: false, description: "Same as \"white up\", mirrored: slot at the front-left, white facing up." },
+        { id: "corner-left-front", side: "left", name: "White front · left hand", alg: "U' L' U L", required: false, description: "Same as \"white front\", mirrored: slot at the front-left, white facing you." },
       ],
     },
   ],
@@ -194,46 +194,46 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
       id: "co",
       title: "1 · Orient corners",
       description:
-        "Get all four last-layer corners showing yellow on top; ignore the edges. Count the corners that already do, " +
-        "then look which way the other yellow stickers point. A and B are building blocks — learn them cold, " +
-        "they become the corner permutation in step 3.",
+        "Get all four last-layer corners showing yellow on top; ignore the edges. Sune alone does it, in up to three goes: " +
+        "one yellow corner at the front-left; none: the front-left corner's yellow on the left; two: its yellow facing you. " +
+        "The others finish their case in one go. A and B are the two halves of step 3's algorithms.",
       view: "oll-corners",
       algs: [
-        {
-          id: "sexy1",
-          name: "Two done · headlights",
-          alg: "F (R U R' U') F'",
-          required: true,
-          description: "Two corners yellow; the other two show yellow on the same side: headlights. Hold the headlights on the left.",
-        },
+        { id: "sun", name: "One done · Sune", alg: "R U R' U R U2 R'", required: true, description: "One corner yellow. Hold it at the front-left: the front-right corner shows yellow to the front." },
         {
           id: "sexy2",
           name: "None done · one headlights",
           alg: "F (R U R' U') (R U R' U') F'",
-          required: true,
+          required: false,
           description: "No corner yellow; one side shows headlights, the other two yellows point front and back. Hold the headlights on the left.",
         },
         {
           id: "sexy3",
           name: "None done · two headlights",
           alg: "F (R U R' U') (R U R' U') (R U R' U') F'",
-          required: true,
+          required: false,
           description: "No corner yellow; two pairs of headlights. Hold them in front and at the back.",
         },
-        { id: "sun", name: "One done · Sune", alg: "R U R' U R U2 R'", required: true, description: "One corner yellow. Hold it at the front-left: the front-right corner shows yellow to the front." },
-        { id: "antisun", name: "One done · Antisune", alg: "R U2 R' U' R U' R'", required: true, description: "One corner yellow. Hold it at the back-right: the front-right corner shows yellow to the right." },
+        { id: "antisun", name: "One done · Antisune", alg: "R U2 R' U' R U' R'", required: false, description: "One corner yellow. Hold it at the back-right: the front-right corner shows yellow to the right." },
+        {
+          id: "sexy1",
+          name: "Two done · headlights",
+          alg: "F (R U R' U') F'",
+          required: false,
+          description: "Two corners yellow; the other two show yellow on the same side: headlights. Hold the headlights on the left.",
+        },
         {
           id: "block-a",
-          name: "Two done · opposite (A)",
+          name: "Two done · facing apart (A)",
           alg: "(R U R' U') (R' F R F')",
-          required: true,
+          required: false,
           description: "Two corners yellow; of the other two, one points at you and one away from you. Hold those two on the left. A sexy move, then a sledgehammer.",
         },
         {
           id: "block-b",
           name: "Two done · diagonal (B)",
           alg: "F R U' R' U' R U R' F'",
-          required: true,
+          required: false,
           description: "Two corners yellow, diagonally opposite. Hold a twisted one at the front-left with its yellow facing you.",
         },
       ],
@@ -242,13 +242,12 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
       id: "eo",
       title: "2 · Orient edges",
       description:
-        "Corners are done, so this is a normal OLL view — only the edges can still be flipped. " +
-        "Two next to each other, two opposite, or all four. For all four, do the first algorithm from any angle: " +
-        "it leaves two opposite ones.",
+        "Corners are done — only the edges can still be flipped: two next to each other, two opposite, or all four. " +
+        "The first algorithm is enough: from any angle it turns all four into two opposite, and two opposite into two next to each other.",
       view: "oll",
       algs: [
         { id: "oll28", name: "Two flipped, next to each other", alg: "r U R' U' M U R U' R'", required: true, description: "Hold the two flipped edges at the front and the right. (OLL 28.)" },
-        { id: "oll57", name: "Two flipped, opposite", alg: "R U R' U' M' U R U' r'", required: true, description: "Hold the two flipped edges at the front and the back. (OLL 57.)" },
+        { id: "oll57", name: "Two flipped, opposite", alg: "R U R' U' M' U R U' r'", required: false, description: "Hold the two flipped edges at the front and the back. (OLL 57.)" },
         {
           id: "oll20",
           name: "All four flipped",
@@ -262,8 +261,8 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
       id: "cp",
       title: "3 · Permute corners",
       description:
-        "Two algorithms, and you already know both halves: they are just A and B chained. " +
-        "In A + B the middle F' F cancels and R R merges into R2 — that's the sequence shown.",
+        "Look for headlights: two corners showing the same colour on one side. A + B is enough — with no headlights, " +
+        "do it from any angle and they appear. Both algorithms are just A and B chained.",
       view: "corners",
       algs: [
         {
@@ -279,8 +278,8 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
           id: "b-plus-a",
           name: "No headlights · B + A",
           alg: "F R U' R' U' R U R' F' (R U R' U') (R' F R F')",
-          required: true,
-          description: "Turn the top until two corners match their centres; hold those at the front-left and back-right. The other two swap. (The Y permutation.)",
+          required: false,
+          description: "No side shows headlights: hold it any way. Two diagonal corners swap. (The Y permutation.)",
         },
       ],
     },
@@ -288,14 +287,14 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
       id: "epll",
       title: "4 · Permute edges (EPLL)",
       description:
-        "The last look: cycle the edges home. Ua and Ub cover every 3-cycle; H and Z are the two " +
-        "rarer swap cases — nice to know, or solve them with two U-perms.",
+        "The last look: the edges go home. Ua is enough — the bar at the back, twice if once doesn't solve it; " +
+        "with no bar, from any angle, and one appears. Ub, H and Z do their case in one go.",
       view: "full",
       algs: [
-        { id: "ua", name: "Ua · front goes right", alg: "R U' R U R U R U' R' U' R2", required: true, description: "One edge is right: hold it at the back. The front edge belongs on the right." },
-        { id: "ub", name: "Ub · front goes left", alg: "R2 U R U R' U' R' U' R' U R'", required: true, description: "One edge is right: hold it at the back. The front edge belongs on the left." },
-        { id: "h", name: "H · opposite edges swap", alg: "M2 U M2 U2 M2 U M2", required: false, description: "No edge is right: front and back swap, left and right swap." },
-        { id: "z", name: "Z · neighbours swap", alg: "M' U M2 U M2 U M' U2 M2 U'", required: false, description: "No edge is right: hold it so that front and left swap, and back and right swap." },
+        { id: "ua", name: "Ua · front goes right", alg: "R U' R U R U R U' R' U' R2", required: true, description: "One side is a full bar: hold it at the back. The front edge belongs on the right." },
+        { id: "ub", name: "Ub · front goes left", alg: "R2 U R U R' U' R' U' R' U R'", required: false, description: "One side is a full bar: hold it at the back. The front edge belongs on the left. The same as Ua twice." },
+        { id: "h", name: "H · opposite edges swap", alg: "M2 U M2 U2 M2 U M2", required: false, description: "No bar on any side: front and back swap, left and right swap." },
+        { id: "z", name: "Z · neighbours swap", alg: "M' U M2 U M2 U M' U2 M2 U'", required: false, description: "No bar on any side: hold it so that front and left swap, and back and right swap." },
       ],
     },
   ],

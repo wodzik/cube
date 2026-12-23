@@ -16,6 +16,7 @@
 
 import type { AcademySectionId } from "../academySections";
 import type { GuideMaskKind } from "../../logic/guideMasks";
+import type { StageId } from "../academyPath";
 
 export interface GuideDemo {
   /** Applied before `alg`, literally (not inverted). Use guideSetup() to build "z2 + inverse of alg" scenes. */
@@ -62,6 +63,8 @@ export type GuideBlock =
   | { kind: "cases"; cases: GuideCase[] }
   /** "Practice this in the Academy drill" — jumps to a lesson step. */
   | { kind: "practice"; lessonId: string; stepId: string; label: string }
+  /** A stage of the first solve, done on a case (data/academyPath). */
+  | { kind: "stage"; stageId: StageId; label: string }
   /** Link to another guide. */
   | { kind: "guideLink"; guideId: string; label: string; text?: string }
   /** A table (cells take the same inline notation as text). */

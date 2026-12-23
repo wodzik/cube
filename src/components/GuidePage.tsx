@@ -15,10 +15,11 @@
 
 import { isPageKey } from "../services/modalStack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, CheckCircle2, Clock, Dumbbell, Info, Lightbulb, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, CheckCircle2, Clock, Dumbbell, Flag, Info, Lightbulb, TriangleAlert, X } from "lucide-react";
 import { GuideCubeDemo } from "./GuideCubeDemo";
 import { openTab } from "../services/tabNav";
 import { ACADEMY_SECTIONS } from "../data/academySections";
+import type { StageId } from "../data/academyPath";
 import { guideById, guidesIn, type Guide, type GuideBlock, type GuideCase, type GuideDemo } from "../data/guides";
 
 interface GuidePageProps {
@@ -29,6 +30,9 @@ interface GuidePageProps {
   onClose: () => void;
   onOpenGuide: (guideId: string) => void;
   onPractice: (lessonId: string, stepId: string) => void;
+  onStage: (stageId: StageId) => void;
+  /** The section to open at. */
+  section?: string;
 }
 
 /** `code` → notation, **text** → bold. Nothing else — guide text is our own, not user input. */
@@ -122,7 +126,7 @@ function CaseRow({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Block({ block, onOpenGuide, onPractice }: { block: GuideBlock; onOpenGuide: GuidePageProps["onOpenGuide"]; onPractice: GuidePageProps["onPractice"] }) {
+function Block({ block, onOpenGuide, onPractice, onStage }: { block: GuideBlock; onOpenGuide: GuidePageProps["onOpenGuide"]; onPractice: GuidePageProps["onPractice"]; onStage: GuidePageProps["onStage"] }) {
   switch (block.kind) {
     case "p":
       return <p className="text-[15px] text-gray-300 leading-relaxed max-w-3xl">{renderInline(block.text)}</p>;
@@ -175,6 +179,12 @@ function Block({ block, onOpenGuide, onPractice }: { block: GuideBlock; onOpenGu
       return (
         <button onClick={() => onPractice(block.lessonId, block.stepId)} className="btn-primary text-xs w-fit">
           <Dumbbell size={14} /> {block.label}
+        </button>
+      );
+    case "stage":
+      return (
+        <button onClick={() => onStage(block.stageId)} className="btn-primary text-xs w-fit">
+          <Flag size={14} /> {block.label}
         </button>
       );
     case "table":
@@ -273,15 +283,17 @@ function scrollToSection(id: string) {
   document.getElementById(`guide-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: GuidePageProps) {
+export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice, onStage, section: openAt }: GuidePageProps) {
   const sectionIds = useMemo(() => guide.sections.map((s) => s.id), [guide]);
   const active = useActiveSection(sectionIds);
   const topRef = useRef<HTMLDivElement>(null);
 
   // A new guide starts at its top, not wherever the previous one was scrolled to.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [guide.id]);
+    const at = openAt && document.getElementById(`guide-${openAt}`);
+    if (at) at.scrollIntoView({ block: "start" });
+    else window.scrollTo({ top: 0 });
+  }, [guide.id, openAt]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -402,7 +414,7 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice }: G
                 <h2 className="text-2xl font-bold text-white tracking-tight mb-5">{s.title}</h2>
                 <div className="space-y-5">
                   {s.blocks.map((b, i) => (
-                    <Block key={i} block={b} onOpenGuide={onOpenGuide} onPractice={onPractice} />
+                    <Block key={i} block={b} onOpenGuide={onOpenGuide} onPractice={onPractice} onStage={onStage} />
                   ))}
                 </div>
               </section>

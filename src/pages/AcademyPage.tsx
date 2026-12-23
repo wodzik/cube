@@ -22,7 +22,7 @@
 
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GraduationCap, Video, BookOpen } from "lucide-react";
+import { Check, Video, BookOpen } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
 import { buildCaseSetupAlg } from "../logic/moveParser";
@@ -39,6 +39,11 @@ import { ACADEMY_SECTIONS } from "../data/academySections";
 import { AcademyAlgCard } from "../components/AcademyAlgCard";
 import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
 import { GuidesIndex } from "../components/GuidesIndex";
+import { AcademyPathBar } from "../components/AcademyPathBar";
+import { AcademyStage } from "../components/AcademyStage";
+import { type PathItem, type StageId, pathAlg, pathStage } from "../data/academyPath";
+import { PASSES_TO_LEARN, itemDone, passesOf } from "../logic/academyPath";
+import { addPathPass, markPathDone, useAcademyProgress } from "../services/academyProgress";
 import { GuidePage } from "../components/GuidePage";
 import { guideById } from "../data/guides";
 import type { SessionConfig } from "../types/session";
@@ -52,7 +57,8 @@ import { loadAcademyView, saveAcademyView } from "../services/lastView";
 const ONBOARDING_SEEN_KEY = "nact_academy_onboarding_seen";
 
 /** "drill" is the lesson/step trainer; "guides" the guides index; { guide } one open guide (see components/GuidePage). */
-type AcademyView = "drill" | "guides" | { guide: string };
+/** `from`: the stage a guide was opened from, to go back to. */
+type AcademyView = "drill" | "guides" | { guide: string; section?: string; from?: StageId } | { stage: StageId };
 
 const ACADEMY_CONFIG: SessionConfig = {
   mode: "algorithm",
@@ -126,6 +132,11 @@ function AcademyInner() {
     setAcademyView("guides");
   }, []);
 
+  // Back at the drill its cube is a new one: the case is put on it again.
+  useEffect(() => {
+    if (academyView === "drill") setDrillRound((r) => r + 1);
+  }, [academyView]);
+
   const lessonsHere = ACADEMY_LESSONS.filter((l) => l.section === lesson.section);
   const step: AcademyStep = lesson.steps.find((s) => s.id === stepId) ?? lesson.steps[0];
   // The cube as the lesson holds it: white down for solving, white up blindfolded.
@@ -140,6 +151,9 @@ function AcademyInner() {
   const selectedAlgs = useMemo(() => step.algs.filter((a) => selectedIds.includes(a.id)), [step, selectedIds]);
   const alg = selectedAlgs[Math.min(drillIdx, Math.max(selectedAlgs.length - 1, 0))];
   const decorated = useMemo(() => (alg ? parseDecoratedAlg(alg.alg) : null), [alg]);
+  // Counted towards the first solve.
+  const pathItem = alg ? pathAlg(lesson.id, step.id, alg.id) : undefined;
+  const pathProgress = useAcademyProgress();
 
   const setSelection = (algId: string, selected: boolean) => {
     const next = { ...stored, [step.id]: selectedIds.filter((id) => id !== algId).concat(selected ? [algId] : []) };
@@ -164,12 +178,39 @@ function AcademyInner() {
     setDrillIdx(0);
   };
 
+  /** A drill's algorithm, wherever it is: its lesson and step opened, the algorithm up next. */
+  const openAlg = (targetLessonId: string, targetStepId: string, algId: string) => {
+    const target = ACADEMY_LESSONS.find((l) => l.id === targetLessonId)?.steps.find((s) => s.id === targetStepId);
+    if (!target) return;
+    drill.clear();
+    const chosen = selectedInStep(target, stored);
+    const ids = target.algs.map((a) => a.id).filter((id) => chosen.includes(id) || id === algId);
+    if (!chosen.includes(algId)) {
+      const next = { ...stored, [target.id]: ids };
+      setStored(next);
+      localStorage.setItem(SELECTED_STORAGE_KEY, JSON.stringify(next));
+    }
+    setLessonId(targetLessonId);
+    setStepId(targetStepId);
+    setDrillIdx(Math.max(0, ids.indexOf(algId)));
+    setDrillRound((r) => r + 1); // the one already up, too: clear() dropped what was coming next
+    setAcademyView("drill");
+  };
+
+  const openPathItem = (item: PathItem) => {
+    if (item.kind === "stage") {
+      drill.clear();
+      setAcademyView({ stage: item.id });
+    } else openAlg(item.lessonId, item.stepId, item.algId);
+  };
+
   const practiceNow = (algId: string) => {
     drill.clear();
     if (!selectedIds.includes(algId)) setSelection(algId, true);
     // Index within the (possibly just-extended) selection, in curriculum order.
     const ids = step.algs.map((a) => a.id).filter((id) => selectedIds.includes(id) || id === algId);
     setDrillIdx(Math.max(0, ids.indexOf(algId)));
+    setDrillRound((r) => r + 1);
   };
 
   // The drill (hooks/useCaseDrill): arm the drilled algorithm, re-arm after
@@ -186,6 +227,7 @@ function AcademyInner() {
     },
     onComplete: ({ timeMs }) => {
       if (!alg) return;
+      if (pathItem) addPathPass(pathItem.id);
       setAttemptsMs((prev) => {
         const next = { ...prev, [alg.id]: [...(prev[alg.id] ?? []), timeMs] };
         sessionAttemptsCache = next;
@@ -219,6 +261,9 @@ function AcademyInner() {
   const bestMs = algTimes.length > 0 ? Math.min(...algTimes) : null;
 
   const timerState = timerStateOf(state.phase);
+  // From memory: with the moves hidden the name is too, until the attempt is done.
+  // Only with a cube: without one no attempt ends, and the name would never come back.
+  const nameHidden = maskMoves && cube.connected && state.phase !== "done";
   const hintText = !alg
     ? "Select algorithms below to practice"
     : !cube.connected
@@ -229,18 +274,72 @@ function AcademyInner() {
         ? "Nice — next one coming up…"
         : null;
 
+  const sectionTabs = (leaveStage: boolean) => (
+    <Tabs
+      label="Section"
+      items={ACADEMY_SECTIONS.map(({ id, title }) => ({ id, label: title }))}
+      value={lesson.section}
+      onChange={(id) => {
+        if (id !== lesson.section) switchLesson(ACADEMY_LESSONS.find((l) => l.section === id)!.id);
+        if (leaveStage) setAcademyView("drill");
+      }}
+    />
+  );
+  const guidesButton = (
+    <button onClick={() => setAcademyView("guides")} className="btn-secondary" title="What to read before practising: every method explained step by step">
+      <BookOpen size={13} /> Guides
+    </button>
+  );
+
+  if (typeof academyView === "object" && "stage" in academyView) {
+    const stage = pathStage(academyView.stage);
+    if (stage) {
+      return (
+        <AcademyStage
+          key={stage.id}
+          stage={stage}
+          header={
+            <>
+              <PageBar title="Academy" tabs={sectionTabs(true)} right={guidesButton}>
+                <Pills
+                  label="Lesson"
+                  items={lessonsHere.map((l) => ({ id: l.id, label: l.title, title: l.description }))}
+                  value=""
+                  onChange={(id) => {
+                    switchLesson(id);
+                    setAcademyView("drill");
+                  }}
+                />
+              </PageBar>
+              <AcademyPathBar current={stage.id} onOpen={openPathItem} />
+            </>
+          }
+          onOpenGuide={(guide, section) => setAcademyView({ guide, section, from: stage.id })}
+          onDrill={(targetLessonId, targetStepId) => {
+            switchLesson(targetLessonId);
+            switchStep(targetStepId);
+            setAcademyView("drill");
+          }}
+          onOpen={openPathItem}
+        />
+      );
+    }
+  }
+
   if (academyView === "guides") {
     return <GuidesIndex onOpen={(id) => setAcademyView({ guide: id })} onBack={() => setAcademyView("drill")} />;
   }
-  if (academyView !== "drill") {
+  if (typeof academyView === "object" && "guide" in academyView) {
     const guide = guideById(academyView.guide);
     if (guide) {
       return (
         <GuidePage
           guide={guide}
-          onBack={() => setAcademyView("guides")}
-          onClose={() => setAcademyView("drill")}
-          onOpenGuide={(id) => setAcademyView({ guide: id })}
+          section={academyView.section}
+          onStage={(stage) => setAcademyView({ stage })}
+          onBack={() => setAcademyView(academyView.from ? { stage: academyView.from } : "guides")}
+          onClose={() => setAcademyView(academyView.from ? { stage: academyView.from } : "drill")}
+          onOpenGuide={(id) => setAcademyView({ guide: id, from: academyView.from })}
           onPractice={(targetLessonId, targetStepId) => {
             switchLesson(targetLessonId);
             switchStep(targetStepId);
@@ -266,22 +365,8 @@ function AcademyInner() {
     <TrainerPanel
       layout="side"
       header={
-        <PageBar
-          title="Academy"
-          tabs={
-            <Tabs
-              label="Section"
-              items={ACADEMY_SECTIONS.map(({ id, title }) => ({ id, label: title }))}
-              value={lesson.section}
-              onChange={(id) => id !== lesson.section && switchLesson(ACADEMY_LESSONS.find((l) => l.section === id)!.id)}
-            />
-          }
-          right={
-            <button onClick={() => setAcademyView("guides")} className="btn-secondary" title="What to read before practising: every method explained step by step">
-              <BookOpen size={13} /> Guides
-            </button>
-          }
-        >
+        <>
+        <PageBar title="Academy" tabs={sectionTabs(false)} right={guidesButton}>
           {lessonsHere.length > 1 && (
             <>
               <Pills label="Lesson" items={lessonsHere.map((l) => ({ id: l.id, label: l.title, title: l.description }))} value={lessonId} onChange={switchLesson} />
@@ -290,6 +375,8 @@ function AcademyInner() {
           )}
           <Pills label="Step" items={lesson.steps.map((s) => ({ id: s.id, label: s.title }))} value={step.id} onChange={switchStep} />
         </PageBar>
+        {lesson.section === "basics" && <AcademyPathBar current={nameHidden ? undefined : pathItem?.id} onOpen={openPathItem} />}
+        </>
       }
       moves={decorated?.tokens ?? []}
       progress={progress}
@@ -304,7 +391,7 @@ function AcademyInner() {
       centerTop={
         alg ? (
           <div className="flex flex-col items-center gap-1 text-center">
-            <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white">{alg.name}</h2>
+            <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white">{nameHidden ? "Which case is this?" : alg.name}</h2>
             <span
               className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
                 alg.required ? "bg-emerald-500/15 text-emerald-300" : "bg-sky-500/15 text-sky-300"
@@ -312,7 +399,29 @@ function AcademyInner() {
             >
               {alg.required ? "required" : "nice to know"}
             </span>
-            {alg.description && <p className="text-sm text-gray-300 max-w-md leading-relaxed">{alg.description}</p>}
+            {pathItem && (
+              <span className="flex items-center gap-1.5 text-[11px] text-gray-400">
+                {itemDone(pathItem, pathProgress) ? (
+                  <span className="flex items-center gap-1 font-semibold text-emerald-300">
+                    <Check size={12} strokeWidth={3} /> got it — counted in your first solve
+                  </span>
+                ) : (
+                  <span className="tabular-nums">
+                    first solve: done {passesOf(pathItem, pathProgress)} of {PASSES_TO_LEARN} times
+                  </span>
+                )}
+                {!cube.connected && (
+                  <button onClick={() => markPathDone(pathItem.id, !itemDone(pathItem, pathProgress))} className="underline underline-offset-2 hover:text-white">
+                    {itemDone(pathItem, pathProgress) ? "not yet" : "I know it"}
+                  </button>
+                )}
+              </span>
+            )}
+            {nameHidden ? (
+              <p className="text-sm text-gray-400 max-w-md leading-relaxed">Name it, then do it. The eye by the moves shows the name and the algorithm again.</p>
+            ) : (
+              alg.description && <p className="text-sm text-gray-300 max-w-md leading-relaxed">{alg.description}</p>
+            )}
             <button
               onClick={() => setShowPlayback(true)}
               className="flex items-center gap-1.5 px-2.5 py-1 mt-0.5 text-[11px] font-semibold text-gray-400 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] rounded-lg transition-colors"
@@ -343,7 +452,7 @@ function AcademyInner() {
       cameraLongitude={alg ? academyCameraLongitude(alg) : 30}
       cubeSetupAlg=""
       timesMs={algTimes}
-      statsLabel={alg ? `This session — ${alg.name}` : "This session"}
+      statsLabel={alg && !nameHidden ? `This session — ${alg.name}` : "This session"}
       showAo12={false}
       statsAside={
         algTimes.length > 0 ? (
