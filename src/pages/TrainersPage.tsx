@@ -69,7 +69,7 @@ import {
   trainerById,
 } from "../logic/trainerCatalog";
 import { heldAlg } from "../logic/frameView";
-import { type F2LSolutions, f2lSolutions, firstTurn, keepTables, pairsOf, withFewest } from "../logic/pairSolutions";
+import { type F2LSolutions, f2lSolutions, type HintLine, hintLine, keepTables, pairsOf, nextTurn, withFewest } from "../logic/pairSolutions";
 import { PairSolutions } from "../components/PairSolutions";
 import { LADDER_THRESHOLD, LADDER_WINDOW, type TrainerCase, drawCase, earnsLevelUp, judgeAttempt, solutionsFrom as solutionsOf } from "../logic/trainerSession";
 import { cubecoreSolver } from "../services/cubecoreSolver";
@@ -415,6 +415,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   // Which position a question was asked about: an answer that comes after a turn, or another case, is dropped.
   const positionRef = useRef(0);
   const [noWay, setNoWay] = useState(false);
+  const hintLineRef = useRef<HintLine | null>(null);
 
   const requestHint = async () => {
     if (!current || isHintLoading) return;
@@ -422,8 +423,15 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     const position = positionRef.current;
     try {
       const pairs = pairsOf(current, nowState(current));
-      if (pairs) await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
-      const first = pairs ? await firstTurn(pairs, cubecoreSolver()) : (await solutionsFrom(current, nowState(current), 1))[0]?.split(" ")[0];
+      // On the way the last hint came from: its next turn. Else a way from here.
+      let first = pairs && hintLineRef.current ? nextTurn(hintLineRef.current, pairs) : null;
+      if (pairs && !first) {
+        await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
+        const line = await hintLine(pairs, cubecoreSolver());
+        if (positionRef.current !== position) return;
+        hintLineRef.current = line;
+        first = line && nextTurn(line, pairs);
+      } else if (!pairs) first = (await solutionsFrom(current, nowState(current), 1))[0]?.split(" ")[0] ?? null;
       if (positionRef.current !== position) return;
       setNoWay(!first);
       if (first) {
@@ -828,7 +836,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                 </span>
               )}
             </div>
-            {noWay && <p className="text-xs text-gray-400">No way found from here: is the cross still solved?</p>}
+            {noWay && <p className="text-xs text-gray-400">No way found from here. Try again with the cross solved.</p>}
             {revealedPairs && (
               <div className="w-full flex justify-center max-h-64 overflow-y-auto">
                 <PairSolutions solutions={revealedPairs} />

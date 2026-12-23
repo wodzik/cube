@@ -38,7 +38,7 @@ export function PairSolutions({ solutions }: { solutions: F2LSolutions }) {
         </Way>
       )}
       {pairByPair && pairByPair.steps.length > 0 && (
-        <Way title={pairs > 1 ? "Pair by pair, your algorithms" : "Your algorithm"} length={pairByPair.length}>
+        <Way title={pairByPair.steps.length > 1 ? "Pair by pair, your algorithms" : "Your algorithm"} length={pairByPair.length}>
           {pairByPair.steps.map((s) => (
             <div key={s.slot} className="mt-0.5">
               <p className="text-[11px] text-gray-500">

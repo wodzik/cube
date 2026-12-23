@@ -120,6 +120,8 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   const [results, setResults] = useState<Results>({ cfop: null, roux: null, zz: null });
   const [busy, setBusy] = useState<Method[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Per method, why its last analysis failed. */
+  const [failed, setFailed] = useState<Partial<Record<Method, string>>>({});
   /** The method shown (a tab): its options, its line on the cube. */
   const [method, setMethod] = useState<Method>(() => (request?.solve?.method === "Roux" ? "roux" : "cfop"));
   /** Per method, the alternative picked (cross colour / block side) — else its best. */
@@ -148,6 +150,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
     const current = () => askedRef.current[m] === question;
     setResults((r) => ({ ...r, [m]: null }));
     setPicked((p) => ({ ...p, [m]: null }));
+    setFailed((f) => ({ ...f, [m]: undefined }));
     setBusy((b) => [...b.filter((x) => x !== m), m]);
     job()
       .then(
@@ -155,7 +158,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
         (e: unknown) => {
           if (!current()) return;
           askedRef.current[m] = undefined; // opening the tab again asks again
-          setError(`${METHOD_LABEL[m]}: ${e instanceof Error ? e.message : String(e)}`);
+          setFailed((f) => ({ ...f, [m]: `${METHOD_LABEL[m]}: ${e instanceof Error ? e.message : String(e)}` }));
           setBusy((b) => b.filter((x) => x !== m));
         },
       )
@@ -256,7 +259,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
           <RefreshCw size={13} /> Random
         </button>
       </form>
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {(error ?? failed[method]) && <p className="text-xs text-red-400">{error ?? failed[method]}</p>}
 
       {!scramble.trim() ? (
         <div className="text-sm text-gray-500 py-10 text-center flex flex-col items-center gap-2">

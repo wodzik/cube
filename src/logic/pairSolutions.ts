@@ -13,7 +13,7 @@
  * Outside React; the solver comes in as a port (logic/trainerSession).
  */
 
-import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, toFaceTurns } from "@wodzik/cubecore/core";
+import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
 import { type F2LSlot, recognizeF2L } from "@wodzik/cubecore/cfop";
 import type { SolverClient } from "@wodzik/cubecore/solve";
 import { heldAlg } from "./frameView";
@@ -134,14 +134,17 @@ function doneBy(state: State, slot: F2LSlot, kept: readonly F2LSlot[], alg: stri
   return null;
 }
 
-/** Pair by pair with your algorithms, in the best order. Null: a pair couldn't be put in (the cross isn't solved…). */
+/**
+ * Pair by pair with your algorithms, in the best order. In the middle of
+ * putting one in (the cross open) that one is finished the shortest way
+ * first; with the other slots solved, one that's out is put back too. Null:
+ * no way with R, U, L and F turns (the cross turned away…).
+ */
 export async function solvePairByPair({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<PairPlan | null> {
   const start = reframe(from, frame);
-  if (!checks.crossSolved(start)) return null;
-  const solvedAlready = free ? [] : SLOTS.filter((s) => !slots.includes(s));
 
   const stepOf = async (state: State, slot: F2LSlot, kept: readonly F2LSlot[]): Promise<{ step: PairStep; after: State } | null> => {
-    const match = recognizeF2L(state, slot);
+    const match = checks.crossSolved(state) ? recognizeF2L(state, slot) : null;
     if (match && match !== "solved") {
       const kase = algorithmsOf({ kind: "f2l", name: match.id, slot });
       const variants = [...(kase?.algList ?? [])].sort((a, b) => Number(b.isDefault ?? false) - Number(a.isDefault ?? false));
@@ -158,7 +161,7 @@ export async function solvePairByPair({ from, frame, slots, free }: PairsToSolve
     // A pair that's in by itself needs no step.
     const todo = left.filter((s) => !checks.pairSolved(state, s));
     const now = [...kept, ...left.filter((s) => !todo.includes(s))];
-    if (todo.length === 0) return { steps: [], length: 0 };
+    if (todo.length === 0) return checks.crossSolved(state) ? { steps: [], length: 0 } : null;
     let best: PairPlan | null = null;
     for (const slot of todo) {
       const first = await stepOf(state, slot, now);
@@ -170,7 +173,7 @@ export async function solvePairByPair({ from, frame, slots, free }: PairsToSolve
     }
     return best;
   };
-  return plan(start, slots, solvedAlready);
+  return plan(start, free ? slots : SLOTS, []);
 }
 
 /** What an F2L case's solutions are shown as. */
@@ -193,18 +196,36 @@ export async function f2lSolutions(c: PairsToSolve, solver: PairSolver): Promise
   return { pairs: c.slots.length, together, fewest: null, pairByPair };
 }
 
+/** A way to hint from, turn by turn: where it starts, and its quarter turns by the faces as the cube is held there. */
+export interface HintLine {
+  from: State;
+  turns: Move[];
+}
+
+const quarters = (turns: readonly Move[]): Move[] => turns.flatMap((m) => (Math.abs(m.amount) === 2 ? [{ ...m, amount: 1 }, { ...m, amount: 1 }] : [m]));
+
 /**
- * The first turn from here, by the face as the cube is held now (a solution's
- * y is counted in, so nothing has to be turned round for a hint). One or two
- * pairs: a turn of a solution as short as any face allows — the one the
- * attempt is judged by; more: of the shortest known. Null: no way found.
+ * The way to hint (its y counted in, so nothing has to be turned round). One
+ * or two pairs: as short as any face allows — what the attempt is judged by;
+ * more: the shortest known. Null: no way found.
  */
-export async function firstTurn(c: PairsToSolve, solver: PairSolver): Promise<string | null> {
+export async function hintLine(c: PairsToSolve, solver: PairSolver): Promise<HintLine | null> {
   const [together, fewest] = await Promise.all([solveTogether(c, solver), solveFewest(c, solver)]);
   const best = fewest && !together.some((s) => s.length === fewest.length) ? fewest : together[0];
-  const alg = best?.alg ?? (await solvePairByPair(c, solver))?.steps[0]?.alg;
-  const turn = alg && toFaceTurns(alg).moves[0];
-  return turn ? formatAlg([turn]) : null;
+  const alg = best?.alg ?? (await solvePairByPair(c, solver))?.steps.map((s) => s.alg).join(" ");
+  const turns = alg ? simplify(toFaceTurns(alg).moves) : [];
+  return turns.length ? { from: reframe(c.from, c.frame), turns: quarters(turns) } : null;
+}
+
+/** The line's next turn from here ("R2" where both quarters are left); null: the cube isn't on it, or it's done. */
+export function nextTurn(line: HintLine, c: PairsToSolve): string | null {
+  const now = reframe(c.from, c.frame);
+  let s = line.from;
+  for (let i = 0; i < line.turns.length; i++) {
+    if (statesEqual(s, now)) return formatAlg(simplify(line.turns.slice(i, i + 2))).split(" ")[0];
+    s = applyMoves(s, [line.turns[i]]);
+  }
+  return null;
 }
 
 export async function withFewest(found: F2LSolutions, c: PairsToSolve, solver: PairSolver): Promise<F2LSolutions> {

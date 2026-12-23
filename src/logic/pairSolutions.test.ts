@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { type State, applyMoves, checks, formatAlg, invert, solvedState, toFaceTurns, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, F2L_CASES } from "@wodzik/cubecore/cfop";
 import { stageSolver, type StageSolveOptions } from "@wodzik/cubecore/solve";
-import { type PairsToSolve, f2lSolutions, firstTurn, solveFewest, solvePairByPair, solveTogether } from "./pairSolutions";
+import { type PairsToSolve, hintLine, nextTurn, solveFewest, solvePairByPair, solveTogether } from "./pairSolutions";
 import { frameForBottom } from "./trainerCatalog";
 
 const solver = { stageSolve: async (def: Parameters<typeof stageSolver>[0], state: State, o?: StageSolveOptions) => stageSolver(def).solve(state, o) };
@@ -50,20 +50,49 @@ describe("a hint", () => {
   it("a turn that brings the any-face optimum closer, with no turning round", async () => {
     for (const c of [TWO, caseOf("y U' R U2 R' U R U' R' y'", ["BR"]), caseOf("D R D' R U R' U F' U F", ["FR", "FL"])]) {
       const best = (await solveFewest(c, solver))!.length;
-      const turn = (await firstTurn(c, solver))!;
+      const turn = nextTurn((await hintLine(c, solver))!, c)!;
       expect(turn).toMatch(/^[RULDFB]['2]?$/);
       const from = applyMoves(c.from, toFaceTurns(turn, white).moves);
       expect((await solveFewest({ ...c, from }, solver))!.length).toBe(best - 1);
     }
   }, 60_000); // builds the any-face tables
 
-  it("four pairs: from the pair-by-pair way", async () => {
-    expect(await firstTurn({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).toMatch(/^[RULDFB]['2]?$/);
-    expect((await f2lSolutions({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).pairByPair!.steps.length).toBe(2);
+  it("four pairs: followed turn by turn to the end, half turns too", async () => {
+    let c: PairsToSolve = { ...TWO, slots: ["FR", "FL", "BR", "BL"] };
+    const line = (await hintLine(c, solver))!;
+    let turns = 0;
+    for (let turn = nextTurn(line, c); turn; turn = nextTurn(line, c)) {
+      const [face] = turn;
+      // A half turn comes from the cube as two quarters.
+      const move = turn.endsWith("2") ? face : turn;
+      c = { ...c, from: applyMoves(c.from, toFaceTurns(move, white).moves) };
+      if (++turns > 40) break;
+    }
+    expect(turns).toBe(line.turns.length);
+    expect(checks.f2lSolved(held(c))).toBe(true);
+  });
+
+  it("off the line: no turn of it", async () => {
+    const line = (await hintLine({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver))!;
+    expect(nextTurn(line, { ...TWO, from: applyMoves(TWO.from, toFaceTurns("D", white).moves) })).toBeNull();
   });
 });
 
 describe("pair by pair", () => {
+  it("in the middle of an insertion: finished, then the rest", async () => {
+    for (const slots of [["FR", "FL"], ["FR", "FL", "BR", "BL"]] as F2LSlot[][]) {
+      const c = { ...TWO, slots, from: applyMoves(TWO.from, toFaceTurns("R U", white).moves) };
+      const plan = (await solvePairByPair(c, solver))!;
+      expect(checks.f2lSolved(after(c, plan.steps.map((s) => s.alg).join(" ")))).toBe(true);
+    }
+  });
+
+  it("another slot's pair out, though it's meant to be solved: put back, by an algorithm", async () => {
+    const plan = (await solvePairByPair({ ...TWO, slots: ["FR"] }, solver))!;
+    expect(plan.steps.map((s) => s.slot).sort()).toEqual(["FL", "FR"]);
+    expect(plan.steps.every((s) => s.name !== null)).toBe(true);
+  });
+
   it("your algorithms, in the order with the fewest turns", async () => {
     const plan = (await solvePairByPair(TWO, solver))!;
     expect(plan.steps.map((s) => s.slot).sort()).toEqual(["FL", "FR"]);
