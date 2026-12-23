@@ -53,17 +53,15 @@ function Panel({ button, label, className, onPage, onClose, children }: { button
       panel.style.left = `${Math.max(EDGE, Math.min(left, document.documentElement.clientWidth - w - EDGE))}px`;
       panel.style.top = `${Math.max(EDGE, Math.min(fits ? under : by.top - GAP - h, window.innerHeight - h - EDGE))}px`;
     };
-    place();
-    const sizes = new ResizeObserver(place);
-    sizes.observe(ref.current!);
-    sizes.observe(document.body);
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    return () => {
-      sizes.disconnect();
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
+    // Each frame while it's open: an option can move the button without a scroll or a resize (Flat view puts a
+    // second picture beside the cube).
+    let frame = 0;
+    const follow = () => {
+      place();
+      frame = requestAnimationFrame(follow);
     };
+    follow();
+    return () => cancelAnimationFrame(frame);
   }, [button]);
 
   useEffect(() => {
