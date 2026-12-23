@@ -175,7 +175,7 @@ export interface SolveStep {
   stageCase?: StageCase;
   /** How it went against its reference solution (CFOP). */
   verdict?: StepVerdict;
-  /** The solve got through it (one given up stops before some). */
+  /** The solve got through it (one given up, or stopped by hand, can end before some). */
   reached: boolean;
   /** The solver is still looking for the reference. */
   solving: boolean;

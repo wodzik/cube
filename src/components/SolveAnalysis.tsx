@@ -370,7 +370,7 @@ export function SolveAnalysis({
           {!moveCountOnly && <SolveTimingBar timings={timings} hands={hands} large />}
 
           <div className="grid md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] gap-6 md:gap-8 items-center">
-            <div className="w-full aspect-square rounded-xl overflow-hidden bg-gray-950/50">
+            <div className="w-full max-w-[clamp(18rem,75dvh,26rem)] mx-auto aspect-square rounded-xl overflow-hidden bg-gray-950/50">
               <SolveReplay ref={cubeRef} record={record} timings={moveCountOnly ? [] : timings} onCurrent={setCurrent} className="size-full" />
             </div>
             <div className="space-y-6 min-w-0">
@@ -436,14 +436,15 @@ export function SolveAnalysis({
 
           <section>
             <h3 className="px-3 mb-1 text-sm font-semibold text-gray-400">Steps</h3>
-            <SolveSteps
+            {record.moves.length === 0 && <p className="px-3 py-2 text-sm text-gray-400">No moves recorded: the steps come from a smart cube.</p>}
+            {record.moves.length > 0 && <SolveSteps
               key={method}
               steps={timings.map((t) => ({
                 timing: t,
                 items: t.startMoveIndex !== null && t.endMoveIndex !== null ? displayItems(tokens, t.startMoveIndex, t.endMoveIndex) : [],
                 stageCase: cases[t.stage],
                 verdict: verdicts[t.stage],
-                reached: !record.isDNF || boundaries.some((b) => b.stage === t.stage),
+                reached: boundaries.some((b) => b.stage === t.stage),
                 solving: t.stage in requests && !(t.stage in solved),
                 practise: practiseFor(t.stage),
               }))}
@@ -457,7 +458,7 @@ export function SolveAnalysis({
               onJump={(stage, idx) => cubeRef.current?.seekToStage(stage, idx)}
               onOpenCase={setOpenCase}
               onShow={showFrom}
-            />
+            />}
           </section>
 
           <details className="group px-3">
