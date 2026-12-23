@@ -18,7 +18,8 @@
  * slice halves in any order) against the case's algorithms, the ones you
  * added included; the longest ending that is one of them, the moves before
  * it a setup. None matching: done your own way (intuitive, or an algorithm
- * not in the set).
+ * not in the set). Which F2L algorithm you use is told turn by turn from the
+ * slot you saw the pair go into (`pair`, ADR 11).
  *
  * Results are cached per solve id (a solve never changes its moves).
  */
@@ -34,7 +35,8 @@ import { recognizeCmllAnywhere, secondBlock } from "@wodzik/cubecore/roux";
 import type { SolveRecord } from "../types/solve";
 import { frameForBottom } from "./trainerCatalog";
 import type { StageBoundary } from "./stageDetection/types";
-import { isLastLayerSet, turnsKey, writtenAs } from "./algorithmTurns";
+import { HOLDS, isLastLayerSet, turnsKey, writtenAs } from "./algorithmTurns";
+import { heldTokens, trueGripAt } from "./solveRotations";
 
 export type CaseKind = "f2l" | "af2l" | "oll" | "pll" | "cmll";
 
@@ -61,6 +63,21 @@ export interface StageCase {
   done?: CaseExecution | null;
   /** OLL, PLL, CMLL: the stage's turns (algorithmTurns.turnsKey), whichever algorithm they are. */
   turns?: string;
+  /** F2L: how the pair was put in, as seen. */
+  pair?: PairDone;
+}
+
+/** A pair put in, as the cube was held: the slot in front of you, and the turns (as held; algorithmTurns). */
+export interface PairSeen {
+  slot: F2LSlot;
+  turns: string;
+}
+
+export interface PairDone {
+  /** The hold is known (recorded by the gyro). */
+  held: boolean;
+  /** Held: as it was seen (none: with the cross not down). Else from each of the four sides it can have been. */
+  seen: PairSeen[];
 }
 
 export interface CaseExecution {
@@ -296,6 +313,8 @@ function lazy<T>(c: StageCase, name: keyof StageCase, compute: () => T, stale: (
 /** `c.done` (again after the algorithms or their default change) and, for the last layer, `c.turns`. */
 function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, to: number): void {
   const set = c.kind;
+  // (Not a pair that had to be taken out of another slot first: no F2L case's algorithm does that.)
+  if (set === "f2l" && c.slot && !c.after) lazy(c, "pair", () => pairDone(record, frame, c.slot!, from, to));
   if (!isLastLayerSet(set)) return lazy(c, "done", () => execution(record, frame, c, from, to), caseListEdits);
   lazy(c, "turns", () => {
     try {
@@ -309,6 +328,25 @@ function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, 
     const variant = kase && c.turns ? writtenAs(set, kase, c.turns)[0] : undefined;
     return variant ? { variantId: variant.id, variantIndex: kase!.algList.indexOf(variant), variantName: variant.name, alg: variant.alg, setup: 0 } : null;
   }, caseListEdits);
+}
+
+const SLOTS: readonly F2LSlot[] = ["FR", "FL", "BL", "BR"];
+
+function pairDone(record: SolveRecord, frame: Frame, slot: F2LSlot, from: number, to: number): PairDone {
+  const moves = record.moves.slice(from, to).flatMap((m) => parseAlg(heldLetter(frame, m.move)));
+  /** Seen with the canonical faces looking like `face` says. */
+  const seenAs = (face: Record<Face, Face>): PairSeen => ({
+    slot: SLOTS.find((s) => [...slot].every((f) => s.includes(face[f as Face])))!,
+    turns: turnsKey(moves.map((m) => ({ ...m, family: face[m.family as Face] })), "as-held"),
+  });
+  const tokens = record.scrambleGrip === undefined ? null : heldTokens(record);
+  // Held when the pair itself began: a rotation after the top layer's turns still comes first.
+  const first = moves.findIndex((m) => m.family !== "U");
+  const grip = tokens && trueGripAt(record, tokens, from + Math.max(0, first));
+  if (!grip) return { held: false, seen: HOLDS.map(seenAs) };
+  if (grip.face.D !== frame.face.D) return { held: true, seen: [] };
+  const letterOf = (physical: Face) => (Object.keys(grip.face) as Face[]).find((f) => grip.face[f] === physical)!;
+  return { held: true, seen: [seenAs(Object.fromEntries((Object.keys(frame.face) as Face[]).map((f) => [f, letterOf(frame.face[f])])) as Record<Face, Face>)] };
 }
 
 type CaseMatcher = AlgMatcher<{ index: number }>;

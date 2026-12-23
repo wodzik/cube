@@ -28,6 +28,8 @@ export interface CaseSeen {
   moves: number;
   /** The algorithm it was done with (its place in the case's list); null: your own way; undefined: not known. */
   variantIndex?: number | null;
+  /** That algorithm's text (F2L: each slot's list has its own). */
+  alg?: string;
   /** OLL, PLL, CMLL: the turns it was done with (algorithmTurns). */
   turns?: string;
   /** Moves before the algorithm (setup / extraction). */
@@ -89,6 +91,9 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
         get variantIndex() {
           return c.done === undefined ? undefined : (c.done?.variantIndex ?? null);
         },
+        get alg() {
+          return c.done?.alg;
+        },
         get turns() {
           return c.turns;
         },
@@ -117,8 +122,8 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
 // ─── from Drill Algorithms ───
 
 /** The case as stored in Drill Algorithms (its algorithms and their attempts), or undefined if that set has no such case. */
-export function drillCase(kind: CaseKind, name: string): AlgorithmCase | undefined {
-  const { group, subgroup } = caseLocation(kind);
+export function drillCase(kind: CaseKind, name: string, folder?: string): AlgorithmCase | undefined {
+  const { group, subgroup } = caseLocation(kind, folder);
   const cases = caseList(group, subgroup).cases();
   return cases.find((c) => c.name === name);
 }

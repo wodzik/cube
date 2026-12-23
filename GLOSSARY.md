@@ -70,17 +70,25 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Case list** — the cases of a group, or of one of its subgroups; the same
   operations either way (`services/caseList.ts`).
 - **Variant** — one algorithm for a case, as it's written, with a stable id,
-  times and learning status (in OLL, PLL and CMLL the status goes for every
-  variant with the same turns).
+  times and learning status (in F2L, OLL, PLL and CMLL the status goes for
+  every variant with the same turns).
 - **Default algorithm** — the variant a case is drilled and shown with; the
   user's choice, else the set's.
 - **Turns** — what an algorithm does to the cube's faces, turn by turn, however
   it's written or held and with any AUF. Variants with the same turns are one
-  algorithm, **also written as** each other.
+  algorithm, **also written as** each other. F2L: as the cube is held; one that
+  starts with a rotation is another algorithm.
 - **Used algorithm** — the one the user really does a case with: 4 of its last 5
   recognised uses, in solves and with _Set up on cube_. Offered as the default
   where it isn't. **Own way**: turns that are none of the case's algorithms; not
-  a use of any.
+  a use of any. F2L: for each slot on its own.
+- **Seen slot** — the F2L slot a pair goes into as the user sees it once any
+  rotation before the pair is made; not its place on the cube.
+- **Scramble grip** — how the cube is held through most of a scramble: really
+  white on top and green in front, whatever the gyroscope says.
+- **Mirror** — the algorithm that does in the slot beside or behind what
+  another does in this one (for a case with another number). Offered to start
+  with in a slot the user hasn't done the case in.
 - **Overlay** — the user's sparse data (times, status, selection, own variants,
   hidden cases) layered over the bundled case JSON.
 - **Drill** — repeated execution of selected cases from a set-up position

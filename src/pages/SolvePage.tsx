@@ -25,7 +25,7 @@ import { parseMove } from "../logic/moveParser";
 import { sessionMethodsForInput } from "../logic/inputMethod";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useRotationCounting } from "../hooks/useRotationCounting";
-import { gripRecorder, gyroTrackRecorder } from "../services/gyroOrientation";
+import { gripRecorder, gyroTrackRecorder, mostGrip } from "../services/gyroOrientation";
 import { encodeOrientations } from "@wodzik/cubecore/timeline";
 import { useSpacebar } from "../hooks/useSpacebar";
 import { useTimerDevice } from "../hooks/useTimerDevice";
@@ -674,6 +674,15 @@ function SolvePageInner({
     [session.id, startNextAttempt],
   );
 
+  // The moves of the cube's stream the scramble was made with: how it was held through them (mostGrip).
+  const scrambledRef = useRef<{ from: number; to: number } | null>(null);
+  const scrambleMoves = state.phase === "setup" ? state.moveLog.length : null;
+  useEffect(() => {
+    if (!countRotations) scrambledRef.current = null;
+    else if (scrambleMoves !== null) scrambledRef.current = { from: countRotations.moveCount - scrambleMoves, to: countRotations.moveCount };
+    else if (scrambledRef.current && state.phase === "ready") scrambledRef.current.to = countRotations.moveCount;
+  }, [countRotations, scrambleMoves, state.phase]);
+
   const notifiedRef = useRef(false);
   // The start of the attempt last given up (Save as DNF): it isn't saved again if finished after.
   const givenUpRef = useRef<number | null>(null);
@@ -703,9 +712,11 @@ function SolvePageInner({
     // The rotations among the solve's moves in the cube's stream (cubecore GripRecorder).
     const rec = countRotations && state.moveLog.length > 0 ? gripRecorder(countRotations) : null;
     const firstMove = rec ? rec.moveNumberAt(state.moveLog[0].timestamp) : null;
+    const rotations = rec && firstMove !== null ? rec.forMoves(firstMove, state.moveLog.length, state.startTime) : null;
+    const scrambleGrip = rotations && scrambledRef.current ? mostGrip(rec!, scrambledRef.current.from, Math.min(scrambledRef.current.to, firstMove!)) : null;
     const record = solveRecordOf(state, {
       ...solveContext(customScramble),
-      rotations: rec && firstMove !== null ? rec.forMoves(firstMove, state.moveLog.length, state.startTime) : null,
+      rotations: rotations && (scrambleGrip === null ? rotations : { ...rotations, scrambleGrip }),
     });
     if (!record) return;
     keepRecord(record);

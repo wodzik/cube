@@ -9,7 +9,8 @@ import { caseList } from "../services/caseList";
 import { SLOT_SUBGROUP, solveCases } from "./solveCases";
 import { cfopStageDetector, computeStageBoundaries, startStateOf } from "./stageDetection/methodTracker";
 import { computeStageTimings } from "./stageDetection/stageTiming";
-import { gripAt, solverRequests, stepVerdicts } from "./stepTags";
+import { gripAt } from "./solveRotations";
+import { solverRequests, stepVerdicts } from "./stepTags";
 
 const SUNE = "R U R' U R U2 R'";
 const T_PERM = "R U R' U' R' F R2 U' R' U' R U R' F'";

@@ -12,6 +12,7 @@
  */
 
 import { type HeldOptions, type HeldToken, heldTokens as cubecoreHeldTokens } from "@wodzik/cubecore/bluetooth";
+import { type Frame, OrientationTracker, formatAlg, invert, parseAlg } from "@wodzik/cubecore/core";
 import type { SolveRecord } from "../types/solve";
 import { collapseRun } from "./moveReduction";
 
@@ -33,6 +34,29 @@ export function heldTokens(record: Pick<SolveRecord, "moves" | "startRotation" |
     record.rotations ?? [],
     options
   );
+}
+
+/** How the cube was held when raw move `from` came (canonical letter → physical face); null without rotations recorded. `then`: a rotation of the point of view after it. */
+export function gripAt(startRotation: string | undefined, tokens: readonly HeldToken[], from: number, then = ""): Frame | null {
+  if (startRotation === undefined) return null;
+  const t = new OrientationTracker();
+  t.push(startRotation);
+  for (const x of tokens) {
+    if (x.kind === "rotation" ? x.after > from : x.index >= from) break;
+    t.push(x.move);
+  }
+  if (then) t.push(then);
+  return t.frame;
+}
+
+/**
+ * How the cube was really held when raw move `from` came: the gyro can start
+ * out turned, but the scramble is made with white on top and green in front.
+ * Null without the scramble's grip recorded.
+ */
+export function trueGripAt(record: Pick<SolveRecord, "moves" | "startRotation" | "rotations" | "scrambleGrip">, tokens: readonly HeldToken[], from: number): Frame | null {
+  if (record.scrambleGrip === undefined) return null;
+  return gripAt(record.startRotation, tokens, from, record.scrambleGrip && formatAlg(invert(parseAlg(record.scrambleGrip))));
 }
 
 /** The y's in a rotation token ("x y" = 1): an x or z is usually part of an algorithm, a y is a regrip. */

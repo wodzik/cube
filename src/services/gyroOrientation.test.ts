@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { GyroTrackRecorder, TRACK_LEAD_MS } from "./gyroOrientation";
-import type { SmartCubeSession } from "@wodzik/cubecore/bluetooth";
+import { type GripRecorder, IDENTITY_GRIP, type SmartCubeSession, rotateGrip } from "@wodzik/cubecore/bluetooth";
+import { GyroTrackRecorder, TRACK_LEAD_MS, mostGrip } from "./gyroOrientation";
 
 const fakeSession = { on: () => () => undefined } as unknown as SmartCubeSession;
 const q = (y: number) => ({ x: 0, y, z: 0, w: 1 });
@@ -19,5 +19,25 @@ describe("GyroTrackRecorder", () => {
     r.recording = false;
     r.add(3100, q(0));
     expect(r.track(0, 1e9).every((s) => s.t >= 3100 - TRACK_LEAD_MS)).toBe(true);
+  });
+});
+
+describe("mostGrip", () => {
+  const recorder = (events: [after: number, turn: string, rotation: string][]) => {
+    const history = events.map(([after, turn, rotation]) => ({ after, time: 0, grip: rotateGrip(IDENTITY_GRIP, turn), rotation }));
+    return { history, gripBefore: (n: number) => history.filter((e) => e.after <= n).at(-1)?.grip ?? null } as unknown as GripRecorder;
+  };
+
+  it("the grip most of the moves were made in", () => {
+    const r = recorder([[0, "y", ""], [12, "y2", "y"], [16, "y", "y'"]]);
+    expect(mostGrip(r, 2, 22)).toBe("y");
+    expect(mostGrip(r, 12, 17)).toBe("y2");
+  });
+
+  it("not known: too few moves, or a recalibration after them", () => {
+    expect(mostGrip(recorder([[0, "y", ""]]), 0, 4)).toBeNull();
+    expect(mostGrip(recorder([]), 0, 20)).toBeNull();
+    expect(mostGrip(recorder([[0, "y", ""], [20, "y2", ""]]), 0, 20)).toBeNull();
+    expect(mostGrip(recorder([[0, "y", ""], [10, "y2", ""]]), 0, 20)).toBe("y2");
   });
 });

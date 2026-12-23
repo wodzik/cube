@@ -14,6 +14,8 @@ export interface DefaultChoices {
   chosenAt?: number;
   /** Turned down for good, by their turns (algorithmTurns). */
   kept?: string[];
+  /** The used algorithm made the default, by its turns. */
+  accepted?: string;
 }
 /** List key (`oll`, `f2l/front-right`) → case name → choices. */
 type Stored = Record<string, Record<string, DefaultChoices>>;
@@ -53,6 +55,10 @@ export function noteDefaultChosen(group: AlgGroup, subgroup: string | null | und
 
 export function keepDefault(group: AlgGroup, subgroup: string | null | undefined, caseName: string, turns: string): void {
   patch(group, subgroup, caseName, (c) => ({ ...c, kept: [...new Set([...(c.kept ?? []), turns])] }));
+}
+
+export function noteAccepted(group: AlgGroup, subgroup: string | null | undefined, caseName: string, turns: string): void {
+  patch(group, subgroup, caseName, (c) => ({ ...c, accepted: turns }));
 }
 
 /** One case's (deleted), one folder's, or a whole group's with its folders'. */

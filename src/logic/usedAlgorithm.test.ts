@@ -124,7 +124,7 @@ describe("the algorithm really used", () => {
     const { a } = setUp();
     const c = caseOf("pll", "T");
     const used = usedAlgorithm("pll", c, uses(a, a, a, a))!;
-    acceptUsed("pll", "T", used);
+    acceptUsed({ set: "pll" }, "T", used);
     const after = caseOf("pll", "T");
     expect(getDefaultVariant(after)).toMatchObject({ id: used.variant.id, learningStatus: "learned" });
     // Every way it's written, and nothing else.
@@ -137,11 +137,11 @@ describe("the algorithm really used", () => {
     const mine = getDefaultVariant(c)!;
     caseList("pll").setLearningStatus("T", mine.id, "learning");
     const twin = alsoWrittenAs("pll", c, mine)[0];
-    writeDefaultAs("pll", "T", twin.id);
+    writeDefaultAs("pll", null, "T", twin.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: twin.id, learningStatus: "learning" });
     // Back again, learned meanwhile.
     caseList("pll").setLearningStatus("T", twin.id, "learned");
-    writeDefaultAs("pll", "T", mine.id);
+    writeDefaultAs("pll", null, "T", mine.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: mine.id, learningStatus: "learned" });
     expect(defaultChoices("pll").T).toBeUndefined();
   });
@@ -150,7 +150,7 @@ describe("the algorithm really used", () => {
     const { a } = setUp();
     const c = caseOf("pll", "T");
     const other = c.algList.find((v) => key("pll", v.alg) === a)!;
-    writeDefaultAs("pll", "T", other.id);
+    writeDefaultAs("pll", null, "T", other.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: other.id, learningStatus: "not-started" });
     expect(defaultChoices("pll").T.chosenAt).toBeGreaterThan(0);
   });
@@ -167,13 +167,13 @@ describe("the algorithm really used", () => {
     expect(writtenAs("pll", caseOf("pll", "T"), k)[0].id).toBe(last.id);
     expect(writtenAs("pll", caseOf("pll", "T"), k).every((v) => v.learningStatus === "learned")).toBe(true);
     const picked = twins.find((v) => v.id !== last.id)!;
-    writeDefaultAs("pll", "T", picked.id);
+    writeDefaultAs("pll", null, "T", picked.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: picked.id, learningStatus: "learned" });
     // Older data, each with a status of its own: the furthest, for all of them.
     localStorage.setItem("alg_group_pll", JSON.stringify({ v: 2, variants: { [last.id]: { times: [], learningStatus: "learned" }, [picked.id]: { times: [], learningStatus: "learning" } } }));
     expect(caseOf("pll", "T").algList.filter((v) => v.learningStatus === "learned")).toHaveLength(1);
     const used = usedAlgorithm("pll", caseOf("pll", "T"), uses(k, k, k, k))!;
-    acceptUsed("pll", "T", used);
+    acceptUsed({ set: "pll" }, "T", used);
     expect(writtenAs("pll", caseOf("pll", "T"), k).every((v) => v.learningStatus === "learned")).toBe(true);
   });
 
@@ -270,7 +270,7 @@ describe("in solves", () => {
     const twin = alsoWrittenAs("pll", c, mine)[0];
     const cases = solveCases(solveOf(["R U R' U R U2 R'", mine.alg], "CFOP"), "CFOP");
     expect(cases.pll.done?.variantId).toBe(mine.id);
-    writeDefaultAs("pll", "Ga", twin.id);
+    writeDefaultAs("pll", null, "Ga", twin.id);
     expect(cases.pll.done?.variantId).toBe(twin.id);
     // One that isn't the default: the way you've worked on, as soon as you have.
     const k = c.algList.map((v) => key("pll", v.alg)).find((x, i, all) => x !== key("pll", mine.alg) && all.indexOf(x) !== i)!;

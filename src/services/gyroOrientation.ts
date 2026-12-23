@@ -13,7 +13,7 @@
  *   live grip (Debug).
  */
 
-import { DEFAULT_AXES_SPEC, GripRecorder, IDENTITY, type Quat, type SmartCubeSession } from "@wodzik/cubecore/bluetooth";
+import { DEFAULT_AXES_SPEC, GripRecorder, IDENTITY, IDENTITY_GRIP, type Quat, type SmartCubeSession, rotationBetween } from "@wodzik/cubecore/bluetooth";
 import type { OrientationSample } from "@wodzik/cubecore/timeline";
 
 const calibrated = new WeakSet<SmartCubeSession>();
@@ -27,6 +27,24 @@ export function gripRecorder(session: SmartCubeSession): GripRecorder {
     recorders.set(session, r);
   }
   return r;
+}
+
+/** Fewer scramble moves than this say nothing about how it's held through one. */
+const SCRAMBLE_MOVES = 5;
+/** The grip most of the session's moves `from`…`to` (numbers; `to` not included) were made in, as a rotation from white top / green front; null: not known. Moves before the last recalibration say nothing. */
+export function mostGrip(recorder: GripRecorder, from: number, to: number): string | null {
+  // The first reading (again after a reset) has no rotation: grips before it are from another reference.
+  const since = recorder.history.filter((e) => e.rotation === "").at(-1)?.after ?? Infinity;
+  const counts = new Map<string, number>();
+  let n = 0;
+  for (let i = Math.max(from, since); i < to; i++) {
+    const grip = recorder.gripBefore(i);
+    if (!grip) continue;
+    const rotation = rotationBetween(IDENTITY_GRIP, grip);
+    counts.set(rotation, (counts.get(rotation) ?? 0) + 1);
+    n++;
+  }
+  return n < SCRAMBLE_MOVES ? null : [...counts].sort((a, b) => b[1] - a[1])[0][0];
 }
 
 /** This cube's axis correction ("x,y,z" = as GAN). */

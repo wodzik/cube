@@ -1,0 +1,232 @@
+import { beforeEach, describe, expect, it } from "bun:test";
+import "../testSetup";
+import { IDENTITY_FRAME, applyMoves, formatAlg, invert, parseAlg, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
+import type { F2LSlot } from "@wodzik/cubecore/cfop";
+import { caseList } from "../services/caseList";
+import { defaultChoices } from "../services/defaultChoices";
+import { acceptUsed, keepMine, usedAlgorithms, usedInStage, writeDefaultAs } from "../services/usedAlgorithms";
+import { saveSolve } from "../services/solveStore";
+import type { SolveRecord } from "../types/solve";
+import { algorithmKey, algorithmMark, alsoWrittenAs, startsRotated } from "./algorithmTurns";
+import { getDefaultVariant } from "./algGroupConfig";
+import { matchCase } from "./caseSetup";
+import { mirrorCase, mirrorTurns, mirrorsOf } from "./f2lUsed";
+import { SLOT_SUBGROUP, solveCases } from "./solveCases";
+import { cfopStageDetector, computeStageBoundaries, startStateOf } from "./stageDetection/methodTracker";
+
+const SLOTS = Object.keys(SLOT_SUBGROUP) as F2LSlot[];
+const listOf = (slot: F2LSlot) => ({ set: "f2l" as const, subgroup: SLOT_SUBGROUP[slot] });
+const casesOf = (slot: F2LSlot) => caseList("f2l", SLOT_SUBGROUP[slot]).cases();
+const caseOf = (slot: F2LSlot, name: string) => casesOf(slot).find((c) => c.name === name)!;
+const key = (alg: string) => algorithmKey("f2l", alg)!;
+const used = (slot: F2LSlot, name: string) => usedAlgorithms(listOf(slot), name).get(name);
+
+beforeEach(() => localStorage.clear());
+
+let n = 0;
+/**
+ * A solve with the cross down in white, one pair done with `alg` after `turned`
+ * and then the last layer. `gyro`: how far round the gyro's front is.
+ */
+function solveWith(alg: string, { turned = "", gyro, at = 1.7e12 + n }: { turned?: string; gyro?: string; at?: number } = {}): SolveRecord {
+  const cross = toFaceTurns(parseAlg("z2 D F2 L2 B D2"), IDENTITY_FRAME);
+  const pair = toFaceTurns(parseAlg(`${turned} ${alg}`), cross.frame);
+  const last = toFaceTurns(parseAlg("R U R' U R U2 R' R U R' U' R' F R2 U' R' U' R U R' F'"), pair.frame);
+  const turns = [...cross.moves, ...pair.moves, ...last.moves];
+  const scramble = formatAlg(invert(turns));
+  const moves = turns.map((m, i) => ({ move: formatAlg([m]), timestamp: i * 100, relativeMs: i * 100, phase: "active" as const }));
+  const flat = moves.flatMap((m) => (m.move.endsWith("2") ? [{ ...m, move: m.move[0] }, { ...m, move: m.move[0] }] : [m]));
+  const crossTurns = cross.moves.reduce((k, m) => k + Math.abs(m.amount), 0);
+  const record = {
+    id: `f${n++}`, sessionId: "s", method: "CFOP", scramble, moves: flat, timeMs: 5000, endedAt: at, isDNF: false, moveCount: flat.length,
+    cfop: computeStageBoundaries(cfopStageDetector, flat, startStateOf(scramble)),
+    ...(gyro === undefined ? {} : { scrambleGrip: gyro, startRotation: `z2 ${gyro}`.trim(), rotations: turned ? [{ after: crossTurns, t: 0, move: turned }] : [] }),
+  };
+  return record as unknown as SolveRecord;
+}
+const pairOf = (r: SolveRecord) => Object.values(solveCases(r, "CFOP")).find((c) => c.kind === "f2l" && c.name !== "skip")!;
+const save = (...args: Parameters<typeof solveWith>) => {
+  const r = solveWith(...args);
+  saveSolve(r);
+  return r;
+};
+/** Another algorithm for the case, not the default nor one starting with a rotation. */
+const otherOf = (slot: F2LSlot, name: string) => {
+  const c = caseOf(slot, name);
+  const mine = key(getDefaultVariant(c)!.alg);
+  return c.algList.find((v) => key(v.alg) !== mine && !startsRotated(key(v.alg)))!;
+};
+
+describe("F2L algorithms by their turns, as held", () => {
+  it("every built-in one has them, and no two cases or slots share any", () => {
+    const owner = new Map<string, string>();
+    for (const slot of SLOTS)
+      for (const c of casesOf(slot))
+        for (const v of c.algList) {
+          const k = algorithmKey("f2l", v.alg);
+          expect(k, `${slot} ${c.name}: ${v.alg}`).toBeTruthy();
+          if (startsRotated(k!)) continue;
+          expect(owner.get(k!) ?? `${slot} ${c.name}`).toBe(`${slot} ${c.name}`);
+          owner.set(k!, `${slot} ${c.name}`);
+        }
+  });
+
+  it("one starting with a rotation is another algorithm, a wide top turn too; the AUF isn't", () => {
+    expect(key("F' U' F")).toBe(key("U F' U' F U2"));
+    expect(key("y L' U' L")).not.toBe(key("F' U' F"));
+    expect(key("y L' U' L")).toBe(key("U y L' U' L"));
+    expect(key("d L' U' L")).toBe(key("y' L' U' L"));
+    expect(key("y L' U' L").split("|")[1]).toBe(key("F' U' F"));
+  });
+
+  it("the cube can't tell those two apart: the drilled one, else the one without the rotation", () => {
+    const alg = "y L' U' L";
+    const caseState = applyMoves(solvedState(), invert(toFaceTurns(parseAlg(alg)).moves));
+    const setup = { list: { set: "f2l" as const, slot: "FR" as const }, frame: IDENTITY_FRAME, caseState };
+    const algs = ["R U R'", alg, "F' U' F"];
+    expect(matchCase(setup, algs, ["F'", "U'", "F"], 0).variantIndex).toBe(2);
+    expect(matchCase(setup, algs, ["F'", "U'", "F"], 1).variantIndex).toBe(1);
+  });
+});
+
+describe("the slot a pair is seen going into", () => {
+  it("with the hold known: that slot and algorithm, wherever the gyro says the front is", () => {
+    for (const slot of SLOTS)
+      for (const c of casesOf(slot).slice(0, 12)) {
+        const { alg } = otherOf(slot, c.name) ?? {};
+        if (!alg) continue;
+        for (const [turned, gyro] of [["", ""], ["y", ""], ["y'", "y2"], ["", "y'"], ["y2", "y"]]) {
+          const stage = pairOf(solveWith(alg, { turned, gyro }));
+          expect(stage.name, alg).toBe(c.name);
+          expect(stage.pair, `${slot} ${alg} ${turned} ${gyro}`).toEqual({ held: true, seen: [{ slot, turns: key(alg) }] });
+        }
+      }
+  });
+
+  it("not known (no gyro, or an older solve without the scramble's hold): from each side", () => {
+    const { alg } = otherOf("FR", "F2L 5");
+    const r = solveWith(alg, { turned: "y" });
+    expect(pairOf(r).pair!.held).toBe(false);
+    expect(pairOf(r).pair!.seen.map((s) => s.slot).sort()).toEqual([...SLOTS].sort());
+    expect(pairOf(r).pair!.seen).toContainEqual({ slot: "FR", turns: key(alg) });
+    expect(pairOf({ ...r, id: "old", startRotation: "z2", rotations: [] }).pair!.held).toBe(false);
+  });
+});
+
+describe("the F2L algorithm really used", () => {
+  const NAME = "F2L 5";
+
+  it("hold known: 4 of the last 5 in that slot, offered only there", () => {
+    const { alg } = otherOf("FR", NAME);
+    for (const turned of ["", "y", "y2"]) save(alg, { turned, gyro: "y" });
+    expect(used("FR", NAME)).toBeUndefined();
+    const last = save(alg, { gyro: "" });
+    expect(used("FR", NAME)).toMatchObject({ turns: key(alg), count: 4, of: 4 });
+    expect(used("FR", NAME)!.mirrorOf).toBeUndefined();
+    expect(used("BL", NAME)?.turns).not.toBe(key(alg));
+    expect(usedInStage(pairOf(last))).toMatchObject({ list: { set: "f2l", subgroup: "front-right" }, used: { turns: key(alg) } });
+  });
+
+  it("hold not known: 8 solves, 2 slots of the cube, 80% alike", () => {
+    const { alg } = otherOf("FR", NAME);
+    for (let i = 0; i < 7; i++) save(alg, { turned: i % 2 ? "y" : "" });
+    expect(used("FR", NAME)).toBeUndefined();
+    save(alg);
+    expect(used("FR", NAME)).toMatchObject({ turns: key(alg), count: 8, of: 8 });
+    // Offered once, not from every side.
+    expect(SLOTS.filter((s) => used(s, NAME) && !used(s, NAME)!.mirrorOf)).toEqual(["FR"]);
+    const mine = getDefaultVariant(caseOf("FR", NAME))!.alg;
+    for (let i = 0; i < 3; i++) save(mine);
+    expect(used("FR", NAME)).toBeUndefined();
+  });
+
+  it("hold not known, always the same slot of the cube: can't tell", () => {
+    const { alg } = otherOf("FR", NAME);
+    for (let i = 0; i < 10; i++) save(alg);
+    expect(used("FR", NAME)).toBeUndefined();
+  });
+
+  it("a default chosen by hand: no guess against it, and the same turns count there for other slots too", () => {
+    const other = otherOf("FL", NAME);
+    writeDefaultAs("f2l", "front-left", NAME, other.id);
+    for (let i = 0; i < 10; i++) save(other.alg, { turned: i % 2 ? "y" : "" });
+    expect(SLOTS.filter((s) => used(s, NAME))).toEqual([]);
+    localStorage.clear();
+    const fr = otherOf("FR", NAME);
+    const third = caseOf("FR", NAME).algList.find((v) => ![key(fr.alg), key(getDefaultVariant(caseOf("FR", NAME))!.alg)].includes(key(v.alg)) && !startsRotated(key(v.alg)))!;
+    writeDefaultAs("f2l", "front-right", NAME, third.id);
+    for (let i = 0; i < 10; i++) save(fr.alg, { turned: i % 2 ? "y" : "", at: Date.now() + 1000 + i });
+    expect(used("FR", NAME)).toBeUndefined();
+  });
+
+  it("drills set up on the cube count for their slot", () => {
+    const v = otherOf("BR", NAME);
+    for (let i = 0; i < 4; i++) caseList("f2l", "back-right").recordAttempt(NAME, v.id, { time: 1, hadErrors: false, at: 10 + i, onCube: algorithmMark("f2l", v.alg) });
+    expect(used("BR", NAME)).toMatchObject({ turns: key(v.alg), count: 4 });
+  });
+});
+
+describe("the mirror to start with", () => {
+  it("a mirror's mirror is the case and the turns again", () => {
+    for (const slot of SLOTS)
+      for (const c of casesOf(slot))
+        for (const to of mirrorsOf(slot)) {
+          const name = mirrorCase(slot, c, to)!;
+          expect(name, `${slot} ${c.name}`).toBeTruthy();
+          const back = mirrorsOf(to.slot).find((m) => m.slot === slot)!;
+          expect(mirrorCase(to.slot, caseOf(to.slot, name), back)).toBe(c.name);
+        }
+    const [across, behind] = mirrorsOf("FR");
+    expect([across.slot, behind.slot]).toEqual(["FL", "BR"]);
+    expect(mirrorTurns(key("R U R'"), across.mirror)).toBe(key("L' U' L"));
+    expect(mirrorTurns(key("R U R'"), behind.mirror)).toBe(key("R' U' R"));
+  });
+
+  /** An FR algorithm whose mirror is in the front-left list and isn't its default. */
+  const source = () => {
+    const across = mirrorsOf("FR")[0];
+    for (const c of casesOf("FR"))
+      for (const v of c.algList) {
+        const k = key(v.alg);
+        if (startsRotated(k) || k === key(getDefaultVariant(c)!.alg)) continue;
+        const name = mirrorCase("FR", c, across)!;
+        const there = caseOf("FL", name);
+        const m = mirrorTurns(k, across.mirror);
+        if (there.algList.some((w) => key(w.alg) === m) && key(getDefaultVariant(there)!.alg) !== m) return { c, v, name, turns: m };
+      }
+    throw new Error("none");
+  };
+
+  it("offered where you've not done the case, until you do; also once the first was accepted", () => {
+    const { c, v, name, turns } = source();
+    expect(used("FL", name)).toBeUndefined();
+    for (let i = 0; i < 4; i++) save(v.alg, { gyro: "" });
+    expect(used("FL", name)).toMatchObject({ turns, mirrorOf: { slot: "FR", caseName: c.name } });
+    acceptUsed(listOf("FR"), c.name, used("FR", c.name)!);
+    expect(getDefaultVariant(caseOf("FR", c.name))).toMatchObject({ learningStatus: "learned" });
+    expect(used("FR", c.name)).toBeUndefined();
+    const offer = used("FL", name)!;
+    expect(offer.turns).toBe(turns);
+    // Done there with the default once: your own data.
+    save(getDefaultVariant(caseOf("FL", name))!.alg, { gyro: "" });
+    expect(used("FL", name)).toBeUndefined();
+  });
+
+  it("set as default: not Learned; keep mine: gone for good", () => {
+    const { v, name, turns } = source();
+    for (let i = 0; i < 4; i++) save(v.alg, { gyro: "" });
+    keepMine(listOf("FL"), name, used("FL", name)!);
+    expect(used("FL", name)?.turns).not.toBe(turns);
+    localStorage.removeItem("nact_default_choices");
+    acceptUsed(listOf("FL"), name, used("FL", name)!);
+    const mine = getDefaultVariant(caseOf("FL", name))!;
+    expect(key(mine.alg)).toBe(turns);
+    expect(mine.learningStatus).toBe("not-started");
+    expect(defaultChoices("f2l", "front-left")[name]?.accepted).toBeUndefined();
+    expect(used("FL", name)).toBeUndefined();
+  });
+});
+
+it("another way of writing an F2L algorithm keeps its hold", () => {
+  for (const c of casesOf("FR")) for (const v of c.algList.slice(0, 6)) for (const t of alsoWrittenAs("f2l", c, v)) expect(startsRotated(key(t.alg))).toBe(startsRotated(key(v.alg)));
+});

@@ -28,7 +28,7 @@ export interface SolveContext {
   /** Which smart cube (cubeRegistry short id), when one was connected. */
   cube?: string;
   /** The gyro's rotations during the solve, when they were counted. */
-  rotations?: { startRotation?: string; rotations?: RotationRecord[] } | null;
+  rotations?: { startRotation?: string; scrambleGrip?: string; rotations?: RotationRecord[] } | null;
 }
 
 /** The record a done attempt is saved as; null until the attempt is done and timed. */
