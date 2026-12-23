@@ -109,7 +109,9 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_last_view_attack", backup: false },
   { key: "nact_last_view_academy", backup: false },
   { key: "nact_academy_selected", backup: false },
+  // Builds before the tour: the guides opened on the first visit.
   { key: "nact_academy_onboarding_seen", backup: false },
+  { key: "nact_academy_tour_seen", backup: false },
   // The first solve: stages done, algorithms got (services/academyProgress).
   { key: "nact_academy_path", backup: true },
   { key: "nact_academy_stage_note_read", backup: false },

@@ -18,7 +18,7 @@ interface GuidesIndexProps {
 
 function GuideCard({ guide, step, onOpen }: { guide: Guide; step?: number; onOpen: () => void }) {
   return (
-    <button onClick={onOpen} className="panel p-5 text-left flex gap-5 hover:bg-white/[0.05] transition-colors group">
+    <button onClick={onOpen} data-tour={step === 1 ? "first-guide" : undefined} className="panel p-5 text-left flex gap-5 hover:bg-white/[0.05] transition-colors group">
       <div className="w-24 sm:w-28 shrink-0">
         {guide.preview && <GuideCubeDemo demo={guide.preview} />}
       </div>
@@ -50,8 +50,8 @@ export function GuidesIndex({ onOpen, onBack }: GuidesIndexProps) {
       <PageBar
         title="Guides"
         right={
-          <button onClick={onBack} className="btn-secondary">
-            <ArrowLeft size={13} /> Academy practice
+          <button onClick={onBack} data-tour="guides-back" className="btn-secondary">
+            <ArrowLeft size={13} /> Back to practice
           </button>
         }
       />

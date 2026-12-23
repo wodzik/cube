@@ -13,14 +13,14 @@ export function AcademyPathBar({ current, onOpen }: { current?: string; onOpen: 
   const { done, total } = pathCount(progress);
   const stages = FIRST_SOLVE.filter((i) => i.kind === "stage").length;
   return (
-    <nav aria-label="Your first solve" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-6 py-2 border-b border-white/[0.08]">
+    <nav aria-label="Your first solve" data-tour="first-solve" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-6 py-2 border-b border-white/[0.08]">
       <p className="text-xs text-gray-400 whitespace-nowrap">
         <span className="font-bold text-white">Your first solve</span> · {stages} steps, {total - stages} algorithms ·{" "}
         <span className={`font-semibold tabular-nums ${done === total ? "text-emerald-400" : "text-gray-200"}`}>
           {done} of {total} done
         </span>
       </p>
-      <ol className="flex flex-wrap items-center gap-1.5">
+      <ol data-tour="first-solve-items" className="flex flex-wrap items-center gap-1.5">
         {FIRST_SOLVE.map((item, i) => {
           const isDone = itemDone(item, progress);
           const passes = item.kind === "alg" ? passesOf(item, progress) : 0;
