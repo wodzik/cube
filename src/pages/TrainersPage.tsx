@@ -69,7 +69,7 @@ import {
   trainerById,
 } from "../logic/trainerCatalog";
 import { heldAlg } from "../logic/frameView";
-import { type F2LSolutions, f2lSolutions, type HintLine, hintLine, keepTables, pairsOf, nextTurn, withFewest } from "../logic/pairSolutions";
+import { type F2LSolutions, f2lSolutions, type HintLine, type PairsToSolve, hintLine, keepTables, pairsOf, nextTurn, withFewest } from "../logic/pairSolutions";
 import { PairSolutions } from "../components/PairSolutions";
 import { LADDER_THRESHOLD, LADDER_WINDOW, type TrainerCase, drawCase, earnsLevelUp, judgeAttempt, solutionsFrom as solutionsOf } from "../logic/trainerSession";
 import { cubecoreSolver } from "../services/cubecoreSolver";
@@ -160,7 +160,8 @@ interface Summary {
   attempt: TrainerAttempt;
   analysis: CrossMoveAnalysis[];
   optimalSolutions: string[];
-  pairSolutions?: F2LSolutions;
+  /** F2L: the case, for its ways through (worked out when asked for). */
+  pairs?: PairsToSolve;
 }
 
 export default function TrainersPage({ request }: { request?: TrainerRequest | null }) {
@@ -446,6 +447,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const requestReveal = async () => {
     if (!current || isRevealLoading) return;
     setIsRevealLoading(true);
+    setRevealedPairs(null);
+    setNoWay(false);
     const position = positionRef.current;
     try {
       const pairs = pairsOf(current, nowState(current));
@@ -477,6 +480,13 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       setIsRevealLoading(false);
     }
   };
+
+  /** The last case's ways through. Only when its Solutions are opened: the one solver also draws the next case. */
+  const lastPairs = summary?.pairs;
+  const findPairs = useCallback(async () => {
+    const found = await f2lSolutions(lastPairs!, cubecoreSolver());
+    return withFewest(found, lastPairs!, cubecoreSolver());
+  }, [lastPairs]);
 
   // A hint is for the state it was asked in — the next move makes it stale.
   const solveMoveCount = state.moveLog.length;
@@ -526,7 +536,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       const { attempt, analysis, optimalSolutions } = await judgeAttempt(a, facts, cubecoreSolver(), OPTIMAL_SOLUTIONS_SHOWN);
       saveTrainerAttempt(attempt);
       setAttempts(getTrainerAttempts());
-      setSummary({ attempt, analysis, optimalSolutions });
+      setSummary({ attempt, analysis, optimalSolutions, pairs: pairs ?? undefined });
 
       // Ladder: level up after LADDER_WINDOW attempts at this level ≥ LADDER_THRESHOLD optimal.
       const s = settingsRef.current;
@@ -537,12 +547,6 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         return; // the level change starts the next case
       }
       void startNextAttempt();
-      // The ways through come after: neither the verdict nor the next case waits for them.
-      if (!pairs) return;
-      const ways = await f2lSolutions(pairs, cubecoreSolver())
-        .then((found) => withFewest(found, pairs, cubecoreSolver()))
-        .catch(() => undefined);
-      if (ways) setSummary((v) => (v?.attempt.id === attempt.id ? { ...v, pairSolutions: ways } : v));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase, solveTimeMs]);
@@ -889,10 +893,11 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       statsAside={
         summary ? (
           <TrainerSummary
+            key={summary.attempt.id}
             attempt={summary.attempt}
             analysis={summary.analysis}
             optimalSolutions={summary.optimalSolutions}
-            pairSolutions={summary.pairSolutions}
+            findPairs={summary.pairs && findPairs}
             onRetry={summary.attempt.caseState ? () => retryAttempt(summary.attempt) : undefined}
           />
         ) : !def.levels && avgMoves !== null ? (

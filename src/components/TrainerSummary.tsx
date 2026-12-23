@@ -29,14 +29,21 @@ interface TrainerSummaryProps {
   /** Per-collapsed-move distance verdicts — empty while still computing. */
   analysis: CrossMoveAnalysis[];
   optimalSolutions: string[];
-  /** F2L: the case's ways through, instead of the list of optimal ones. */
-  pairSolutions?: F2LSolutions;
+  /** F2L: works out the case's ways through, shown instead of the list of optimal ones. */
+  findPairs?: () => Promise<F2LSolutions>;
   /** Re-drill this exact case — omitted when the record lacks retry data. */
   onRetry?: () => void;
 }
 
-export function TrainerSummary({ attempt, analysis, optimalSolutions, pairSolutions, onRetry }: TrainerSummaryProps) {
+export function TrainerSummary({ attempt, analysis, optimalSolutions, findPairs, onRetry }: TrainerSummaryProps) {
   const [showSolutions, setShowSolutions] = useState(false);
+  const [pairSolutions, setPairSolutions] = useState<F2LSolutions | "finding" | "failed" | null>(null);
+  const toggleSolutions = () => {
+    setShowSolutions((v) => !v);
+    if (!findPairs || (pairSolutions && pairSolutions !== "failed")) return;
+    setPairSolutions("finding");
+    findPairs().then(setPairSolutions, () => setPairSolutions("failed"));
+  };
   // Random cases without a computed optimum (F2L of 3+ slots, CMLL): plain move count, no verdict.
   const hasOptimal = attempt.optimalLength > 0;
   const isOptimal = attempt.overhead <= 0;
@@ -149,21 +156,27 @@ export function TrainerSummary({ attempt, analysis, optimalSolutions, pairSoluti
         </div>
       )}
 
-      {(pairSolutions || optimalSolutions.length > 0) && (
+      {(findPairs || optimalSolutions.length > 0) && (
         <div className="mt-auto">
           <button
-            onClick={() => setShowSolutions((v) => !v)}
+            onClick={toggleSolutions}
             className="flex items-center gap-1 text-xs font-semibold text-gray-400 hover:text-white transition-colors"
           >
             {showSolutions ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            {pairSolutions ? "Solutions" : `Optimal solutions (${optimalSolutions.length})`}
+            {findPairs ? "Solutions" : `Optimal solutions (${optimalSolutions.length})`}
           </button>
-          {showSolutions && pairSolutions && (
+          {showSolutions && findPairs && (
             <div className="mt-1.5 max-h-72 overflow-y-auto pr-1">
-              <PairSolutions solutions={pairSolutions} />
+              {pairSolutions === "finding" || pairSolutions === null ? (
+                <p className="text-xs text-gray-500">Solving…</p>
+              ) : pairSolutions === "failed" ? (
+                <p className="text-xs text-gray-500">Couldn't work them out. Close and open to try again.</p>
+              ) : (
+                <PairSolutions solutions={pairSolutions} />
+              )}
             </div>
           )}
-          {showSolutions && !pairSolutions && (
+          {showSolutions && !findPairs && (
             <ul className="mt-1.5 space-y-1 max-h-40 overflow-y-auto pr-1">
               {optimalSolutions.map((sol) => (
                 <li key={sol} className="text-xs font-mono text-gray-300 bg-white/[0.03] rounded-md px-2 py-1">
