@@ -5,7 +5,7 @@
  * (the cubecore worker in the app, a fake in tests).
  */
 
-import { type Frame, type Move, type State, applyMoves, encodeState, formatAlg, isSolved, parseAlg, toFaceTurns, unreframe, view as viewOf } from "@wodzik/cubecore/core";
+import { type Frame, type Move, type State, applyMoves, checks, encodeState, formatAlg, isSolved, parseAlg, toFaceTurns, unreframe, view as viewOf } from "@wodzik/cubecore/core";
 import type { SolverClient } from "@wodzik/cubecore/solve";
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { CMLL_CASES, cmllCaseState, recognizeCmll } from "@wodzik/cubecore/roux";
@@ -73,7 +73,11 @@ export async function drawCase(spec: CaseSpec, from: State, solver: TrainerSolve
     caseState = ll.state;
     scramble = await scrambleTo(caseState);
   } else if (d.id === "f2l") {
-    const r = await solver.randomScramble({ preset: "f2l", keep: f2lKeep(slots, v === "free"), frame, from });
+    // At random the pairs can come out already in (one slot: now and then): nothing to solve, so again.
+    const draw = () => solver.randomScramble({ preset: "f2l", keep: f2lKeep(slots, v === "free"), frame, from });
+    const solved = (s: State) => slots.every((slot) => checks.pairSolved(viewOf(s, frame), slot));
+    let r = await draw();
+    for (let i = 0; i < 10 && solved(r.state); i++) r = await draw();
     caseState = r.state;
     scramble = r.moves;
   } else {
