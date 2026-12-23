@@ -41,7 +41,7 @@ function GoalInput({ ms, label, onChange }: { ms: number; label: string; onChang
   const shown = fmtMs(ms);
   const [text, setText] = useState<string | null>(null);
   const commit = () => {
-    const typed = text === null || text.trim() === shown ? null : parseGoalTime(text);
+    const typed = text === null ? null : parseGoalTime(text);
     setText(null);
     if (typed !== null) onChange(typed);
   };
@@ -173,7 +173,7 @@ export default function InsightsPage() {
         >
           <option value="">All sessions</option>
           {sessions
-            .filter((s) => s.startingStage === "scratch" && !s.moveCountOnly)
+            .filter((s) => !s.moveCountOnly)
             .map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -291,6 +291,7 @@ export default function InsightsPage() {
 
           <section className="panel flex flex-col gap-2 px-3 py-3">
             <h2 className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Turns per second along the solve</h2>
+            {method === "Roux" && <p className="text-[11px] text-gray-500">An M turn counts as two, as in a solve's analysis.</p>}
             <TempoChart stages={tempo} />
           </section>
         </>

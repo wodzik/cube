@@ -11,6 +11,7 @@ import type { TrainerType } from "../types/trainer";
 import { detectorForMethod } from "./stageDetection/methodRegistry";
 import type { StageTiming } from "./stageDetection/stageTiming";
 import { handTimes, stageTimingsOf } from "./handTimes";
+import { solveEndedAt } from "../services/solveStore";
 import { healedStages, isStale } from "./solveStages";
 
 export type InsightMethod = "CFOP" | "Roux";
@@ -70,17 +71,23 @@ function fullSolve(record: SolveRecord, method: InsightMethod): InsightSolve | n
   return { record, timings: new Map(stageTimingsOf(healed, stages, boundaries).map((t) => [t.stage, t])) };
 }
 
-/** The latest full solves with a method, newest first: all sessions, or one. */
+/** When it ended; 0 for solves of older builds, which kept no date. */
+const endedAt = (r: SolveRecord) => solveEndedAt(r) ?? 0;
+
+/**
+ * The latest full solves with a method, newest first (undated ones last, as
+ * stored): all sessions, or one. Whether one is full its own stages say: the
+ * session's starting stage may have been changed since.
+ */
 export function insightSolves(solves: readonly SolveRecord[], sessions: readonly StoredSession[], method: InsightMethod, sessionId: string | null = null): InsightSolve[] {
   const sessionOf = new Map(sessions.map((s) => [s.id, s]));
   const found: InsightSolve[] = [];
   const newest = solves
     .filter((r) => r.method === method && !r.isDNF && (sessionId === null || r.sessionId === sessionId))
     .reverse()
-    .sort((a, b) => b.endedAt - a.endedAt);
+    .sort((a, b) => endedAt(b) - endedAt(a));
   for (const record of newest) {
-    const session = sessionOf.get(record.sessionId);
-    if (session && (session.startingStage !== "scratch" || session.moveCountOnly)) continue;
+    if (sessionOf.get(record.sessionId)?.moveCountOnly) continue;
     const solve = fullSolve(record, method);
     if (solve) found.push(solve);
     if (found.length === INSIGHT_SOLVES) break;
@@ -91,7 +98,7 @@ export function insightSolves(solves: readonly SolveRecord[], sessions: readonly
 /** The method to open on: that of your latest solve, among those with enough of them (else the one closest to it). */
 export function mainMethod(found: Record<InsightMethod, readonly InsightSolve[]>): InsightMethod {
   const enough = INSIGHT_METHODS.filter((m) => found[m].length >= MIN_INSIGHT_SOLVES);
-  const by = (m: InsightMethod) => (enough.length ? found[m][0].record.endedAt : found[m].length);
+  const by = (m: InsightMethod) => (enough.length ? endedAt(found[m][0].record) : found[m].length);
   return (enough.length ? enough : INSIGHT_METHODS).reduce((a, b) => (by(b) > by(a) ? b : a));
 }
 

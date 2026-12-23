@@ -37,11 +37,23 @@ describe("insightSolves", () => {
     const good = solve();
     const partial = solve({ ...USUAL, cross: [0, 0] });
     const found = insightSolves(
-      [good, solve(USUAL, { isDNF: true }), solve(USUAL, { method: "Roux" }), solve(USUAL, { sessionId: "f2l" }), solve(USUAL, { sessionId: "count" }), partial, solve(USUAL, { cfop: solve().cfop.slice(0, 5) }), solve(USUAL, { moves: [] })],
-      [session("a"), session("f2l", { startingStage: "f2l" }), session("count", { moveCountOnly: true })],
+      [good, solve(USUAL, { isDNF: true }), solve(USUAL, { method: "Roux" }), solve(USUAL, { sessionId: "count" }), partial, solve(USUAL, { cfop: solve().cfop.slice(0, 5) }), solve(USUAL, { moves: [] })],
+      [session("a"), session("count", { moveCountOnly: true })],
       "CFOP"
     );
     expect(found.map((s) => s.record.id)).toEqual([good.id]);
+  });
+
+  it("a session switched to a later starting stage keeps its full solves", () => {
+    const partial = solve({ ...USUAL, cross: [0, 0] });
+    const good = solve();
+    expect(insightSolves([good, partial], [session("a", { startingStage: "f2l" })], "CFOP").map((s) => s.record.id)).toEqual([good.id]);
+  });
+
+  it("undated solves of older builds: after the dated ones, in the order they were stored", () => {
+    const old = [10_800_000, 300_000].map((endedAt) => solve(USUAL, { endedAt }));
+    const dated = solve();
+    expect(of([...old, dated]).map((s) => s.record.id)).toEqual([dated.id, old[1].id, old[0].id]);
   });
 
   it("the latest 50, whatever order they're stored in, of one session or all", () => {
@@ -56,7 +68,7 @@ describe("insightSolves", () => {
 describe("mainMethod", () => {
   const some = (count: number, endedAt: number) => of(many(USUAL, count)).map((s) => ({ ...s, record: { ...s.record, endedAt } }));
   it("the latest solve's, once there are enough of them; before that, the closest to it", () => {
-    expect(mainMethod({ CFOP: some(50, 1), Roux: some(50, 2) })).toBe("Roux");
+    expect(mainMethod({ CFOP: some(50, 1e12), Roux: some(50, 2e12) })).toBe("Roux");
     expect(mainMethod({ CFOP: some(50, 1), Roux: some(3, 2) })).toBe("CFOP");
     expect(mainMethod({ CFOP: some(2, 2), Roux: some(5, 1) })).toBe("Roux");
     expect(mainMethod({ CFOP: [], Roux: [] })).toBe("CFOP");
