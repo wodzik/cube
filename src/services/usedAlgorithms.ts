@@ -7,10 +7,12 @@ import { type LastLayerSet, sameAlgorithm } from "../logic/algorithmTurns";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { isRealCase, solveCases } from "../logic/solveCases";
 import { type CaseUse, type UsedAlgorithm, drillUses, usedAlgorithm } from "../logic/usedAlgorithm";
-import type { AlgorithmCase } from "../types/algorithm";
+import type { AlgorithmCase, LearningStatus } from "../types/algorithm";
 import { caseList } from "./caseList";
 import { defaultChoices, keepDefault, noteDefaultChosen } from "./defaultChoices";
 import { getSolves, solveEndedAt } from "./solveStore";
+
+const ORDER: readonly LearningStatus[] = ["not-started", "learning", "learned"];
 
 /** How each case of the set was done in your solves (their turns worked out when read). */
 function solveUses(set: LastLayerSet): Map<string, CaseUse[]> {
@@ -62,6 +64,8 @@ export function writeDefaultAs(group: string, caseName: string, writtenId: strin
   if (!mine || !next) return;
   const same = sameAlgorithm(group, mine.alg, next.alg);
   const from = same ? mine : kase.algList.find((v) => v.id === writtenId);
-  list.setDefault(caseName, variantId, same || (from && from.learningStatus !== "not-started") ? from!.learningStatus : next.learningStatus);
+  // (Two ways of writing one that isn't the default can each have a status: the further one.)
+  const further = !from || ORDER.indexOf(next.learningStatus) > ORDER.indexOf(from.learningStatus) ? next : from;
+  list.setDefault(caseName, variantId, (same ? mine : further).learningStatus);
   if (!same) noteDefaultChosen(group, null, caseName);
 }

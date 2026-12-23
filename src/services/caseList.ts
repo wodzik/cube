@@ -10,7 +10,7 @@
  */
 
 import type { AlgGroup, AlgorithmAttempt, AlgorithmCase, LearningStatus } from "../types/algorithm";
-import { loadOverlayed, saveOverlay, saveOverlayStructural } from "./algOverlayStore";
+import { loadOverlayed, noteCaseListEdit, saveOverlay, saveOverlayStructural } from "./algOverlayStore";
 import { groupCaseSource } from "./algorithmStore";
 import { subgroupCaseSource } from "./algGroupRegistry";
 import { deleteCaseReview } from "./caseReviewStore";
@@ -56,16 +56,12 @@ export interface CaseList {
   remove(caseName: string): void;
 }
 
-let edits = 0;
-/** Counts the changes to any list's algorithms or defaults (not attempts, status, selection) — for what's worked out from them. */
-export const caseListEdits = () => edits;
-
 export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
   const src = subgroup ? subgroupCaseSource(group, subgroup) : groupCaseSource(group);
   const load = () => loadOverlayed(src.key, src.base());
   const save = (cases: AlgorithmCase[]) => saveOverlay(src.key, cases, src.base());
   const saveStructural = (cases: AlgorithmCase[]) => {
-    edits++;
+    noteCaseListEdit();
     saveOverlayStructural(src.key, cases, src.base());
   };
   const defaultOf = (cases: AlgorithmCase[], caseName: string) => {
@@ -78,19 +74,33 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
   return {
     cases: load,
     isBuiltIn: src.isBuiltIn,
-    recordAttempt: (caseName, variantId, attempt) => save(applyRecordAttempt(load(), caseName, variantId, attempt)),
-    setLearningStatus: (caseName, variantId, status) => save(applySetLearningStatus(load(), caseName, variantId, status)),
-    clearVariantTimes: (caseName, variantId) => save(applyClearVariantTimes(load(), caseName, variantId)),
+    recordAttempt: (caseName, variantId, attempt) => {
+      const cases = load();
+      if (cases.some((c) => c.name === caseName && c.algList.some((v) => v.id === variantId && !v.times.length))) noteCaseListEdit();
+      save(applyRecordAttempt(cases, caseName, variantId, attempt));
+    },
+    setLearningStatus: (caseName, variantId, status) => {
+      noteCaseListEdit();
+      save(applySetLearningStatus(load(), caseName, variantId, status));
+    },
+    clearVariantTimes: (caseName, variantId) => {
+      noteCaseListEdit();
+      save(applyClearVariantTimes(load(), caseName, variantId));
+    },
     setSelected: (caseName, selected) => save(applySetCaseSelected(load(), caseName, selected)),
     setSelectedBatch: (selected, caseNames) => save(applySetSelectedBatch(load(), selected, caseNames)),
     setHidden,
     update: (updated) => {
       const before = load();
-      const was = new Map(before.find((c) => c.name === updated.name)?.algList.map((v) => [v.id, v.alg]));
-      // An algorithm rewritten into another: its attempts on the cube weren't uses of the new one.
-      const algList = updated.algList.map((v) =>
-        v.times.some((t) => t.onCube) && !sameAlgorithm(group, was.get(v.id) ?? v.alg, v.alg) ? { ...v, times: v.times.map(({ onCube: _was, ...t }) => t) } : v
-      );
+      const was = new Map(before.find((c) => c.name === updated.name)?.algList.map((v) => [v.id, v]));
+      // An algorithm rewritten into another: its attempts on the cube weren't uses of the new one
+      // (nor are they when the editor saves the same draft again: what's stored says so).
+      const algList = updated.algList.map((v) => {
+        const old = was.get(v.id);
+        if (!old || !v.times.some((t) => t.onCube)) return v;
+        const uses = sameAlgorithm(group, old.alg, v.alg) ? new Set(old.times.filter((t) => t.onCube).map((t) => t.at)) : new Set();
+        return { ...v, times: v.times.map((t) => (t.onCube && !uses.has(t.at) ? { ...t, onCube: undefined } : t)) };
+      });
       const after = applyUpdateCase(before, { ...updated, algList });
       saveStructural(after);
       if (!sameAlgorithm(group, defaultOf(before, updated.name), defaultOf(after, updated.name))) noteDefaultChosen(group, subgroup, updated.name);

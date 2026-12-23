@@ -28,6 +28,15 @@
 import type { AlgorithmCase, AlgorithmVariant, AlgorithmAttempt, DisplayConfig, LearningStatus } from "../types/algorithm";
 import { computeVariantStatsAttempts } from "../logic/statistics";
 
+let edits = 0;
+/**
+ * Counts the changes to any list's algorithms, defaults, status, and which
+ * algorithms have attempts (not each attempt, nor selection) — for what's
+ * worked out from them.
+ */
+export const caseListEdits = () => edits;
+export const noteCaseListEdit = () => void edits++;
+
 export function isQuotaExceededError(err: unknown): boolean {
   return err instanceof DOMException && (err.name === "QuotaExceededError" || err.code === 22);
 }

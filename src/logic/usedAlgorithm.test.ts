@@ -166,6 +166,11 @@ describe("the algorithm really used", () => {
     const picked = twins.find((v) => v.id !== last.id)!;
     writeDefaultAs("pll", "T", last.id, picked.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: picked.id, learningStatus: "learned" });
+    // Each with a status of its own: the further one.
+    caseList("pll").setDefault("T", mine.id, "not-started");
+    caseList("pll").setLearningStatus("T", last.id, "learning");
+    writeDefaultAs("pll", "T", last.id, picked.id);
+    expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: picked.id, learningStatus: "learned" });
   });
 
   it("the editor: starring another way of writing isn't a choice, rewriting the default into another algorithm is, and old attempts aren't its uses", () => {
@@ -181,7 +186,9 @@ describe("the algorithm really used", () => {
     const withOwn = { ...c, algList: [...c.algList, own] };
     list.update(withOwn);
     expect(drillUses("pll", caseOf("pll", "T"))).toHaveLength(4);
-    list.update({ ...withOwn, algList: withOwn.algList.map((v) => (v.id === own.id ? { ...v, alg: `${alg(b)} U` } : v)) });
+    const draft = { ...withOwn, algList: withOwn.algList.map((v) => (v.id === own.id ? { ...v, alg: `${alg(b)} U` } : v)) };
+    list.update(draft); // the star
+    list.update(draft); // then Save
     expect(drillUses("pll", caseOf("pll", "T"))).toEqual([]);
     expect(caseOf("pll", "T").algList.find((v) => v.id === own.id)!.times).toHaveLength(4);
     forgetDefaultChoices("pll");
@@ -233,6 +240,13 @@ describe("in solves", () => {
     expect(cases.pll.done?.variantId).toBe(mine.id);
     writeDefaultAs("pll", "Ga", mine.id, twin.id);
     expect(cases.pll.done?.variantId).toBe(twin.id);
+    // One that isn't the default: the way you've worked on, as soon as you have.
+    const k = c.algList.map((v) => key("pll", v.alg)).find((x, i, all) => x !== key("pll", mine.alg) && all.indexOf(x) !== i)!;
+    const [first, second] = writtenAs("pll", c, k);
+    const other = solveCases(solveOf(["R U R' U R U2 R'", first.alg], "CFOP"), "CFOP");
+    expect(other.pll.done?.variantId).toBe(first.id);
+    caseList("pll").recordAttempt("Ga", second.id, { time: 1, hadErrors: false });
+    expect(other.pll.done?.variantId).toBe(second.id);
   });
 
   it("CMLL: every algorithm, with the last six edges after it; one after a setup is your own way", () => {

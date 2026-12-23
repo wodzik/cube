@@ -27,7 +27,8 @@ import { type Face, FRAMES, type Frame, type Move, type State, applyMove, applyM
 import { AlgMatcher } from "@wodzik/cubecore/core";
 import { F2LCaseTable, type F2LSlot, isTrappedF2L, recognizeF2L, recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
 import advancedF2lJson from "../algs/advanced-f2l.json";
-import { caseList, caseListEdits } from "../services/caseList";
+import { caseListEdits } from "../services/algOverlayStore";
+import { caseList } from "../services/caseList";
 import type { AlgorithmCase } from "../types/algorithm";
 import { recognizeCmllAnywhere, secondBlock } from "@wodzik/cubecore/roux";
 import type { SolveRecord } from "../types/solve";
