@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 /** A browser's history, as far as the stack uses it: entries with a state, and go() arriving later with a popstate. */
 function fakeBrowser() {
@@ -47,9 +47,17 @@ describe("what the phone's Back closes", () => {
     await tick();
     browser.arrive();
   };
+  // The tests share one process: the next file must find the globals as they were (none, without a DOM).
+  const before = { window: (globalThis as { window?: unknown }).window, history: (globalThis as { history?: unknown }).history };
   beforeAll(async () => {
     Object.assign(globalThis, { window: browser.window, history: browser.history });
     ({ backLayer } = await import("./backStack"));
+  });
+  afterAll(() => {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete (globalThis as Record<string, unknown>)[name];
+      else (globalThis as Record<string, unknown>)[name] = value;
+    }
   });
 
   it("gives a layer an entry, and Back closes the top one only", async () => {
