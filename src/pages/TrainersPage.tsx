@@ -836,7 +836,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                 </span>
               )}
             </div>
-            {noWay && <p className="text-xs text-gray-400">No way found from here. Try again with the cross solved.</p>}
+            {noWay && <p className="text-xs text-gray-400">No way found from here.{def.id === "f2l" ? " Try again with the cross solved." : def.id === "cmll" ? " Try again with both blocks solved." : def.id === "oll" || def.id === "pll" ? " Try again with the F2L solved." : ""}</p>}
             {revealedPairs && (
               <div className="w-full flex justify-center max-h-64 overflow-y-auto">
                 <PairSolutions solutions={revealedPairs} />
