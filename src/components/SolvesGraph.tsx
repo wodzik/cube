@@ -7,7 +7,8 @@
  */
 
 import { type MouseEvent, useId, useRef } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea, useXAxisInverseScale, useXAxisScale, useYAxisScale } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, ZIndexLayer, usePlotArea, useXAxisInverseScale, useXAxisScale, useYAxisScale } from "recharts";
+import { formatTimeMs } from "../logic/statistics";
 import type { Axis } from "../logic/chartAxis";
 import { type ChartMetric, type ChartPoint, indexTicks } from "../logic/chartSeries";
 
@@ -54,7 +55,7 @@ function GraphTooltip({ active, payload, visible, formatValue, clickable }: { ac
         <div key={m} className="flex items-center gap-2 text-gray-400">
           <span className="size-2 rounded-full shrink-0" style={{ background: METRIC_COLOR[m] }} />
           {METRIC_LABEL[m]}
-          <span className="ml-auto pl-3 font-mono tabular-nums font-semibold text-gray-100">{p[m] === undefined ? "DNF" : formatValue(p[m])}</span>
+          <span className="ml-auto pl-3 font-mono tabular-nums font-semibold text-gray-100">{p[m] === undefined ? (formatValue === formatTimeMs ? "DNF" : "—") : formatValue(p[m])}</span>
         </div>
       ))}
       {clickable && <div className="mt-1 text-[11px] text-gray-500">{touch ? "Tap again to open it" : "Click to open it"}</div>}
@@ -128,24 +129,33 @@ function Ends({ points, visible, axis, formatValue, width }: GraphProps) {
   );
 }
 
+/** How far (px) a second tap may land from the first: many solves are narrower than a finger. */
+const FINGER = 22;
+
 /**
  * Clicks on the graph. The solve is worked out from the click itself: the
  * chart only knows of one once the pointer has moved over it. By touch the
- * first tap shows the solve, a second on the same one opens it.
+ * first tap shows the solve, a second near it opens it.
  */
 function PickArea({ from, to, onPick }: { from: number; to: number; onPick: (index: number) => void }) {
   const solveAt = useXAxisInverseScale();
   const plot = usePlotArea();
-  const tapped = useRef<number | null>(null);
+  /** By touch: the solve being shown, and where the tap was. */
+  const tapped = useRef<{ index: number; x: number } | null>(null);
+  // (Not from the click: in older browsers it doesn't say.)
+  const touch = useRef(false);
   if (!solveAt || !plot) return null;
   const onClick = (e: MouseEvent<SVGRectElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const index = Math.min(to, Math.max(from, Math.round(Number(solveAt(plot.x + e.clientX - box.left)))));
-    const again = tapped.current === index;
-    tapped.current = index;
-    if ((e.nativeEvent as PointerEvent).pointerType !== "touch" || again) onPick(index);
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const index = Math.min(to, Math.max(from, Math.round(Number(solveAt(plot.x + x)))));
+    if (!touch.current) return onPick(index);
+    const before = tapped.current;
+    if (before && before.index >= from && before.index <= to && Math.abs(before.x - x) <= FINGER) {
+      tapped.current = null;
+      onPick(before.index);
+    } else tapped.current = { index, x };
   };
-  return <rect x={plot.x} y={plot.y} width={plot.width} height={plot.height} fill="transparent" className="cursor-pointer" onClick={onClick} />;
+  return <rect x={plot.x} y={plot.y} width={plot.width} height={plot.height} fill="transparent" className="cursor-pointer" onPointerDown={(e) => (touch.current = e.pointerType === "touch")} onClick={onClick} />;
 }
 
 /** `onPick`: a solve (its number, from 1) was clicked. */
@@ -202,8 +212,15 @@ export function SolvesGraph({ points, visible, axis, formatValue, width, height,
           <Line key={m} dataKey={m} type="monotone" stroke={METRIC_COLOR[m]} strokeWidth={LINE_WIDTH[m]} strokeLinecap="round" dot={false} activeDot={{ r: 3.5, stroke: SURFACE, strokeWidth: 2 }} connectNulls isAnimationActive={false} />
         ))}
         {visible.single && <Line dataKey="single" stroke="none" dot={false} activeDot={{ r: 4.5, fill: "var(--color-gray-100)", stroke: SURFACE, strokeWidth: 2 }} isAnimationActive={false} />}
-        {onPick && <PickArea from={from} to={to} onPick={onPick} />}
-        <Ends points={points} visible={visible} axis={axis} formatValue={formatValue} width={width} />
+        {/* Recharts draws its lines in layers over anything put here plainly (its highest: the dots pointed at, 1200). */}
+        <ZIndexLayer zIndex={1100}>
+          <Ends points={points} visible={visible} axis={axis} formatValue={formatValue} width={width} />
+        </ZIndexLayer>
+        {onPick && (
+          <ZIndexLayer zIndex={1500}>
+            <PickArea from={from} to={to} onPick={onPick} />
+          </ZIndexLayer>
+        )}
       </ComposedChart>
     </ResponsiveContainer>
   );

@@ -13,6 +13,11 @@ export function seriesTimeMs(solve: { timeMs: number; isDNF: boolean }): number 
   return solve.isDNF ? Infinity : solve.timeMs;
 }
 
+/** A solve's moves in a series: Infinity for a DNF, and for one whose moves weren't recorded (timed without a smart cube) — neither is a result. */
+export function seriesMoves(solve: { moveCount: number; isDNF: boolean }): number {
+  return solve.isDNF ? Infinity : solve.moveCount || Infinity;
+}
+
 const ascending = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
 
 /**

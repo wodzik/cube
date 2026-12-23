@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { type ChartMetric, chartExtent, chartPoints, indexTicks } from "./chartSeries";
-import { ao100, ao12, ao5 } from "./statistics";
+import { ao100, ao12, ao5, seriesMoves } from "./statistics";
 
 const ALL: Record<ChartMetric, boolean> = { single: true, ao5: true, ao12: true, ao100: true, best: true };
 const series = Array.from({ length: 150 }, (_, i) => 12_000 + ((i * 7919) % 3000));
@@ -49,4 +49,9 @@ it("indexTicks: round numbers within the range", () => {
   expect(indexTicks(301, 400)).toEqual([320, 340, 360, 380, 400]);
   expect(indexTicks(1, 4)).toEqual([1, 2, 3, 4]);
   expect(indexTicks(1, 1)).toEqual([1]);
+});
+
+it("moves: a DNF or a solve without recorded moves is no new best", () => {
+  const solves = [{ moveCount: 60, isDNF: false }, { moveCount: 12, isDNF: true }, { moveCount: 0, isDNF: false }, { moveCount: 58, isDNF: false }];
+  expect(chartPoints(solves.map(seriesMoves), "all").map((p) => p.newBest)).toEqual([false, false, false, true]);
 });
