@@ -52,15 +52,17 @@ export function ChoiceRow<T extends string>({ label, items, value, onChange }: {
 }
 
 /** "Options" on a page's bar: what's set once and left. */
-export function PageOptions({ children }: { children: ReactNode }) {
+export function PageOptions({ children, icon }: { children: ReactNode; /** In place of the word, where there's no room for it. */ icon?: ReactNode }) {
   return (
     <Popover
       label="Options"
       onPage
       trigger={
-        <>
-          <SlidersHorizontal size={13} /> Options
-        </>
+        icon ?? (
+          <>
+            <SlidersHorizontal size={13} /> Options
+          </>
+        )
       }
       buttonClassName="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-gray-300 border border-white/10 bg-white/[0.03] hover:text-white hover:bg-white/[0.07] aria-expanded:text-white aria-expanded:bg-white/[0.09] transition-colors"
       className="w-80 p-1.5"

@@ -50,6 +50,14 @@ interface TrainLayoutProps {
   stats?: ReactNode;
   bottom?: ReactNode;
   layout?: TrainLayoutMode;
+  /** A phone's own layout for the page's phases (style.css, "Phones: a page by its phase"); desktop is as ever. */
+  phone?: PhoneView;
+}
+
+/** `phase`: what's going on. `show`: what a running solve leaves on the screen beside its stages. */
+export interface PhoneView {
+  phase: "mixing" | "solving";
+  show: "timer" | "cube";
 }
 
 const CHART_MIN_PX = 240;
@@ -222,14 +230,14 @@ function SplitRow({
   return (
     <div
       ref={rowRef}
-      className={`flex flex-col px-4 sm:px-6 py-4 gap-6 ${stacked && chartShown ? "lg:gap-8" : "lg:flex-row lg:items-start lg:gap-0"}`}
+      className={`tl-row flex flex-col px-4 sm:px-6 py-4 gap-6 ${stacked && chartShown ? "lg:gap-8" : "lg:flex-row lg:items-start lg:gap-0"}`}
     >
       {leftAside != null && (
         // Below the timer, cube and chart when the row is stacked (phones, or a
         // narrow desktop) — first in the DOM, so `order-last` — and back in the
         // left column beside them on a wide screen. A long times list must
         // not push the timer and cube off the screen.
-        <div data-left-aside className={`order-last ${stacked && chartShown ? "" : "lg:order-none"} lg:flex-none lg:mr-8 flex flex-col self-start w-full lg:w-auto`}>
+        <div data-left-aside className={`tl-aside order-last ${stacked && chartShown ? "" : "lg:order-none"} lg:flex-none lg:mr-8 flex flex-col self-start w-full lg:w-auto`}>
           {leftAside}
         </div>
       )}
@@ -240,11 +248,11 @@ function SplitRow({
           that yields — it shrinks below its dragged width when the window
           gets narrower, and drops under this block when it would get too
           small. */}
-      <div className="flex-1 lg:min-w-min flex flex-col gap-6">
-        <div className="w-full">{sequence}</div>
-        <div ref={timerCubeRowRef} className="flex flex-col sm:flex-row items-center justify-evenly gap-8">
-          <div className="flex flex-col items-center gap-4 sm:w-80 shrink-0">{center}</div>
-          {cube}
+      <div className="tl-main flex-1 lg:min-w-min flex flex-col gap-6">
+        <div className="tl-sequence w-full">{sequence}</div>
+        <div ref={timerCubeRowRef} className="tl-timer-cube flex flex-col sm:flex-row items-center justify-evenly gap-8">
+          <div className="tl-center flex flex-col items-center gap-4 sm:w-80 shrink-0">{center}</div>
+          <div className="tl-cube">{cube}</div>
         </div>
       </div>
 
@@ -255,13 +263,13 @@ function SplitRow({
             // Remount on mode switch: recharts' ResponsiveContainer keeps the
             // width it measured in the previous mode otherwise.
             key={!chartShown ? "numbers" : stacked ? "stacked" : "side"}
-            className={
+            className={"tl-stats " + (
               !chartShown
                 ? "w-full lg:w-auto lg:flex-none lg:ml-6 min-w-0"
                 : stacked
                   ? "w-full min-w-0"
                   : "w-full lg:w-auto lg:basis-[var(--chart-w)] lg:grow-0 lg:shrink lg:min-w-[240px] min-w-0"
-            }
+            )}
             style={{ "--chart-w": `${chartWidth}px` } as CSSProperties}
           >
             {stats}
@@ -272,7 +280,7 @@ function SplitRow({
   );
 }
 
-export function TrainLayout({ header, sequence, leftAside, center, cube, stats, bottom, layout = "side" }: TrainLayoutProps) {
+export function TrainLayout({ header, sequence, leftAside, center, cube, stats, bottom, layout = "side", phone }: TrainLayoutProps) {
   const sequenceRow = (
     // Full-width row above the columns: a 20-move scramble at the display
     // size we want (~900px) doesn't fit a main column once sidebars have
@@ -285,12 +293,12 @@ export function TrainLayout({ header, sequence, leftAside, center, cube, stats, 
 
   if (layout === "side") {
     return (
-      <div className="flex flex-col text-white min-h-[calc(100dvh-var(--header-h))]">
+      <div className="train-layout flex flex-col text-white min-h-[calc(100dvh-var(--header-h))]" data-phone={phone?.phase} data-phone-show={phone?.show}>
         {header}
 
         <SplitRow leftAside={leftAside} sequence={sequence} center={center} cube={cube} stats={stats} />
 
-        {bottom != null && <div className="flex-1">{bottom}</div>}
+        {bottom != null && <div className="tl-bottom flex-1">{bottom}</div>}
       </div>
     );
   }

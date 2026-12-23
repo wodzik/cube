@@ -6,9 +6,9 @@
   /* The app header's height, with the status bar / notch above it when the
      page runs edge to edge (viewport-fit=cover; an installed web app). Sticky
      page headers sit below it. */
-  --header-h: calc(5.5rem + env(safe-area-inset-top, 0px));
+  --header-h: calc(3rem + env(safe-area-inset-top, 0px));
 }
-/* One row instead of two (App.tsx). */
+/* Taller, with the tabs in it (App.tsx). */
 @media (min-width: 640px) {
   :root {
     --header-h: calc(4rem + env(safe-area-inset-top, 0px));
@@ -279,6 +279,134 @@ body {
 
 .timer-glow-armed {
   text-shadow: 0 0 60px rgba(52, 211, 153, 0.35);
+}
+
+/* ─── Phones: a page by its phase (TrainLayout's `phone`; ADR 14) ───
+   Mixing: the whole scramble and the cube, as large as fits; no timer.
+   Solving: the stages with the timer or the cube, and nothing else — the
+   app's header and the page's bar are put away. A phone on its side: the
+   scramble beside the cube. Wider screens: as ever. */
+@media (max-width: 639px), (orientation: landscape) and (max-height: 500px) and (max-width: 950px) {
+  .train-layout[data-phone] {
+    --scramble-size: 1.55rem;
+  }
+  .train-layout[data-phone] .tl-row {
+    @apply gap-4 py-2;
+  }
+  .train-layout[data-phone] .tl-main {
+    @apply gap-3;
+  }
+  .train-layout[data-phone] .tl-timer-cube {
+    @apply gap-3;
+  }
+  /* The summary is a card of its own here (SolveSheet), and no room is kept for it. */
+  .train-layout[data-phone] .tp-summary {
+    display: none;
+  }
+  .train-layout[data-phone] .tl-sequence > div {
+    min-height: 0 !important;
+  }
+  /* The whole scramble, wrapped, not one line scrolled along. */
+  .train-layout[data-phone] .act-sequence-line::part(moves) {
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow-x: visible;
+    mask-image: none;
+  }
+  .train-layout[data-phone] .scramble-reserved {
+    min-height: calc(var(--scramble-size, 1.875rem) * 3.6 + 6px);
+  }
+
+  .train-layout[data-phone="mixing"] .tp-timer,
+  .train-layout[data-phone="mixing"] .tp-hint[aria-hidden="true"] {
+    display: none;
+  }
+  .train-layout[data-phone="mixing"] .tp-phone-line {
+    display: block;
+  }
+  .train-layout[data-phone="mixing"] .tl-cube {
+    order: 1;
+  }
+  .train-layout[data-phone="mixing"] .tl-center {
+    order: 2;
+    @apply gap-2;
+  }
+  /* What's left of the height once the header, the bar, the scramble and the line under the cube have theirs. */
+  .train-layout[data-phone="mixing"] .tp-cube-cell {
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 22.5rem)), 30rem);
+  }
+
+  html[data-phone-focus] .app-header,
+  html[data-phone-focus] .page-bar {
+    display: none;
+  }
+  html[data-phone-focus] {
+    --header-h: 0px;
+  }
+  .train-layout[data-phone="solving"] {
+    min-height: 100dvh;
+    justify-content: center;
+    padding-top: env(safe-area-inset-top);
+  }
+  .train-layout[data-phone="solving"] .tl-aside,
+  .train-layout[data-phone="solving"] .tl-stats,
+  .train-layout[data-phone="solving"] .tl-bottom,
+  .train-layout[data-phone="solving"] .tp-cube-options {
+    display: none;
+  }
+  /* The time as wide as the screen takes: minutes fit too. */
+  .train-layout[data-phone="solving"][data-phone-show="timer"] .tp-timer > div {
+    font-size: min(19vw, 36dvh);
+    line-height: 1.1;
+  }
+  /* The stages under what's watched. */
+  .train-layout[data-phone="solving"] .tl-sequence {
+    order: 2;
+  }
+  .train-layout[data-phone="solving"][data-phone-show="timer"] .tl-cube,
+  .train-layout[data-phone="solving"][data-phone-show="cube"] .tp-timer:not(.tp-inspecting) {
+    /* (The inspection's countdown stays: it's the one thing to watch then.) */
+    display: none;
+  }
+  .train-layout[data-phone="solving"][data-phone-show="cube"] .tl-cube {
+    order: 1;
+  }
+  .train-layout[data-phone="solving"][data-phone-show="cube"] .tl-center {
+    order: 2;
+  }
+  .train-layout[data-phone="solving"][data-phone-show="cube"] .tp-cube-cell {
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - 16rem)), 30rem);
+  }
+}
+
+/* A phone on its side: the scramble and what goes with it on the left, the cube on the right. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 950px) {
+  .train-layout[data-phone="mixing"] .tl-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "sequence cube" "center cube";
+    align-items: center;
+    column-gap: 1.5rem;
+  }
+  .train-layout[data-phone="mixing"] .tl-timer-cube {
+    display: contents;
+  }
+  .train-layout[data-phone="mixing"] .tl-sequence {
+    grid-area: sequence;
+  }
+  .train-layout[data-phone="mixing"] .tl-center {
+    grid-area: center;
+    width: auto;
+  }
+  .train-layout[data-phone="mixing"] .tl-cube {
+    grid-area: cube;
+  }
+  .train-layout[data-phone="mixing"] .tp-cube-cell {
+    width: clamp(9rem, min(42vw, calc(100dvh - var(--header-h) - 8.5rem)), 30rem);
+  }
+  .train-layout[data-phone="solving"][data-phone-show="cube"] .tp-cube-cell {
+    width: clamp(9rem, min(60vw, calc(100dvh - 9.5rem)), 30rem);
+  }
 }
 
 /* ─── MoveSequenceDisplay ─── */

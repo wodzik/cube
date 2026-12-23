@@ -16,11 +16,10 @@ import { AppLogo } from "./components/AppLogo";
 import { DeviceButtons } from "./components/DeviceButtons";
 import { HeaderLights, SeasonalHat } from "./components/SeasonalHeader";
 import { Wordmark } from "./components/Wordmark";
-import { AcademyIcon, NavBar, type NavEntry } from "./components/NavBar";
+import { AcademyIcon, NavBar, NavMenu, type NavEntry } from "./components/NavBar";
 import { Settings } from "lucide-react";
 import { useSeason } from "./hooks/useSeason";
 import { useTheme } from "./hooks/useTheme";
-import { useBackClosable } from "./hooks/useBackClosable";
 
 // Lazy-loaded per tab: Training/Attack pull in the (large) OLL/PLL/F2L JSON
 // data via algorithmStore, which Solve never needs — code-splitting here
@@ -76,13 +75,14 @@ const NAV: NavEntry<Tab>[] = [
 export default function App() {
   const [tab, setTab] = useState<Tab>("solve");
   // Settings: a panel over the page, from the header's top-right corner; Back closes it.
-  const { open: settingsOpen, show: openSettings, close: closeSettingsPanel } = useBackClosable("actSettings");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = () => setSettingsOpen(true);
   // A data action in Settings (clear history, reset progress, import) changed storage under
   // the page, which still holds the old data and would write it back: re-read it on close.
   const [pageEpoch, setPageEpoch] = useState(0);
   const dataChanged = useRef(false);
   const closeSettings = () => {
-    closeSettingsPanel();
+    setSettingsOpen(false);
     if (dataChanged.current) {
       dataChanged.current = false;
       // The page starts afresh: not on what a link opened there before.
@@ -141,19 +141,19 @@ export default function App() {
       <TimerDeviceProvider>
       <CubeLookProvider>
       <div className="min-h-dvh flex flex-col">
-        <header className="sticky top-0 z-50 h-(--header-h) pt-[env(safe-area-inset-top)] flex items-center px-2 sm:px-6 bg-gray-950/95">
-          {/* Phones: two rows, the name and the devices over the tabs. ≥sm: one row, the tabs in the middle. */}
-          <div className="w-full flex flex-wrap sm:grid sm:grid-cols-[1fr_auto_1fr] items-center gap-y-0.5 min-w-0">
+        <header className="app-header sticky top-0 z-50 h-(--header-h) pt-[env(safe-area-inset-top)] flex items-center px-2 sm:px-6 bg-gray-950/95">
+          {/* One row. Phones: the name, the devices and the pages' menu. ≥sm: the tabs in the middle. */}
+          <div className="w-full flex sm:grid sm:grid-cols-[1fr_auto_1fr] items-center min-w-0">
             <div className="flex items-center min-w-0">
               <button onClick={() => goTo("solve")} title="Speed Solve" className="flex items-center gap-2 rounded-xl px-1 sm:px-0 text-gray-300 hover:text-white">
                 <span className="relative hidden sm:block shrink-0">
                   <AppLogo className="size-12" />
                   {season && <SeasonalHat season={season} />}
                 </span>
-                <Wordmark className="sm:hidden xl:block h-[min(2.25rem,9.5vw)] xl:h-10 w-auto" />
+                <Wordmark className="sm:hidden xl:block h-[min(1.9rem,8.5vw)] xl:h-10 w-auto" />
               </button>
             </div>
-            <div className="order-last sm:order-none basis-full sm:basis-auto min-w-0 overflow-x-auto nav-scroll">
+            <div className="hidden sm:block min-w-0 overflow-x-auto nav-scroll">
               <NavBar entries={NAV} tab={tab} onSelect={goTo} />
             </div>
             <div className="ml-auto flex items-center justify-end gap-1.5 shrink-0">
@@ -168,6 +168,9 @@ export default function App() {
               >
                 <Settings size={18} />
               </button>
+              <span className="sm:hidden flex">
+                <NavMenu entries={NAV} tab={tab} onSelect={goTo} />
+              </span>
             </div>
           </div>
           {season === "christmas" && <HeaderLights />}

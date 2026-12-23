@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useBackLayer } from "../hooks/useBackLayer";
 import { useModalLayer } from "../hooks/useModalLayer";
 import { isModalOpen } from "../services/modalStack";
 
@@ -25,6 +26,7 @@ function ModalKeys({ panel, onClose }: { panel: RefObject<HTMLElement | null>; o
 function PageKeys({ onClose }: { onClose: () => void }) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackLayer(true, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || isModalOpen()) return;

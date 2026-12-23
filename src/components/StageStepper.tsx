@@ -73,7 +73,7 @@ export function StageStepper({ stages, boundaries }: StageStepperProps) {
         const isCurrent = i === nextIdx;
         const label = stageLabel(stage, boundary?.detail);
         return (
-          <div key={stage} className="flex items-start flex-1 min-w-14 last:flex-none">
+          <div key={stage} className="flex items-start flex-1 min-w-9 sm:min-w-14 last:flex-none">
             <div className="flex flex-col items-center gap-1.5 shrink-0">
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold border transition ${
@@ -95,7 +95,7 @@ export function StageStepper({ stages, boundaries }: StageStepperProps) {
               </span>
             </div>
             {i < stages.length - 1 && (
-              <div className={`flex-1 h-0.5 mt-4 mx-1 rounded transition-colors ${isDone ? "bg-emerald-500" : "bg-gray-700"}`} />
+              <div className={`flex-1 h-0.5 mt-4 mx-1 rounded transition-colors ${isDone ? "bg-emerald-500" : "bg-gray-700"} max-sm:mx-0`} />
             )}
           </div>
         );

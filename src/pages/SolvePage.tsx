@@ -18,7 +18,7 @@ import { cubeTimesTrusted } from "../logic/cubeTimesTrusted";
 import { hiddenIntervals } from "../services/pageVisibility";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ClipboardPaste, CheckCircle2, FolderInput, Info, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardPaste, CheckCircle2, FolderInput, Info, Plus, Smartphone, Trash2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectSolveTimeMs, selectTPS, selectTracking } from "../state/sessionSelectors";
 import { parseMove } from "../logic/moveParser";
@@ -55,7 +55,10 @@ import type { SessionConfig, StartMethod } from "../types/session";
 import type { SolveRecord, StoredSession } from "../types/solve";
 import { type AttemptSnapshot, type ScrambleEvent, scrambleReactions, dnfRecordOf, solveRecordOf } from "../logic/solveAttempt";
 import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
-import { formatShortDate, formatTimeMs, formatRelativeTime, seriesMoves, seriesTimeMs } from "../logic/statistics";
+import { ao5, formatShortDate, formatTimeMs, formatRelativeTime, seriesMoves, seriesTimeMs } from "../logic/statistics";
+import { useIsPhone, usePhoneSolve } from "../hooks/usePhoneSolve";
+import { SolveSheet } from "../components/SolveSheet";
+import { ChoiceRow, PageOptions, SwitchRow } from "../components/OptionRows";
 import {
   CUSTOM_SCRAMBLES_SESSION_NAME,
   deleteSessionAndSolves,
@@ -591,6 +594,18 @@ function SolvePageInner({
   // While no summary is up, an invisible one (the session's last solve) holds its place under the
   // scramble — so the first solve's summary doesn't push the timer and cube down.
   const reserveRecord = summaryRecord ? null : (solves.at(-1) ?? null);
+
+  // A phone: the page by its phase (style.css), and the solve just done as a card (SolveSheet).
+  const isPhone = useIsPhone();
+  const phonePrefs = usePhoneSolve();
+  const phonePhase = state.phase === "ready" || state.phase === "inspecting" || state.phase === "active" ? "solving" : "mixing";
+  /** The card: up by itself when a solve is done (unless switched off), closed or brought back by hand. */
+  const [sheet, setSheet] = useState<"auto" | "closed" | "open">("auto");
+  const summaryId = summaryRecord?.id;
+  useEffect(() => setSheet("auto"), [summaryId]);
+  const sheetRecord = isPhone && holdingLastResult && summaryRecord && !analysisRecord && (sheet === "open" || (sheet === "auto" && phonePrefs.summary)) ? summaryRecord : null;
+  const lastSolve = solves.at(-1);
+  const lastAo5 = solves.length >= 5 ? ao5(solves.slice(-5).map(seriesTimeMs)) : null;
   // The attempt's time (TimerDisplay ticks it while running — the page doesn't re-render per frame);
   // timerTime gives the final value once start and end are set (the "done" case).
   const time = summaryRecord && state.phase !== "active" ? { ms: seriesTimeMs(summaryRecord) } : timerTime(state.startTime, state.endTime, state.phase === "active");
@@ -794,7 +809,9 @@ function SolvePageInner({
       ? notice
       : state.phase === "setup"
       ? session.startingStage === "scratch"
-        ? "Perform the scramble shown above"
+        ? isPhone
+          ? null // said by the page itself there: the scramble and the cube are all it shows
+          : "Perform the scramble shown above"
         : "Set up your cube by hand, then tap Ready"
       : state.phase === "ready" || state.phase === "inspecting"
         ? pressState === "armed"
@@ -823,6 +840,23 @@ function SolvePageInner({
       header={
         <PageBar
           title="Speed Solve"
+          right={
+            // A phone's own options: there's no such choice on a wider screen.
+            <span className={isPhone ? "" : "hidden"}>
+              <PageOptions icon={<Smartphone size={14} />}>
+                <ChoiceRow
+                  label="During a solve, show"
+                  items={[
+                    { id: "timer", label: "Timer", title: "The stages and the running time" },
+                    { id: "cube", label: "Cube", title: "The stages and the cube" },
+                  ]}
+                  value={phonePrefs.show}
+                  onChange={phonePrefs.setShow}
+                />
+                <SwitchRow label="Summary after a solve" hint="A card with the time and the stages; the next turn puts it away" on={phonePrefs.summary} onToggle={phonePrefs.toggleSummary} />
+              </PageOptions>
+            </span>
+          }
           beside={
             <SessionPicker
               sessions={sessions}
@@ -974,6 +1008,24 @@ function SolvePageInner({
       cubeEffect={
         holdingLastResult && summaryRecord && finish?.animated ? (
           <SolveFinish key={summaryRecord.id} best={finish.best} colors={skin.stickers.colors} sideBySide={viewPrefs.backView === "side-by-side"} renderer={() => cubeRef.current?.renderer() ?? null} />
+        ) : undefined
+      }
+      phone={{ phase: phonePhase, show: phonePrefs.show }}
+      phoneLine={
+        lastSolve && !session.moveCountOnly ? (
+          <button
+            onClick={() => (holdingLastResult && summaryRecord ? setSheet("open") : setAnalysisRecord(lastSolve))}
+            className="px-3 py-1.5 rounded-lg text-sm font-mono tabular-nums text-gray-400 hover:text-white hover:bg-white/5"
+            title="The last solve"
+          >
+            last <span className="font-bold text-gray-100">{formatTimeMs(seriesTimeMs(lastSolve))}</span>
+            {lastAo5 !== null && (
+              <>
+                {" "}
+                · ao5 <span className="font-bold text-gray-100">{Number.isFinite(lastAo5) ? formatTimeMs(lastAo5) : "DNF"}</span>
+              </>
+            )}
+          </button>
         ) : undefined
       }
       cubeRef={cubeRef}
@@ -1178,6 +1230,19 @@ function SolvePageInner({
         ) : undefined
       }
     />
+
+    {sheetRecord && (
+      <SolveSheet
+        key={sheetRecord.id}
+        record={sheetRecord}
+        moveCountOnly={session.moveCountOnly}
+        note={finish?.best ? <span className="new-best">New best {finish.best.what}</span> : undefined}
+        byHand={sheet === "open"}
+        onClose={() => setSheet("closed")}
+        onAnalysis={() => setAnalysisRecord(sheetRecord)}
+        onDelete={() => handleDeleteSolve(sheetRecord)}
+      />
+    )}
 
     {analysisRecord && (
       <SolveAnalysis
