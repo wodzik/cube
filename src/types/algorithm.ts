@@ -129,8 +129,8 @@ export interface AlgorithmAttempt {
   recognitionMs?: number;
   /** The moves were shown on request (a drill that hides them). */
   hinted?: boolean;
-  /** Made with "Set up on cube": the algorithm is the one the moves were, not just the one asked for. */
-  onCube?: boolean;
+  /** Made with "Set up on cube": the algorithm the moves were, not just the one asked for (algorithmTurns.algorithmMark). */
+  onCube?: string;
 }
 
 /**

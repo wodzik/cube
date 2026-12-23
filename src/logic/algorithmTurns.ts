@@ -6,7 +6,7 @@
  */
 
 import { FRAMES, IDENTITY_FRAME, type Face, type Move, applyMoves, formatAlg, invert, parseAlg, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
-import type { AlgorithmCase, AlgorithmVariant } from "../types/algorithm";
+import type { AlgorithmCase, AlgorithmVariant, LearningStatus } from "../types/algorithm";
 import { getDefaultVariant } from "./algGroupConfig";
 import { canonical, doneAfter } from "./caseSetup";
 
@@ -66,12 +66,26 @@ export function sameAlgorithm(group: string, a: string, b: string): boolean {
   return key !== null && isLastLayerSet(group) && key === algorithmKey(group, b);
 }
 
+/** A short mark of what an algorithm does, kept with an attempt: the algorithm's text can be edited later. */
+export function algorithmMark(group: string, alg: string): string {
+  const text = (isLastLayerSet(group) ? algorithmKey(group, alg) : null) ?? alg;
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+const STATUSES: readonly LearningStatus[] = ["not-started", "learning", "learned"];
+/** How far the algorithm is learned: the furthest of the ways it's written (set together since; older data may differ). */
+export function algorithmStatus(group: string, kase: AlgorithmCase, alg: string): LearningStatus {
+  return STATUSES[Math.max(0, ...kase.algList.filter((v) => sameAlgorithm(group, v.alg, alg)).map((v) => STATUSES.indexOf(v.learningStatus)))];
+}
+
 const rotations = (alg: string) => alg.match(/[xyz]/g)?.length ?? 0;
 
-/** The case's algorithms with these turns, the one they count for first: the default, else one you've worked on (its status, its times), else the one with the fewest rotations. */
+/** The case's algorithms with these turns, the one they count for first: the default, else one you've drilled, else the one with the fewest rotations. */
 export function writtenAs(set: LastLayerSet, kase: AlgorithmCase, key: string): AlgorithmVariant[] {
   const chosen = getDefaultVariant(kase);
-  const mine = (v: AlgorithmVariant) => (v.id === chosen?.id ? 4 : 0) + (v.learningStatus !== "not-started" ? 2 : 0) + (v.times.length ? 1 : 0);
+  const mine = (v: AlgorithmVariant) => (v.id === chosen?.id ? 2 : 0) + (v.times.length ? 1 : 0);
   return kase.algList
     .filter((v) => algorithmKey(set, v.alg) === key)
     .sort((a, b) => mine(b) - mine(a) || rotations(a.alg) - rotations(b.alg));

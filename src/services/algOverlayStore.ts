@@ -30,9 +30,9 @@ import { computeVariantStatsAttempts } from "../logic/statistics";
 
 let edits = 0;
 /**
- * Counts the changes to any list's algorithms, defaults, status, and which
- * algorithms have attempts (not each attempt, nor selection) — for what's
- * worked out from them.
+ * Counts the changes to any list's algorithms and defaults, and to which
+ * algorithms have attempts (not each attempt, status, selection) — for
+ * what's worked out from them.
  */
 export const caseListEdits = () => edits;
 export const noteCaseListEdit = () => void edits++;

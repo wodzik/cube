@@ -69,8 +69,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   subgroup.
 - **Case list** — the cases of a group, or of one of its subgroups; the same
   operations either way (`services/caseList.ts`).
-- **Variant** — one algorithm for a case, with a stable id, times and learning
-  status.
+- **Variant** — one algorithm for a case, as it's written, with a stable id,
+  times and learning status (in OLL, PLL and CMLL the status goes for every
+  variant with the same turns).
 - **Default algorithm** — the variant a case is drilled and shown with; the
   user's choice, else the set's.
 - **Turns** — what an algorithm does to the cube's faces, turn by turn, however

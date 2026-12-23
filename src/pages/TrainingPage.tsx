@@ -57,7 +57,7 @@ import { CaseEdit } from "../components/CaseEdit";
 import { CaseAlgorithmsModal } from "../components/CaseAlgorithmsModal";
 import { AlsoWrittenAs } from "../components/UsedAlgorithm";
 import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
-import { alsoWrittenAs, isLastLayerSet } from "../logic/algorithmTurns";
+import { algorithmMark, alsoWrittenAs, isLastLayerSet } from "../logic/algorithmTurns";
 import { writeDefaultAs } from "../services/usedAlgorithms";
 import { CaseAddModal } from "../components/CaseAddModal";
 import { CaseViewToggles } from "../components/CaseViewToggles";
@@ -490,7 +490,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         time: executionMs / 1000,
         hadErrors: match.hadErrors,
         source: "training",
-        onCube: true,
+        onCube: algorithmMark(group, used.alg),
         cube: activeCubeId(),
         at: Date.now(),
         ...(recognitionMs !== null && recognitionMs <= PAUSE_MS ? { recognitionMs } : {}),
@@ -923,7 +923,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               className="mt-2 px-1"
               variants={alsoWrittenAs(group, currentCase, variant)}
               onPick={(v) => {
-                writeDefaultAs(group, currentCase.name, variant.id, v.id);
+                writeDefaultAs(group, currentCase.name, v.id);
                 setVariantOverride(null);
                 reload();
               }}

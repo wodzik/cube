@@ -3,16 +3,14 @@
  * (logic/usedAlgorithm), and your answer to them. PURE FUNCTIONS — no React hooks.
  */
 
-import { type LastLayerSet, sameAlgorithm } from "../logic/algorithmTurns";
+import { type LastLayerSet, algorithmStatus, sameAlgorithm } from "../logic/algorithmTurns";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { isRealCase, solveCases } from "../logic/solveCases";
 import { type CaseUse, type UsedAlgorithm, drillUses, usedAlgorithm } from "../logic/usedAlgorithm";
-import type { AlgorithmCase, LearningStatus } from "../types/algorithm";
+import type { AlgorithmCase } from "../types/algorithm";
 import { caseList } from "./caseList";
 import { defaultChoices, keepDefault, noteDefaultChosen } from "./defaultChoices";
 import { getSolves, solveEndedAt } from "./solveStore";
-
-const ORDER: readonly LearningStatus[] = ["not-started", "learning", "learned"];
 
 /** How each case of the set was done in your solves (their turns worked out when read). */
 function solveUses(set: LastLayerSet): Map<string, CaseUse[]> {
@@ -44,10 +42,13 @@ export function usedAlgorithms(set: LastLayerSet, only?: string, cases: readonly
   return out;
 }
 
-/** "Set as default": you know it, so it's Learned unless you marked it otherwise. */
+/** "Set as default": you know it, so it's Learned unless you've marked it otherwise. */
 export function acceptUsed(set: LastLayerSet, caseName: string, used: UsedAlgorithm): void {
-  const { id, learningStatus } = used.variant;
-  caseList(set).setDefault(caseName, id, learningStatus === "not-started" ? "learned" : learningStatus);
+  const list = caseList(set);
+  const kase = list.cases().find((c) => c.name === caseName);
+  if (!kase) return;
+  const status = algorithmStatus(set, kase, used.variant.alg);
+  list.setDefault(caseName, used.variant.id, status === "not-started" ? "learned" : status);
 }
 
 /** "Keep mine": this algorithm isn't offered for the case again. */
@@ -55,17 +56,13 @@ export function keepMine(set: LastLayerSet, caseName: string, used: UsedAlgorith
   keepDefault(set, null, caseName, used.turns);
 }
 
-/** `variantId`, another way of writing `writtenId`, made the default: the same algorithm, so the status goes along. When it wasn't the default's algorithm, that's a default you chose. */
-export function writeDefaultAs(group: string, caseName: string, writtenId: string, variantId: string): void {
+/** One way of writing an algorithm made the default, as far learned as the algorithm is. Not the default's algorithm: a default you chose. */
+export function writeDefaultAs(group: string, caseName: string, variantId: string): void {
   const list = caseList(group);
   const kase = list.cases().find((c) => c.name === caseName);
   const mine = kase && getDefaultVariant(kase);
   const next = kase?.algList.find((v) => v.id === variantId);
   if (!mine || !next) return;
-  const same = sameAlgorithm(group, mine.alg, next.alg);
-  const from = same ? mine : kase.algList.find((v) => v.id === writtenId);
-  // (Two ways of writing one that isn't the default can each have a status: the further one.)
-  const further = !from || ORDER.indexOf(next.learningStatus) > ORDER.indexOf(from.learningStatus) ? next : from;
-  list.setDefault(caseName, variantId, (same ? mine : further).learningStatus);
-  if (!same) noteDefaultChosen(group, null, caseName);
+  list.setDefault(caseName, variantId, algorithmStatus(group, kase, next.alg));
+  if (!sameAlgorithm(group, mine.alg, next.alg)) noteDefaultChosen(group, null, caseName);
 }

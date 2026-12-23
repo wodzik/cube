@@ -9,21 +9,20 @@
  * list to full mode (algOverlayStore).
  */
 
-import type { AlgGroup, AlgorithmAttempt, AlgorithmCase, LearningStatus } from "../types/algorithm";
+import type { AlgGroup, AlgorithmAttempt, AlgorithmCase, AlgorithmVariant, LearningStatus } from "../types/algorithm";
 import { loadOverlayed, noteCaseListEdit, saveOverlay, saveOverlayStructural } from "./algOverlayStore";
 import { groupCaseSource } from "./algorithmStore";
 import { subgroupCaseSource } from "./algGroupRegistry";
 import { deleteCaseReview } from "./caseReviewStore";
 import { forgetDefaultChoices, noteDefaultChosen } from "./defaultChoices";
 import { getDefaultVariant } from "../logic/algGroupConfig";
-import { sameAlgorithm } from "../logic/algorithmTurns";
+import { algorithmStatus, sameAlgorithm } from "../logic/algorithmTurns";
 import {
   applyAddCase,
   applyClearVariantTimes,
   applyDeleteCase,
   applyRecordAttempt,
   applySetCaseSelected,
-  applySetLearningStatus,
   applySetSelectedBatch,
   applyUpdateCase,
 } from "../logic/caseMutations";
@@ -40,6 +39,7 @@ export interface CaseList {
   /** Bundled (read-only structure) — vs a list of your own. */
   isBuiltIn(): boolean;
   recordAttempt(caseName: string, variantId: string, attempt: AlgorithmAttempt): void;
+  /** The algorithm's, however it's written (algorithmTurns). */
   setLearningStatus(caseName: string, variantId: string, status: LearningStatus): void;
   clearVariantTimes(caseName: string, variantId: string): void;
   setSelected(caseName: string, selected: boolean): void;
@@ -64,10 +64,8 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
     noteCaseListEdit();
     saveOverlayStructural(src.key, cases, src.base());
   };
-  const defaultOf = (cases: AlgorithmCase[], caseName: string) => {
-    const c = cases.find((x) => x.name === caseName);
-    return (c && getDefaultVariant(c)?.alg) ?? "";
-  };
+  /** An algorithm's status is that of every way it's written. */
+  const withStatus = (algList: AlgorithmVariant[], alg: string, status: LearningStatus) => algList.map((v) => (sameAlgorithm(group, v.alg, alg) ? { ...v, learningStatus: status } : v));
   const setHidden = (caseName: string, hidden: boolean) =>
     save(load().map((c) => (c.name === caseName ? { ...c, hidden: hidden || undefined } : c)));
 
@@ -79,10 +77,13 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
       if (cases.some((c) => c.name === caseName && c.algList.some((v) => v.id === variantId && !v.times.length))) noteCaseListEdit();
       save(applyRecordAttempt(cases, caseName, variantId, attempt));
     },
-    setLearningStatus: (caseName, variantId, status) => {
-      noteCaseListEdit();
-      save(applySetLearningStatus(load(), caseName, variantId, status));
-    },
+    setLearningStatus: (caseName, variantId, status) =>
+      save(
+        load().map((c) => {
+          const variant = c.name === caseName ? c.algList.find((v) => v.id === variantId) : undefined;
+          return variant ? { ...c, algList: withStatus(c.algList, variant.alg, status) } : c;
+        })
+      ),
     clearVariantTimes: (caseName, variantId) => {
       noteCaseListEdit();
       save(applyClearVariantTimes(load(), caseName, variantId));
@@ -92,28 +93,21 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
     setHidden,
     update: (updated) => {
       const before = load();
-      const was = new Map(before.find((c) => c.name === updated.name)?.algList.map((v) => [v.id, v]));
-      // An algorithm rewritten into another: its attempts on the cube weren't uses of the new one
-      // (nor are they when the editor saves the same draft again: what's stored says so).
-      const algList = updated.algList.map((v) => {
-        const old = was.get(v.id);
-        if (!old || !v.times.some((t) => t.onCube)) return v;
-        const uses = sameAlgorithm(group, old.alg, v.alg) ? new Set(old.times.filter((t) => t.onCube).map((t) => t.at)) : new Set();
-        return { ...v, times: v.times.map((t) => (t.onCube && !uses.has(t.at) ? { ...t, onCube: undefined } : t)) };
-      });
-      const after = applyUpdateCase(before, { ...updated, algList });
-      saveStructural(after);
-      if (!sameAlgorithm(group, defaultOf(before, updated.name), defaultOf(after, updated.name))) noteDefaultChosen(group, subgroup, updated.name);
+      const was = before.find((c) => c.name === updated.name);
+      const chosen = getDefaultVariant(updated);
+      const mine = was && getDefaultVariant(was);
+      const same = !!mine && !!chosen && sameAlgorithm(group, mine.alg, chosen.alg);
+      // The default written another way: as far learned as it was.
+      const algList = same && mine.id !== chosen.id ? withStatus(updated.algList, chosen.alg, algorithmStatus(group, was, mine.alg)) : updated.algList;
+      saveStructural(applyUpdateCase(before, { ...updated, algList }));
+      if (mine && !same) noteDefaultChosen(group, subgroup, updated.name);
     },
     setDefault: (caseName, variantId, status) => {
-      const cases = load();
-      if (!cases.some((c) => c.name === caseName && c.algList.some((v) => v.id === variantId))) return;
       saveStructural(
-        cases.map((c) =>
-          c.name !== caseName
-            ? c
-            : { ...c, algList: c.algList.map((v) => ({ ...v, isDefault: v.id === variantId, ...(v.id === variantId ? { learningStatus: status } : {}) })) }
-        )
+        load().map((c) => {
+          const variant = c.name === caseName ? c.algList.find((v) => v.id === variantId) : undefined;
+          return variant ? { ...c, algList: withStatus(c.algList, variant.alg, status).map((v) => ({ ...v, isDefault: v.id === variantId })) } : c;
+        })
       );
     },
     add: (newCase) => {

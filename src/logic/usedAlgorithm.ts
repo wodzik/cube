@@ -6,7 +6,7 @@
 
 import type { AlgorithmCase, AlgorithmVariant } from "../types/algorithm";
 import type { DefaultChoices } from "../services/defaultChoices";
-import { type LastLayerSet, algorithmKey, writtenAs } from "./algorithmTurns";
+import { type LastLayerSet, algorithmKey, algorithmMark, algorithmStatus, writtenAs } from "./algorithmTurns";
 import { getDefaultVariant } from "./algGroupConfig";
 
 /** One time the case was done: when, and with which turns. */
@@ -30,15 +30,16 @@ const ENOUGH = 4;
 /** Times the case was done with "Set up on cube". */
 export function drillUses(set: LastLayerSet, kase: AlgorithmCase): CaseUse[] {
   return kase.algList.flatMap((v) => {
-    const at = v.times.flatMap((t) => (t.onCube && t.at ? [t.at] : []));
-    const turns = at.length ? algorithmKey(set, v.alg) : null;
-    return turns ? at.map((t) => ({ at: t, turns })) : [];
+    if (!v.times.some((t) => t.onCube)) return [];
+    const turns = algorithmKey(set, v.alg);
+    const mark = algorithmMark(set, v.alg); // another one's: made before the variant was rewritten
+    return turns ? v.times.flatMap((t) => (t.onCube === mark && t.at ? [{ at: t.at, turns }] : [])) : [];
   });
 }
 
 export function usedAlgorithm(set: LastLayerSet, kase: AlgorithmCase, uses: readonly CaseUse[], choices: DefaultChoices = {}): UsedAlgorithm | null {
   const mine = getDefaultVariant(kase);
-  if (!mine || mine.learningStatus === "learning" || uses.length < ENOUGH) return null;
+  if (!mine || uses.length < ENOUGH || algorithmStatus(set, kase, mine.alg) === "learning") return null;
   let known: Set<string | null> | null = null;
   const counts = new Map<string, number>();
   let of = 0;
