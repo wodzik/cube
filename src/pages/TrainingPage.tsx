@@ -1074,7 +1074,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       />
 
       {openUsed !== null && isLastLayerSet(group) && (
-        <CaseAlgorithmsModal kind={group} name={openUsed} onClose={() => setOpenUsed(null)} onDefaultChange={reload} />
+        <CaseAlgorithmsModal
+          kind={group}
+          name={openUsed}
+          onClose={() => setOpenUsed(null)}
+          onDefaultChange={() => {
+            setVariantOverride(null); // drilled from now on
+            reload();
+          }}
+        />
       )}
 
       <WeakFinishedNotice last={weakOn ? weak.last : null} />

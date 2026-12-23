@@ -10,7 +10,7 @@ import { type CaseRating, type CaseResult, goalFor, goalMs, rateCases } from "..
 import { type AttemptVerdict, type CaseReview, type DrillAttempt, dayOf, judgeAttempt, moreWeakCases, reviewAttempt, statusesAfter, weakCasesFor } from "../logic/caseReview";
 import { caseKey, collectCaseStats } from "../logic/caseStats";
 import type { CaseKind } from "../logic/solveCases";
-import { sameAlgorithm } from "../logic/algorithmTurns";
+import { algorithmStatus, sameAlgorithm } from "../logic/algorithmTurns";
 import { caseList } from "../services/caseList";
 import { caseReviews, saveCaseReview } from "../services/caseReviewStore";
 import { getSolves } from "../services/solveStore";
@@ -146,7 +146,7 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
         setReviews(reviewsRef.current);
       }
 
-      const statuses = drilled && used ? statusesAfter(step, case_.algList, drilled.id, used.id) : new Map<string, never>();
+      const statuses = drilled && used ? statusesAfter(step, case_.algList.map((v) => ({ id: v.id, learningStatus: algorithmStatus(group, case_, v.alg) })), drilled.id, used.id) : new Map<string, never>();
       for (const [id, status] of statuses) caseList(group, subgroup).setLearningStatus(case_.name, id, status);
 
       if (step.finished) setFinished((f) => new Set(f).add(case_.name));

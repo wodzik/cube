@@ -46,7 +46,7 @@ export interface CaseList {
   /** All cases when `caseNames` is omitted. */
   setSelectedBatch(selected: boolean, caseNames?: string[]): void;
   setHidden(caseName: string, hidden: boolean): void;
-  /** Replace a whole case (its variants edited). */
+  /** Replace a whole case (its variants edited; their learning status stays: setLearningStatus). */
   update(updated: AlgorithmCase): void;
   /** Makes one of the case's algorithms its default, with this learning status. */
   setDefault(caseName: string, variantId: string, status: LearningStatus): void;
@@ -97,8 +97,8 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
       const chosen = getDefaultVariant(updated);
       const mine = was && getDefaultVariant(was);
       const same = !!mine && !!chosen && sameAlgorithm(group, mine.alg, chosen.alg);
-      // The default written another way: as far learned as it was.
-      const algList = same && mine.id !== chosen.id ? withStatus(updated.algList, chosen.alg, algorithmStatus(group, was, mine.alg)) : updated.algList;
+      // The status isn't edited here, and the editor's copy of it can be old: an algorithm the case had is as far learned as it was, however it's written now.
+      const algList = updated.algList.map((v) => (was?.algList.some((w) => sameAlgorithm(group, w.alg, v.alg)) ? { ...v, learningStatus: algorithmStatus(group, was, v.alg) } : v));
       saveStructural(applyUpdateCase(before, { ...updated, algList }));
       if (mine && !same) noteDefaultChosen(group, subgroup, updated.name);
     },

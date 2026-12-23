@@ -170,8 +170,8 @@ describe("the algorithm really used", () => {
     writeDefaultAs("pll", "T", picked.id);
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: picked.id, learningStatus: "learned" });
     // Older data, each with a status of its own: the furthest, for all of them.
-    const c2 = caseOf("pll", "T");
-    caseList("pll").update({ ...c2, algList: c2.algList.map((v) => ({ ...v, isDefault: v.id === mine.id, learningStatus: v.id === last.id ? "learned" : v.id === picked.id ? "learning" : "not-started" })) });
+    localStorage.setItem("alg_group_pll", JSON.stringify({ v: 2, variants: { [last.id]: { times: [], learningStatus: "learned" }, [picked.id]: { times: [], learningStatus: "learning" } } }));
+    expect(caseOf("pll", "T").algList.filter((v) => v.learningStatus === "learned")).toHaveLength(1);
     const used = usedAlgorithm("pll", caseOf("pll", "T"), uses(k, k, k, k))!;
     acceptUsed("pll", "T", used);
     expect(writtenAs("pll", caseOf("pll", "T"), k).every((v) => v.learningStatus === "learned")).toBe(true);
@@ -190,6 +190,10 @@ describe("the algorithm really used", () => {
     const now = caseOf("pll", "T");
     list.update({ ...now, algList: now.algList.map((v) => ({ ...v, isDefault: v.id === mine.id, learningStatus: v.id === mine.id ? ("not-started" as const) : v.learningStatus })) });
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: mine.id, learningStatus: "learning" });
+    // The editor's copy is older than the star it saved: Save after it keeps the status too.
+    list.setLearningStatus("T", mine.id, "learned");
+    list.update({ ...now, algList: now.algList.map((v) => ({ ...v, isDefault: v.id === mine.id, learningStatus: "not-started" as const })) });
+    expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: mine.id, learningStatus: "learned" });
     const own = { ...mine, id: "u-own", name: "Own", alg: alg(a), builtIn: undefined, isDefault: false, times: [1, 2, 3, 4].map((at) => ({ time: 1, hadErrors: false, at, onCube: algorithmMark("pll", alg(a)) })) };
     const withOwn = { ...c, algList: [...c.algList, own] };
     list.update(withOwn);
