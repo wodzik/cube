@@ -24,11 +24,10 @@
  * Computed when a solve is opened, never stored. PURE FUNCTIONS.
  */
 
-import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, effectKey, moveCount, moveKind, OrientationTracker, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
+import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, effectKey, moveCount, moveKind, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
 import { CFOP_TRAINERS, type F2LSlot } from "@wodzik/cubecore/cfop";
 import type { SolveRecord } from "../types/solve";
 import { SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
-import type { HeldToken } from "./solveRotations";
 import type { StageTiming } from "./stageDetection/stageTiming";
 import type { StageBoundary } from "./stageDetection/types";
 import { frameForBottom } from "./trainerCatalog";
@@ -403,16 +402,4 @@ export function rotationTo(hold: Frame): string {
       if (toFaceTurns(text).frame.id === hold.id) return text;
     }
   return "";
-}
-
-/** How the cube was held when raw move `from` came (canonical letter → physical face); null without rotations recorded. */
-export function gripAt(startRotation: string | undefined, tokens: readonly HeldToken[], from: number): Frame | null {
-  if (startRotation === undefined) return null;
-  const t = new OrientationTracker();
-  t.push(startRotation);
-  for (const x of tokens) {
-    if (x.kind === "rotation" ? x.after > from : x.index >= from) break;
-    t.push(x.move);
-  }
-  return t.frame;
 }

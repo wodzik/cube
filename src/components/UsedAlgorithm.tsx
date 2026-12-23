@@ -5,26 +5,37 @@
 
 import { useState } from "react";
 import { ChevronDown, Repeat } from "lucide-react";
-import type { LastLayerSet } from "../logic/algorithmTurns";
+import { SLOT_NAME } from "../logic/f2lUsed";
 import type { UsedAlgorithm } from "../logic/usedAlgorithm";
-import { acceptUsed, keepMine } from "../services/usedAlgorithms";
+import { type UsedIn, acceptUsed, keepMine } from "../services/usedAlgorithms";
 import type { AlgorithmVariant } from "../types/algorithm";
 
 const times = (used: UsedAlgorithm) => (used.count === used.of ? `the last ${used.of} times` : `${used.count} of the last ${used.of} times`);
 
-const usedTitle = (used: UsedAlgorithm) => `You did ${used.variant.alg} ${times(used)}, not the default. Open the case to choose`;
+const usedTitle = (used: UsedAlgorithm) =>
+  used.mirrorOf
+    ? `${used.variant.alg} mirrors what you do in ${SLOT_NAME[used.mirrorOf.slot]} (${used.mirrorOf.caseName}). Open the case to choose`
+    : `You did ${used.variant.alg} ${times(used)}, not the default. Open the case to choose`;
 
-export function UsedAlgorithmOffer({ set, caseName, used, onAnswer }: { set: LastLayerSet; caseName: string; used: UsedAlgorithm; onAnswer: (changed: boolean) => void }) {
+export function UsedAlgorithmOffer({ list, caseName, used, onAnswer }: { list: UsedIn; caseName: string; used: UsedAlgorithm; onAnswer: (changed: boolean) => void }) {
   const answer = (act: typeof acceptUsed) => (e: React.MouseEvent) => {
     e.stopPropagation();
-    act(set, caseName, used);
+    act(list, caseName, used);
     onAnswer(act === acceptUsed);
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2.5 py-2 rounded-lg bg-sky-500/10 text-xs text-gray-200" onClick={(e) => e.stopPropagation()}>
       <Repeat size={13} className="shrink-0 text-sky-300" />
       <p className="flex-1 basis-48 min-w-0">
-        You did <span className="font-mono text-white break-words">{used.variant.alg}</span> {times(used)}, not your default.
+        {used.mirrorOf ? (
+          <>
+            Mirror of what you do in {SLOT_NAME[used.mirrorOf.slot]} ({used.mirrorOf.caseName}): <span className="font-mono text-white break-words">{used.variant.alg}</span>
+          </>
+        ) : (
+          <>
+            You did <span className="font-mono text-white break-words">{used.variant.alg}</span> {times(used)}, not your default{list.subgroup ? ` in ${list.subgroup.replace("-", " ")}` : ""}.
+          </>
+        )}
       </p>
       <div className="flex items-center gap-2 shrink-0">
         <button onClick={answer(acceptUsed)} className="btn-secondary text-[11px] py-1" title={`Make it the default algorithm of ${caseName}`}>

@@ -57,7 +57,7 @@ import { CaseEdit } from "../components/CaseEdit";
 import { CaseAlgorithmsModal } from "../components/CaseAlgorithmsModal";
 import { AlsoWrittenAs } from "../components/UsedAlgorithm";
 import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
-import { algorithmMark, alsoWrittenAs, isLastLayerSet } from "../logic/algorithmTurns";
+import { algorithmMark, alsoWrittenAs, isAlgorithmSet } from "../logic/algorithmTurns";
 import { writeDefaultAs } from "../services/usedAlgorithms";
 import { CaseAddModal } from "../components/CaseAddModal";
 import { CaseViewToggles } from "../components/CaseViewToggles";
@@ -134,7 +134,6 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const [drillRound, setDrillRound] = useState(0);
   /** The case whose used algorithm is being looked at (its window). */
   const [openUsed, setOpenUsed] = useState<string | null>(null);
-  const usedAlgorithms = useUsedAlgorithms(group, cases);
   const [editingCase, setEditingCase] = useState<AlgorithmCase | null>(null);
   /** A case's window is over the drill. */
   const caseWindow = editingCase !== null || openUsed !== null;
@@ -145,6 +144,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   /** When the active group hasSubgroups: null = browsing the folder grid, set = drilled into one subgroup's own case list. */
   const [activeSubgroupId, setActiveSubgroupId] = useState<string | null>(() => restoredView?.subgroup ?? null);
   const groupMeta = getGroupMeta(group);
+  const usedAlgorithms = useUsedAlgorithms(group, activeSubgroupId, cases);
   const activeSubgroup = groupMeta?.hasSubgroups ? groupMeta.subgroups?.find((s) => s.id === activeSubgroupId) : undefined;
   const isSubgroupHome = Boolean(groupMeta?.hasSubgroups) && !activeSubgroup;
 
@@ -917,13 +917,13 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           ) : undefined
         }
         sequenceBottom={
-          currentCase && variant && isLastLayerSet(group) && !(weakOn && !hinted) ? (
+          currentCase && variant && isAlgorithmSet(group) && !(weakOn && !hinted) ? (
             <AlsoWrittenAs
               key={`${currentCase.name}|${variant.id}`}
               className="mt-2 px-1"
               variants={alsoWrittenAs(group, currentCase, variant)}
               onPick={(v) => {
-                writeDefaultAs(group, currentCase.name, v.id);
+                writeDefaultAs(group, activeSubgroupId, currentCase.name, v.id);
                 setVariantOverride(null);
                 reload();
               }}
@@ -1073,10 +1073,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         }
       />
 
-      {openUsed !== null && isLastLayerSet(group) && (
+      {openUsed !== null && isAlgorithmSet(group) && (
         <CaseAlgorithmsModal
           kind={group}
           name={openUsed}
+          subgroup={activeSubgroupId ?? undefined}
           onClose={() => setOpenUsed(null)}
           onDefaultChange={(changed) => {
             if (changed) setVariantOverride((o) => (o?.caseName === openUsed ? null : o)); // the new one is drilled from now on

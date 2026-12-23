@@ -9,7 +9,7 @@ import type { TrainerAttempt } from "../types/trainer";
 import type { AlgorithmCase, AlgorithmVariant } from "../types/algorithm";
 import { METHOD_DETECTORS } from "./stageDetection/methodRegistry";
 import { stageTimingsOf } from "./handTimes";
-import { type CaseKind, type StageCase, caseLocation, isRealCase, solveCases } from "./solveCases";
+import { type CaseKind, type PairDone, type StageCase, caseLocation, isRealCase, solveCases } from "./solveCases";
 import { computeVariantStatsForSource, formatTime } from "./statistics";
 import { caseList } from "../services/caseList";
 import { solveEndedAt } from "../services/solveStore";
@@ -28,6 +28,8 @@ export interface CaseSeen {
   moves: number;
   /** The algorithm it was done with (its place in the case's list); null: your own way; undefined: not known. */
   variantIndex?: number | null;
+  /** F2L: how the pair was put in, as seen. */
+  pair?: PairDone;
   /** OLL, PLL, CMLL: the turns it was done with (algorithmTurns). */
   turns?: string;
   /** Moves before the algorithm (setup / extraction). */
@@ -89,6 +91,9 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
         get variantIndex() {
           return c.done === undefined ? undefined : (c.done?.variantIndex ?? null);
         },
+        get pair() {
+          return c.pair;
+        },
         get turns() {
           return c.turns;
         },
@@ -117,8 +122,8 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
 // ─── from Drill Algorithms ───
 
 /** The case as stored in Drill Algorithms (its algorithms and their attempts), or undefined if that set has no such case. */
-export function drillCase(kind: CaseKind, name: string): AlgorithmCase | undefined {
-  const { group, subgroup } = caseLocation(kind);
+export function drillCase(kind: CaseKind, name: string, folder?: string): AlgorithmCase | undefined {
+  const { group, subgroup } = caseLocation(kind, folder);
   const cases = caseList(group, subgroup).cases();
   return cases.find((c) => c.name === name);
 }

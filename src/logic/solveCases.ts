@@ -18,7 +18,8 @@
  * slice halves in any order) against the case's algorithms, the ones you
  * added included; the longest ending that is one of them, the moves before
  * it a setup. None matching: done your own way (intuitive, or an algorithm
- * not in the set).
+ * not in the set). Which F2L algorithm you use is told turn by turn from the
+ * slot you saw the pair go into (`pair`, ADR 11).
  *
  * Results are cached per solve id (a solve never changes its moves).
  */
@@ -34,7 +35,9 @@ import { recognizeCmllAnywhere, secondBlock } from "@wodzik/cubecore/roux";
 import type { SolveRecord } from "../types/solve";
 import { frameForBottom } from "./trainerCatalog";
 import type { StageBoundary } from "./stageDetection/types";
-import { isLastLayerSet, turnsKey, writtenAs } from "./algorithmTurns";
+import { HOLDS, isLastLayerSet, rotatedKey, turnsKey, writtenAs } from "./algorithmTurns";
+import { canonical } from "./caseSetup";
+import { heldTokens, trueGripAt, trueGripsAt } from "./solveRotations";
 
 export type CaseKind = "f2l" | "af2l" | "oll" | "pll" | "cmll";
 
@@ -61,6 +64,23 @@ export interface StageCase {
   done?: CaseExecution | null;
   /** OLL, PLL, CMLL: the stage's turns (algorithmTurns.turnsKey), whichever algorithm they are. */
   turns?: string;
+  /** F2L: how the pair was put in, as seen. */
+  pair?: PairDone;
+}
+
+/** A pair put in, as the cube was held: the slot in front of you, and the turns (as held; algorithmTurns). */
+export interface PairSeen {
+  slot: F2LSlot;
+  turns: string;
+}
+
+export interface PairDone {
+  /** The hold is known (recorded by the gyro). */
+  held: boolean;
+  /** Held: as it was seen (none: with the cross not down). Else from each of the four sides it can have been. */
+  seen: PairSeen[];
+  /** Held, and turned before the pair began: the slot it was seen in before that, and the turns as an algorithm starting with the rotation. */
+  rotated?: PairSeen;
 }
 
 export interface CaseExecution {
@@ -205,10 +225,13 @@ function cfopCases(record: SolveRecord, boundaries: readonly StageBoundary[]): R
     return b && p ? ([doneAt(p), doneAt(b)] as const) : null;
   };
   const previous: Record<string, string> = { "f2l-1": "cross", "f2l-2": "f2l-1", "f2l-3": "f2l-2", "f2l-4": "f2l-3", oll: "f2l-4", pll: "oll" };
+  const pairStages = ["f2l-1", "f2l-2", "f2l-3", "f2l-4"].filter((s) => byStage.has(s) && byStage.has(previous[s]));
+  let holds: (Frame | undefined)[] | null = null;
+  const startHold = (stage: string) => () => (holds ??= startHolds(record, pairStages.map((s) => doneAt(byStage.get(previous[s])!))))[pairStages.indexOf(stage)];
   for (const [stage, c] of Object.entries(out)) {
     if (!isRealCase(c)) continue;
     const r = range(stage, previous[stage]);
-    if (r && r[1] > r[0]) howDone(record, frame, c, r[0], r[1]);
+    if (r && r[1] > r[0]) howDone(record, frame, c, r[0], r[1], startHold(stage));
   }
   return out;
 }
@@ -293,9 +316,11 @@ function lazy<T>(c: StageCase, name: keyof StageCase, compute: () => T, stale: (
   });
 }
 
-/** `c.done` (again after the algorithms or their default change) and, for the last layer, `c.turns`. */
-function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, to: number): void {
+/** (`startHold`: startHolds, for a pair.) `c.done` (again after the algorithms or their default change) and, for the last layer, `c.turns`. */
+function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, to: number, startHold: () => Frame | undefined = () => undefined): void {
   const set = c.kind;
+  // (Not a pair that had to be taken out of another slot first: no F2L case's algorithm does that.)
+  if (set === "f2l" && c.slot && !c.after) lazy(c, "pair", () => pairDone(record, frame, c.slot!, from, to, startHold));
   if (!isLastLayerSet(set)) return lazy(c, "done", () => execution(record, frame, c, from, to), caseListEdits);
   lazy(c, "turns", () => {
     try {
@@ -309,6 +334,51 @@ function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, 
     const variant = kase && c.turns ? writtenAs(set, kase, c.turns)[0] : undefined;
     return variant ? { variantId: variant.id, variantIndex: kase!.algList.indexOf(variant), variantName: variant.name, alg: variant.alg, setup: 0 } : null;
   }, caseListEdits);
+}
+
+const SLOTS: readonly F2LSlot[] = ["FR", "FL", "BL", "BR"];
+
+/**
+ * How the cube was held before each pair's own rotation; `froms`: where the
+ * pairs begin. Turned during the pair before and now back: that ends its
+ * algorithm. (Or starts this one's: the cube can't tell. Turning back is what
+ * most algorithms that start with a rotation end with.)
+ */
+function startHolds(record: SolveRecord, froms: readonly number[]): (Frame | undefined)[] {
+  const tokens = record.scrambleGrip === undefined ? null : heldTokens(record);
+  if (!tokens) return [];
+  let last: Frame | undefined;
+  return froms.map((from) => {
+    const holds = trueGripsAt(record, tokens, from);
+    last = holds.find((h) => h.id === last?.id) ?? holds[0];
+    return last;
+  });
+}
+
+function pairDone(record: SolveRecord, frame: Frame, slot: F2LSlot, from: number, to: number, startHold: () => Frame | undefined): PairDone {
+  const moves = record.moves.slice(from, to).flatMap((m) => parseAlg(heldLetter(frame, m.move)));
+  /** Seen with the canonical faces looking like `face` says. */
+  const seenAs = (face: Record<Face, Face>): PairSeen => ({
+    slot: SLOTS.find((s) => [...slot].every((f) => s.includes(face[f as Face])))!,
+    turns: turnsKey(moves.map((m) => ({ ...m, family: face[m.family as Face] })), "as-held"),
+  });
+  const tokens = record.scrambleGrip === undefined ? null : heldTokens(record);
+  // Held when the pair itself began: a rotation after the top layer's turns, or after something taken back, still comes first.
+  let first = 0;
+  for (let n = 1; n <= moves.length; n++) if (canonical(moves.slice(0, n)).every((m) => m.family === "U")) first = n;
+  first = moves.findIndex((m, i) => i >= first && m.family !== "U");
+  const grip = tokens && trueGripAt(record, tokens, from + Math.max(0, first));
+  if (!grip) return { held: false, seen: HOLDS.map(seenAs) };
+  if (grip.face.D !== frame.face.D) return { held: true, seen: [] };
+  const letterIn = (hold: Frame, physical: Face) => (Object.keys(hold.face) as Face[]).find((f) => hold.face[f] === physical)!;
+  const seenIn = (hold: Frame) => seenAs(Object.fromEntries((Object.keys(frame.face) as Face[]).map((f) => [f, letterIn(hold, frame.face[f])])) as Record<Face, Face>);
+  const done: PairDone = { held: true, seen: [seenIn(grip)] };
+  const start = startHold();
+  if (start && start.id !== grip.id && start.face.D === grip.face.D) {
+    const { slot: at, turns } = seenIn(start);
+    done.rotated = { slot: at, turns: rotatedKey(letterIn(start, grip.face.U), letterIn(start, grip.face.F), turns) };
+  }
+  return done;
 }
 
 type CaseMatcher = AlgMatcher<{ index: number }>;

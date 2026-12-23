@@ -57,6 +57,8 @@ export interface SolveRecord {
   // Cube rotations (gyroscope, when counting them is on — logic/solveRotations).
   /** How the cube was held at the start, as a rotation from white top / green front ("" = held so, "y'" = orange in front). Unset: not recorded. */
   startRotation?: string;
+  /** How it was held through most of the scramble, by the gyro — really white top / green front, whatever the gyro says ("" = it says so too). Only tells F2L slots apart (ADR 11). Unset: not recorded. */
+  scrambleGrip?: string;
   /** Rotations during the solve (moves stay the physical faces). */
   rotations?: RotationRecord[];
 }

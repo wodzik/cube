@@ -1,68 +1,151 @@
 /**
  * The algorithms you really use, read from your solves and drills
- * (logic/usedAlgorithm), and your answer to them. PURE FUNCTIONS — no React hooks.
+ * (logic/usedAlgorithm, logic/f2lUsed), and your answer to them. PURE
+ * FUNCTIONS — no React hooks.
  */
 
-import { type LastLayerSet, algorithmStatus, sameAlgorithm } from "../logic/algorithmTurns";
+import type { F2LSlot } from "@wodzik/cubecore/cfop";
+import { type AlgorithmSet, type LastLayerSet, algorithmKey, algorithmStatus, isLastLayerSet, sameAlgorithm } from "../logic/algorithmTurns";
 import { getDefaultVariant } from "../logic/algGroupConfig";
-import { isRealCase, solveCases } from "../logic/solveCases";
+import { type F2LSource, type PairPlace, type PairUse, type SlotCases, f2lUsed, pairPlaces } from "../logic/f2lUsed";
+import { type PairDone, SLOT_SUBGROUP, type StageCase, isRealCase, solveCases } from "../logic/solveCases";
 import { type CaseUse, type UsedAlgorithm, drillUses, usedAlgorithm } from "../logic/usedAlgorithm";
-import type { AlgorithmCase } from "../types/algorithm";
+import type { SolveRecord } from "../types/solve";
+import { subgroupCaseSource } from "./algGroupRegistry";
 import { caseList } from "./caseList";
-import { defaultChoices, keepDefault, noteDefaultChosen } from "./defaultChoices";
+import { defaultChoices, keepDefault, noteAccepted, noteDefaultChosen } from "./defaultChoices";
 import { getSolves, solveEndedAt } from "./solveStore";
+
+/** Which list a used algorithm is for: a set, F2L with its slot's folder. */
+export interface UsedIn {
+  set: AlgorithmSet;
+  subgroup?: string | null;
+}
+
+const slotOf = (subgroup: string | null | undefined) => (Object.keys(SLOT_SUBGROUP) as F2LSlot[]).find((s) => SLOT_SUBGROUP[s] === subgroup);
+
+function push<T>(map: Map<string, T[]>, key: string, value: T): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
+function eachSolve(method: "CFOP" | "Roux", visit: (cases: Record<string, StageCase>, at: number, record: SolveRecord) => void): void {
+  for (const record of getSolves()) {
+    if (record.isDNF || record.method !== method) continue;
+    const at = solveEndedAt(record);
+    if (at) visit(solveCases(record, method), at, record);
+  }
+}
 
 /** How each case of the set was done in your solves (their turns worked out when read). */
 function solveUses(set: LastLayerSet): Map<string, CaseUse[]> {
-  const method = set === "cmll" ? "Roux" : "CFOP";
   const out = new Map<string, CaseUse[]>();
-  for (const record of getSolves()) {
-    if (record.isDNF || record.method !== method) continue;
-    const c = solveCases(record, method)[set];
-    const at = solveEndedAt(record);
-    if (!isRealCase(c) || !at) continue;
-    const use = { at, get turns() { return c.turns ?? ""; } };
-    const list = out.get(c.name);
-    if (list) list.push(use);
-    else out.set(c.name, [use]);
-  }
+  eachSolve(set === "cmll" ? "Roux" : "CFOP", (cases, at) => {
+    const c = cases[set];
+    if (isRealCase(c)) push(out, c.name, { at, get turns() { return c.turns ?? ""; } });
+  });
   return out;
+}
+
+/** Every slot's F2L list, by case name. */
+function f2lSlots(): F2LSource["slots"] {
+  const lists = (Object.keys(SLOT_SUBGROUP) as F2LSlot[]).map((slot) => ({
+    slot,
+    cases: new Map(caseList("f2l", SLOT_SUBGROUP[slot]).cases().map((c) => [c.name, c])),
+    bundled: new Map(subgroupCaseSource("f2l", SLOT_SUBGROUP[slot]).base().map((c) => [c.name, c])),
+    choices: defaultChoices("f2l", SLOT_SUBGROUP[slot]),
+  }));
+  return (name) =>
+    Object.fromEntries(
+      lists.flatMap(({ slot, cases, bundled, choices }) => {
+        const kase = cases.get(name);
+        if (!kase) return [];
+        const own = choices[name] ?? {};
+        const mine = getDefaultVariant(kase)?.alg ?? "";
+        const first = bundled.get(name);
+        // (Choices made before they were noted: the default isn't the set's.)
+        const byHand = own.accepted?.turns !== algorithmKey("f2l", mine) && (own.chosenAt !== undefined || (!!first && !sameAlgorithm("f2l", mine, getDefaultVariant(first)?.alg ?? "")));
+        return [[slot, { kase, choices: own, byHand }]];
+      })
+    ) as SlotCases;
+}
+
+/** The same for F2L pairs, with every slot's list. */
+function f2lSource(): F2LSource {
+  const pairs = new Map<string, PairUse[]>();
+  eachSolve("CFOP", (cases, at) => {
+    for (const c of Object.values(cases)) if (c.kind === "f2l" && isRealCase(c) && c.slot && !c.after) push(pairs, c.name, { at, slot: c.slot, get pair() { return c.pair ?? { held: true, seen: [] }; } });
+  });
+  return { pairs: (name) => pairs.get(name) ?? [], slots: f2lSlots() };
+}
+
+/** Tells where an F2L case's pairs were done (logic/f2lUsed.pairPlaces). */
+export function f2lPlaces(caseName: string): (pair: PairDone) => PairPlace {
+  const source = f2lSource();
+  return pairPlaces(source.slots(caseName), source.pairs(caseName));
 }
 
 /** Per case name: the algorithm used where it isn't the default (`only`: just that case). */
-export function usedAlgorithms(set: LastLayerSet, only?: string, cases: readonly AlgorithmCase[] = caseList(set).cases()): Map<string, UsedAlgorithm> {
-  const solves = solveUses(set);
-  const choices = defaultChoices(set);
+export function usedAlgorithms({ set, subgroup }: UsedIn, only?: string): Map<string, UsedAlgorithm> {
   const out = new Map<string, UsedAlgorithm>();
-  for (const kase of cases) {
-    if (only !== undefined && kase.name !== only) continue;
-    const used = usedAlgorithm(set, kase, [...(solves.get(kase.name) ?? []), ...drillUses(set, kase)], choices[kase.name]);
-    if (used) out.set(kase.name, used);
+  const slot = slotOf(subgroup);
+  if (set === "f2l" && !slot) return out;
+  const cases = caseList(set, subgroup).cases().filter((c) => only === undefined || c.name === only);
+  let find: (name: string) => UsedAlgorithm | null;
+  if (isLastLayerSet(set)) {
+    const solves = solveUses(set);
+    const choices = defaultChoices(set);
+    const byName = new Map(cases.map((c) => [c.name, c]));
+    find = (name) => usedAlgorithm(set, byName.get(name)!, [...(solves.get(name) ?? []), ...drillUses(set, byName.get(name)!)], choices[name]);
+  } else {
+    const source = f2lSource();
+    find = (name) => f2lUsed(slot!, name, source);
+  }
+  for (const { name } of cases) {
+    const used = find(name);
+    if (used) out.set(name, used);
   }
   return out;
 }
 
-/** "Set as default": you know it, so it's Learned unless you've marked it otherwise. */
-export function acceptUsed(set: LastLayerSet, caseName: string, used: UsedAlgorithm): void {
-  const list = caseList(set);
+/** The used algorithm a stage of a solve was done with, if it's to be offered there; F2L: in the slot it was seen in. */
+export function usedInStage(c: StageCase): { list: UsedIn; used: UsedAlgorithm } | null {
+  if (isLastLayerSet(c.kind)) {
+    const used = usedAlgorithms({ set: c.kind }, c.name).get(c.name);
+    return used && used.turns === c.turns ? { list: { set: c.kind }, used } : null;
+  }
+  if (c.kind !== "f2l" || !c.pair) return null;
+  const source = f2lSource();
+  for (const seen of c.pair.seen) {
+    const used = f2lUsed(seen.slot, c.name, source);
+    if (used && !used.mirrorOf && used.turns === seen.turns) return { list: { set: "f2l", subgroup: SLOT_SUBGROUP[seen.slot] }, used };
+  }
+  return null;
+}
+
+/** "Set as default": you know it, so it's Learned unless you've marked it otherwise. (A mirror you've yet to learn.) */
+export function acceptUsed({ set, subgroup }: UsedIn, caseName: string, used: UsedAlgorithm): void {
+  const list = caseList(set, subgroup);
   const kase = list.cases().find((c) => c.name === caseName);
   if (!kase) return;
   const status = algorithmStatus(set, kase, used.variant.alg);
-  list.setDefault(caseName, used.variant.id, status === "not-started" ? "learned" : status);
+  list.setDefault(caseName, used.variant.id, status === "not-started" && !used.mirrorOf ? "learned" : status);
+  if (set === "f2l") noteAccepted(set, subgroup, caseName, { turns: used.turns, ...(used.mirrorOf ? { mirror: true } : {}) });
 }
 
 /** "Keep mine": this algorithm isn't offered for the case again. */
-export function keepMine(set: LastLayerSet, caseName: string, used: UsedAlgorithm): void {
-  keepDefault(set, null, caseName, used.turns);
+export function keepMine({ set, subgroup }: UsedIn, caseName: string, used: UsedAlgorithm): void {
+  keepDefault(set, subgroup, caseName, used.turns);
 }
 
 /** One way of writing an algorithm made the default, as far learned as the algorithm is. Not the default's algorithm: a default you chose. */
-export function writeDefaultAs(group: string, caseName: string, variantId: string): void {
-  const list = caseList(group);
+export function writeDefaultAs(group: string, subgroup: string | null | undefined, caseName: string, variantId: string): void {
+  const list = caseList(group, subgroup);
   const kase = list.cases().find((c) => c.name === caseName);
   const mine = kase && getDefaultVariant(kase);
   const next = kase?.algList.find((v) => v.id === variantId);
   if (!mine || !next) return;
   list.setDefault(caseName, variantId, algorithmStatus(group, kase, next.alg));
-  if (!sameAlgorithm(group, mine.alg, next.alg)) noteDefaultChosen(group, null, caseName);
+  if (!sameAlgorithm(group, mine.alg, next.alg)) noteDefaultChosen(group, subgroup, caseName);
 }

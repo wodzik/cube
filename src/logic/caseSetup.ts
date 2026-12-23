@@ -19,6 +19,7 @@ import type { AlgorithmCase } from "../types/algorithm";
 import type { SolveRecord } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
 import { type SequenceTarget, sequenceProgress } from "./cubecoreSequence";
+import { algorithmKey, startsRotated } from "./algorithmTurns";
 import { SLOT_SUBGROUP } from "./solveCases";
 import { BOTTOM_COLOURS } from "./trainerCatalog";
 
@@ -306,7 +307,10 @@ function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly n
 
 /** Which of the case's algorithms the moves (up to the step done) were; `drilled` wins a tie. */
 export function matchCase(setup: CaseSetup, algs: readonly string[], moves: readonly string[], drilled = 0): CaseMatch {
-  const order = [drilled, ...algs.keys()].filter((v, i, all) => v < algs.length && all.indexOf(v) === i);
+  // F2L: one starting with a rotation makes the same turns as one that doesn't; the cube can't tell, so the plain one is taken.
+  const rotated = (i: number) => setup.list.set === "f2l" && startsRotated(algorithmKey("f2l", algs[i]) ?? "");
+  const places = [...algs.keys()];
+  const order = [drilled, ...places.filter((i) => !rotated(i)), ...places.filter(rotated)].filter((v, i, all) => v < algs.length && all.indexOf(v) === i);
   const clean = cleanMatch(setup, algs, order, moves);
   if (clean) return { variantIndex: clean.index, hadErrors: false, auf: clean.auf };
   const most = leadingAuf(moves, setup.frame);

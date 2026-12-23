@@ -29,7 +29,7 @@
  */
 
 import { useMoveReading } from "../hooks/useMoveReading";
-import { type CurrentItem, type DisplayItem, displayItems, heldTokens, isCurrent, plainTokens, rotationCount } from "../logic/solveRotations";
+import { type CurrentItem, type DisplayItem, displayItems, gripAt, heldTokens, isCurrent, plainTokens, rotationCount } from "../logic/solveRotations";
 import { cubeLabel } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useModalLayer } from "../hooks/useModalLayer";
@@ -50,8 +50,8 @@ import { patchSolve } from "../services/solveStore";
 import { buildShareUrl, shareBlocker } from "../logic/shareLink";
 import { copyText } from "../logic/clipboard";
 import { stageDescription } from "./stageDescriptions";
-import { type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
-import { type StepSolution, type StepTag, type StepVerdict, gripAt, rotationTo, solverRequests, stepVerdicts } from "../logic/stepTags";
+import { SLOT_SUBGROUP, type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
+import { type StepSolution, type StepTag, type StepVerdict, rotationTo, solverRequests, stepVerdicts } from "../logic/stepTags";
 import { useStageSolutions } from "../hooks/useStageSolutions";
 import { AlgPlaybackModal } from "./AlgPlaybackModal";
 import { formatAlg } from "@wodzik/cubecore/core";
@@ -59,8 +59,8 @@ import { drillCase } from "../logic/caseStats";
 import { openDrill } from "../services/drillNav";
 import { openTrainer } from "../services/trainerNav";
 import { CaseAlgorithmsModal } from "./CaseAlgorithmsModal";
-import { isLastLayerSet } from "../logic/algorithmTurns";
-import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
+import { isAlgorithmSet } from "../logic/algorithmTurns";
+import { useStageUsedAlgorithm } from "../hooks/useUsedAlgorithms";
 import { UsedAlgorithmOffer } from "./UsedAlgorithm";
 
 interface SolveAnalysisProps {
@@ -153,12 +153,11 @@ function DoneWith({ stageCase }: { stageCase: StageCase }) {
 
 /** Under a stage done with the algorithm you really use for its case, not the default. */
 function StageUsedAlgorithm({ stageCase, revision, onAnswer }: { stageCase: StageCase; revision: number; onAnswer: () => void }) {
-  const { kind, name } = stageCase;
-  const used = useUsedAlgorithms(kind, revision, name).get(name);
-  if (!used || used.turns !== stageCase.turns || !isLastLayerSet(kind)) return null;
+  const found = useStageUsedAlgorithm(stageCase, revision);
+  if (!found) return null;
   return (
     <div className="mt-1.5">
-      <UsedAlgorithmOffer set={kind} caseName={name} used={used} onAnswer={onAnswer} />
+      <UsedAlgorithmOffer list={found.list} caseName={stageCase.name} used={found.used} onAnswer={onAnswer} />
     </div>
   );
 }
@@ -656,7 +655,7 @@ export function SolveAnalysis({
                     items={t.startMoveIndex !== null && t.endMoveIndex !== null ? displayItems(tokens, t.startMoveIndex, t.endMoveIndex) : []}
                     current={current}
                     extra={
-                      !readOnly && isRealCase(cases[t.stage]) && isLastLayerSet(cases[t.stage].kind) ? (
+                      !readOnly && isRealCase(cases[t.stage]) && isAlgorithmSet(cases[t.stage].kind) ? (
                         <StageUsedAlgorithm stageCase={cases[t.stage]} revision={defaultsRevision} onAnswer={() => setDefaultsRevision((r) => r + 1)} />
                       ) : undefined
                     }
@@ -679,7 +678,7 @@ export function SolveAnalysis({
         </div>
 
         {openCase && (
-          <CaseAlgorithmsModal kind={openCase.kind} name={openCase.name} onClose={() => setOpenCase(null)} onNavigate={onClose} onDefaultChange={() => setDefaultsRevision((r) => r + 1)} layerClassName="z-[90]" />
+          <CaseAlgorithmsModal kind={openCase.kind} name={openCase.name} subgroup={openCase.kind === "f2l" && openCase.pair?.held && openCase.pair.seen[0] ? SLOT_SUBGROUP[openCase.pair.seen[0].slot] : undefined} onClose={() => setOpenCase(null)} onNavigate={onClose} onDefaultChange={() => setDefaultsRevision((r) => r + 1)} layerClassName="z-[90]" />
         )}
 
         {shown && (
