@@ -20,6 +20,7 @@ import { GYRO_TRACKS_ENTRY, exportBackup, gyroTracksOf, importBackup, splitSolve
 import { APP_LOGO, type StoredLogo, addLogo, listLogos, onLogosChange, removeLogo } from "../services/logoStore";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
+import { useSolveAnimation } from "../hooks/useSolveAnimation";
 import { type ArrowMode, useTurnArrows } from "../hooks/useTurnArrows";
 import { GYRO_SMOOTHING_LEVELS, type GyroSmoothing, useGyro, useGyroSmoothing } from "../hooks/useGyro";
 import { SLICE_MOVES, WIDE_MOVES, setMoveReading, useMoveReading } from "../hooks/useMoveReading";
@@ -606,12 +607,12 @@ const THEMES: Array<{ value: ThemePreference; label: string; icon: React.ReactNo
 ];
 
 function AppearanceSection({ theme }: { theme: UseThemeReturn }) {
+  const [solveAnimation, setSolveAnimation] = useSolveAnimation();
   return (
     <Section title="Appearance">
       <SettingsRow
         title="Theme"
         description="System follows your device's light / dark setting."
-        last
         action={
           <div role="radiogroup" aria-label="Theme" className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06]">
             {THEMES.map((t) => (
@@ -629,6 +630,17 @@ function AppearanceSection({ theme }: { theme: UseThemeReturn }) {
               </button>
             ))}
           </div>
+        }
+      />
+      <SettingsRow
+        title="Solve animation"
+        description="A short one on the cube when you finish a solve, a longer one for a new best. Not shown when your device is set to reduce motion."
+        last
+        action={
+          <select className={selectClass} value={solveAnimation ? "on" : "off"} onChange={(e) => setSolveAnimation(e.target.value === "on")}>
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>
         }
       />
     </Section>

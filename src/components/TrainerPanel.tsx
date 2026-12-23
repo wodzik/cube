@@ -126,7 +126,12 @@ export interface TrainerPanelProps {
   /** Makes the timer and `summary` clickable (e.g. to open the full solve analysis while the last result is being held). */
   onCenterClick?: () => void;
 
+  /** A line right above the timer, over the page (a new best) — nothing moves for it. */
+  timerNote?: ReactNode;
+
   // ── Cube ──
+  /** Drawn in the cube's cell, around and over the cube (SolveFinish). */
+  cubeEffect?: ReactNode;
   cubeRef: RefObject<CubeVisualisationRef | null>;
   visualization?: VisualizationMode;
   stickering?: string;
@@ -231,6 +236,8 @@ export function TrainerPanel({
   holdSequenceSpace,
   sequenceSpaceKey,
   onCenterClick,
+  timerNote,
+  cubeEffect,
   cubeRef,
   visualization = "3D",
   stickering,
@@ -329,7 +336,8 @@ export function TrainerPanel({
               beside it in one phase and wrap in the next, moving the cube),
               and their row keeps one height whichever buttons it holds. */}
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-6 gap-y-3">
-            <Tap onClick={onCenterClick}>
+            <Tap onClick={onCenterClick} className="relative">
+              {timerNote && <div className="absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap">{timerNote}</div>}
               {isInspecting ? (
                 <InspectionCountdown secondsLeft={inspectionSecondsLeft} mode={inspectionMode} />
               ) : (
@@ -389,6 +397,7 @@ export function TrainerPanel({
                 alg={cubeAlg}
                 className="size-full"
               />
+              {cubeEffect}
               {cubeOverlay && (
                 <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-gray-950/85">
                   {cubeOverlay}

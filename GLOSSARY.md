@@ -26,6 +26,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Starting stage** — where a session's attempts begin (`scratch`, or a manual
   setup to cross / F2L / OLL / PLL).
 
+- **New best** — a solve that beats its session's best single, ao5 or ao12 so
+  far (counting moves: the single), from the session's fifth solve on.
+
 ## Scrambles and targets
 
 - **Scramble** — the official random-state scramble from solved.

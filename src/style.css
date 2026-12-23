@@ -508,3 +508,39 @@ cube-player:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .weak-finished { animation: none; }
 }
+
+/* A new best, above the timer (SolvePage): comes in once, stays while the result does. */
+@keyframes new-best {
+  from { transform: translateY(6px); opacity: 0; }
+}
+.new-best {
+  display: inline-block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-emerald-400);
+  animation: new-best 0.35s ease-out;
+}
+/* The banner across the cube with it (SolveFinish, BEST_MS): unrolls, sways a little, fades. */
+@keyframes best-banner {
+  0%, 12% { clip-path: inset(0 50%); opacity: 0; }
+  14% { opacity: 1; }
+  22% { clip-path: inset(0 0); transform: translate(-50%, -50%) scale(1.04); }
+  28% { transform: translate(-50%, -50%); }
+  48% { transform: translate(-50%, -50%) rotate(-0.8deg); }
+  70% { transform: translate(-50%, -50%) rotate(0.7deg); }
+  88% { clip-path: inset(0 0); opacity: 1; transform: translate(-50%, -50%); }
+  100% { clip-path: inset(0 0); opacity: 0; transform: translate(-50%, -50%); }
+}
+.best-banner {
+  position: absolute;
+  top: 54%;
+  z-index: 20;
+  /* A little wider than the cube, whatever the cell (its height is the cube's view). */
+  width: min(27rem, 94vw);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: best-banner 4s ease-in-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-best { animation: none; }
+}
