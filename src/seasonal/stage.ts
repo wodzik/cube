@@ -8,6 +8,7 @@
  * motion" set on the device a scene is drawn still.
  */
 
+import { isModalOpen } from "../services/modalStack";
 import { isTiming } from "../services/timing";
 
 export interface Stage {
@@ -20,7 +21,7 @@ export interface Stage {
   light: boolean;
   /** A timer runs. */
   timing: boolean;
-  /** 0–1: how clearly the ground may show; low while the page's content lies over the window's bottom. */
+  /** 0–1: how clearly the ground may show; low on a page long enough for its content to lie over it. */
   ground: number;
   /** Not moving (the device asks for less motion). */
   still: boolean;
@@ -38,7 +39,8 @@ export interface Scene {
 }
 
 const MAX_PIXELS = 2_600_000;
-const INTERACTIVE = "button, a, input, select, textarea, label, summary, [role=dialog], [role=menu], [role=slider], canvas, svg, cube-player, table";
+/** Clicks here are the page's; so are those on anything with a hand cursor, or with a window open. */
+const INTERACTIVE = "button, [role=button], a, input, select, textarea, label, summary, [role=dialog], [role=menu], [role=slider], canvas, svg, cube-player, table";
 
 export function play(scene: Scene): () => void {
   const canvas = document.createElement("canvas");
@@ -67,7 +69,8 @@ export function play(scene: Scene): () => void {
     stage.light = document.documentElement.getAttribute("data-theme") === "light";
     stage.timing = isTiming();
     const root = document.documentElement;
-    const under = root.scrollHeight - window.innerHeight - window.scrollY > 24;
+    // A page longer than the window has content down there, at its end too.
+    const under = root.scrollHeight - window.innerHeight > 24;
     const target = under ? 0.22 : 1;
     stage.ground = dt ? stage.ground + (target - stage.ground) * Math.min(1, dt * 4) : target;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -92,22 +95,25 @@ export function play(scene: Scene): () => void {
   };
 
   const onClick = (e: MouseEvent) => {
-    if (stage.still || isTiming() || !(e.target instanceof Element) || e.target.closest(INTERACTIVE)) return;
+    if (stage.still || isTiming() || isModalOpen() || !(e.target instanceof Element) || e.target.closest(INTERACTIVE)) return;
+    if (getComputedStyle(e.target).cursor === "pointer") return;
     scene.click?.(e.clientX, e.clientY);
   };
   const onMove = (e: PointerEvent) => {
     if (!stage.still) scene.move?.(e.clientX, e.clientY);
   };
-  // Still: drawn again when what it depends on changes.
+  // Still: drawn again when what it depends on changes (its pictures arrive, the page, New Year's clock).
   const onChange = () => {
     if (stage.still) draw(0);
   };
   const theme = new MutationObserver(onChange);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   window.addEventListener("resize", size);
-  window.addEventListener("click", onClick);
+  // Before the page's own handlers: a click that closes a window is still the window's.
+  window.addEventListener("click", onClick, true);
+  pictureReady.add(onChange);
+  const clock = setInterval(onChange, 1000);
   window.addEventListener("pointermove", onMove, { passive: true });
-  window.addEventListener("scroll", onChange, { passive: true });
   calm.addEventListener("change", start);
   size();
   start();
@@ -115,19 +121,24 @@ export function play(scene: Scene): () => void {
     cancelAnimationFrame(raf);
     theme.disconnect();
     window.removeEventListener("resize", size);
-    window.removeEventListener("click", onClick);
+    window.removeEventListener("click", onClick, true);
+    pictureReady.delete(onChange);
+    clearInterval(clock);
     window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("scroll", onChange);
     calm.removeEventListener("change", start);
     canvas.remove();
   };
 }
+
+/** Told when a sprite has loaded. */
+const pictureReady = new Set<() => void>();
 
 /** A picture (SVG) to draw: sharp at `height` px, its width by its own shape. */
 export function sprite(svg: string, height: number): { image: HTMLImageElement; w: number; h: number } {
   const [, vw, vh] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)!;
   const w = (height * Number(vw)) / Number(vh);
   const image = new Image();
+  image.onload = () => pictureReady.forEach((f) => f());
   image.src = `data:image/svg+xml,${encodeURIComponent(svg.replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w * 2)}" height="${Math.ceil(height * 2)}" `))}`;
   return { image, w, h: height };
 }

@@ -37,7 +37,8 @@ const CaseStatsPage = lazy(() => import("./pages/CaseStatsPage"));
 const InsightsPage = lazy(() => import("./pages/InsightsPage"));
 const AcademyPage = lazy(() => import("./pages/AcademyPage"));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
-const SeasonalLook = lazy(() => import("./seasonal/SeasonalLook"));
+// Loaded without being asked for: if it can't be (offline, a newer deploy), the app goes on without it.
+const SeasonalLook = lazy(() => import("./seasonal/SeasonalLook").catch(() => ({ default: () => null })));
 const DebugPage = lazy(() => import("./pages/DebugPage"));
 // The read-only preview a share link opens (#s=…) — loaded only when there is one.
 const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
@@ -149,7 +150,7 @@ export default function App() {
                   <AppLogo className="size-12" />
                   {season && <SeasonalHat season={season} />}
                 </span>
-                <Wordmark className="sm:hidden xl:block h-9 xl:h-10 w-auto" />
+                <Wordmark className="sm:hidden xl:block h-[min(2.25rem,9.5vw)] xl:h-10 w-auto" />
               </button>
             </div>
             <div className="order-last sm:order-none basis-full sm:basis-auto min-w-0 overflow-x-auto nav-scroll">

@@ -124,6 +124,8 @@ export default function RecognitionPage() {
   const stop = useCallback(() => setStarted(false), []);
   useEffect(() => {
     if (running) return next();
+    // No cases left: it's over, not waiting for the next one picked.
+    setStarted(false);
     setShown(null);
     setAnswered(null);
   }, [running, next]);
@@ -285,6 +287,7 @@ export default function RecognitionPage() {
         <PageBar
           title="Recognition"
           tabs={<Tabs label="What to recognise" items={RECOG_MODES.map((m) => ({ id: m, label: MODE_LABEL[m] }))} value={mode} onChange={(m) => {
+                if (m === mode) return;
                 stop();
                 setSettings({ mode: m });
               }} />}

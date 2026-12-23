@@ -267,7 +267,8 @@ export function TrainerPanel({
   showAo12,
   statsAside,
 }: TrainerPanelProps) {
-  const timing = timerState === "solving";
+  // By the clock, not the look: Time Attack's goes on between cases.
+  const timing = "since" in time || isInspecting;
   useEffect(() => (timing ? timerRuns() : undefined), [timing]);
   const sequenceSlot = useKeptHeight<HTMLDivElement>(holdSequenceSpace, sequenceSpaceKey);
   return (

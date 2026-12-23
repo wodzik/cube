@@ -4,7 +4,7 @@
  * sideways when they don't fit.
  */
 
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 export interface TabItem<T> {
   id: T;
@@ -12,6 +12,9 @@ export interface TabItem<T> {
   title?: string;
   icon?: ReactNode;
 }
+
+/** A click leaves the keyboard with the page (its Space starts the timer); Tab still reaches them. */
+export const keepFocus = (e: MouseEvent) => e.preventDefault();
 
 interface ChoiceProps<T> {
   items: readonly TabItem<T>[];
@@ -28,6 +31,7 @@ export function Tabs<T extends string | number>({ items, value, onChange, label,
       {items.map((i) => (
         <button
           key={i.id}
+          onMouseDown={keepFocus}
           onClick={() => onChange(i.id)}
           title={i.title}
           disabled={disabled}
@@ -51,7 +55,7 @@ export function Pills<T extends string | number>({ items, value, onChange, label
     <div role="group" aria-label={label} className="nav-scroll flex items-center gap-1 max-w-full overflow-x-auto">
       {caption && <PillCaption>{label}</PillCaption>}
       {items.map((i) => (
-        <button key={i.id} onClick={() => onChange(i.id)} title={i.title} aria-pressed={value === i.id} className={pillClass(value === i.id)}>
+        <button key={i.id} onMouseDown={keepFocus} onClick={() => onChange(i.id)} title={i.title} aria-pressed={value === i.id} className={pillClass(value === i.id)}>
           {i.icon}
           {i.label}
         </button>

@@ -345,7 +345,8 @@ export default function VersusPage() {
     [startAt]
   );
 
-  const racing = phase === "countdown" || phase === "running";
+  // "done" is the first one home; the others may still be solving.
+  const racing = phase === "countdown" || phase === "running" || (phase === "done" && results.slice(0, count).some((r) => !r));
   useEffect(() => (racing ? timerRuns() : undefined), [racing]);
   const allConnected = sessions.every(Boolean);
   const winnerResult = winner !== null ? results[winner] : null;

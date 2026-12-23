@@ -3,6 +3,8 @@
  * its group's name (which turns the whole group on or off).
  */
 
+import { keepFocus } from "./Tabs";
+
 interface RecogCasePickerProps {
   groups: { group: string; ids: string[] }[];
   isOn: (id: string) => boolean;
@@ -19,7 +21,7 @@ export function RecogCasePicker({ groups, isOn, onChange }: RecogCasePickerProps
         <span className="text-xs text-gray-500 tabular-nums">
           {count} of {all.length}
         </span>
-        <button onClick={() => onChange(all, count < all.length)} className="ml-auto px-1 text-xs font-semibold text-gray-400 hover:text-white">
+        <button onMouseDown={keepFocus} onClick={() => onChange(all, count < all.length)} className="ml-auto px-1 text-xs font-semibold text-gray-400 hover:text-white">
           {count < all.length ? "Select all" : "Clear"}
         </button>
       </div>
@@ -28,7 +30,7 @@ export function RecogCasePicker({ groups, isOn, onChange }: RecogCasePickerProps
         return (
           <div key={g.group}>
             <button
-              onClick={() => onChange(g.ids, on < g.ids.length)}
+              onMouseDown={keepFocus} onClick={() => onChange(g.ids, on < g.ids.length)}
               title={on < g.ids.length ? `All of ${g.group}` : `None of ${g.group}`}
               className="w-full flex items-baseline justify-between mb-1.5 text-xs font-medium text-gray-400 hover:text-white"
             >
@@ -41,7 +43,7 @@ export function RecogCasePicker({ groups, isOn, onChange }: RecogCasePickerProps
               {g.ids.map((id) => (
                 <button
                   key={id}
-                  onClick={() => onChange([id], !isOn(id))}
+                  onMouseDown={keepFocus} onClick={() => onChange([id], !isOn(id))}
                   aria-pressed={isOn(id)}
                   className={`h-8 rounded-lg text-xs font-semibold transition-colors ${isOn(id) ? "bg-sky-500/15 text-sky-300 hover:bg-sky-500/25" : "bg-white/[0.03] text-gray-600 hover:text-gray-300 hover:bg-white/[0.07]"}`}
                 >
