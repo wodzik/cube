@@ -9,7 +9,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { isTop, modalOpened } from "../services/modalStack";
 
-const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 export function useModalLayer(onClose: () => void, card?: RefObject<HTMLElement | null>): void {
   const onCloseRef = useRef(onClose);
@@ -40,7 +40,9 @@ export function useModalLayer(onClose: () => void, card?: RefObject<HTMLElement 
     return () => {
       window.removeEventListener("keydown", onKey);
       layer.closed();
-      if (before?.isConnected) before.focus({ preventScroll: true });
+      // Unless it has moved on already: closing opened something else, with a field of its own.
+      const now = document.activeElement;
+      if (before?.isConnected && (!now || now === document.body || el?.contains(now))) before.focus({ preventScroll: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -60,7 +60,6 @@ import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
 import { algorithmMark, alsoWrittenAs, isAlgorithmSet } from "../logic/algorithmTurns";
 import { writeDefaultAs } from "../services/usedAlgorithms";
 import { CaseAddModal } from "../components/CaseAddModal";
-import { CaseViewToggles } from "../components/CaseViewToggles";
 import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
 import { GroupTabs } from "../components/GroupTabs";
 import { SubgroupGrid } from "../components/SubgroupGrid";
@@ -1000,7 +999,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         backView={viewPrefs.backView}
         flatCubeRef={flatCubeRef}
         showFlatView={viewPrefs.flatView}
-        cubeToolbar={<CaseViewToggles {...viewPrefs} />}
+        viewPrefs={viewPrefs}
         cubeOverlay={
           weakOn && !currentCase ? (
             <div className="flex flex-col items-center gap-3 px-6 text-center">

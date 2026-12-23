@@ -21,7 +21,7 @@
  *
  * After a slip the moves give way to the way back (red undo moves); the
  * move due turned the wrong way just turns orange. Turn arrows on the 3D
- * cube follow the "Arrows" switch by the cube (CubeTools).
+ * cube follow the "Turn arrows" switch by the cube (CubeOptions).
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";

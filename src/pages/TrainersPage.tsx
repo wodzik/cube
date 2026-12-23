@@ -76,7 +76,6 @@ import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
-import { CaseViewToggles } from "../components/CaseViewToggles";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import { SolveControls } from "../components/SolveControls";
@@ -801,7 +800,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       backView={viewPrefs.backView}
       flatCubeRef={flatCubeRef}
       showFlatView={flatView}
-      cubeToolbar={<CaseViewToggles {...viewPrefs} />}
+      viewPrefs={viewPrefs}
       cubeOverlay={
         isGenerating ? (
           <div className="flex flex-col items-center gap-2 px-6 text-center">

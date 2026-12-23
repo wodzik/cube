@@ -27,6 +27,8 @@ interface SolveTimingBarProps {
   timings: StageTiming[];
   /** The pickup and the put-down (logic/handTimes): gray at the ends of the bar. */
   hands?: HandTimes;
+  /** Across a whole window (SolveAnalysis): thicker, larger type. */
+  large?: boolean;
 }
 
 /** A hand time at an end of the bar. */
@@ -71,7 +73,7 @@ function StatRow({ label, value, strong = false }: { label: string; value: strin
   );
 }
 
-export function SolveTimingBar({ timings, hands }: SolveTimingBarProps) {
+export function SolveTimingBar({ timings, hands, large = false }: SolveTimingBarProps) {
   const [hoveredStage, setHoveredStage] = useState<string | null>(null);
 
   const stagesMs = timings.reduce((sum, t) => sum + t.totalMs, 0);
@@ -110,7 +112,7 @@ export function SolveTimingBar({ timings, hands }: SolveTimingBarProps) {
   return (
     <div className="pb-1">
       {/* Group totals, centered over each group's span. */}
-      <div className="relative h-5 mb-1 text-[13px] font-mono tabular-nums font-semibold text-gray-100">
+      <div className={`relative ${large ? "h-5 text-[13px] sm:h-7 sm:text-lg" : "h-5 text-[13px]"} mb-1 font-mono tabular-nums font-semibold text-gray-100`}>
         {spans.map(({ group, groupTotalMs, startPct, widthPct }) => (
           <span
             key={group.label}
@@ -123,7 +125,7 @@ export function SolveTimingBar({ timings, hands }: SolveTimingBarProps) {
       </div>
 
       <div className="relative">
-        <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-white/[0.06]">
+        <div className={`flex ${large ? "h-4" : "h-2.5"} w-full rounded-full overflow-hidden bg-white/[0.06]`}>
           <HandSegment label="Pickup" ms={pickupMs} totalMs={grandTotalMs} title="timer started → first turn" />
           {spans.map(({ group, groupTotalMs, widthPct }) => {
             const [base, alt] = stageGroupShades(group.label);
@@ -220,7 +222,7 @@ export function SolveTimingBar({ timings, hands }: SolveTimingBarProps) {
         )}
       </div>
 
-      <div className="relative h-4 mt-1.5 text-[10px] font-semibold text-gray-500 uppercase tracking-widest">
+      <div className={`relative mt-1.5 font-semibold ${large ? "h-5 text-xs text-gray-400" : "h-4 text-[10px] text-gray-500 uppercase tracking-widest"}`}>
         {spans.map(({ group, startPct, widthPct }) => (
           <span key={group.label} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `${startPct + widthPct / 2}%` }}>
             {group.label}

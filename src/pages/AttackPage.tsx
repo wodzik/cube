@@ -54,7 +54,6 @@ import { CompactRecentList } from "../components/CompactRecentList";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import { CaseListItem } from "../components/CaseListItem";
 import { CaseEdit } from "../components/CaseEdit";
-import { CaseViewToggles } from "../components/CaseViewToggles";
 import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
 import { GroupTabs } from "../components/GroupTabs";
 import { SubgroupCard } from "../components/SubgroupCard";
@@ -514,7 +513,7 @@ function AttackPageInner() {
       backView={viewPrefs.backView}
       flatCubeRef={flatCubeRef}
       showFlatView={viewPrefs.flatView}
-      cubeToolbar={<CaseViewToggles {...viewPrefs} />}
+      viewPrefs={viewPrefs}
       cameraLatitude={displayConfig.cameraLatitude}
       cameraLongitude={displayConfig.cameraLongitude}
       cubeSetupAlg=""

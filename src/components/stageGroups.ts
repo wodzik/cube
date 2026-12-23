@@ -30,13 +30,13 @@ export function stageGroupLabel(stage: string): string {
 
 /**
  * Short qualifier for a stage WITHIN a multi-stage group, e.g. "f2l-2" ->
- * "Slot 2". Null for ids that don't carry a slot number (oll-first,
+ * "Pair 2" (not "F2L 2": that's a case). Null for ids that don't carry a slot number (oll-first,
  * pll-corners, ...) — those are described well enough by stageDescription
  * (see stageDescriptions.ts) instead.
  */
 export function stageSlotLabel(stage: string): string | null {
   const f2l = stage.match(/^f2l-(\d)$/);
-  if (f2l) return `Slot ${f2l[1]}`;
+  if (f2l) return `Pair ${f2l[1]}`;
   const firstLayer = stage.match(/^first-layer-(\d)$/);
   if (firstLayer) return `Corner ${firstLayer[1]}`;
   const secondLayer = stage.match(/^second-layer-(\d)$/);

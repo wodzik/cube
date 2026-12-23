@@ -66,7 +66,8 @@ function loadElevation(): number {
  */
 export type BackView = "none" | "top-right" | "side-by-side";
 const BACK_VIEWS: readonly BackView[] = ["none", "top-right", "side-by-side"];
-const BACK_MODES = ["none", "stickers", "side-by-side", "top-right"] as const;
+/** What shows the hidden faces: nothing, the floating back stickers, or a back view. */
+export type BackMode = BackView | "stickers";
 const backViewKey = (scope: CaseViewScope, bucket: Bucket): string => `nact_view_back_view_${scope}_${bucket}`;
 
 function loadBackView(scope: CaseViewScope, bucket: Bucket): BackView {
@@ -93,8 +94,8 @@ export interface CaseViewPrefs {
   /** Distance of the floating hint stickers from the cube (Cube3D elevation units). */
   hintElevation: number;
   backView: BackView;
-  /** One button: off → back stickers → back view → back view (corner) → off. */
-  cycleBackMode: () => void;
+  backMode: BackMode;
+  setBackMode: (mode: BackMode) => void;
   toggleFlatView: () => void;
   setHintElevation: (value: number) => void;
 }
@@ -128,13 +129,14 @@ export function useCaseViewPrefs(isF2l: boolean, scope: CaseViewScope): CaseView
     [scope, bucket],
   );
 
-  // Back stickers and the back view are alternatives, cycled by one button.
-  const cycleBackMode = useCallback(() => {
-    const current = backView !== "none" ? backView : backStickers ? "stickers" : "none";
-    const next = BACK_MODES[(BACK_MODES.indexOf(current) + 1) % BACK_MODES.length];
-    saveBackStickers(next === "stickers");
-    saveBackView(next === "stickers" ? "none" : next);
-  }, [backStickers, backView, saveBackStickers, saveBackView]);
+  // Back stickers and the back view are alternatives.
+  const setBackMode = useCallback(
+    (mode: BackMode) => {
+      saveBackStickers(mode === "stickers");
+      saveBackView(mode === "stickers" ? "none" : mode);
+    },
+    [saveBackStickers, saveBackView],
+  );
 
   const toggleFlatView = useCallback(() => {
     setFlatView((v) => {
@@ -151,7 +153,8 @@ export function useCaseViewPrefs(isF2l: boolean, scope: CaseViewScope): CaseView
 
   // Stored values from before these became exclusive: the back view wins.
   const shownBackStickers = backStickers && backView === "none";
-  return { backStickers: shownBackStickers, flatView, hintElevation, backView, cycleBackMode, toggleFlatView, setHintElevation };
+  const backMode: BackMode = backView !== "none" ? backView : shownBackStickers ? "stickers" : "none";
+  return { backStickers: shownBackStickers, flatView, hintElevation, backView, backMode, setBackMode, toggleFlatView, setHintElevation };
 }
 
 /** Every storage key this hook can write — for the backup's declarations (services/storageKeys) to be checked against. */
