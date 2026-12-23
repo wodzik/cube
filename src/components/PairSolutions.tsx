@@ -40,9 +40,9 @@ export function PairSolutions({ solutions }: { solutions: F2LSolutions }) {
       {pairByPair && pairByPair.steps.length > 0 && (
         <Way title={pairByPair.steps.length > 1 ? "Pair by pair, your algorithms" : "Your algorithm"} length={pairByPair.length}>
           {pairByPair.steps.map((s) => (
-            <div key={s.slot} className="mt-0.5">
+            <div key={s.slot ?? "back"} className="mt-0.5">
               <p className="text-[11px] text-gray-500">
-                {s.slot} · {s.name ?? "no standard case"}
+                {s.slot ? `${s.slot} · ${s.name ?? "no standard case"}` : "Back to the cross first"}
               </p>
               <Alg>{s.alg}</Alg>
             </div>

@@ -45,7 +45,8 @@ export interface TogetherSolution {
 }
 
 export interface PairStep {
-  slot: F2LSlot;
+  /** Null: not a pair — turns that bring the cross back (a D or B turn away). */
+  slot: F2LSlot | null;
   /** "F2L 24"; null: no standard case — put in the shortest way. */
   name: string | null;
   alg: string;
@@ -122,6 +123,28 @@ export async function solveFewest({ from, frame, slots, free }: PairsToSolve, so
   return moves ? { alg: heldAlg(moves, frame), length: moves.length, rul: false } : null;
 }
 
+const ALL_TURNS: Move[] = (["U", "D", "R", "L", "F", "B"] as Face[]).flatMap((f) => parseAlg(`${f} ${f}2 ${f}'`));
+/** As far as `wayBack` looks: a few thousand positions. */
+const WAY_BACK = 3;
+
+/** The fewest turns of any face (up to three) to the cross with these pairs in. */
+function wayBack(state: State, kept: readonly F2LSlot[]): Move[] | null {
+  const look = (s: State, left: number, last?: string): Move[] | null => {
+    if (left === 0) return checks.crossSolved(s) && kept.every((k) => checks.pairSolved(s, k)) ? [] : null;
+    for (const m of ALL_TURNS) {
+      if (m.family === last) continue;
+      const rest = look(applyMoves(s, [m]), left - 1, m.family);
+      if (rest) return [m, ...rest];
+    }
+    return null;
+  };
+  for (let n = 1; n <= WAY_BACK; n++) {
+    const found = look(state, n);
+    if (found) return found;
+  }
+  return null;
+}
+
 const AUFS = ["", "U", "U2", "U'"];
 const TURN_BACK = ["", "y", "y'", "y2", "x", "x'", "z", "z'", "x2", "z2"];
 
@@ -146,8 +169,8 @@ function doneBy(state: State, slot: F2LSlot, kept: readonly F2LSlot[], alg: stri
 /**
  * Pair by pair with your algorithms, in the best order. In the middle of
  * putting one in (the cross open) that one is finished the shortest way
- * first; with the other slots solved, one that's out is put back too. Null:
- * no way with R, U, L and F turns (the cross turned away…).
+ * first; with the other slots solved, one that's out is put back too. A few
+ * turns off with D or B: those back first. Null: further off than that.
  */
 export async function solvePairByPair({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<PairPlan | null> {
   const start = reframe(from, frame);
@@ -182,7 +205,12 @@ export async function solvePairByPair({ from, frame, slots, free }: PairsToSolve
     }
     return best;
   };
-  return plan(start, free ? slots : SLOTS, []);
+  const toDo = free ? slots : SLOTS;
+  const direct = await plan(start, toDo, []);
+  if (direct) return direct;
+  const back = wayBack(start, free ? [] : SLOTS.filter((s) => !slots.includes(s)));
+  const rest = back && (await plan(applyMoves(start, back), toDo, []));
+  return rest && { steps: [{ slot: null, name: null, alg: formatAlg(back), length: back.length }, ...rest.steps], length: back.length + rest.length };
 }
 
 /** What an F2L case's solutions are shown as. */
