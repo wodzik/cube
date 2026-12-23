@@ -73,7 +73,7 @@ export function CubeOptions({ prefs }: { prefs?: CaseViewPrefs }) {
                 <SwitchRow label="Turn arrows" hint="The next turn drawn on the cube" on={arrows} onToggle={toggleArrows} />
                 {hasGyro && <SwitchRow label="Gyroscope" hint="The cube turns as you hold yours" on={gyro} onToggle={toggleGyro} />}
                 <div className="mt-1.5 pt-1.5 border-t border-white/[0.06]">
-                  {hasGyro && gyro && <ActionRow icon={<RotateCcw size={14} />} label="Reset gyro" title={RESET_GYRO_TITLE} onClick={resetGyro} />}
+                  {hasGyro && <ActionRow icon={<RotateCcw size={14} />} label="Reset gyro" title={RESET_GYRO_TITLE} onClick={resetGyro} />}
                   <ActionRow
                     icon={<CheckCheck size={14} />}
                     label={marked ? "Marked solved" : "Mark as solved"}
@@ -95,7 +95,7 @@ export function CubeOptions({ prefs }: { prefs?: CaseViewPrefs }) {
           </>
         )}
       </Popover>
-      {cube && hasGyro && gyro && (
+      {cube && hasGyro && (
         <button onClick={resetGyro} title={`Reset gyro. ${RESET_GYRO_TITLE}`} aria-label="Reset gyro" className="p-2 rounded-xl text-gray-400 hover:text-gray-100 hover:bg-white/[0.06] transition-colors">
           <RotateCcw size={13} />
         </button>

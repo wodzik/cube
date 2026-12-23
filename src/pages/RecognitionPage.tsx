@@ -1,9 +1,11 @@
 /**
  * RecognitionPage (Practice → Recognition) — naming last-layer cases from
  * their 2-side view, nothing turned (GLOSSARY: Recognition). Modes: PLL (the
- * name, among all 21), AUF (the case named: the U turn before your default
- * algorithm — arrow keys or the arrow buttons) and OLL (the name, among the
- * cases with the same top pattern — number keys).
+ * name, among the selected cases), AUF (the case named: the U turn before
+ * your default algorithm — arrow keys or the arrow buttons) and OLL (the
+ * name, among the selected cases of its group — number keys). The names to
+ * choose from are buttons with the case from the top; a name needs another
+ * to be told from, so Start waits for two cases (OLL: two of one group).
  *
  * Nothing runs until Start (the button, Space or Enter); Stop or Escape ends
  * it, the case on screen uncounted. A right answer moves on by itself; a wrong one shows the answer and the
@@ -35,8 +37,10 @@ import {
   type RecogMode,
   type RecogResults,
   drawRecogCase,
+  ollPicture,
   pllPicture,
   recogGroups,
+  recogPlayable,
   recogPool,
   resultSummary,
   withAnswer,
@@ -105,6 +109,9 @@ export default function RecognitionPage() {
   const [results, setResults] = useState<Record<RecogMode, RecogResults>>(() => read(RESULTS_KEY, { pll: {}, auf: {}, oll: {} }));
   const [algs] = useState(defaultPllAlgs);
   const pool = useMemo(() => recogPool(mode, settings.selected[mode]), [mode, settings.selected]);
+  /** The selected cases that can be asked: each has another to be told from. */
+  const playable = useMemo(() => recogPlayable(mode, pool), [mode, pool]);
+  const canStart = playable.length > 0;
 
   const [shown, setShown] = useState<RecogCase | null>(null);
   const [shownAt, setShownAt] = useState(0);
@@ -120,7 +127,7 @@ export default function RecognitionPage() {
 
   // Started: a case, and a new one when what's asked for changes. Stopped: none.
   const [started, setStarted] = useState(false);
-  const running = started && pool.length > 0;
+  const running = started && canStart;
   const stop = useCallback(() => setStarted(false), []);
   useEffect(() => {
     if (running) return next();
@@ -165,7 +172,7 @@ export default function RecognitionPage() {
     if (!isPageKey(e) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!running) {
       // On a focused button they press it.
-      if ((e.key === " " || e.key === "Enter") && pool.length > 0 && !(e.target as HTMLElement).closest?.("button, a, select, summary")) {
+      if ((e.key === " " || e.key === "Enter") && canStart && !(e.target as HTMLElement).closest?.("button, a, select, summary")) {
         e.preventDefault();
         setStarted(true);
       }
@@ -204,25 +211,35 @@ export default function RecognitionPage() {
     return "btn-secondary opacity-40";
   };
 
-  // PLL answer pictures: each case from the top, only the stickers that tell it in colour, in the chosen colours.
+  // Answer pictures: each case from the top, in the chosen colours — PLL with only the stickers
+  // that tell it in colour, OLL with the top colour's.
   const pictures = useMemo(() => {
     const frame = frameForBottom(bottom);
     const map = new Map<string, string>();
-    for (const id of recogPool("pll", null)) {
-      const p = pllPicture(id, frame);
-      if (p) map.set(id, renderSvg(p.state, { view: "top", frame, mask: p.mask, skin: skin ?? undefined, size: 80 }));
+    if (mode === "auf") return map;
+    const ollMask = buildMask(CFOP_MASKS.oll, frame);
+    for (const id of recogPool(mode, null)) {
+      const p = mode === "oll" ? ollPicture(id, frame) : null;
+      const q = mode === "pll" ? pllPicture(id, frame) : null;
+      const state = p?.state ?? q?.state;
+      if (state) map.set(id, renderSvg(state, { view: "top", frame, mask: q?.mask ?? ollMask, skin: skin ?? undefined, size: 80 }));
     }
     return map;
-  }, [bottom, skin]);
+  }, [mode, bottom, skin]);
 
-  // PLL: buttons with the case's picture, across the page above the cube.
-  const pllButtons =
-    (shown?.mode ?? mode) === "pll" ? (
+  // PLL and OLL: the names to choose from as buttons with the case's picture, across the page above
+  // the cube. Before Start: PLL's selected cases (OLL's would be up to 57 — its are the case's group).
+  const nameMode = shown?.mode ?? mode;
+  const nameChoices = shown ? shown.choices : nameMode === "pll" ? playable : [];
+  const nameButtons =
+    nameMode !== "auf" && nameChoices.length > 0 ? (
       <div className="flex flex-wrap justify-center gap-1 sm:gap-1.5 max-w-5xl">
-        {(shown?.choices ?? recogPool("pll", null)).map((id) => (
-          <button key={id} onMouseDown={noFocus} onClick={() => answer(id)} disabled={!shown} className={`${choiceClass(id)} flex flex-col items-center gap-0.5 p-0.5 sm:p-1.5 w-[2.6rem] sm:w-[4.25rem]`}>
+        {nameChoices.map((id, i) => (
+          <button key={id} onMouseDown={noFocus} onClick={() => answer(id)} disabled={!shown} title={nameMode === "oll" && i < 9 ? `${id} (key ${i + 1})` : id} className={`${choiceClass(id)} flex flex-col items-center gap-0.5 p-0.5 sm:p-1.5 w-[2.9rem] sm:w-[4.25rem]`}>
             {pictures.get(id) && <span className="block size-8 sm:size-14 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: pictures.get(id)! }} />}
-            <span className="text-[10px] sm:text-xs font-semibold">{id}</span>
+            <span className="text-[10px] sm:text-xs font-semibold">
+{id}
+            </span>
           </button>
         ))}
       </div>
@@ -243,16 +260,7 @@ export default function RecognitionPage() {
         </button>
       ))}
     </div>
-  ) : shown.mode === "pll" ? null : (
-    <div className="grid gap-1.5 grid-cols-3">
-      {shown.choices.map((id, i) => (
-        <button key={id} onMouseDown={noFocus} onClick={() => answer(id)} className={`${choiceClass(id)} text-sm py-2 px-3`}>
-          {shown.mode === "oll" && <span className="text-gray-500 mr-1.5 font-mono">{i + 1}</span>}
-          {shown.mode === "oll" ? id.replace("OLL ", "") : id}
-        </button>
-      ))}
-    </div>
-  );
+  ) : null;
 
   // The answer, after a wrong one: the case from the top, as held.
   const topPicture = useMemo(
@@ -314,17 +322,17 @@ export default function RecognitionPage() {
         <div className="scramble-card flex flex-col items-center gap-1 py-2 min-h-[4.5rem] justify-center">
           {pool.length === 0 ? (
             <p className="text-sm text-gray-400">No cases selected — pick some in the list</p>
+          ) : !canStart ? (
+            <p className="text-sm text-gray-400">{mode === "oll" ? "Pick at least two cases of one group — a case is told from the others of its group" : "Pick at least two cases — a case is told from the others"}</p>
           ) : !shown ? (
-            pllButtons ?? <p className="text-lg text-gray-300">{mode === "auf" ? "Which U turn before the algorithm?" : "Which OLL?"}</p>
+            nameButtons ?? <p className="text-lg text-gray-300">{mode === "auf" ? "Which U turn before the algorithm?" : "Which OLL?"}</p>
           ) : shown.mode === "auf" ? (
             <>
               <p className="font-bold text-3xl text-white">{shown.caseId}</p>
               <p className="font-mono text-sm text-gray-300">{shown.alg}</p>
             </>
-          ) : shown.mode === "pll" ? (
-            pllButtons
           ) : (
-            <p className="text-lg text-gray-300">Which OLL?</p>
+            nameButtons
           )}
         </div>
       }
@@ -342,7 +350,7 @@ export default function RecognitionPage() {
       timerState={shown && !answered ? "solving" : "idle"}
       hintText={
         !running
-          ? pool.length > 0
+          ? canStart
             ? "Start, or press Space"
             : null
           : answered && !answered.right
@@ -350,13 +358,13 @@ export default function RecognitionPage() {
           : shown?.mode === "auf"
             ? "The U turn before this algorithm: ← U · → U' · ↑ U2 · ↓ none"
             : shown?.mode === "oll"
-              ? `Same top, different sides — keys 1–${shown.choices.length}`
+              ? `The same shape, told by the sides — keys 1–${Math.min(9, shown.choices.length)}`
               : null
       }
       controls={
         <div className="flex flex-col items-center gap-3">
           {!running && (
-            <button onClick={() => setStarted(true)} disabled={pool.length === 0} className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors">
+            <button onClick={() => setStarted(true)} disabled={!canStart} className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors">
               <Play size={15} /> Start
             </button>
           )}

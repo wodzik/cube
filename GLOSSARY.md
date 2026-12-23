@@ -58,6 +58,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   Brilliant, Detour) or in time (No pause, Stumble). A step's move count is
   coloured by it: green the shortest known, blue brilliant, yellow longer, red
   a detour. The count is of the moves as shown: an M is one.
+- **Slice reading** — an M, S or E read from the two face turns a cube reports
+  for it: opposite faces turned the same way within 60 ms. Needs no gyroscope;
+  wide moves and regrips do.
 - **Rotations** — whole-cube rotations read from the gyro during a solve; only
   y rotations (regrips) are counted.
 - **Gyro smoothing** — how fast the shown 3D cube catches up with the gyro
@@ -151,8 +154,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 
 - **Recognition** — naming a last-layer case from a picture, nothing turned (the
   Recognition page). Not the trainers' _Recognize_, where the case is solved.
-  Modes: _PLL_ (name the case), _AUF_ (the case is named: give its AUF), _OLL_
-  (name the case among those with the same top pattern).
+  Modes: _PLL_ (name the case among the selected ones), _AUF_ (the case is
+  named: give its AUF), _OLL_ (name the case among the selected ones of its
+  group). A name is asked among at least two.
 - **AUF** — a turn of the top layer before a last-layer algorithm (pre-AUF) or
   after it. A case's AUF is the pre-AUF its default variant needs; any pre-AUF
   that solves the layer up to a final AUF counts.

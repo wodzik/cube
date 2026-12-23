@@ -32,7 +32,7 @@ export interface KnownCube {
   arrows?: "off" | "circle" | "box";
   /** Follow this cube's gyroscope (turn the 3D cube as it's held); unset: the app's. */
   gyro?: boolean;
-  /** Count cube rotations (x, y, z) in solves from the gyroscope; unset: the app's. */
+  /** False: leave this cube's rotations out of solves (its gyroscope reads wrong); else they're counted. */
   rotations?: boolean;
   /** This cube's gyroscope axes, when its brand reports them unlike GAN (services/gyroOrientation: "x,y,z" = as GAN). */
   gyroAxes?: string;

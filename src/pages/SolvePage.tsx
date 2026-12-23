@@ -25,7 +25,7 @@ import { parseMove } from "../logic/moveParser";
 import { sessionMethodsForInput } from "../logic/inputMethod";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useRotationCounting } from "../hooks/useRotationCounting";
-import { gripRecorder, gyroTrackRecorder, mostGrip } from "../services/gyroOrientation";
+import { gripRecorder, gyroTrackRecorder, isCalibrated, mostGrip } from "../services/gyroOrientation";
 import { encodeOrientations } from "@wodzik/cubecore/timeline";
 import { useSpacebar } from "../hooks/useSpacebar";
 import { useTimerDevice } from "../hooks/useTimerDevice";
@@ -745,7 +745,9 @@ function SolvePageInner({
     }
 
     // The rotations among the solve's moves in the cube's stream (cubecore GripRecorder).
-    const rec = countRotations && state.moveLog.length > 0 ? gripRecorder(countRotations) : null;
+    // Only from a gyro that was told how the cube is held (a view following it, or Reset gyro):
+    // else its first reading counts as white top / green front, however the cube lay.
+    const rec = countRotations && isCalibrated(countRotations) && state.moveLog.length > 0 ? gripRecorder(countRotations) : null;
     const firstMove = rec ? rec.moveNumberAt(state.moveLog[0].timestamp) : null;
     const rotations = rec && firstMove !== null ? rec.forMoves(firstMove, state.moveLog.length, state.startTime) : null;
     const scrambleGrip = rotations && scrambledRef.current ? mostGrip(rec!, scrambledRef.current.from, Math.min(scrambledRef.current.to, firstMove!)) : null;

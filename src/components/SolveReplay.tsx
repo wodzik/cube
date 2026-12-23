@@ -29,7 +29,7 @@ import { useCubeLook } from "../hooks/useCubeLook";
 import { groupStageTimings, stageGroupShades, stageSlotLabel } from "./stageGroups";
 import { stageCubeColors } from "./cubeColors";
 import { useMoveReading } from "../hooks/useMoveReading";
-import { type CurrentItem, type DisplayItem, heldTokens, plainTokens, playbackItems } from "../logic/solveRotations";
+import { type CurrentItem, type DisplayItem, heldTokens, plainTokens, playbackItems, slicedTokens } from "../logic/solveRotations";
 
 export interface SolveReplayRef {
   /** Jump to the stage's start (else, with no timed stages — a move-count-only session — to the raw move index). */
@@ -171,7 +171,9 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
       // move: U U is one U2 (U' U' one U2', turned that way).
       // With the gyro track: the moves as reported (the track turns the cube), else as held.
       const held = withTrack ? null : heldTokens(record, reading);
-      const items = playbackItems(held ?? plainTokens(record));
+      // Without rotations: the slices read from the moves alone, as the move lists show them.
+      const sliced = withTrack || held ? null : slicedTokens(record, reading);
+      const items = playbackItems(held ?? sliced ?? plainTokens(record));
       const moves: { move: Move; t: number }[] = [];
       const itemOfMove: DisplayItem[] = [];
       for (const item of items)

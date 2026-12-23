@@ -11,10 +11,11 @@
  * PURE FUNCTIONS.
  */
 
-import { type HeldOptions, type HeldToken, heldTokens as cubecoreHeldTokens } from "@wodzik/cubecore/bluetooth";
+import { DEFAULT_SLICES, type HeldOptions, type HeldToken, heldTokens as cubecoreHeldTokens } from "@wodzik/cubecore/bluetooth";
 import { type Frame, OrientationTracker, formatAlg, invert, parseAlg } from "@wodzik/cubecore/core";
 import type { SolveRecord } from "../types/solve";
 import { collapseRun } from "./moveReduction";
+import { sliceRotations } from "./sliceReading";
 
 export type { HeldToken } from "@wodzik/cubecore/bluetooth";
 
@@ -34,6 +35,21 @@ export function heldTokens(record: Pick<SolveRecord, "moves" | "startRotation" |
     record.rotations ?? [],
     options
   );
+}
+
+/**
+ * A solve without rotations recorded, its slices read from the moves alone (logic/sliceReading):
+ * M for the R L' a cube reports, and the moves after it lettered as they were made. Null when it
+ * has none (or none of those asked for) — its raw moves are the solve.
+ */
+export function slicedTokens(record: Pick<SolveRecord, "moves">, options?: HeldOptions): HeldToken[] | null {
+  const moves = record.moves.map((m) => ({ move: m.move, t: m.relativeMs }));
+  const slices = options?.slices ?? DEFAULT_SLICES;
+  const rotations = sliceRotations(moves, slices);
+  if (!rotations || rotations.length === 0) return null;
+  const tokens = cubecoreHeldTokens(moves, "", rotations, { wide: [], slices });
+  // Each rotation belongs to a slice: one left over means it wasn't read as meant.
+  return tokens.some((t) => t.kind === "rotation") ? null : tokens;
 }
 
 /** How the cube was held when raw move `from` came (canonical letter → physical face); null without rotations recorded. `then`: a rotation of the point of view after it. */

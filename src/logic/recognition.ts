@@ -2,9 +2,13 @@
  * Recognition (GLOSSARY): naming a last-layer case from its 2-side view.
  *
  * Modes:
- * - pll: a PLL case, from a random side → its name, among all 21;
+ * - pll: a PLL case, from a random side → its name, among the selected ones;
  * - auf: the PLL case named → its AUF for the user's default variant;
- * - oll: an OLL case → its name, among the cases with the same top pattern.
+ * - oll: an OLL case → its name, among the selected ones of its group (its
+ *   shape: Dot, Fish, L…).
+ *
+ * A name is asked among at least two: a case with nothing selected beside it
+ * (PLL: among all; OLL: in its group) isn't asked (recogPlayable).
  *
  * The case is set up as in a solve, with the cross colour chosen down and a
  * random face in front, and random U turns before and after it. Cube logic
@@ -12,7 +16,7 @@
  */
 
 import { FACELET_COUNT, FRAMES, MASK_STATES, type Face, type Frame, type Mask, type State, applyMoves, invert, solvedState, toFaceTurns, unreframe } from "@wodzik/cubecore/core";
-import { OLL_CASES, PLL_CASES, ollLookalikes, pllFeatures, preAufs } from "@wodzik/cubecore/cfop";
+import { OLL_CASES, PLL_CASES, pllFeatures, preAufs } from "@wodzik/cubecore/cfop";
 
 export type RecogMode = "pll" | "auf" | "oll";
 export const RECOG_MODES: readonly RecogMode[] = ["pll", "auf", "oll"];
@@ -34,10 +38,22 @@ export interface RecogCase {
   alg?: string;
 }
 
-/** The cases a mode draws from: the selected ones (null: all) — OLL leaves out cases with nothing to tell them from. */
+/** The selected cases of a mode (null: all). */
 export function recogPool(mode: RecogMode, selected: readonly string[] | null): string[] {
-  const ids = mode === "oll" ? OLL_CASES.filter((c) => ollLookalikes(c.id).length > 1).map((c) => c.id) : PLL_CASES.map((c) => c.id);
+  const ids = (mode === "oll" ? OLL_CASES : PLL_CASES).map((c) => c.id);
   return selected === null ? ids : ids.filter((id) => selected.includes(id));
+}
+
+/** What a case is told from: the pool's cases it's asked among (itself included). AUF: no names asked. */
+export function recogChoices(mode: RecogMode, caseId: string, pool: readonly string[]): string[] {
+  if (mode !== "oll") return [...pool];
+  const group = OLL_CASES.find((c) => c.id === caseId)?.group;
+  return OLL_CASES.filter((c) => c.group === group && pool.includes(c.id)).map((c) => c.id);
+}
+
+/** The pool's cases that can be asked: those with another to tell them from (AUF: all of them). */
+export function recogPlayable(mode: RecogMode, pool: readonly string[]): string[] {
+  return mode === "auf" ? [...pool] : pool.filter((id) => recogChoices(mode, id, pool).length >= 2);
 }
 
 /** Every case a mode can show, by group (for the selection list). */
@@ -65,9 +81,10 @@ export function drawRecogCase(
   defaultAlg: (caseId: string) => string | undefined,
   rand: () => number = Math.random,
 ): RecogCase | null {
-  if (pool.length === 0) return null;
+  const playable = recogPlayable(mode, pool);
+  if (playable.length === 0) return null;
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
-  const caseId = pick(pool);
+  const caseId = pick(playable);
   const kase = (mode === "oll" ? OLL_CASES : PLL_CASES).find((c) => c.id === caseId);
   if (!kase) return null;
   const frame = pick(FRAMES.filter((f) => f.face.D === bottom));
@@ -75,8 +92,8 @@ export function drawRecogCase(
   const held = applyMoves(solvedState(), invert(toFaceTurns(`${pick(AUFS)} ${kase.alg} ${pick(AUFS)}`).moves));
   const state = unreframe(held, frame);
 
-  if (mode === "oll") return { mode, caseId, state, frame, choices: ollLookalikes(caseId).map((c) => c.id), correct: [caseId] };
-  if (mode === "pll") return { mode, caseId, state, frame, choices: PLL_CASES.map((c) => c.id), correct: [caseId] };
+  if (mode === "oll") return { mode, caseId, state, frame, choices: recogChoices(mode, caseId, pool), correct: [caseId] };
+  if (mode === "pll") return { mode, caseId, state, frame, choices: recogChoices(mode, caseId, pool), correct: [caseId] };
   // AUF: for the user's algorithm — or the built-in one if theirs doesn't solve the case.
   const own = defaultAlg(caseId);
   const ownAufs = own ? aufsFor(held, own) : [];
@@ -106,6 +123,17 @@ export function pllPicture(caseId: string, frame: Frame): { state: State; mask: 
   const mask = new Uint8Array(FACELET_COUNT).fill(MASK_STATES.indexOf("ignored"));
   for (const i of pllFeatures(held)) mask[frame.map[held[i]]] = MASK_STATES.indexOf("regular");
   return { state: unreframe(held, frame), mask };
+}
+
+/**
+ * An OLL case's answer picture: the case as its algorithm starts, held in
+ * `frame`, the top colour's stickers in colour (on top and on the sides) —
+ * the rest grey.
+ */
+export function ollPicture(caseId: string, frame: Frame): { state: State } | null {
+  const kase = OLL_CASES.find((c) => c.id === caseId);
+  if (!kase) return null;
+  return { state: unreframe(applyMoves(solvedState(), invert(toFaceTurns(kase.alg).moves)), frame) };
 }
 
 // ─── Results ───

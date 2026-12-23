@@ -29,7 +29,7 @@
  */
 
 import { useMoveReading } from "../hooks/useMoveReading";
-import { type CurrentItem, displayItems, gripAt, heldTokens, plainTokens, rotationCount } from "../logic/solveRotations";
+import { type CurrentItem, displayItems, gripAt, heldTokens, plainTokens, slicedTokens, rotationCount } from "../logic/solveRotations";
 import { cubeLabel } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useModalLayer } from "../hooks/useModalLayer";
@@ -237,7 +237,11 @@ export function SolveAnalysis({
   const reading = useMoveReading();
   const held = useMemo(() => heldTokens(record, reading), [record, reading]);
   const rotations = held ? rotationCount(held) : null;
-  const tokens = useMemo(() => held ?? plainTokens(record), [held, record]);
+  // Without them: the slices still read from the moves alone (two opposite faces at one moment).
+  const sliced = useMemo(() => (held ? null : slicedTokens(record, reading)), [held, record, reading]);
+  const tokens = useMemo(() => held ?? sliced ?? plainTokens(record), [held, sliced, record]);
+  /** The moves are shown as made (a slice is one), not as the cube reports them. */
+  const asMade = held !== null || sliced !== null;
   const displayMoves = useMemo(() => displayItems(tokens, 0, record.moves.length), [tokens, record.moves.length]);
   /** A stage's moves as seen, rotations included. */
   const stageItems = (t: StageTiming) => (t.startMoveIndex !== null && t.endMoveIndex !== null ? displayItems(tokens, t.startMoveIndex, t.endMoveIndex) : []);
@@ -269,7 +273,10 @@ export function SolveAnalysis({
     return stepVerdicts(record, boundaries, timings, cases, solved, grips);
   }, [method, record, boundaries, timings, cases, solved, held]);
   // A slice comes as two face turns: the steps count it once (stepMoves), and the total follows them.
-  const totalMoves = record.moveCount - timings.reduce((n, t) => n + Math.max(0, t.moveCount - stepMoves(t, stageItems(t), verdicts[t.stage], held !== null)), 0);
+  const stepCount = (t: StageTiming) => stepMoves(t, stageItems(t), verdicts[t.stage], asMade);
+  // The steps' sum when they are the whole solve (a run split by a step's end counts in both, as their rows show it).
+  const covered = timings.reduce((n, t) => n + (t.startMoveIndex !== null && t.endMoveIndex !== null ? t.endMoveIndex - t.startMoveIndex + 1 : 0), 0) === record.moves.length;
+  const totalMoves = covered ? timings.reduce((n, t) => n + stepCount(t), 0) : record.moveCount - timings.reduce((n, t) => n + Math.max(0, t.moveCount - stepCount(t)), 0);
   const crossOptimalNow = solved.cross?.length ?? null;
   const [shown, setShown] = useState<{ stage: string; solution: StepSolution; setup: string } | null>(null);
   const showFrom = (t: StageTiming, solution: StepSolution) =>
@@ -403,7 +410,7 @@ export function SolveAnalysis({
                   </Stat>
                 )}
               </dl>
-              <PartsTable timings={timings} moves={(t) => stepMoves(t, stageItems(t), verdicts[t.stage], held !== null)} moveCountOnly={moveCountOnly} />
+              <PartsTable timings={timings} moves={(t) => stepMoves(t, stageItems(t), verdicts[t.stage], asMade)} moveCountOnly={moveCountOnly} />
             </div>
           </div>
 
@@ -456,6 +463,7 @@ export function SolveAnalysis({
               hands={hands}
               current={current}
               held={held !== null}
+              asMade={asMade}
               moveCountOnly={moveCountOnly}
               offerUsed={!readOnly}
               defaultsRevision={defaultsRevision}

@@ -26,7 +26,6 @@ import { useSolveAnimation } from "../hooks/useSolveAnimation";
 import { type ArrowMode, useTurnArrows } from "../hooks/useTurnArrows";
 import { GYRO_SMOOTHING_LEVELS, type GyroSmoothing, useGyro, useGyroSmoothing } from "../hooks/useGyro";
 import { SLICE_MOVES, WIDE_MOVES, setMoveReading, useMoveReading } from "../hooks/useMoveReading";
-import { useRotationCounting } from "../hooks/useRotationCounting";
 import { useShareRotations } from "../hooks/useShareRotations";
 import { listGroups, migrateAlgorithmStorage, resetAlgorithmStorageMigration, resetBuiltInGroup } from "../services/algGroupRegistry";
 import { lookForCube, resolveSkin, useCubeLook, type CubeLook, type SkinName } from "../hooks/useCubeLook";
@@ -110,7 +109,7 @@ function CubeLookSection() {
   );
 }
 
-/** Which slices / wide moves a solve's moves are read as (with Count rotations): the rest stay face turns and a rotation. */
+/** Which slices / wide moves a solve's moves are read as (from the gyroscope, or the moves alone): the rest stay face turns and a rotation. */
 function MoveReadingRow() {
   const reading = useMoveReading();
   const toggle = (kind: "wide" | "slices", m: string) => {
@@ -122,7 +121,7 @@ function MoveReadingRow() {
   return (
     <SettingsRow
       title="Slices and wide moves"
-      description="With Count rotations: which moves a solve shows as one slice or wide move (a smart cube reports them as face turns while its centres turn — M as R L' and the centres turning). The rest show as the face turns and a rotation: a u is usually a U turn and a y regrip, an l in the cross may be a peek. Applies to every solve, recorded before too."
+      description="Which moves a solve shows as one slice or wide move (a smart cube reports them as face turns while its centres turn — M as R L' and the centres turning). The rest show as the face turns and a rotation: a u is usually a U turn and a y regrip, an l in the cross may be a peek. Applies to every solve, recorded before too."
       action={
         <div className="flex flex-wrap items-center gap-1">
           {WIDE_MOVES.map((m) => (
@@ -146,14 +145,13 @@ function MoveReadingRow() {
 function TurnArrowsSection() {
   const { appMode, setAppMode } = useTurnArrows();
   const { appGyro, setAppGyro } = useGyro();
-  const { appOn: appRotations, setAppOn: setAppRotations } = useRotationCounting();
   const [shareRotations, setShareRotations] = useShareRotations();
   const [smoothing, setSmoothing] = useGyroSmoothing();
   return (
     <Section title="Smart cube">
       <SettingsRow
         title="Gyroscope"
-        description="Turn the 3D cube as you hold your smart cube (cubes with a gyroscope: most GAN, MoYu AI…). Also switched under the cube (Cube options), where Reset gyro sets the cube as you hold it now as the cube as shown; a cube can have its own (My cubes)."
+        description="Turn the 3D cube as you hold your smart cube (cubes with a gyroscope: most GAN, MoYu AI…). Also switched under the cube (Cube options), where Reset gyro sets the cube as you hold it now as the cube as shown; a cube can have its own (My cubes). Off only stops the picture turning: solves still record your cube rotations (x, y, z) and read slices and wide moves from the gyroscope — once it knows how you hold the cube: hold it white top, green front and press Reset gyro (under the cube)."
         action={
           <select className={selectClass} value={appGyro ? "on" : "off"} onChange={(e) => setAppGyro(e.target.value === "on")}>
             <option value="off">Off</option>
@@ -174,20 +172,10 @@ function TurnArrowsSection() {
           </select>
         }
       />
-      <SettingsRow
-        title="Count rotations"
-        description="Solves record your cube rotations (x, y, z) from the gyroscope: how you picked the cube up, each rotation in the moves and the replay, the moves lettered as you saw them. Needs a cube with a gyroscope; hold it white top, green front and press Reset gyro (under the cube) once. A cube can have its own (My cubes)."
-        action={
-          <select className={selectClass} value={appRotations ? "on" : "off"} onChange={(e) => setAppRotations(e.target.value === "on")}>
-            <option value="off">Off</option>
-            <option value="on">On</option>
-          </select>
-        }
-      />
       <MoveReadingRow />
       <SettingsRow
         title="Rotations in share links"
-        description="Experimental. A shared solve carries its cube rotations, so it opens with the moves as you saw them (M, not two face turns). The link gets longer. Needs Count rotations on when the solve is made."
+        description="Experimental. A shared solve carries its cube rotations, so it opens with the moves as you saw them (M, not two face turns). The link gets longer. Needs a cube with a gyroscope."
         action={
           <select className={selectClass} value={shareRotations ? "on" : "off"} onChange={(e) => setShareRotations(e.target.value === "on")}>
             <option value="off">Off</option>
@@ -499,15 +487,10 @@ function KnownCubeCard({
             }
           />
           <SettingsRow
-            title="Count rotations"
-            description="Cube rotations in solves, from its gyroscope."
+            title="Rotations in solves"
+            description="Cube rotations (x, y, z), slices and wide moves read from its gyroscope. Off for a cube whose gyroscope reads wrong."
             action={
-              <select
-                className={selectClass}
-                value={c.rotations === undefined ? APP : c.rotations ? "on" : "off"}
-                onChange={(e) => updateCube(c.id, { rotations: e.target.value === APP ? undefined : e.target.value === "on" })}
-              >
-                <option value={APP}>As in Smart cube</option>
+              <select className={selectClass} value={c.rotations === false ? "off" : "on"} onChange={(e) => updateCube(c.id, { rotations: e.target.value === "off" ? false : undefined })}>
                 <option value="on">On</option>
                 <option value="off">Off</option>
               </select>

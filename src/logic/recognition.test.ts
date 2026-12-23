@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { FRAMES, applyMoves, colorAt, isSolved, maskStateAt, toFaceTurns, view } from "@wodzik/cubecore/core";
-import { PLL_CASES, ollLookalikes, recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
-import { AUFS, drawRecogCase, pllPicture, recogGroups, recogPool, resultSummary, withAnswer } from "./recognition";
+import { OLL_CASES, PLL_CASES, recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
+import { AUFS, drawRecogCase, pllPicture, recogGroups, recogPlayable, recogPool, resultSummary, withAnswer } from "./recognition";
 
 /** A seeded random, so each run draws the same cases. */
 function seeded(seed: number) {
@@ -10,12 +10,11 @@ function seeded(seed: number) {
 const builtIn = (id: string) => PLL_CASES.find((c) => c.id === id)!.alg;
 
 describe("recognition pool", () => {
-  it("PLL and AUF: all 21 cases; OLL: only cases with a lookalike", () => {
+  it("PLL and AUF: all 21 cases; OLL: all 57", () => {
     expect(recogPool("pll", null)).toHaveLength(21);
     expect(recogPool("auf", null)).toHaveLength(21);
     const oll = recogPool("oll", null);
-    expect(oll.length).toBeLessThan(57);
-    for (const id of oll) expect(ollLookalikes(id).length).toBeGreaterThan(1);
+    expect(oll).toHaveLength(57);
   });
 
   it("a selection narrows it; groups cover the pool", () => {
@@ -39,16 +38,18 @@ describe("drawing a case", () => {
 
   it("the face in front varies", () => {
     const rand = seeded(2);
-    const fronts = new Set(Array.from({ length: 40 }, () => drawRecogCase("pll", ["T"], "U", builtIn, rand)!.frame.face.F));
+    const fronts = new Set(Array.from({ length: 40 }, () => drawRecogCase("pll", ["T", "Ja"], "U", builtIn, rand)!.frame.face.F));
     expect(fronts.size).toBe(4);
   });
 
-  it("OLL: recognised as itself; the choices are its lookalikes", () => {
+  it("OLL: recognised as itself; the choices are its group", () => {
     const rand = seeded(3);
     for (let i = 0; i < 100; i++) {
       const c = drawRecogCase("oll", recogPool("oll", null), "U", builtIn, rand)!;
       expect(recognizeOll(view(c.state, c.frame))?.id).toBe(c.caseId);
-      expect(c.choices).toEqual(ollLookalikes(c.caseId).map((k) => k.id));
+      const group = OLL_CASES.find((k) => k.id === c.caseId)!.group;
+      expect(c.choices).toEqual(OLL_CASES.filter((k) => k.group === group).map((k) => k.id));
+      expect(c.choices).toContain(c.caseId);
     }
   });
 
@@ -82,6 +83,21 @@ describe("drawing a case", () => {
   it("AUF: an algorithm that doesn't parse falls back to the built-in one", () => {
     const c = drawRecogCase("auf", ["Jb"], "U", () => "R U (R' F", seeded(7))!;
     expect(c.alg).toBe(builtIn("Jb"));
+  });
+
+  it("a name is asked among the selected cases only: PLL all of them, OLL those of its group", () => {
+    const rand = seeded(3);
+    for (let i = 0; i < 20; i++) expect(drawRecogCase("pll", ["T", "Ja"], "U", builtIn, rand)!.choices).toEqual(["T", "Ja"]);
+    // OLL 1 and 2 are Dot cases, OLL 5 a Square on its own here: never asked.
+    const pool = ["OLL 1", "OLL 2", "OLL 5"];
+    expect(recogPlayable("oll", pool)).toEqual(["OLL 1", "OLL 2"]);
+    for (let i = 0; i < 20; i++) expect(drawRecogCase("oll", pool, "U", builtIn, rand)!.choices).toEqual(["OLL 1", "OLL 2"]);
+  });
+
+  it("nothing to tell a case from: nothing asked — one PLL, OLLs of different groups; AUF needs no second", () => {
+    expect(drawRecogCase("pll", ["T"], "U", builtIn)).toBeNull();
+    expect(drawRecogCase("oll", ["OLL 1", "OLL 5", "OLL 33"], "U", builtIn)).toBeNull();
+    expect(drawRecogCase("auf", ["T"], "U", builtIn)!.caseId).toBe("T");
   });
 
   it("an empty pool: nothing", () => {

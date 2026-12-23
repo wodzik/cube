@@ -107,12 +107,13 @@ function tagTitle(tag: StepTag, v: StepVerdict): string {
 
 /**
  * A step's moves, counted as they were made: a slice or a wide move is one, a rotation none.
- * With the rotations recorded that's the moves shown under it. Without them the cube's two face
- * turns for an M are shown as they came, and the count is the verdict's, which knows an
- * algorithm's slices; with neither, the face turns.
+ * Shown as made (`asMade`: rotations recorded, or slices read from the moves) that's the moves
+ * under it. Else the cube's face turns are shown as they came, and the count is the verdict's,
+ * which knows an algorithm's slices; with neither, the face turns.
  */
-export function stepMoves(timing: StageTiming, items: readonly DisplayItem[], verdict: StepVerdict | undefined, held: boolean): number {
-  if (held) return items.filter((i) => !i.rotation).length || timing.moveCount;
+export function stepMoves(timing: StageTiming, items: readonly DisplayItem[], verdict: StepVerdict | undefined, asMade: boolean): number {
+  // (The verdict's is lower when it knew an algorithm's slice that wasn't read from the moves.)
+  if (asMade) return Math.min(verdict?.count ?? Infinity, items.filter((i) => !i.rotation).length || timing.moveCount);
   return verdict?.count ?? timing.moveCount;
 }
 
@@ -165,7 +166,7 @@ function MoveCount({ count, verdict }: { count: number; verdict?: StepVerdict })
   return (
     <span className={`whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={gradeTitle(grade, verdict)}>
       {count} {count === 1 ? "move" : "moves"}
-      {grade === "longer" || grade === "detour" ? <span className="opacity-80"> +{verdict!.over}</span> : null}
+      {grade === "longer" || grade === "detour" ? <span className="opacity-80"> (+{verdict!.over})</span> : null}
     </span>
   );
 }
@@ -265,6 +266,8 @@ interface SolveStepsProps {
   current: CurrentItem | null;
   /** The solve has its rotations: solutions are in the grip it was in. */
   held: boolean;
+  /** The moves are shown as made: a slice is one. */
+  asMade: boolean;
   moveCountOnly: boolean;
   /** Offer the algorithm really used as the case's default. */
   offerUsed: boolean;
@@ -288,13 +291,15 @@ function HandTimeRow({ label, ms, title }: { label: string; ms: number; title: s
     <li className="flex items-center gap-3 px-3 py-3 text-sm text-gray-400" title={title}>
       <span className="size-3 shrink-0 rounded-[3px] bg-gray-500/60" />
       <span className="flex-1">{label}</span>
-      <span className="font-mono tabular-nums">{seconds(ms)}</span>
+      <span className="font-mono tabular-nums">
+        {seconds(ms)}s
+      </span>
       <span className="w-4" />
     </li>
   );
 }
 
-export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUsed, defaultsRevision, onDefaultChange, onJump, onOpenCase, onShow }: SolveStepsProps) {
+export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly, offerUsed, defaultsRevision, onDefaultChange, onJump, onOpenCase, onShow }: SolveStepsProps) {
   const [openStage, setOpenStage] = useState<string | null>(null);
   const timings = steps.map((s) => s.timing);
   return (
@@ -315,7 +320,7 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
           );
         const open = openStage === timing.stage;
         // An M is one, not the two face turns the cube reports.
-        const count = stepMoves(timing, items, found, held);
+        const count = stepMoves(timing, items, found, asMade);
         const verdict = countedVerdict(found, count);
         const realCase = isRealCase(stageCase) ? stageCase : null;
         const used = offerUsed && realCase && isAlgorithmSet(realCase.kind) ? realCase : null;
@@ -344,11 +349,16 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
                     {caseTitle(realCase)}
                   </button>
                 )}
-                <MoveCount count={count} verdict={verdict} />
                 {verdict && <StepTags verdict={verdict} withTimes={!moveCountOnly} />}
                 {used && !open && <StepUsedAlgorithm stageCase={used} revision={defaultsRevision} open={false} onAnswer={onDefaultChange} />}
               </div>
-              <span className="font-mono tabular-nums text-[15px] font-semibold text-gray-100">{moveCountOnly ? `${count} moves` : seconds(timing.totalMs)}</span>
+              <MoveCount count={count} verdict={verdict} />
+              {!moveCountOnly && (
+                <span className="font-mono tabular-nums text-[15px] font-semibold text-gray-100 min-w-[4.5ch] text-right">
+                  {seconds(timing.totalMs)}
+                  <span className="text-gray-400 font-normal">s</span>
+                </span>
+              )}
               <ChevronRight size={16} className={`shrink-0 text-gray-500 transition-transform ${open ? "rotate-90" : ""}`} />
             </div>
             {open && (
@@ -363,7 +373,7 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
                       <Fact label="Execution">{seconds(timing.executionMs)}</Fact>
                     </>
                   )}
-                  <Fact label="Moves" title={count !== timing.moveCount && !held ? `${timing.moveCount} face turns as the cube reports them — a slice is two` : undefined}>
+                  <Fact label="Moves" title={count !== timing.moveCount && !asMade ? `${timing.moveCount} face turns as the cube reports them — a slice is two` : undefined}>
                     {count}
                   </Fact>
                   {stageCase?.after ? (
