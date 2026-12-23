@@ -2,7 +2,8 @@
  * Popover — a button with a small window of options by it: the cube's
  * options, a solve's rarer actions. Opens under its button, or over it when
  * there's no room, and stays with it while the page scrolls. Closed by
- * Escape, a click elsewhere or the button. In a window it's that window's top
+ * Escape, a click elsewhere or the button; one on the page also
+ * by a window opening. In a window it's that window's top
  * layer (useModalLayer); with `onPage` it's part of the page, whose own keys
  * keep working — the timer's Space above all.
  */
@@ -32,6 +33,16 @@ function PageKeys({ onClose }: { onClose: () => void }) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  // A window opened over the page (from the keyboard: no click elsewhere) is over this too.
+  useEffect(() => {
+    let frame = 0;
+    const look = () => {
+      if (isModalOpen()) onCloseRef.current();
+      else frame = requestAnimationFrame(look);
+    };
+    look();
+    return () => cancelAnimationFrame(frame);
   }, []);
   return null;
 }
