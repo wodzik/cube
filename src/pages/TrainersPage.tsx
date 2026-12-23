@@ -169,11 +169,18 @@ export default function TrainersPage({ request }: { request?: TrainerRequest | n
   );
 }
 
+const choiceOf = (s: Settings, d: TrainerDef): Pick<Settings, "type" | "lastByFamily"> => ({ type: d.id, lastByFamily: { ...s.lastByFamily, [d.family]: d.id } });
+
 function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const { state, submitCubeMove, setTarget, confirmManualSetup, signalStop } = useSession();
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
 
-  const [settings, setSettingsState] = useState<Settings>(readSettings);
+  const [settings, setSettingsState] = useState<Settings>(() => {
+    const s = readSettings();
+    // Opened on a trainer: from the first render, or a case of the last one would be drawn first.
+    const d = request && !request.caseState ? trainerById(request.type) : undefined;
+    return d ? { ...s, ...choiceOf(s, d) } : s;
+  });
   const setSettings = useCallback((patch: Partial<Settings>) => {
     setSettingsState((prev) => {
       const next = { ...prev, ...patch };
@@ -308,7 +315,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     const d = trainerById(request.type);
     if (!d) return;
     const s = settingsRef.current;
-    const chosen = { type: d.id, lastByFamily: { ...s.lastByFamily, [d.family]: d.id } };
+    const chosen = choiceOf(s, d);
     if (!request.caseState) return setSettings(chosen);
     setSettings({
       ...chosen,

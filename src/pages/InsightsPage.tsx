@@ -37,7 +37,7 @@ import {
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 
 /** A goal, typed over: Enter or leaving the field sets it, Escape puts it back. */
-function GoalInput({ ms, label, onChange }: { ms: number; label: string; onChange: (ms: number) => void }) {
+function GoalInput({ ms, label, title, onChange }: { ms: number; label: string; title?: string; onChange: (ms: number) => void }) {
   const shown = fmtMs(ms);
   const [text, setText] = useState<string | null>(null);
   const commit = () => {
@@ -50,6 +50,7 @@ function GoalInput({ ms, label, onChange }: { ms: number; label: string; onChang
       value={text ?? shown}
       inputMode="decimal"
       aria-label={`Goal: ${label}`}
+      title={title}
       onFocus={(e) => e.target.select()}
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
@@ -262,7 +263,7 @@ export default function InsightsPage() {
                   <td className="px-3 py-1.5 text-left font-sans text-sm font-semibold text-gray-100">Solve</td>
                   <TimeCells time={split.total} total={total} />
                   <td className="px-2">
-                    <GoalInput ms={goalTotal(goal)} label="Solve" onChange={(ms) => setTyped(scaleGoal(goal, ms))} />
+                    <GoalInput ms={goalTotal(goal)} label="Solve" title="Sets every stage's goal, in proportion" onChange={(ms) => setTyped(scaleGoal(goal, ms))} />
                   </td>
                   <td className="px-3">
                     <Difference ms={total} goalMs={goalTotal(goal)} />

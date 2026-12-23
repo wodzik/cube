@@ -12,7 +12,6 @@ import { detectorForMethod } from "./stageDetection/methodRegistry";
 import type { StageTiming } from "./stageDetection/stageTiming";
 import { handTimes, stageTimingsOf } from "./handTimes";
 import { solveEndedAt } from "../services/solveStore";
-import { healedStages, isStale } from "./solveStages";
 
 export type InsightMethod = "CFOP" | "Roux";
 export const INSIGHT_METHODS: readonly InsightMethod[] = ["CFOP", "Roux"];
@@ -58,17 +57,16 @@ export interface InsightSolve {
   timings: ReadonlyMap<string, StageTiming>;
 }
 
-/** The solve with its stages timed; null: not a full solve of the method. */
+/** The solve with its stages (as stored: outdated ones are brought up to date in the background, services/stageHeal) timed; null: not a full solve of the method. */
 function fullSolve(record: SolveRecord, method: InsightMethod): InsightSolve | null {
   if (record.isDNF || record.method !== method || record.moves.length === 0) return null;
-  const healed = isStale(record) ? { ...record, ...healedStages(record) } : record;
-  const boundaries = method === "CFOP" ? healed.cfop : healed.roux;
+  const boundaries = method === "CFOP" ? record.cfop : record.roux;
   const done = new Map((boundaries ?? []).map((b) => [b.stage, b]));
   const { stages } = detectorForMethod(method);
   // Its first stage was there before a turn was made: it started partway.
   if ((done.get(stages[0])?.moveIndex ?? -1) < 0) return null;
   if (stages.some((s) => s !== "auf" && !done.has(s))) return null;
-  return { record, timings: new Map(stageTimingsOf(healed, stages, boundaries).map((t) => [t.stage, t])) };
+  return { record, timings: new Map(stageTimingsOf(record, stages, boundaries).map((t) => [t.stage, t])) };
 }
 
 /** When it ended; 0 for solves of older builds, which kept no date. */
