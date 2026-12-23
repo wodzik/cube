@@ -121,7 +121,7 @@ export const GETTING_STARTED_GUIDE: Guide = {
             trigger("reverse-sexy", "Reverse sexy move", "U R U' R'", "The sexy move undone: the same four turns backwards, each the other way. Do one after the other and nothing has changed. It drops in a first-layer corner whose white sticker faces you."),
           ],
         },
-        { kind: "guideLink", guideId: "layer-by-layer", label: "Next: Layer by layer", text: "The cross, the first-layer corners and the second-layer edges." },
+        { kind: "guideLink", guideId: "layer-by-layer", label: "Next: The first two layers", text: "The cross, the first-layer corners and the second-layer edges." },
       ],
     },
     {

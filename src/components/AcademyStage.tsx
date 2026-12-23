@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, BookOpen, Check, Dumbbell, RefreshCw } from "lucide-react";
 import { type State, applyMoves } from "@wodzik/cubecore/core";
-import { FIRST_SOLVE, type PathItem, type PathStage } from "../data/academyPath";
+import { FIRST_SOLVE, type PathItem, type PathStage, stageAlgorithms } from "../data/academyPath";
+import { renderInline } from "./GuidePage";
 import { itemDone, nextItem, stageCase, stageDone } from "../logic/academyPath";
 import { WHITE_DOWN } from "../logic/heldAs";
 import { timerTime } from "../logic/timerState";
@@ -34,9 +35,11 @@ interface AcademyStageProps {
   onOpenGuide: (guideId: string, section: string) => void;
   onDrill: (lessonId: string, stepId: string) => void;
   onOpen: (item: PathItem) => void;
+  /** Something is over the page: turns aren't taken. */
+  paused?: boolean;
 }
 
-export function AcademyStage({ stage, header, onOpenGuide, onDrill, onOpen }: AcademyStageProps) {
+export function AcademyStage({ stage, header, onOpenGuide, onDrill, onOpen, paused = false }: AcademyStageProps) {
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
   const viewPrefs = useCaseViewPrefs(false, "academy");
   const progress = useAcademyProgress();
@@ -70,7 +73,7 @@ export function AcademyStage({ stage, header, onOpenGuide, onDrill, onOpen }: Ac
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
-      if (!readRef.current) return; // the note is still over the cube
+      if (!readRef.current || pausedRef.current) return; // the note, or the tour, is still over the cube
       if (timesRef.current.end !== null) return; // done: the next turns belong to the next case
       stateRef.current = applyMoves(stateRef.current, move);
       view.addMove(move);
@@ -85,6 +88,8 @@ export function AcademyStage({ stage, header, onOpenGuide, onDrill, onOpen }: Ac
 
   // Only a connected cube turns this one: without it there's nothing to explain yet.
   const noteShown = cube.connected && !read;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const readRef = useRef(!noteShown);
   readRef.current = !noteShown;
 
@@ -99,7 +104,7 @@ export function AcademyStage({ stage, header, onOpenGuide, onDrill, onOpen }: Ac
     : !cube.connected
       ? "Connect a smart cube to do it here — or do it on your own cube and tick it off"
       : times.start === null
-        ? "Hold your cube white down, green in front. Your turns move this one."
+        ? `Hold your cube white down${stage.rule ? ", yellow up" : ""}, green in front. Your turns move this one.`
         : null;
 
   return (
@@ -108,7 +113,18 @@ export function AcademyStage({ stage, header, onOpenGuide, onDrill, onOpen }: Ac
       header={header}
       moves={[]}
       progress={null}
-      sequenceContent={<p className="text-center text-base sm:text-lg font-semibold text-gray-100 max-w-2xl mx-auto leading-snug">{stage.goal}</p>}
+      sequenceContent={
+        <div className="flex flex-col items-center gap-1.5 max-w-2xl mx-auto text-center">
+          <p className="text-base sm:text-lg font-semibold text-gray-100 leading-snug">{stage.goal}</p>
+          {/* A stage with a rule is done with one algorithm: it's given, the step is using it on whatever comes. */}
+          {stage.rule &&
+            stageAlgorithms(stage).map((a) => (
+              <p key={a.id} className="text-sm text-gray-300">
+                {stage.algorithm}: <span className="font-mono font-semibold text-white whitespace-nowrap">{a.alg}</span>
+              </p>
+            ))}
+        </div>
+      }
       centerTop={
         <div className="flex flex-col items-center gap-2 text-center">
           <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
@@ -134,6 +150,15 @@ export function AcademyStage({ stage, header, onOpenGuide, onDrill, onOpen }: Ac
               </button>
             )}
           </div>
+          {stage.rule && (
+            <ul className="flex flex-col gap-1 mt-1 max-w-sm text-left text-[13px] text-gray-300 leading-snug">
+              {stage.rule.map((line, i) => (
+                <li key={line} className={i === 0 ? "text-gray-400" : "pl-3 border-l border-white/15"}>
+                  {renderInline(line)}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       }
       time={timerTime(times.start, times.end, times.start !== null && times.end === null)}

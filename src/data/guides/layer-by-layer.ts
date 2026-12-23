@@ -18,7 +18,7 @@ const SEXY = "R U R' U'";
 
 export const LAYER_BY_LAYER_GUIDE: Guide = {
   id: "layer-by-layer",
-  title: "Layer by layer",
+  title: "The first two layers",
   tagline: "The first two layers, the beginner way: white cross, first-layer corners, second-layer edges — mostly intuitive, one trigger to learn.",
   category: "basics",
   readingTime: "~30 min",
@@ -109,7 +109,7 @@ export const LAYER_BY_LAYER_GUIDE: Guide = {
         },
         { kind: "callout", tone: "tip", title: "Not sure which case it is?", text: ["Keep the slot at the front-right and repeat `R U R' U'` until the corner sits in it with white **down**. It takes one, three or five goes, and always works. Always finish the whole four moves before you look: halfway through, the bottom layer is open and looks broken."] },
         { kind: "callout", tone: "tip", title: "Left-hand version", text: ["If it's more comfortable, do the same with the slot at the front-**left** and the left sexy move `L' U' L U` — the counts are the same, with \"white facing left\" as the one-trigger case."] },
-        { kind: "practice", lessonId: "two-first-layers", stepId: "corners", label: "Drill the corner cases in the Academy" },
+        { kind: "practice", lessonId: "first-layer", stepId: "corners", label: "Drill the corner cases in the Academy" },
         { kind: "stage", stageId: "first-layer", label: "Then do a whole first layer — step 2" },
         { kind: "callout", tone: "checkpoint", title: "Checkpoint — first layer", text: ["The whole white face is done and the bottom row of every side is a single colour matching its centre."], demo: { setup: SOLVED_SETUP, alg: "", mask: "first-layer", view: "bottom", label: "First layer complete, seen from below" } },
       ],
@@ -129,7 +129,7 @@ export const LAYER_BY_LAYER_GUIDE: Guide = {
             solveCase("edge-left", "Goes left", "Front sticker matches the front centre; the top sticker matches the centre on the left.", "The matching T at the front.", "U' L' U L U F U' F'", "f2l", { side: "left", note: "The exact mirror: `U' L' U L`, then `U F U' F'`." }),
           ],
         },
-        { kind: "practice", lessonId: "two-first-layers", stepId: "edges", label: "Drill both inserts in the Academy" },
+        { kind: "practice", lessonId: "second-layer", stepId: "edges", label: "Drill both inserts in the Academy" },
         { kind: "stage", stageId: "second-layer", label: "Then do a whole second layer — step 3" },
         { kind: "callout", tone: "note", title: "Edge in the slot but wrong", text: ["If a middle-layer edge is already in a slot but flipped or in the wrong place, insert any top-layer non-yellow edge into that slot with one of the two sequences above. That kicks the wrong edge out to the top, where you can handle it normally. If no top-layer edge is available, insert a yellow one — it's only there to do the kicking."] },
         { kind: "callout", tone: "checkpoint", title: "Checkpoint — first two layers", text: ["Two full layers solved: every side shows two rows of its own colour under a mixed top row."], demo: { setup: SOLVED_SETUP, alg: "", mask: "f2l", label: "First two layers done — only the top layer left" } },

@@ -82,6 +82,25 @@ export const walker = (step: 0 | 1): string => `<svg viewBox="0 0 76 100">
   <path d="M44 50L36 40L31 28" fill="none" stroke="${DARK_RED}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="26" r="4" fill="#14532d"/>
 </svg>`;
 
+/** A snowman: three balls, a top hat, a carrot, a scarf, stick arms — one holding a cube. */
+export const snowman = `<svg viewBox="0 0 120 150">
+  <defs>
+    <radialGradient id="s" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e6eef8"/><stop offset="1" stop-color="#b9cbe0"/></radialGradient>
+  </defs>
+  <g stroke="#6b4423" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="M40 80L14 62M20 66L12 74"/><path d="M80 80L104 60M98 65L108 70"/></g>
+  <circle cx="60" cy="116" r="32" fill="url(#s)"/>
+  <circle cx="60" cy="76" r="23" fill="url(#s)"/>
+  <circle cx="60" cy="44" r="17" fill="url(#s)"/>
+  <path d="M43 56C54 63 66 63 77 56L78 63C66 70 54 70 42 63Z" fill="${RED}"/>
+  <path d="M70 62L76 84L67 86L64 65Z" fill="${DARK_RED}"/>
+  <rect x="45" y="8" width="30" height="21" rx="2" fill="#1f2937"/><rect x="39" y="27" width="42" height="5" rx="2.5" fill="#1f2937"/><rect x="45" y="22" width="30" height="5" fill="${RED}"/>
+  <circle cx="54" cy="40" r="2.3" fill="#1f2937"/><circle cx="66" cy="40" r="2.3" fill="#1f2937"/>
+  <path d="M60 44L78 48L60 50Z" fill="#f97316"/>
+  <path d="M52 53C57 57 63 57 68 53" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round" stroke-dasharray=".1 4" fill="none"/>
+  <circle cx="60" cy="72" r="2.4" fill="#1f2937"/><circle cx="60" cy="84" r="2.4" fill="#1f2937"/><circle cx="60" cy="110" r="2.4" fill="#1f2937"/>
+  ${cube(106, 54, 10)}
+</svg>`;
+
 /** The tree without its lights (they're drawn over it, by the scene). */
 export const tree = `<svg viewBox="0 0 200 290">
   <defs>

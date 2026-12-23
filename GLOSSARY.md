@@ -175,16 +175,19 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   choice (`PageBar`). _Avoid_: header.
 - **Options** — the window on a page bar with what's set once and left. What
   changes from attempt to attempt stays on the bar.
-- **Academy section** — Layer by layer, More advanced or Blindfolded: what
+- **Academy section** — Layer by layer, More advanced algs or Blindfolded: what
   lessons and guides are split into (`data/academySections.ts`). Each has the
   colour held down: white, or yellow for Blindfolded. Only Layer by
-  layer is a path, read in order.
-- **First solve** — what a beginner has to get, counted and shown as a bar in
-  the Layer by layer section: three **stages** (white cross, first layer,
-  second layer) and the last layer's required algorithms, one a look
-  (`data/academyPath.ts`). A stage is done on a case on the screen, as a
-  trainer's _Recognize_, or ticked off by hand without a smart cube; an
-  algorithm after three attempts in the drill. Kept in the browser, unlike
+  layer is a path, read in order: a lesson a layer (first, second, last),
+  each drill step saying which step of the first solve it's for.
+- **First solve** — what a beginner has to get, counted and shown as a line of
+  steps in a tab of its own beside the sections (baubles at Christmas), each with the
+  algorithms it takes: seven **stages** — white cross, first layer,
+  second layer, then the last layer's four looks, each with its one required
+  algorithm and the rule that gets it there from every case
+  (`data/academyPath.ts`). A stage is done on a random case on the screen, as
+  a trainer's _Recognize_, or ticked off by hand without a smart cube: doing
+  one algorithm from one case doesn't count. Kept in the browser, unlike
   Academy attempt times.
 - **Seasonal look** — Christmas or New Year decorations behind the page, by the
   date or kept on in Settings (`logic/season.ts`, `seasonal/`). Not a theme: the

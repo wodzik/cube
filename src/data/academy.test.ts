@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { kpuzzle as KPUZZLE } from "../testing/kpattern";
-import { ACADEMY_LESSONS, F2L_METHOD, FIRST_LAYER, FOUR_LOOK_LL_CORNERS_FIRST, TWO_FIRST_LAYERS, SECOND_LAYER, ZETA_SLOTTING, parseDecoratedAlg } from "./academy";
+import { ACADEMY_LESSONS, F2L_METHOD, FIRST_LAYER, FOUR_LOOK_LL_CORNERS_FIRST, SECOND_LAYER, ZETA_SLOTTING, parseDecoratedAlg } from "./academy";
 import { academyStepMask } from "../logic/trainer/trainerMasks";
 import { buildCaseSetupAlg } from "../logic/moveParser";
 
@@ -96,14 +96,13 @@ describe("4LLL corners-first lesson data", () => {
     }
   });
 
-  it("lesson registry lists First two layers, Last layer, Zeta Slotting, F2L, Blindfolded in order", () => {
-    expect(ACADEMY_LESSONS.map((l) => l.id)).toEqual(["two-first-layers", "4lll-corners-first", "zeta-slotting", "f2l", "blindfolded"]);
-    expect(ACADEMY_LESSONS.map((l) => l.title)).toEqual(["First two layers", "Last layer", "Zeta Slotting", "F2L", "Blindfolded"]);
+  it("lesson registry lists a lesson a layer, then Zeta Slotting, F2L, Blindfolded in order", () => {
+    expect(ACADEMY_LESSONS.map((l) => l.id)).toEqual(["first-layer", "second-layer", "4lll-corners-first", "zeta-slotting", "f2l", "blindfolded"]);
+    expect(ACADEMY_LESSONS.map((l) => l.title)).toEqual(["First layer", "Second layer", "Last layer", "Zeta Slotting", "F2L", "Blindfolded"]);
   });
 
-  it("First two layers reuses FIRST_LAYER/SECOND_LAYER's step objects; Zeta Slotting has its own, distinct edges step", () => {
-    expect(TWO_FIRST_LAYERS.steps.map((s) => s.id)).toEqual(["corners", "edges"]);
-    expect(TWO_FIRST_LAYERS.steps[1]).toBe(SECOND_LAYER.steps[0]);
+  it("the first and second layer are a step each; Zeta Slotting has its own, distinct edges step", () => {
+    expect([FIRST_LAYER, SECOND_LAYER].map((l) => l.steps.map((s) => s.id))).toEqual([["corners"], ["edges"]]);
     expect(ZETA_SLOTTING.steps.map((s) => s.id)).toEqual(["zeta-edges", "zeta-corners"]);
     expect(ZETA_SLOTTING.steps[0]).not.toBe(SECOND_LAYER.steps[0]);
     // Corner-blind edge inserts: three-move inserts for oriented edges, the hedgeslammer for unoriented ones.
@@ -116,7 +115,7 @@ describe("4LLL corners-first lesson data", () => {
     ]);
     expect(SECOND_LAYER.steps[0].algs.some((a) => a.id === "edge-unoriented-right")).toBe(false);
     // No lesson shares last-layer steps anymore — it's its own top-level lesson.
-    for (const lesson of [TWO_FIRST_LAYERS, ZETA_SLOTTING, F2L_METHOD]) {
+    for (const lesson of [FIRST_LAYER, SECOND_LAYER, ZETA_SLOTTING, F2L_METHOD]) {
       for (const step of lesson.steps) expect(FOUR_LOOK_LL_CORNERS_FIRST.steps).not.toContain(step);
     }
   });
@@ -152,7 +151,7 @@ describe("4LLL corners-first lesson data", () => {
     }
     // The inserts act on the D slots (U is the last layer, as for OLL), so the
     // case must leave U untouched apart from the displaced piece itself.
-    const corner = parseDecoratedAlg(TWO_FIRST_LAYERS.steps[0].algs[0].alg).tokens.join(" ");
+    const corner = parseDecoratedAlg(FIRST_LAYER.steps[0].algs[0].alg).tokens.join(" ");
     const cornerCase = kpuzzle.defaultPattern().applyAlg(buildCaseSetupAlg(corner));
     expect([4, 5, 6, 7].filter((c) => cornerCase.patternData.CORNERS.pieces[c] !== c).length).toBe(1);
     // Views: first layer = D-index pieces; f2l greys out the U (last) layer.
