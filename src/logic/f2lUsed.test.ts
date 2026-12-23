@@ -262,6 +262,22 @@ describe("cases a review found", () => {
     expect(pairs[1]).toEqual({ held: true, seen: [{ slot: "FL", turns: key(LEFT) }] });
   });
 
+  it("turned back after a pair with the rotation inside it, or one that's no plain F2L case", () => {
+    const inside = pairsOf(CROSS, "R U' R'", "y", "L' U' L", "y'", LEFT);
+    expect(inside.at(-1)).toEqual({ held: true, seen: [{ slot: "FL", turns: key(LEFT) }] });
+    // An Advanced F2L case: no `pair` of its own.
+    let tried = 0;
+    for (const c of caseList("advanced-f2l", "back-right").cases()) {
+      const { alg } = getDefaultVariant(c)!;
+      if (/[xyzdu]/.test(alg)) continue;
+      const pairs = pairsOf(CROSS, "y", alg, "y'", LEFT);
+      if (pairs.length !== 1) continue; // it did two pairs
+      tried++;
+      expect(pairs[0], alg).toEqual({ held: true, seen: [{ slot: "FL", turns: key(LEFT) }] });
+    }
+    expect(tried).toBeGreaterThan(3);
+  });
+
   it("the same rotation again after turning back starts an algorithm, and so does one after a rotation in the cross", () => {
     const pairs = pairsOf(CROSS, "y", "R' U' R", "y'", LEFT, "y", "R U R' U' R U R'");
     expect(pairs).toHaveLength(3);
