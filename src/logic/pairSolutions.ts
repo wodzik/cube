@@ -208,7 +208,8 @@ export async function solvePairByPair({ from, frame, slots, free }: PairsToSolve
   const toDo = free ? slots : SLOTS;
   const direct = await plan(start, toDo, []);
   if (direct) return direct;
-  const back = wayBack(start, free ? [] : SLOTS.filter((s) => !slots.includes(s)));
+  // With the other slots in, if that's near; else the cross alone (the plan puts them back).
+  const back = (free ? null : wayBack(start, SLOTS.filter((s) => !slots.includes(s)))) ?? wayBack(start, []);
   const rest = back && (await plan(applyMoves(start, back), toDo, []));
   return rest && { steps: [{ slot: null, name: null, alg: formatAlg(back), length: back.length }, ...rest.steps], length: back.length + rest.length };
 }

@@ -110,7 +110,8 @@ describe("pair by pair", () => {
   });
 
   it("a D or B turn off: that back first", async () => {
-    for (const slots of [["FR", "FL"], ["FR", "FL", "BR", "BL"]] as F2LSlot[][])
+    // Also with a pair of the other slots out (FR alone: FL is out too).
+    for (const slots of [["FR"], ["FR", "FL"], ["FR", "FL", "BR", "BL"]] as F2LSlot[][])
       for (const slip of ["D", "B2", "D R", "B U L'"]) {
         const c = { ...TWO, slots, from: applyMoves(TWO.from, toFaceTurns(slip, white).moves) };
         const plan = (await solvePairByPair(c, solver))!;
