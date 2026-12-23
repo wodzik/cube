@@ -28,6 +28,8 @@ interface GuidePageProps {
   onBack: () => void;
   /** Leave the guides entirely — back to the Academy drill. */
   onClose: () => void;
+  /** Where Close leads, said on the button ("Back to practice"). */
+  closeLabel: string;
   onOpenGuide: (guideId: string) => void;
   onPractice: (lessonId: string, stepId: string) => void;
   onStage: (stageId: StageId) => void;
@@ -283,7 +285,7 @@ function scrollToSection(id: string) {
   document.getElementById(`guide-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice, onStage, section: openAt }: GuidePageProps) {
+export function GuidePage({ guide, onBack, onClose, closeLabel, onOpenGuide, onPractice, onStage, section: openAt }: GuidePageProps) {
   const sectionIds = useMemo(() => guide.sections.map((s) => s.id), [guide]);
   const active = useActiveSection(sectionIds);
   const topRef = useRef<HTMLDivElement>(null);
@@ -335,8 +337,8 @@ export function GuidePage({ guide, onBack, onClose, onOpenGuide, onPractice, onS
           <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 transition-colors" title="Back to top">
             <ArrowUp size={14} />
           </button>
-          <button onClick={onClose} className="btn-secondary text-xs" title="Close the guides and return to the Academy drill">
-            <X size={13} /> Close
+          <button onClick={onClose} className="btn-secondary text-xs" title="Close the guide">
+            <X size={13} /> {closeLabel}
           </button>
         </div>
       </div>
