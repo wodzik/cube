@@ -176,7 +176,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Options** — the window on a page bar with what's set once and left. What
   changes from attempt to attempt stays on the bar.
 - **Academy section** — Layer by layer, More advanced or Blindfolded: what
-  lessons and guides are split into (`data/academySections.ts`). Only Layer by
+  lessons and guides are split into (`data/academySections.ts`). Each has the
+  colour held down: white, or yellow for Blindfolded. Only Layer by
   layer is a path, read in order.
 - **Seasonal look** — Christmas or New Year decorations behind the page, by the
   date or kept on in Settings (`logic/season.ts`, `seasonal/`). Not a theme: the

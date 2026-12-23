@@ -27,7 +27,7 @@ export const LAYER_BY_LAYER_GUIDE: Guide = {
   preview: previewOf(`(${SEXY}) (${SEXY}) (${SEXY})`, "first-layer"),
   intro: [
     "Three steps take a scrambled cube to two solved layers. The cross is worked out piece by piece with no algorithms; the corners use one four-move trigger repeated; the second layer uses two mirrored sequences. Everything is shown with white on the bottom and yellow on top — keep holding it that way.",
-    "Work through it with a cube in your hands. Every case has a 3D demo you can play, and a \"Try this\" button that tracks the moves on a connected smart cube. Checkpoints tell you what the cube should look like before you move on.",
+    "Work through it with a cube in your hands. Every case has a 3D demo you can play, and a \"Try on your cube\" button that tracks the moves on a connected smart cube. Checkpoints tell you what the cube should look like before you move on.",
   ],
   sections: [
     {
@@ -37,14 +37,14 @@ export const LAYER_BY_LAYER_GUIDE: Guide = {
       blocks: [
         { kind: "p", text: "**Goal:** the four white edges on the bottom, forming a plus, with each edge's other colour matching the centre next to it. This is the one step with no algorithms — you work it out edge by edge, and it gets easier every solve." },
         { kind: "p", text: "The easiest route is in two stages. First make a **daisy**: get all four white edges around the yellow centre on top, white stickers facing up. Then turn each petal down onto the bottom." },
-        { kind: "p", text: "**Stage 1 — the daisy.** Find a white edge and bring it to the top, white facing up, next to the yellow centre. If you ignore every other piece — nothing you've already placed needs protecting — a white edge gets there in **one move, or two at most**. The demos below show only the centres and that one white edge; the rest of the cube is greyed out." },
+        { kind: "p", text: "**Stage 1 — the daisy.** Find a white edge and bring it to the top, white facing up, next to the yellow centre. If you ignore every other piece — nothing you've already placed needs protecting — a white edge gets there in **one move, or two at most**. The demos below show only the centres and that one white edge; the rest of the cube is greyed out. Edge at the back or on the far side? Turn the whole cube until it looks like one of the pictures." },
         { kind: "p", text: "**One move: the edge is in the middle layer.** Turn the face that carries the edge's *coloured* sticker, in the direction that lifts the edge to the top — the white sticker rides up with it." },
         {
           kind: "cases",
           cases: [
             solveCase("daisy-mid-right", "Middle layer, front-right", "The edge sits in the middle layer at the front-right. Its white sticker faces you, the other colour faces right.", undefined, "R", "white-edge-0", { note: "The coloured sticker is on the right face, so turn `R`: the edge rides up to the top.", setup: "z2 D R" }),
-            solveCase("daisy-mid-left", "Middle layer, front-left", "The edge sits in the middle layer at the front-left. Its white sticker faces you, the other colour faces left.", undefined, "L'", "white-edge-0", { note: "The mirror image: the coloured sticker is on the left face, so turn `L'`.", setup: "z2 D' L'" }),
-            solveCase("daisy-mid-front", "Middle layer, white facing sideways", "The edge sits in the middle layer at the front-left, but its white sticker points left; the other colour faces you.", undefined, "F", "white-edge-0", { note: "This time the coloured sticker is on the front face, so turn `F`.", setup: "z2 F" }),
+            solveCase("daisy-mid-left", "Middle layer, front-left", "The edge sits in the middle layer at the front-left. Its white sticker faces you, the other colour faces left.", undefined, "L'", "white-edge-0", { side: "left", note: "The mirror image: the coloured sticker is on the left face, so turn `L'`.", setup: "z2 D' L'" }),
+            solveCase("daisy-mid-front", "Middle layer, white facing sideways", "The edge sits in the middle layer at the front-left, but its white sticker points left; the other colour faces you.", undefined, "F", "white-edge-0", { side: "left", note: "This time the coloured sticker is on the front face, so turn `F`.", setup: "z2 F" }),
           ],
         },
         { kind: "p", text: "**Half turns count as one move.** An edge on the bottom layer with its white sticker facing down needs just one half turn of the face it's on:" },
@@ -52,7 +52,7 @@ export const LAYER_BY_LAYER_GUIDE: Guide = {
           kind: "cases",
           cases: [
             solveCase("daisy-half-right", "Bottom, at the right", "The edge is on the bottom layer at the right, white facing down.", undefined, "R2", "white-edge-0", { setup: "z2 D" }),
-            solveCase("daisy-half-left", "Bottom, at the left", "The edge is on the bottom layer at the left, white facing down.", undefined, "L2", "white-edge-0", { setup: "z2 D'" }),
+            solveCase("daisy-half-left", "Bottom, at the left", "The edge is on the bottom layer at the left, white facing down.", undefined, "L2", "white-edge-0", { side: "left", setup: "z2 D'" }),
             solveCase("daisy-half-front", "Bottom, at the front", "The edge is on the bottom layer at the front, white facing down.", undefined, "F2", "white-edge-0", { setup: "z2" }),
           ],
         },
@@ -100,12 +100,13 @@ export const LAYER_BY_LAYER_GUIDE: Guide = {
         {
           kind: "cases",
           cases: [
-            solveCase("corner-right", "White facing right", "The corner is above its slot, white sticker pointing right.", "Slot at the front-right.", `(${SEXY})`, "first-layer", { note: "One sexy move." }),
+            solveCase("corner-right", "White facing right", "The corner is above its slot, white sticker pointing right.", "Slot at the front-right.", `(${SEXY})`, "first-layer", { note: "One sexy move. (The last `U'` only turns the top, so the drill leaves it out: `R U R'`.)" }),
             solveCase("corner-up", "White facing up", "The corner is above its slot, white sticker on top.", "Slot at the front-right.", `(${SEXY}) (${SEXY}) (${SEXY})`, "first-layer", { note: "Three sexy moves. Watch the corner: it goes in, comes out, goes in again the right way." }),
             solveCase("corner-front", "White facing you", "The corner is above its slot, white sticker pointing at you.", "Slot at the front-right.", "U R U' R'", "first-layer", { note: "This is the reverse sexy move — one trigger instead of five sexy moves (which also works)." }),
             solveCase("corner-stuck", "Corner in the slot, but wrong", "A white corner is in the bottom layer but twisted, or in the wrong slot.", "That slot at the front-right.", `(${SEXY})`, "first-layer", { note: "One sexy move pops it out to the top layer. Then it's one of the three cases above.", setup: "z2 R U R' U' R U R' U'" }),
           ],
         },
+        { kind: "callout", tone: "tip", title: "Not sure which case it is?", text: ["Keep the slot at the front-right and repeat `R U R' U'` until the corner sits in it with white **down**. It takes one, three or five goes, and always works. Always finish the whole four moves before you look: halfway through, the bottom layer is open and looks broken."] },
         { kind: "callout", tone: "tip", title: "Left-hand version", text: ["If it's more comfortable, do the same with the slot at the front-**left** and the left sexy move `L' U' L U` — the counts are the same, with \"white facing left\" as the one-trigger case."] },
         { kind: "practice", lessonId: "two-first-layers", stepId: "corners", label: "Drill the corner cases in the Academy" },
         { kind: "callout", tone: "checkpoint", title: "Checkpoint — first layer", text: ["The whole white face is done and the bottom row of every side is a single colour matching its centre."], demo: { setup: SOLVED_SETUP, alg: "", mask: "first-layer", view: "bottom", label: "First layer complete, seen from below" } },
@@ -117,12 +118,13 @@ export const LAYER_BY_LAYER_GUIDE: Guide = {
       eyebrow: "Step 3",
       blocks: [
         { kind: "p", text: "**Goal:** the four edges of the middle layer. They're the edges with **no yellow** on them — every yellow edge belongs to the last layer and can wait. The demos show the first two layers in colour and grey out the last layer: that's exactly what you should be looking at." },
+        { kind: "callout", tone: "warning", title: "The first layer opens up — keep going", text: ["Both sequences take a solved corner out and bring it back with the edge next to it. In the middle of one the first layer looks ruined; after the last move it's whole again. If you lose your place, undo what you did or fix the first layer, then start the case again."] },
         { kind: "p", text: "Find a non-yellow edge in the top layer. Turn the top (`U`) until its **front** sticker matches the centre below it — the edge and the centre form an upside-down T. Now look at the edge's **top** sticker: it matches either the centre on the right or the centre on the left. That's where the edge goes." },
         {
           kind: "cases",
           cases: [
             solveCase("edge-right", "Goes right", "Front sticker matches the front centre; the top sticker matches the centre on the right.", "The matching T at the front.", "U R U' R' U' F' U F", "f2l", { note: "Move it away from the slot (`U`), bring the slot up and back down with the edge next to it — it's two triggers in a row." }),
-            solveCase("edge-left", "Goes left", "Front sticker matches the front centre; the top sticker matches the centre on the left.", "The matching T at the front.", "U' L' U L U F U' F'", "f2l", { note: "The exact mirror of \"goes right\"." }),
+            solveCase("edge-left", "Goes left", "Front sticker matches the front centre; the top sticker matches the centre on the left.", "The matching T at the front.", "U' L' U L U F U' F'", "f2l", { side: "left", note: "The exact mirror of \"goes right\"." }),
           ],
         },
         { kind: "practice", lessonId: "two-first-layers", stepId: "edges", label: "Drill both inserts in the Academy" },

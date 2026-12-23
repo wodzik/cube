@@ -33,6 +33,8 @@ import { TimerDisplay } from "./TimerDisplay";
 import { timerTime } from "../logic/timerState";
 import { timerRuns } from "../services/timing";
 import type { SessionConfig } from "../types/session";
+import type { Frame, Mask } from "@wodzik/cubecore/core";
+import { cubeAlg, heldOrientation } from "../logic/heldAs";
 import type { DisplayConfig } from "../types/algorithm";
 
 const TEST_CONFIG: SessionConfig = {
@@ -48,6 +50,10 @@ interface VariantTestProps {
   variantName: string;
   alg: string;
   displayConfig: DisplayConfig;
+  /** How the cube is held, when not white up — `alg` is written for that grip, and its turns are followed in it. */
+  heldFrame?: Frame;
+  /** A cubecore mask (over the display config's stickering). */
+  cubeMask?: Mask;
   onClose: () => void;
 }
 
@@ -59,7 +65,7 @@ export function VariantTest(props: VariantTestProps) {
   );
 }
 
-function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }: VariantTestProps) {
+function VariantTestInner({ caseName, variantName, alg, displayConfig, heldFrame, cubeMask, onClose }: VariantTestProps) {
   const { state } = useSession();
   const cubeRef = useRef<CubeVisualisationRef>(null);
   const [attemptsMs, setAttemptsMs] = useState<number[]>([]);
@@ -75,7 +81,10 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
       addMove: (move) => cubeRef.current?.addMove(move),
     },
     armKey: `${alg}|${round}`,
-    arm: () => ({ alg, setup: buildCaseSetupAlg(alg) }),
+    arm: () => {
+      const setup = buildCaseSetupAlg(alg);
+      return heldFrame ? { alg, setup: cubeAlg(setup, heldFrame), orientation: heldOrientation(heldFrame) } : { alg, setup };
+    },
     onComplete: ({ timeMs }) => setAttemptsMs((a) => [...a, timeMs]),
     advanceAfterMs: 1200,
     onAdvance: () => setRound((r) => r + 1),
@@ -98,7 +107,7 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
   const timerState: "idle" | "solving" | "solved" =
     state.phase === "active" ? "solving" : state.phase === "done" ? "solved" : "idle";
   const hintText = !cube.connected
-    ? "Connect your cube to try this variant"
+    ? "Connect your cube to try it"
     : state.phase === "setup"
       ? "Make a move on the cube to start"
       : state.phase === "done"
@@ -110,9 +119,9 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
       <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900 border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-3xl max-h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.06]">
           <div>
-            <h2 className="text-white font-semibold text-base">Test variant — {variantName}</h2>
+            <h2 className="text-white font-semibold text-base">{heldFrame ? caseName : `Test variant — ${variantName}`}</h2>
             <p className="text-gray-500 text-xs mt-0.5">
-              {caseName} · attempts here are not saved to its stats
+              {heldFrame ? "White down, green in front" : caseName} · attempts here are not saved to its stats
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -136,6 +145,8 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, onClose }
                 cameraLatitude={displayConfig.cameraLatitude}
                 cameraLongitude={displayConfig.cameraLongitude}
                 {...resolveStickeringProps(displayConfig.stickering)}
+                mask={cubeMask}
+                orientation={heldFrame}
                 setupAlg=""
                 className="size-full"
               />

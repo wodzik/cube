@@ -10,6 +10,9 @@
  * variants), notation shows trigger grouping — "F (R U R' U') F'" — and
  * attempts are session-scratch only (Academy is for learning, not stats).
  *
+ * The cube is held white down (ACADEMY_SECTIONS.bottom), as the guides say;
+ * the smart cube's turns are followed in that grip (logic/heldAs).
+ *
  * Cube views are CUSTOM masks per step (academyStepMask) — even the plain
  * steps use an all-regular mask, because a mounted TwistyPlayer can't
  * switch from a mask back to a named stickering (see CubeVisualisation).
@@ -39,7 +42,10 @@ import { GuidesIndex } from "../components/GuidesIndex";
 import { GuidePage } from "../components/GuidePage";
 import { guideById } from "../data/guides";
 import type { SessionConfig } from "../types/session";
-import { ACADEMY_LESSONS, parseDecoratedAlg, type AcademyStep } from "../data/academy";
+import { ACADEMY_LESSONS, academyCameraLongitude, parseDecoratedAlg, type AcademyStep } from "../data/academy";
+import { orbitMaskToCubecore } from "../logic/cubecoreMask";
+import { cubeAlg, heldMask, heldOrientation } from "../logic/heldAs";
+import { frameForBottom } from "../logic/trainerCatalog";
 import { academyStepMask } from "../logic/trainer/trainerMasks";
 import { loadAcademyView, saveAcademyView } from "../services/lastView";
 
@@ -122,7 +128,9 @@ function AcademyInner() {
 
   const lessonsHere = ACADEMY_LESSONS.filter((l) => l.section === lesson.section);
   const step: AcademyStep = lesson.steps.find((s) => s.id === stepId) ?? lesson.steps[0];
-  const stepMask = useMemo(() => academyStepMask(step.view), [step.view]);
+  // The cube as the lesson holds it: white down for solving, white up blindfolded.
+  const frame = frameForBottom(ACADEMY_SECTIONS.find((s) => s.id === lesson.section)!.bottom);
+  const stepMask = useMemo(() => heldMask(orbitMaskToCubecore(academyStepMask(step.view)), frame), [step.view, frame]);
   // First-layer/second-layer cases turn on where a sticker points relative
   // to the SIDE of the cube (white right vs. up vs. front) — invisible from
   // the flat top-down 2D-LL angle every other step uses. Those two steps
@@ -174,7 +182,7 @@ function AcademyInner() {
     arm: () => {
       if (!decorated || decorated.tokens.length === 0) return null;
       const plain = decorated.tokens.join(" ");
-      return { alg: plain, setup: buildCaseSetupAlg(plain) };
+      return { alg: plain, setup: cubeAlg(buildCaseSetupAlg(plain), frame), orientation: heldOrientation(frame) };
     },
     onComplete: ({ timeMs }) => {
       if (!alg) return;
@@ -193,7 +201,7 @@ function AcademyInner() {
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
-      // A guide's "Try this" popup (VariantTest) has its own useSmartCube
+      // A guide's "Try on your cube" popup (VariantTest) has its own useSmartCube
       // listener — every move goes to every listener (see useSmartCube's
       // doc comment), so this drill must stay quiet while a guide is
       // showing or its hidden-underneath session would also advance/
@@ -213,6 +221,8 @@ function AcademyInner() {
   const timerState = timerStateOf(state.phase);
   const hintText = !alg
     ? "Select algorithms below to practice"
+    : !cube.connected
+      ? "Connect a smart cube to practise, or watch it with Show me how"
     : state.phase === "setup"
       ? "Make a move on the cube to start"
       : state.phase === "done"
@@ -248,7 +258,8 @@ function AcademyInner() {
         title={alg.name}
         subtitle={step.title}
         alg={alg.alg}
-        stickeringMaskOrbits={stepMask}
+        cubeMask={stepMask}
+        heldFrame={frame}
         onClose={() => setShowPlayback(false)}
       />
     )}
@@ -301,7 +312,7 @@ function AcademyInner() {
             >
               {alg.required ? "required" : "nice to know"}
             </span>
-            {alg.description && <p className="text-xs text-gray-500 max-w-md">{alg.description}</p>}
+            {alg.description && <p className="text-sm text-gray-300 max-w-md leading-relaxed">{alg.description}</p>}
             <button
               onClick={() => setShowPlayback(true)}
               className="flex items-center gap-1.5 px-2.5 py-1 mt-0.5 text-[11px] font-semibold text-gray-400 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] rounded-lg transition-colors"
@@ -309,7 +320,7 @@ function AcademyInner() {
             >
               <Video size={12} /> Show me how
             </button>
-            <p className="text-[11px] text-gray-700 tabular-nums font-mono">
+            <p className="text-[11px] text-gray-500 tabular-nums font-mono">
               {Math.min(drillIdx, Math.max(selectedAlgs.length - 1, 0)) + 1} / {selectedAlgs.length}
             </p>
           </div>
@@ -320,7 +331,8 @@ function AcademyInner() {
       hintText={hintText}
       cubeRef={cubeRef}
       visualization="3D"
-      stickeringMaskOrbits={stepMask}
+      cubeMask={stepMask}
+      cubeOrientation={frame}
       hintFacelets={viewPrefs.backStickers ? "floating" : "none"}
       hintFaceletsElevation={viewPrefs.hintElevation}
       backView={viewPrefs.backView}
@@ -328,7 +340,7 @@ function AcademyInner() {
       showFlatView={viewPrefs.flatView}
       viewPrefs={viewPrefs}
       cameraLatitude={35}
-      cameraLongitude={30}
+      cameraLongitude={alg ? academyCameraLongitude(alg) : 30}
       cubeSetupAlg=""
       timesMs={algTimes}
       statsLabel={alg ? `This session — ${alg.name}` : "This session"}
@@ -362,18 +374,19 @@ function AcademyInner() {
       bottom={
         <div className="flex flex-col px-4 sm:px-6 py-4">
           <h3 className="text-sm font-bold text-white">{step.title}</h3>
-          <p className="text-xs text-gray-500 mt-1 mb-4 max-w-3xl">{step.description}</p>
+          <p className="text-sm text-gray-400 leading-relaxed mt-1 mb-4 max-w-3xl">{step.description}</p>
           {step.algs.length === 0 ? (
             <p className="text-xs text-gray-600 italic">Coming soon.</p>
           ) : (
             // Fixed-width tiles, not a stretching grid: a 2D case preview is
             // legible at ~150px and only gets cartoonish on wide screens.
-            <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(140px, 160px))" }}>
+            <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 176px))" }}>
               {step.algs.map((a) => (
                 <AcademyAlgCard
                   key={a.id}
                   alg={a}
-                  stickeringMaskOrbits={stepMask}
+                  cubeMask={stepMask}
+                  frame={frame}
                   visualization={cardVisualization}
                   selected={selectedIds.includes(a.id)}
                   onSelectedChange={(sel) => setSelection(a.id, sel)}

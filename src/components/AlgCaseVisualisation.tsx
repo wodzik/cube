@@ -129,6 +129,8 @@ export function AlgCaseVisualisation({
           visualization={visualization}
           stickering={stickering}
           stickeringMaskOrbits={stickeringMaskOrbits}
+          mask={cubeMask}
+          orientation={orientation}
           background="none"
           controlPanel="none"
           dragInput="none"

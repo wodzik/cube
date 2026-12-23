@@ -12,14 +12,17 @@ import { useState } from "react";
 import { Play, Video } from "lucide-react";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
 import { AlgPlaybackModal } from "./AlgPlaybackModal";
-import { parseDecoratedAlg, type AcademyAlg } from "../data/academy";
-import type { StickeringMaskOrbits } from "../types/cube";
+import { academyCameraLongitude, parseDecoratedAlg, type AcademyAlg } from "../data/academy";
+import type { Frame, Mask } from "@wodzik/cubecore/core";
+import { cubeAlg } from "../logic/heldAs";
 import type { VisualizationMode } from "../types/cube";
 
 interface AcademyAlgCardProps {
   alg: AcademyAlg;
-  /** Step view mask (trainerMasks.academyStepMask) applied to the preview. */
-  stickeringMaskOrbits: StickeringMaskOrbits;
+  /** The step's view (trainerMasks.academyStepMask), for the cube as held. */
+  cubeMask: Mask;
+  /** How the cube is held. */
+  frame: Frame;
   /**
    * Preview angle — the flat top-down "experimental-2D-LL" reads fine for
    * last-layer steps (everything relevant faces up), but the first-layer
@@ -33,8 +36,8 @@ interface AcademyAlgCardProps {
   onPractice: () => void;
 }
 
-export function AcademyAlgCard({ alg, stickeringMaskOrbits, visualization = "experimental-2D-LL", selected, onSelectedChange, onPractice }: AcademyAlgCardProps) {
-  const plainAlg = parseDecoratedAlg(alg.alg).tokens.join(" ");
+export function AcademyAlgCard({ alg, cubeMask, frame, visualization = "experimental-2D-LL", selected, onSelectedChange, onPractice }: AcademyAlgCardProps) {
+  const plainAlg = cubeAlg(parseDecoratedAlg(alg.alg).tokens.join(" "), frame);
   const [showPlayback, setShowPlayback] = useState(false);
 
   return (
@@ -45,13 +48,13 @@ export function AcademyAlgCard({ alg, stickeringMaskOrbits, visualization = "exp
           : "border-white/[0.06] bg-gray-900/40 hover:border-white/15"
       }`}
     >
-      <div className="flex items-center gap-1.5 px-2 pt-1.5 pb-0 min-w-0">
+      <div className="flex items-start gap-1.5 px-2 pt-1.5 pb-0 min-w-0 min-h-9">
         <span
-          className={`shrink-0 w-1.5 h-1.5 rounded-full ${alg.required ? "bg-emerald-400" : "bg-sky-400"}`}
+          className={`shrink-0 mt-1 w-1.5 h-1.5 rounded-full ${alg.required ? "bg-emerald-400" : "bg-sky-400"}`}
           title={alg.required ? "Required" : "Nice to know"}
         />
         <span
-          className="flex-1 min-w-0 text-[11px] font-semibold text-white truncate leading-tight cursor-pointer hover:underline"
+          className="flex-1 min-w-0 text-xs font-semibold text-white leading-tight line-clamp-2 cursor-pointer hover:underline"
           onClick={onPractice}
           title={`${alg.name} — practice this now`}
         >
@@ -78,15 +81,17 @@ export function AcademyAlgCard({ alg, stickeringMaskOrbits, visualization = "exp
         <div className="w-full aspect-square">
           <AlgCaseVisualisation
             alg={plainAlg}
-            stickeringMaskOrbits={stickeringMaskOrbits}
+            cubeMask={cubeMask}
+            orientation={frame}
             visualization={visualization}
+            cameraLongitude={academyCameraLongitude(alg)}
             className="size-full"
           />
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-1 px-2 py-1.5 mt-auto">
-        <span className="text-[9px] text-gray-600 font-mono truncate" title={alg.alg}>
+        <span className="text-[11px] text-gray-400 font-mono break-words min-w-0" title={alg.alg}>
           {alg.alg}
         </span>
         <input
@@ -104,7 +109,8 @@ export function AcademyAlgCard({ alg, stickeringMaskOrbits, visualization = "exp
           title={alg.name}
           subtitle={alg.description}
           alg={alg.alg}
-          stickeringMaskOrbits={stickeringMaskOrbits}
+          cubeMask={cubeMask}
+          heldFrame={frame}
           onClose={() => setShowPlayback(false)}
         />
       )}

@@ -40,6 +40,8 @@ export const LAST_LAYER_GUIDE: Guide = {
         { kind: "list", ordered: true, items: ["**Orient the corners** — get all four corner yellow stickers facing up.", "**Orient the edges** — get the edge yellow stickers up too; the whole top is yellow.", "**Permute the corners** — move the corners into their correct spots.", "**Permute the edges** — cycle the edges home; solved."] },
         { kind: "p", text: "The trick of this method: look 1 teaches you two building blocks, **A** and **B**. Look 3 doesn't need anything new — its two algorithms are literally A followed by B, and B followed by A." },
         { kind: "callout", tone: "tip", title: "Headlights", text: ["Two corners next to each other whose yellow stickers both point out of the **same** side look like a pair of headlights. Several cases are recognised by where the headlights are — and \"hold the headlights on the left\" means turn the whole cube (not just the top) so that side is on your left."] },
+        { kind: "callout", tone: "warning", title: "Do every algorithm to its end", text: ["Every algorithm here breaks the two layers you've solved and puts them back with its last moves. Keep the same side in front from the first move to the last, and don't stop to look in the middle."] },
+        { kind: "callout", tone: "note", title: "Skipping a look", text: ["Sometimes a look is already done — all four corners yellow, say. Go straight to the next one."] },
       ],
     },
     {
@@ -76,7 +78,7 @@ export const LAST_LAYER_GUIDE: Guide = {
           cases: [
             solveCase("eo-adjacent", "Two flipped, next to each other", "Two edges next to each other show yellow on the side.", "The flipped edges at the front and the right.", EO("oll28"), "ll-orient", { note: "OLL 28." }),
             solveCase("eo-opposite", "Two flipped, opposite", "Two edges opposite each other show yellow on the side.", "The flipped edges at the front and the back.", EO("oll57"), "ll-orient", { note: "OLL 57." }),
-            solveCase("eo-all", "All four flipped", "No edge has yellow up.", "Any way.", EO("oll20"), "ll-orient", { note: "OLL 20 — or do the adjacent-case algorithm from any angle, then finish with whichever case remains." }),
+            solveCase("eo-all", "All four flipped", "No edge has yellow up.", "Any way.", EO("oll20"), "ll-orient", { note: "OLL 20 — or do the adjacent-case algorithm from any angle: it leaves two flipped edges opposite each other, the case above." }),
           ],
         },
         { kind: "practice", lessonId: "4lll-corners-first", stepId: "eo", label: "Drill the edge cases in the Academy" },
@@ -107,18 +109,29 @@ export const LAST_LAYER_GUIDE: Guide = {
       title: "Permute the edges",
       eyebrow: "Look 4",
       blocks: [
-        { kind: "p", text: "The last look. With the corners in place, count how many top edges already match their centres. Either one does (the other three cycle), or none do (two pairs swap)." },
+        { kind: "p", text: "The last look. With the corners in place, count how many top edges already match their centres. Either one does (the other three cycle), or none do (two pairs swap). All four match: you're done." },
         {
           kind: "cases",
           cases: [
             solveCase("ep-ua", "One correct · front edge belongs right", "One edge matches; of the other three, the one at the front belongs on the right.", "The correct edge at the back.", EP("ua"), "ll", { note: "Ua permutation." }),
             solveCase("ep-ub", "One correct · front edge belongs left", "One edge matches; the one at the front belongs on the left.", "The correct edge at the back.", EP("ub"), "ll", { note: "Ub permutation." }),
             solveCase("ep-h", "None correct · opposite swaps", "Front and back need to swap, and left and right need to swap.", "Any way.", EP("h"), "ll", { note: "H permutation." }),
-            solveCase("ep-z", "None correct · neighbour swaps", "Two pairs of neighbouring edges need to swap.", "So that front↔left and back↔right are the swaps.", EP("z"), "ll", { note: "Z permutation. Not sure which way to hold it? Do it once, then it's a Ua/Ub case." }),
+            solveCase("ep-z", "None correct · neighbour swaps", "Two pairs of neighbouring edges need to swap.", "So that front↔left and back↔right are the swaps.", EP("z"), "ll", { note: "Z permutation. Prefer not to learn it? Do Ua from any angle, and one Ua or Ub case is left. The same goes for H." }),
           ],
         },
         { kind: "practice", lessonId: "4lll-corners-first", stepId: "epll", label: "Drill the edge permutations in the Academy" },
         { kind: "callout", tone: "checkpoint", title: "Solved!", text: ["Turn the top to line everything up. That's the whole cube."], demo: { setup: SOLVED_SETUP, alg: "", mask: "full", label: "Done" } },
+      ],
+    },
+    {
+      id: "impossible",
+      title: "A case that isn't here",
+      eyebrow: "Troubleshooting",
+      blocks: [
+        { kind: "p", text: "With both layers below solved, every last layer is one of the cases above. If yours isn't, check the first two layers first — one wrong piece there changes everything on top." },
+        { kind: "p", text: "If they're right, the cube was put together wrong or a corner was twisted by hand, and no algorithm can fix it. These are the signs:" },
+        { kind: "list", items: ["**One or three edges** have yellow on the side in look 2.", "All the other corners have yellow up, and **a single corner** is twisted.", "Everything is solved except **two pieces** that need to swap."] },
+        { kind: "p", text: "Twist that corner back in place, or take the cube apart and put it together solved. Then scramble it by turning." },
       ],
     },
     {
