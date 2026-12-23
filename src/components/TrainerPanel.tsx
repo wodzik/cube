@@ -10,7 +10,7 @@
  *
  *   sequence slot → MoveSequenceDisplay + the just-finished-solve `summary` under it
  *   center  slot  → centerTop + [TimerDisplay/InspectionCountdown | controls + centerBottom] row + hintText
- *   cube    slot  → CubeVisualisation (+ flat view beside it) + cubeToolbar
+ *   cube    slot  → CubeVisualisation (+ flat view beside it) + the View menu
  *   stats   slot  → StatsChart
  */
 
@@ -19,7 +19,8 @@ import { PageLabel } from "./PageLabel";
 import type { ReactNode, RefObject } from "react";
 import { TrainLayout, type TrainLayoutMode } from "./TrainLayout";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
-import { CubeTools } from "./CubeTools";
+import { CubeViewMenu } from "./CubeViewMenu";
+import type { CaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { CubeVisualisation, type CubeVisualisationRef, type VisualizationMode } from "./CubeVisualisation";
 import type { StickeringMaskOrbits } from "../types/cube";
 import { TimerDisplay } from "./TimerDisplay";
@@ -161,8 +162,8 @@ export interface TrainerPanelProps {
    */
   flatCubeRef?: RefObject<CubeVisualisationRef | null>;
   showFlatView?: boolean;
-  /** Rendered under the cube (below the flat view) — e.g. the back-stickers / flat-view toggles. */
-  cubeToolbar?: ReactNode;
+  /** The page's view options (back of the cube, flat view), for the View menu under the cube. */
+  viewPrefs?: CaseViewPrefs;
   /**
    * Rendered as a full-cover overlay directly on top of the cube (dimming
    * it) — e.g. a "Preparing engine…" state while a trainer regenerates for
@@ -254,7 +255,7 @@ export function TrainerPanel({
   backView = "none",
   flatCubeRef,
   showFlatView = false,
-  cubeToolbar,
+  viewPrefs,
   cubeOverlay,
   cameraLatitude,
   cameraLongitude,
@@ -425,8 +426,7 @@ export function TrainerPanel({
             )}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {cubeToolbar}
-            <CubeTools />
+            <CubeViewMenu prefs={viewPrefs} />
           </div>
         </div>
       }

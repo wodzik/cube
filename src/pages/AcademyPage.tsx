@@ -36,7 +36,6 @@ import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
 import { GuidesIndex } from "../components/GuidesIndex";
 import { GuidePage } from "../components/GuidePage";
 import { guideById } from "../data/guides";
-import { CaseViewToggles } from "../components/CaseViewToggles";
 import type { SessionConfig } from "../types/session";
 import { ACADEMY_LESSONS, parseDecoratedAlg, type AcademyStep } from "../data/academy";
 import { academyStepMask } from "../logic/trainer/trainerMasks";
@@ -337,7 +336,7 @@ function AcademyInner() {
       backView={viewPrefs.backView}
       flatCubeRef={flatCubeRef}
       showFlatView={viewPrefs.flatView}
-      cubeToolbar={<CaseViewToggles {...viewPrefs} />}
+      viewPrefs={viewPrefs}
       cameraLatitude={35}
       cameraLongitude={30}
       cubeSetupAlg=""

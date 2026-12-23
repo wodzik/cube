@@ -18,6 +18,8 @@
  * stages use their own "-first"/"-second"/"-corners"/"-edges" ids
  * specifically so they never collide with CFOP's single-stage names here.
  */
+import { stageGroupLabel, stageSlotLabel } from "./stageGroups";
+
 const OLL_DETAIL_LABELS: Record<string, string> = {
   corners: "Orient corners",
   edges: "Orient edges",
@@ -33,4 +35,13 @@ export function stageDescription(stage: string, detail?: string): string {
     return (detail && OLL_DETAIL_LABELS[detail]) ?? "Orient corners/edges";
   }
   return STAGE_DESCRIPTIONS[stage] ?? stage;
+}
+
+/** A step as a heading: "Cross", "Pair 2", "First layer 3", "Orient corners". */
+export function stepName(stage: string, detail?: string): string {
+  const described = stageDescription(stage, detail);
+  if (described !== stage) return described;
+  if (stage.startsWith("f2l-")) return stageSlotLabel(stage) ?? stage;
+  const part = stage.match(/-(\d)$/)?.[1];
+  return part ? `${stageGroupLabel(stage)} ${part}` : stageGroupLabel(stage);
 }

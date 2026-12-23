@@ -49,7 +49,6 @@ import { ReservedSolveSummary, SolveSummary } from "../components/SolveSummary";
 import { recordFluency, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
 import { CompactRecentList } from "../components/CompactRecentList";
 import { SessionPicker, SessionEditModal } from "../components/SessionManager";
-import { CaseViewToggles } from "../components/CaseViewToggles";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import type { SessionConfig, StartMethod } from "../types/session";
@@ -994,7 +993,7 @@ function SolvePageInner({
       backView={viewPrefs.backView}
       flatCubeRef={flatCubeRef}
       showFlatView={viewPrefs.flatView}
-      cubeToolbar={<CaseViewToggles {...viewPrefs} />}
+      viewPrefs={viewPrefs}
       cubeSetupAlg=""
       timesMs={sessionTimesMs}
       moveCounts={sessionMoveCounts}

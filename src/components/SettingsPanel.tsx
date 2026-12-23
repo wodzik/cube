@@ -149,7 +149,7 @@ function TurnArrowsSection() {
     <Section title="Smart cube">
       <SettingsRow
         title="Gyroscope"
-        description="Turn the 3D cube as you hold your smart cube (cubes with a gyroscope: most GAN, MoYu AI…). Also switched under the cube, where Reset gyro sets the cube as you hold it now as the cube as shown; a cube can have its own (My cubes)."
+        description="Turn the 3D cube as you hold your smart cube (cubes with a gyroscope: most GAN, MoYu AI…). Also switched under the cube (View), where Reset gyro sets the cube as you hold it now as the cube as shown; a cube can have its own (My cubes)."
         action={
           <select className={selectClass} value={appGyro ? "on" : "off"} onChange={(e) => setAppGyro(e.target.value === "on")}>
             <option value="off">Off</option>

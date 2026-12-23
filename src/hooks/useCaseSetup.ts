@@ -137,7 +137,7 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
         const planned = await planCaseSetup(c.list, c.case_, c.frame, from, cubecoreSolver());
         if (planRef.current !== plan) return;
         if (planned) await followRef.current(planned, plan);
-        else setError("Can't set this case up — if the cube shown isn't yours, solve it and press Mark as solved");
+        else setError("Can't set this case up — if the cube shown isn't yours, solve it and press View → Mark as solved");
       } catch (err) {
         if (planRef.current === plan) setError(err instanceof Error ? err.message : "Couldn't set the case up");
       }

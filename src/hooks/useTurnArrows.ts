@@ -3,7 +3,7 @@
  * cube (and the way back after a slip). One mode: off, round arcs, or
  * ribbons along the edges. The app's mode (Settings, remembered in this
  * browser) — or the connected cube's own (Settings → My cubes), which wins
- * while it's connected. The switch by the cube (CubeTools) turns whichever
+ * while it's connected. The switch by the cube (CubeViewMenu) turns whichever
  * is in force on / off.
  */
 

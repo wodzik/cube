@@ -152,6 +152,13 @@ body {
   --accent-glow: rgba(0, 0, 0, 0.12);
   --move-current: #4f46e5;
   --move-current-glow: rgba(79, 70, 229, 0.25);
+  /* The coloured text (tags, cases, links) dark enough to read on a light page. */
+  --color-red-300: oklch(50.5% 0.213 27.518);
+  --color-amber-300: oklch(55.5% 0.163 48.998);
+  --color-emerald-300: oklch(50.8% 0.118 165.612);
+  --color-cyan-300: oklch(52% 0.105 223.128);
+  --color-sky-300: oklch(50% 0.134 242.749);
+  --color-violet-300: oklch(49.1% 0.27 292.581);
 }
 
 .font-mono,
