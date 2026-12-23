@@ -36,7 +36,8 @@ solution from where you are now) and the optimal solutions afterwards.
 In **F2L · Slots** the solution is shown several ways: the pairs **together**,
 as short as R, U, L and F turns get them (and with R, U, L alone where that
 works), and **pair by pair** with your own algorithms. Any-face solutions are
-added only when they're shorter still. All pairs at once: up to three slots.
+added only when they're shorter still. All pairs at once: with up to three
+pairs out.
 
 | Family | Steps | Optimal lengths |
 |---|---|---|

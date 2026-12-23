@@ -3,7 +3,7 @@ import { type State, applyMoves, checks, formatAlg, invert, solvedState, toFaceT
 import { type F2LSlot, F2L_CASES } from "@wodzik/cubecore/cfop";
 import { stageSolver, type StageSolveOptions } from "@wodzik/cubecore/solve";
 import { type PairsToSolve, hintLine, nextTurn, solveFewest, solvePairByPair, solveTogether } from "./pairSolutions";
-import { frameForBottom } from "./trainerCatalog";
+import { f2lStage, frameForBottom } from "./trainerCatalog";
 
 const solver = { stageSolve: async (def: Parameters<typeof stageSolver>[0], state: State, o?: StageSolveOptions) => stageSolver(def).solve(state, o) };
 const white = frameForBottom("U");
@@ -41,8 +41,8 @@ describe("pairs together", () => {
     for (const s of found) expect(checks.f2lSolved(after(c, s.alg))).toBe(true);
   });
 
-  it("four pairs: not searched", async () => {
-    expect(await solveTogether({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).toEqual([]);
+  it("four slots, two of their pairs out: those two", async () => {
+    expect((await solveTogether({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).map((x) => x.length)).toEqual([12]);
   });
 });
 
@@ -53,7 +53,7 @@ describe("a hint", () => {
       const turn = nextTurn((await hintLine(c, solver))!, c)!;
       expect(turn).toMatch(/^[RULDFB]['2]?$/);
       const from = applyMoves(c.from, toFaceTurns(turn, white).moves);
-      expect((await solveFewest({ ...c, from }, solver))!.length).toBe(best - 1);
+      expect(stageSolver(f2lStage(c.slots)).distance(from, { frame: white })).toBe(best - 1);
     }
   }, 60_000); // builds the any-face tables
 
@@ -75,6 +75,19 @@ describe("a hint", () => {
   it("off the line: no turn of it", async () => {
     const line = (await hintLine({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver))!;
     expect(nextTurn(line, { ...TWO, from: applyMoves(TWO.from, toFaceTurns("D", white).moves) })).toBeNull();
+  });
+});
+
+describe("all four pairs out in the middle of an attempt", () => {
+  it("nothing searched at once (it could take minutes): pair by pair", async () => {
+    // R and L open all four slots; the other slots are meant to be solved.
+    for (const slots of [["FR"], ["FR", "FL"], ["FR", "FL", "BR"]] as F2LSlot[][]) {
+      const c = { ...TWO, slots, from: applyMoves(TWO.from, toFaceTurns("R U L", white).moves) };
+      expect(await solveTogether(c, solver)).toEqual([]);
+      expect(await solveFewest(c, solver)).toBeNull();
+      const line = (await hintLine(c, solver))!;
+      expect(checks.f2lSolved(applyMoves(held(c), line.turns))).toBe(true);
+    }
   });
 });
 

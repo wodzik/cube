@@ -80,10 +80,16 @@ const FRONT_AFTER: Face[] = ["F", "R", "B"];
 const ROUND: F2LSlot[] = ["FL", "FR", "BR", "BL"];
 const slotAfter = (slot: F2LSlot, quarters: number): F2LSlot => ROUND[(ROUND.indexOf(slot) - quarters + 4) % 4];
 
-/** Every pair at once, shortest first. None: over three pairs, or (three) not without a regrip. */
+/** How many pairs are really out now: with the other slots "solved" one of those can be too, in the middle of an attempt. */
+function pairsOut({ from, frame, slots, free }: PairsToSolve): number {
+  const now = reframe(from, frame);
+  return (free ? slots : SLOTS).filter((s) => !checks.pairSolved(now, s)).length;
+}
+
+/** Every pair at once, shortest first. None: over three pairs out (the search could take minutes), or (three) not without a regrip. */
 export async function solveTogether({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution[]> {
-  if (slots.length > 3) return [];
   const counted = free ? slots : SLOTS;
+  if (pairsOut({ from, frame, slots, free }) > 3) return [];
   const best = async (moves: Face[], quarters: number) => {
     const front = frame.face[FRONT_AFTER[quarters]];
     const grip = FRAMES.find((f) => f.face.D === frame.face.D && f.face.F === front)!;
@@ -106,9 +112,9 @@ export async function solveTogether({ from, frame, slots, free }: PairsToSolve, 
     .sort((a, b) => a.length - b.length);
 }
 
-/** Every pair at once in the fewest turns of any face (one or two pairs). */
+/** Every pair at once in the fewest turns of any face (one or two pairs; none with all four out, as in `solveTogether`). */
 export async function solveFewest({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution | null> {
-  if (slots.length > 2) return null;
+  if (slots.length > 2 || pairsOut({ from, frame, slots, free }) > 3) return null;
   const [moves] = await solver.stageSolve(f2lStage(slots, free), from, { frame, all: false, limit: 1 });
   return moves ? { alg: heldAlg(moves, frame), length: moves.length, rul: false } : null;
 }
