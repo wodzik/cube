@@ -3,12 +3,13 @@
  * (Practice ▾, Analyze ▾, ⚙ ▾) so the strip fits narrower screens. A group
  * lights up while you're on one of its pages (its menu marks which).
  *
- * Menus open as `fixed` popovers under their button — the strip scrolls
- * horizontally on phones (overflow), which would clip an absolute one.
+ * Menus open as `fixed` popovers under their button. Phones have no strip:
+ * every page is in one menu behind a button (NavMenu), beside the devices.
  */
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, GraduationCap } from "lucide-react";
+import { ChevronDown, GraduationCap, Menu as MenuIcon } from "lucide-react";
+import { Popover } from "./Popover";
 
 export interface NavItem<T extends string> {
   id: T;
@@ -125,6 +126,52 @@ export function NavBar<T extends string>({ entries, tab, onSelect }: { entries: 
         ) : null
       )}
     </div>
+  );
+}
+
+/** Phones: every page in one menu behind a button, the groups as headings. */
+export function NavMenu<T extends string>({ entries, tab, onSelect }: { entries: NavEntry<T>[]; tab: T; onSelect: (t: T) => void }) {
+  return (
+    <Popover
+      label="Menu"
+      onPage
+      trigger={<MenuIcon size={19} />}
+      buttonClassName="shrink-0 p-2 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 aria-expanded:bg-white/10 aria-expanded:text-white transition-colors"
+      className="w-72 p-1.5"
+    >
+      {(close) => {
+        const row = (i: NavItem<T>, inGroup: boolean) => (
+          <button
+            key={i.id}
+            onClick={() => {
+              close();
+              onSelect(i.id);
+            }}
+            aria-current={i.id === tab ? "page" : undefined}
+            className={`w-full text-left px-3 py-2.5 rounded-lg text-[15px] font-semibold transition-colors ${inGroup ? "pl-5" : ""} ${
+              i.id === tab ? "text-white bg-white/10" : "text-gray-300 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            {i.label}
+            {i.hint && <span className="block text-xs font-normal text-gray-500 mt-0.5">{i.hint}</span>}
+          </button>
+        );
+        return (
+          <nav aria-label="Pages" className="flex flex-col">
+            {entries.map((e, n) =>
+              e.item ? (
+                row(e.item, false)
+              ) : e.menu ? (
+                <div key={n} className="flex flex-col">
+                  <p className="px-3 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-gray-500">{e.menu.label}</p>
+                  {e.menu.items.map((i) => row(i, true))}
+                </div>
+              ) : null
+            )}
+          </nav>
+        );
+      }}
+    </Popover>
   );
 }
 

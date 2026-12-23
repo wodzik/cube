@@ -21,7 +21,7 @@ interface PageBarProps {
 
 export function PageBar({ title, beside, tabs, right, children }: PageBarProps) {
   return (
-    <header className="sticky top-(--header-h) z-30 flex flex-col gap-2 px-4 sm:px-6 py-2.5 bg-gray-950/95 border-b border-white/[0.08]">
+    <header className="page-bar sticky top-(--header-h) z-30 flex flex-col gap-2 px-4 sm:px-6 py-2.5 bg-gray-950/95 border-b border-white/[0.08]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-h-8">
         <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0">{title}</h1>
         {beside}

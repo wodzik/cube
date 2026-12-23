@@ -2,11 +2,12 @@
  * Puts a modal on the modal stack while it's mounted: the page's own keys pause under it, and
  * Escape closes it only when it's the top modal. Given the modal's card, it also keeps keyboard
  * focus in it: focus moves into the card on open, Tab cycles within it (not to the page behind),
- * and focus returns where it was on close. Every modal uses this — OverlayModal, and the few that
+ * and focus returns where it was on close. The phone's Back closes it too (services/backStack). Every modal uses this — OverlayModal, and the few that
  * draw their own card.
  */
 
 import { useEffect, useRef, type RefObject } from "react";
+import { backLayer } from "../services/backStack";
 import { isTop, modalOpened } from "../services/modalStack";
 
 const FOCUSABLE = 'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -17,6 +18,8 @@ export function useModalLayer(onClose: () => void, card?: RefObject<HTMLElement 
   // In an effect, not a state initializer: StrictMode runs those twice and one would never close.
   useEffect(() => {
     const layer = modalOpened();
+    // The phone's Back closes it, as Escape does.
+    const gone = backLayer(() => onCloseRef.current());
     const before = document.activeElement as HTMLElement | null;
     const el = card?.current;
     // Into the card, unless something in it already took focus (an autofocused field).
@@ -40,6 +43,7 @@ export function useModalLayer(onClose: () => void, card?: RefObject<HTMLElement 
     return () => {
       window.removeEventListener("keydown", onKey);
       layer.closed();
+      gone();
       // Unless it has moved on already: closing opened something else, with a field of its own.
       const now = document.activeElement;
       if (before?.isConnected && (!now || now === document.body || el?.contains(now))) before.focus({ preventScroll: true });

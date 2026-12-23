@@ -27,6 +27,8 @@ No backend, no accounts — everything is stored locally in your browser.
 
 The smart cube and the timer connect from the header, on any page, and stay connected across pages; the timer times Speed Solve.
 
+**On a phone** the header is one row with the pages in a menu, and Solve follows what you're doing: while you mix, the whole scramble and the cube; during a solve only its stages with the timer (or the cube — the phone button on the page's bar); after it a card with the time and the stages, put away by your next turn. Held on its side, the scramble sits beside the cube. Back closes whatever is open — a window, a menu, a guide — before it leaves the app.
+
 ### Steps — the step trainers
 
 Every scramble is generated so that the trained target has an **exactly

@@ -28,6 +28,7 @@ import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors
 import { buildCaseSetupAlg } from "../logic/moveParser";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
+import { useBackLayer } from "../hooks/useBackLayer";
 import { useMaskMoves } from "../hooks/useMaskMoves";
 import { useCaseDrill } from "../hooks/useCaseDrill";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
@@ -216,6 +217,11 @@ function AcademyInner() {
     saveAcademyView(lessonId, stepId, openStage ?? undefined);
   }, [lessonId, stepId, openStage, atPractice]);
   const backToPractice = () => setAcademyView(practiceStage ? { stage: practiceStage } : "drill");
+  // The phone's Back: from a guide to where it was opened from (the list, or its step), from the list to practice.
+  const openGuide = typeof academyView === "object" && "guide" in academyView ? academyView : null;
+  // (Not under the tour: Back ends that, and the tour's own way through the guides isn't the user's.)
+  useBackLayer(tourAt === null && (academyView === "guides" || (openGuide !== null && !openGuide.from)), backToPractice);
+  useBackLayer(tourAt === null && openGuide !== null, () => setAcademyView(openGuide?.from ? { stage: openGuide.from } : "guides"));
   const tour = tourAt !== null && <Tour notes={TOUR} at={tourAt} onAt={tourTo} onDone={endTour} />;
 
   // Back at the drill its cube is a new one: the case is put on it again.

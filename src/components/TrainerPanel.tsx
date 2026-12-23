@@ -17,7 +17,7 @@
 import type { TimerState, TimerTime } from "../logic/timerState";
 import { timerRuns } from "../services/timing";
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef } from "react";
-import { TrainLayout, type TrainLayoutMode } from "./TrainLayout";
+import { TrainLayout, type PhoneView, type TrainLayoutMode } from "./TrainLayout";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { CubeOptions } from "./CubeOptions";
 import type { CaseViewPrefs } from "../hooks/useCaseViewPrefs";
@@ -189,6 +189,12 @@ export interface TrainerPanelProps {
   onPickSolve?: (i: number) => void;
   /** Rendered ABOVE the chart, inside the same (now fixed-width, page-height) stats column — e.g. a page's own attempt-summary card. Not used by SolvePage, which shows its just-finished solve via `centerReplacement` instead (see SolvePage.tsx). */
   statsAside?: ReactNode;
+
+  // ── Phones ──
+  /** A phone's own layout by the page's phase (TrainLayout's PhoneView). */
+  phone?: PhoneView;
+  /** Phones, while mixing: a line in the timer's place (the last time). */
+  phoneLine?: ReactNode;
 }
 
 export function TrainerPanel({
@@ -269,7 +275,16 @@ export function TrainerPanel({
   onPickSolve,
   showAo12,
   statsAside,
+  phone,
+  phoneLine,
 }: TrainerPanelProps) {
+  // A phone's running solve has the whole screen: the app's header and the page's bar are put away (style.css).
+  const phoneSolving = phone?.phase === "solving";
+  useEffect(() => {
+    if (!phoneSolving) return;
+    document.documentElement.dataset.phoneFocus = "";
+    return () => void delete document.documentElement.dataset.phoneFocus;
+  }, [phoneSolving]);
   // The same function on every render: the chart isn't drawn again for it.
   const pickRef = useRef(onPickSolve);
   pickRef.current = onPickSolve;
@@ -283,6 +298,7 @@ export function TrainerPanel({
       header={header}
       leftAside={leftAside}
       layout={layout}
+      phone={phone}
       sequence={
         <div ref={sequenceSlot.ref} className="w-full" style={{ minHeight: sequenceSlot.minHeight || undefined }}>
           {sequenceTop}
@@ -319,7 +335,7 @@ export function TrainerPanel({
               the same block — instead of squeezed under the timer. Still
               clickable: opens the solve analysis. */}
           {summary && (
-            <Tap onClick={onCenterClick} className="w-full flex justify-center mt-4">
+            <Tap onClick={onCenterClick} className="tp-summary w-full flex justify-center mt-4">
               {summary}
             </Tap>
           )}
@@ -336,7 +352,8 @@ export function TrainerPanel({
               beside it in one phase and wrap in the next, moving the cube),
               and their row keeps one height whichever buttons it holds. */}
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-6 gap-y-3">
-            <Tap onClick={onCenterClick} className="relative">
+            {phoneLine && <div className="tp-phone-line hidden">{phoneLine}</div>}
+            <Tap onClick={onCenterClick} className={`tp-timer relative ${isInspecting ? "tp-inspecting" : ""}`}>
               {timerNote && <div className="absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap">{timerNote}</div>}
               {isInspecting ? (
                 <InspectionCountdown secondsLeft={inspectionSecondsLeft} mode={inspectionMode} />
@@ -359,7 +376,7 @@ export function TrainerPanel({
           </div>
 
           {/* Always a line, empty when there's no hint (a running solve): the timer and cube don't move as hints come and go. No animation: an endless one, even on an empty line, repaints the window on every frame. */}
-          <p className="text-gray-500 text-sm tracking-wide text-center" aria-hidden={!hintText}>
+          <p className="tp-hint text-gray-500 text-sm tracking-wide text-center" aria-hidden={!hintText}>
             {hintText || "\u00a0"}
           </p>
         </>
@@ -371,7 +388,7 @@ export function TrainerPanel({
               center (stacked on phones). */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10">
             <div
-              className={`relative ${
+              className={`tp-cube-cell relative ${
                 backView === "side-by-side" ? "w-[min(calc(100vw-2rem),36rem)] xl:w-[44rem] aspect-[2/1]" : "w-72 sm:w-80 xl:w-96 aspect-square"
               }`}
             >
@@ -424,7 +441,7 @@ export function TrainerPanel({
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="tp-cube-options flex flex-wrap items-center justify-center gap-2">
             <CubeOptions prefs={viewPrefs} />
           </div>
         </div>

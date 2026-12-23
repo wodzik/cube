@@ -2,7 +2,7 @@
  * Reads a share link (`#s=<payload>`, see logic/shareLink.ts) from the URL:
  * on load and whenever the hash changes (pasting another link into a tab that
  * is already open). `close` clears the hash without adding a history entry, so
- * a reload doesn't reopen the preview.
+ * neither a reload nor Back reopens the preview.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -28,8 +28,12 @@ export function useSharedSolve(): { state: SharedSolveState; close: () => void }
   }, []);
 
   const close = useCallback(() => {
-    history.replaceState(null, "", location.pathname + location.search);
     setState(null);
+    // The preview is a layer with a history entry of its own over the link's (services/backStack): the hash
+    // is cleared once that entry is gone, on the link's own — else Back would come to the link and open it again.
+    setTimeout(() => {
+      if (parseShareHash(location.hash) !== null) history.replaceState(history.state, "", location.pathname + location.search);
+    }, 300);
   }, []);
 
   return { state, close };
