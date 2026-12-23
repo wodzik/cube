@@ -10,7 +10,7 @@
  *
  *   sequence slot → MoveSequenceDisplay + the just-finished-solve `summary` under it
  *   center  slot  → centerTop + [TimerDisplay/InspectionCountdown | controls + centerBottom] row + hintText
- *   cube    slot  → CubeVisualisation (+ flat view beside it) + the View menu
+ *   cube    slot  → CubeVisualisation (+ flat view beside it) + Cube options
  *   stats   slot  → StatsChart
  */
 
@@ -19,7 +19,7 @@ import { PageLabel } from "./PageLabel";
 import type { ReactNode, RefObject } from "react";
 import { TrainLayout, type TrainLayoutMode } from "./TrainLayout";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
-import { CubeViewMenu } from "./CubeViewMenu";
+import { CubeOptions } from "./CubeOptions";
 import type { CaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { CubeVisualisation, type CubeVisualisationRef, type VisualizationMode } from "./CubeVisualisation";
 import type { StickeringMaskOrbits } from "../types/cube";
@@ -162,7 +162,7 @@ export interface TrainerPanelProps {
    */
   flatCubeRef?: RefObject<CubeVisualisationRef | null>;
   showFlatView?: boolean;
-  /** The page's view options (back of the cube, flat view), for the View menu under the cube. */
+  /** The page's view options (back of the cube, flat view), for Cube options under the cube. */
   viewPrefs?: CaseViewPrefs;
   /**
    * Rendered as a full-cover overlay directly on top of the cube (dimming
@@ -426,7 +426,7 @@ export function TrainerPanel({
             )}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <CubeViewMenu prefs={viewPrefs} />
+            <CubeOptions prefs={viewPrefs} />
           </div>
         </div>
       }

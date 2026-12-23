@@ -46,7 +46,7 @@ Any colour down (colour neutral), retry of the exact same case, and
 length were optimal, the next ones get one move longer.
 
 The next scramble is generated **from wherever your cube is** — there is
-no re-solving between attempts. *View → Mark as solved* (under the cube)
+no re-solving between attempts. *Cube options → Mark as solved* (under the cube)
 recovers from any tracking drift.
 
 ## Requirements
@@ -77,7 +77,7 @@ Pushes to `main` are tested, built and deployed to GitHub Pages
 
 First use: open the app in Chrome / Edge, press **Cube** (top right), pick
 your cube in the Bluetooth chooser, and make sure the cube is **solved**
-(or press *View → Mark as solved* under the cube). The solver builds its tables on first use (in a
+(or press *Cube options → Mark as solved* under the cube). The solver builds its tables on first use (in a
 worker; the trainers' tables are kept in IndexedDB) — the first case of a
 kind can take a few seconds.
 

@@ -1,5 +1,5 @@
 /**
- * Under a page's cube: one "View" button with everything about the cube shown
+ * Under a page's cube: one "Cube options" button with everything about the cube shown
  * — its hidden faces, the flat view, and with a smart cube connected the turn
  * arrows, the gyroscope and "Mark as solved" (the app keeps the cube's state
  * across pages: this is how to tell it the cube is solved). "Reset gyro" is
@@ -45,7 +45,7 @@ function ActionRow({ icon, label, title, onClick, done = false }: { icon: ReactN
   );
 }
 
-export function CubeViewMenu({ prefs }: { prefs?: CaseViewPrefs }) {
+export function CubeOptions({ prefs }: { prefs?: CaseViewPrefs }) {
   const conn = useSmartCubeConnection();
   const { arrows, toggleArrows } = useTurnArrows();
   const { gyro, supported: hasGyro, toggleGyro, resetGyro } = useGyro();
@@ -55,10 +55,10 @@ export function CubeViewMenu({ prefs }: { prefs?: CaseViewPrefs }) {
   return (
     <>
       <Popover
-        label="View options"
+        label="Cube options"
         trigger={
           <>
-            <SlidersHorizontal size={13} /> View
+            <SlidersHorizontal size={13} /> Cube options
           </>
         }
         buttonClassName="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-gray-400 hover:text-gray-100 hover:bg-white/[0.06] aria-expanded:text-gray-100 aria-expanded:bg-white/[0.06] transition-colors"

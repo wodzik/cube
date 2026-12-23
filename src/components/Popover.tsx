@@ -1,5 +1,5 @@
 /**
- * Popover — a button with a small window of options by it: the cube's View
+ * Popover — a button with a small window of options by it: the cube's
  * options, a solve's rarer actions. Opens under its button, or over it when
  * there's no room, and stays with it while the page scrolls. Closed by
  * Escape, a click elsewhere or the button; while open it's the top layer

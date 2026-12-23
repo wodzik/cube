@@ -1,7 +1,7 @@
 /**
  * Bluetooth connection panel — cube (required) + timer (optional, solve mode only).
  * Purely presentational: receives connection state + callbacks. (Mark as
- * solved / turn arrows live by the cube — CubeViewMenu.)
+ * solved / turn arrows live by the cube — CubeOptions.)
  */
 
 import { Bluetooth, BluetoothConnected, BatteryFull, BatteryMedium, BatteryLow, Timer } from "lucide-react";
