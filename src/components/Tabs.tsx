@@ -14,7 +14,12 @@ export interface TabItem<T> {
 }
 
 /** A click leaves the keyboard with the page (its Space starts the timer); Tab still reaches them. */
-export const keepFocus = (e: MouseEvent) => e.preventDefault();
+export const keepFocus = (e: MouseEvent) => {
+  // A field being typed in saves when it's left: leave it first.
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
+  e.preventDefault();
+};
 
 interface ChoiceProps<T> {
   items: readonly TabItem<T>[];

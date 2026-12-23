@@ -345,9 +345,13 @@ export default function VersusPage() {
     [startAt]
   );
 
-  // "done" is the first one home; the others may still be solving.
-  const racing = phase === "countdown" || phase === "running" || (phase === "done" && results.slice(0, count).some((r) => !r));
-  useEffect(() => (racing ? timerRuns() : undefined), [racing]);
+  const racing = phase === "countdown" || phase === "running";
+  useEffect(() => {
+    if (!racing) return;
+    const over = timerRuns();
+    // The first one home ends the round, but the others may still be solving: a while longer.
+    return () => void setTimeout(over, 30_000);
+  }, [racing]);
   const allConnected = sessions.every(Boolean);
   const winnerResult = winner !== null ? results[winner] : null;
   /** 1-based place among those finished. */
