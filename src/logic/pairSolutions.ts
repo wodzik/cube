@@ -120,7 +120,7 @@ const TURN_BACK = ["", "y", "y'", "y2", "x", "x'", "z", "z'", "x2", "z2"];
 function doneBy(state: State, slot: F2LSlot, kept: readonly F2LSlot[], alg: string): { alg: string; turns: Move[] } | null {
   for (const auf of AUFS) {
     try {
-      const written = simplify(parseAlg(`${auf} ${alg.replace(/[()]/g, " ")}`));
+      const written = simplify(parseAlg(`${auf} ${alg}`));
       const { moves: turns, frame } = toFaceTurns(written);
       const after = applyMoves(state, turns);
       if (!checks.crossSolved(after) || ![slot, ...kept].every((s) => checks.pairSolved(after, s))) continue;
@@ -191,6 +191,20 @@ export const pairsOf = (c: { def: { id: string }; variant: string; slots: readon
 export async function f2lSolutions(c: PairsToSolve, solver: PairSolver): Promise<F2LSolutions> {
   const [together, pairByPair] = await Promise.all([solveTogether(c, solver), solvePairByPair(c, solver)]);
   return { pairs: c.slots.length, together, fewest: null, pairByPair };
+}
+
+/**
+ * The first turn from here, by the face as the cube is held now (a solution's
+ * y is counted in, so nothing has to be turned round for a hint). One or two
+ * pairs: a turn of a solution as short as any face allows — the one the
+ * attempt is judged by; more: of the shortest known. Null: no way found.
+ */
+export async function firstTurn(c: PairsToSolve, solver: PairSolver): Promise<string | null> {
+  const [together, fewest] = await Promise.all([solveTogether(c, solver), solveFewest(c, solver)]);
+  const best = fewest && !together.some((s) => s.length === fewest.length) ? fewest : together[0];
+  const alg = best?.alg ?? (await solvePairByPair(c, solver))?.steps[0]?.alg;
+  const turn = alg && toFaceTurns(alg).moves[0];
+  return turn ? formatAlg([turn]) : null;
 }
 
 export async function withFewest(found: F2LSolutions, c: PairsToSolve, solver: PairSolver): Promise<F2LSolutions> {

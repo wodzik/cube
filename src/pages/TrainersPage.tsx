@@ -69,7 +69,7 @@ import {
   trainerById,
 } from "../logic/trainerCatalog";
 import { heldAlg } from "../logic/frameView";
-import { type F2LSolutions, f2lSolutions, keepTables, pairsOf, solveTogether, withFewest } from "../logic/pairSolutions";
+import { type F2LSolutions, f2lSolutions, firstTurn, keepTables, pairsOf, withFewest } from "../logic/pairSolutions";
 import { PairSolutions } from "../components/PairSolutions";
 import { LADDER_THRESHOLD, LADDER_WINDOW, type TrainerCase, drawCase, earnsLevelUp, judgeAttempt, solutionsFrom as solutionsOf } from "../logic/trainerSession";
 import { cubecoreSolver } from "../services/cubecoreSolver";
@@ -284,7 +284,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         setHint(null);
         setRevealed(null);
         setRevealedPairs(null);
-        askedRef.current++;
+        setNoWay(false);
+        positionRef.current++;
         hintUsedRef.current = false;
         if (virtual) {
           view.setState(attempt.caseState);
@@ -411,19 +412,22 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
 
   const solutionsFrom = useCallback((a: Attempt, from: State, limit: number) => solutionsOf(a, from, limit, cubecoreSolver()), []);
 
-  // The newest question asked: an answer to an older one (a turn, another case since) is dropped.
-  const askedRef = useRef(0);
+  // Which position a question was asked about: an answer that comes after a turn, or another case, is dropped.
+  const positionRef = useRef(0);
+  const [noWay, setNoWay] = useState(false);
 
   const requestHint = async () => {
     if (!current || isHintLoading) return;
     setIsHintLoading(true);
+    const position = positionRef.current;
     try {
       const pairs = pairsOf(current, nowState(current));
-      const together = pairs ? await solveTogether(pairs, cubecoreSolver()) : [];
-      const [first] = together.length ? [together[0].alg] : await solutionsFrom(current, nowState(current), 1);
+      if (pairs) await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
+      const first = pairs ? await firstTurn(pairs, cubecoreSolver()) : (await solutionsFrom(current, nowState(current), 1))[0]?.split(" ")[0];
+      if (positionRef.current !== position) return;
+      setNoWay(!first);
       if (first) {
-        // A y alone is no turn yet.
-        setHint(first.match(/^(?:y2?'? )?\S+/)?.[0] ?? null);
+        setHint(first);
         hintUsedRef.current = true;
       }
     } finally {
@@ -434,12 +438,12 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const requestReveal = async () => {
     if (!current || isRevealLoading) return;
     setIsRevealLoading(true);
-    const asked = ++askedRef.current;
+    const position = positionRef.current;
     try {
       const pairs = pairsOf(current, nowState(current));
       if (pairs) {
         const quick = await f2lSolutions(pairs, cubecoreSolver());
-        if (askedRef.current !== asked) return;
+        if (positionRef.current !== position) return;
         const any = quick.together.length > 0 || !!quick.pairByPair?.steps.length;
         if (any) {
           setRevealedPairs(quick);
@@ -448,7 +452,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         }
         await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
         const all = await withFewest(quick, pairs, cubecoreSolver());
-        if (askedRef.current !== asked) return;
+        if (positionRef.current !== position) return;
+        setNoWay(!any && !all.fewest);
         if (any || all.fewest) {
           setRevealedPairs(all);
           hintUsedRef.current = true;
@@ -467,7 +472,11 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
 
   // A hint is for the state it was asked in — the next move makes it stale.
   const solveMoveCount = state.moveLog.length;
-  useEffect(() => setHint(null), [solveMoveCount]);
+  useEffect(() => {
+    setHint(null);
+    setNoWay(false);
+    positionRef.current++;
+  }, [solveMoveCount]);
 
   // ─── the verdict ───
 
@@ -507,10 +516,9 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       const pairs = pairsOf(a, a.caseState);
       if (pairs) await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
       const { attempt, analysis, optimalSolutions } = await judgeAttempt(a, facts, cubecoreSolver(), OPTIMAL_SOLUTIONS_SHOWN);
-      const pairSolutions = pairs ? await f2lSolutions(pairs, cubecoreSolver()).catch(() => undefined) : undefined;
       saveTrainerAttempt(attempt);
       setAttempts(getTrainerAttempts());
-      setSummary({ attempt, analysis, optimalSolutions, pairSolutions });
+      setSummary({ attempt, analysis, optimalSolutions });
 
       // Ladder: level up after LADDER_WINDOW attempts at this level ≥ LADDER_THRESHOLD optimal.
       const s = settingsRef.current;
@@ -521,6 +529,12 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         return; // the level change starts the next case
       }
       void startNextAttempt();
+      // The ways through come after: neither the verdict nor the next case waits for them.
+      if (!pairs) return;
+      const ways = await f2lSolutions(pairs, cubecoreSolver())
+        .then((found) => withFewest(found, pairs, cubecoreSolver()))
+        .catch(() => undefined);
+      if (ways) setSummary((v) => (v?.attempt.id === attempt.id ? { ...v, pairSolutions: ways } : v));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase, solveTimeMs]);
@@ -638,7 +652,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const loadingText = isGenerating
     ? "Generating a case… (the first one of a kind builds its tables)"
     : (genError ?? (shown?.virtual ? "Recognize — no scramble: the case is on the screen; recognise it and solve it from there" : undefined));
-  const canHint = shown && (["cmll", "oll", "pll"].includes(shown.def.id) || shown.def.stage(shown.variant, shown.slots) !== null);
+  const canHint = shown && (["cmll", "oll", "pll", "f2l"].includes(shown.def.id) || shown.def.stage(shown.variant, shown.slots) !== null);
 
   const chip = (active: boolean) =>
     `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? "text-white bg-white/[0.08]" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]"}`;
@@ -814,6 +828,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                 </span>
               )}
             </div>
+            {noWay && <p className="text-xs text-gray-400">No way found from here: is the cross still solved?</p>}
             {revealedPairs && (
               <div className="w-full flex justify-center max-h-64 overflow-y-auto">
                 <PairSolutions solutions={revealedPairs} />

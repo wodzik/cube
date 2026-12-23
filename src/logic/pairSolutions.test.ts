@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { type State, applyMoves, checks, formatAlg, invert, solvedState, toFaceTurns, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, F2L_CASES } from "@wodzik/cubecore/cfop";
 import { stageSolver, type StageSolveOptions } from "@wodzik/cubecore/solve";
-import { type PairsToSolve, solvePairByPair, solveTogether } from "./pairSolutions";
+import { type PairsToSolve, f2lSolutions, firstTurn, solveFewest, solvePairByPair, solveTogether } from "./pairSolutions";
 import { frameForBottom } from "./trainerCatalog";
 
 const solver = { stageSolve: async (def: Parameters<typeof stageSolver>[0], state: State, o?: StageSolveOptions) => stageSolver(def).solve(state, o) };
@@ -43,6 +43,23 @@ describe("pairs together", () => {
 
   it("four pairs: not searched", async () => {
     expect(await solveTogether({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).toEqual([]);
+  });
+});
+
+describe("a hint", () => {
+  it("a turn that brings the any-face optimum closer, with no turning round", async () => {
+    for (const c of [TWO, caseOf("y U' R U2 R' U R U' R' y'", ["BR"]), caseOf("D R D' R U R' U F' U F", ["FR", "FL"])]) {
+      const best = (await solveFewest(c, solver))!.length;
+      const turn = (await firstTurn(c, solver))!;
+      expect(turn).toMatch(/^[RULDFB]['2]?$/);
+      const from = applyMoves(c.from, toFaceTurns(turn, white).moves);
+      expect((await solveFewest({ ...c, from }, solver))!.length).toBe(best - 1);
+    }
+  }, 60_000); // builds the any-face tables
+
+  it("four pairs: from the pair-by-pair way", async () => {
+    expect(await firstTurn({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).toMatch(/^[RULDFB]['2]?$/);
+    expect((await f2lSolutions({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).pairByPair!.steps.length).toBe(2);
   });
 });
 
