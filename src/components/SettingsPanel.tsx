@@ -9,7 +9,9 @@
  */
 
 import { OverlayModal } from "./OverlayModal";
+import { useSeasonPreference } from "../hooks/useSeason";
 import type { ThemePreference, UseThemeReturn } from "../hooks/useTheme";
+import type { SeasonPreference } from "../logic/season";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDown, Bug, Moon, Sun, Monitor } from "lucide-react";
 import { SKINS } from "@wodzik/cubecore/render";
@@ -608,6 +610,7 @@ const THEMES: Array<{ value: ThemePreference; label: string; icon: React.ReactNo
 
 function AppearanceSection({ theme }: { theme: UseThemeReturn }) {
   const [solveAnimation, setSolveAnimation] = useSolveAnimation();
+  const [season, setSeason] = useSeasonPreference();
   return (
     <Section title="Appearance">
       <SettingsRow
@@ -630,6 +633,18 @@ function AppearanceSection({ theme }: { theme: UseThemeReturn }) {
               </button>
             ))}
           </div>
+        }
+      />
+      <SettingsRow
+        title="Seasonal look"
+        description="Auto: Christmas from 6 December, New Year from the 29th to 1 January. Or keep one on all year."
+        action={
+          <select className={selectClass} value={season} onChange={(e) => setSeason(e.target.value as SeasonPreference)} aria-label="Seasonal look">
+            <option value="auto">Auto</option>
+            <option value="christmas">Christmas</option>
+            <option value="newyear">New Year</option>
+            <option value="off">Off</option>
+          </select>
         }
       />
       <SettingsRow

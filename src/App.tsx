@@ -14,9 +14,11 @@ import { UpdateNotice } from "./components/UpdateNotice";
 import { AlgorithmDataUpdateNotice } from "./components/AlgorithmDataUpdateNotice";
 import { AppLogo } from "./components/AppLogo";
 import { DeviceButtons } from "./components/DeviceButtons";
+import { HeaderLights, SeasonalHat } from "./components/SeasonalHeader";
 import { Wordmark } from "./components/Wordmark";
 import { AcademyIcon, NavBar, type NavEntry } from "./components/NavBar";
 import { Settings } from "lucide-react";
+import { useSeason } from "./hooks/useSeason";
 import { useTheme } from "./hooks/useTheme";
 import { useBackClosable } from "./hooks/useBackClosable";
 
@@ -35,6 +37,7 @@ const CaseStatsPage = lazy(() => import("./pages/CaseStatsPage"));
 const InsightsPage = lazy(() => import("./pages/InsightsPage"));
 const AcademyPage = lazy(() => import("./pages/AcademyPage"));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
+const SeasonalLook = lazy(() => import("./seasonal/SeasonalLook"));
 const DebugPage = lazy(() => import("./pages/DebugPage"));
 // The read-only preview a share link opens (#s=…) — loaded only when there is one.
 const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
@@ -88,6 +91,7 @@ export default function App() {
     }
   };
   const theme = useTheme();
+  const season = useSeason();
   // Analyze a scramble from anywhere (a solve's analysis…): switch to the tab with it filled in.
   const [analyzeRequest, setAnalyzeRequest] = useState<AnalyzeRequest | null>(null);
   useEffect(
@@ -141,7 +145,10 @@ export default function App() {
           <div className="w-full flex flex-wrap sm:grid sm:grid-cols-[1fr_auto_1fr] items-center gap-y-0.5 min-w-0">
             <div className="flex items-center min-w-0">
               <button onClick={() => goTo("solve")} title="Speed Solve" className="flex items-center gap-2 rounded-xl px-1 sm:px-0 text-gray-300 hover:text-white">
-                <AppLogo className="hidden sm:block size-12 shrink-0" />
+                <span className="relative hidden sm:block shrink-0">
+                  <AppLogo className="size-12" />
+                  {season && <SeasonalHat season={season} />}
+                </span>
                 <Wordmark className="sm:hidden xl:block h-9 xl:h-10 w-auto" />
               </button>
             </div>
@@ -162,6 +169,7 @@ export default function App() {
               </button>
             </div>
           </div>
+          {season === "christmas" && <HeaderLights />}
         </header>
         <Suspense key={pageEpoch} fallback={null}>
           {tab === "solve" && <SolvePage />}
@@ -177,6 +185,12 @@ export default function App() {
           {tab === "academy" && <AcademyPage />}
           {tab === "debug" && <DebugPage />}
         </Suspense>
+
+        {season && (
+          <Suspense fallback={null}>
+            <SeasonalLook season={season} />
+          </Suspense>
+        )}
 
         {settingsOpen && (
           <Suspense fallback={null}>

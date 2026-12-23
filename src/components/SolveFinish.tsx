@@ -2,7 +2,9 @@
  * The end of a solve: a gleam runs across the cube's stickers, a ring of
  * streaks in its colours opens from behind it, its pieces part for a moment
  * and stickers fly round it. A new best has fireworks behind the whole page
- * instead, two bottles of champagne and a banner across the cube. Plays once
+ * instead, two bottles of champagne and a banner across the cube — at
+ * Christmas snowflakes for the fireworks and two presents for the bottles, at
+ * New Year more fireworks. Plays once
  * when mounted (key it by the solve), then draws nothing.
  *
  * Two canvases fixed over the window, in the body: one behind
@@ -12,6 +14,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BestBanner } from "./BestBanner";
+import { seasonNow } from "../hooks/useSeason";
 import type { CubeRenderer } from "@wodzik/cubecore/render";
 
 const SOLVE_MS = 1500;
@@ -71,6 +74,9 @@ const BURSTS: readonly Burst[] = [
   { at: 2800, page: true, x: 0.72, y: 0.45, size: 1.3, colors: [3, 1] },
   { at: 2920, x: 0, y: -1.5, size: 1.2, colors: [4, 0] },
 ];
+
+/** New Year's Eve: between the others. */
+const MORE_BURSTS: readonly Burst[] = BURSTS.filter((b) => b.page).map((b, i) => ({ ...b, at: b.at + 70, x: (b.x + 0.37) % 1, y: 0.15 + ((b.y + 0.21) % 0.6), size: b.size * 1.15, colors: [i % 6, (i + 3) % 6] as const }));
 
 /** Champagne: the corks go, then it sprays this long. */
 const POP_MS = 450;
@@ -168,6 +174,8 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
       return true;
     };
     const light = document.documentElement.getAttribute("data-theme") === "light";
+    const season = seasonNow();
+    const bursts = season === "newyear" ? [...BURSTS, ...MORE_BURSTS] : BURSTS;
     const cube = renderer();
     const mask = silhouette(cube);
     const shine = mask && document.createElement("canvas");
@@ -243,8 +251,21 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
       }
     };
 
+    /** Six arms with two pairs of twigs each, turning slowly as it opens and goes. */
+    const snowflake = (x: number, y: number, r: number, t: number, n: number) => {
+      const color = light ? ["#5b8fc7", "#c2410c", "#15803d"][n % 3] : ["#e8f3ff", "#93c5fd", "#fca5a5"][n % 3];
+      const alpha = (1 - t) ** 0.8;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + n + t * 0.7;
+        const at = (d: number, turn = 0, twig = 0): [number, number] => [x + Math.cos(a) * d + Math.cos(a + turn) * twig, y + Math.sin(a) * d + Math.sin(a + turn) * twig + unit * 0.3 * t * t];
+        const line = (p: [number, number], q: [number, number]) => glow(back, ...p, ...q, color, unit * 0.02, alpha);
+        line(at(r * 0.08), at(r));
+        for (const [d, twig] of [[0.5, 0.26], [0.76, 0.18]] as const) for (const turn of [0.9, -0.9]) line(at(r * d), at(r * d, turn, r * twig));
+      }
+    };
+
     const fireworks = (ms: number) => {
-      BURSTS.forEach((b, n) => {
+      bursts.forEach((b, n) => {
         const x = b.page ? b.x * page.w - cx : b.x * unit;
         const y = b.page ? b.y * page.h - cy : b.y * unit;
         const rise = (ms - b.at + RISE_MS) / RISE_MS;
@@ -264,6 +285,7 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
           back.arc(x, y, unit * 0.12 * (1.4 - flash), 0, Math.PI * 2);
           back.fill();
         }
+        if (season === "christmas") return snowflake(x, y, b.size * unit * 0.62 * easeOut(t * 1.3), t, n);
         for (let i = 0; i < SPARKS; i++) {
           const seed = n * 100 + i;
           const angle = ((i + uneven(seed) * 0.7) / SPARKS) * Math.PI * 2;
@@ -451,6 +473,83 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
       front.globalAlpha = 1;
     };
 
+    /** A present left or right of the cube: it shakes, its lid flies off and stickers and snow spray out. */
+    const present = (ms: number, side: -1 | 1) => {
+      const inn = easeOut(ms / 380);
+      const alpha = Math.min(inn, 1 - clamp((ms - 3300) / 500));
+      if (alpha <= 0) return;
+      const popped = ms - POP_MS - (side > 0 ? 130 : 0);
+      const size = unit * 0.95;
+      const x = side * Math.min(unit * 2.1, page.w / 2 - size * 0.3);
+      const floor = unit * (1.7 + 0.6 * (1 - inn));
+      if (popped > 0) {
+        for (let i = 0; i < DROPS; i++) {
+          const out = (i / DROPS) * SPRAY_MS;
+          const t = (popped - out) / DROP_MS;
+          if (t <= 0 || t >= 1) continue;
+          const seed = i + (side > 0 ? 500 : 0);
+          const force = (1 - 0.45 * (out / SPRAY_MS)) * (0.65 + 0.35 * uneven(seed));
+          const angle = -side * 0.16 + (uneven(seed + 0.3) - 0.5) * 0.85;
+          const px = x + (uneven(seed + 0.1) - 0.5) * size * 0.6 + Math.sin(angle) * force * unit * 3.7 * t;
+          const py = floor - size * 0.8 - Math.cos(angle) * force * unit * 3.7 * t + unit * 3.1 * t * t;
+          front.globalAlpha = Math.min(1, (1 - t) * 1.8) * alpha;
+          if (i % 3) {
+            front.fillStyle = light ? "#9db7d3" : "#f1f6fc";
+            front.beginPath();
+            front.arc(px, py, unit * (0.014 + 0.026 * uneven(seed + 0.9)), 0, Math.PI * 2);
+            front.fill();
+          } else {
+            const s = unit * 0.11;
+            front.save();
+            front.translate(px, py);
+            front.rotate(seed + t * 7);
+            front.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(t * 9 + seed)));
+            front.fillStyle = colors[(i / 3) % colors.length];
+            front.beginPath();
+            front.roundRect(-s / 2, -s / 2, s, s, s * 0.2);
+            front.fill();
+            front.restore();
+          }
+        }
+      }
+      const paper = side < 0 ? "#dc2626" : "#15803d";
+      const shade = side < 0 ? "#a81b1b" : "#0f5f2d";
+      const ribbon = "#facc15";
+      front.save();
+      front.globalAlpha = alpha;
+      front.translate(x + (popped < 0 ? Math.sin(ms / 16) * size * 0.03 : 0), floor);
+      front.fillStyle = paper;
+      front.fillRect(-size * 0.42, -size * 0.72, size * 0.84, size * 0.72);
+      front.fillStyle = shade;
+      front.fillRect(size * 0.2, -size * 0.72, size * 0.22, size * 0.72);
+      front.fillStyle = ribbon;
+      front.fillRect(-size * 0.08, -size * 0.72, size * 0.16, size * 0.72);
+      front.restore();
+      // The lid: off, up and turning.
+      const up = Math.max(0, popped) / CORK_MS;
+      if (up < 1) {
+        front.save();
+        front.globalAlpha = alpha * Math.min(1, (1 - up) * 4);
+        front.translate(x + side * unit * 1.3 * up, floor - size * 0.72 - unit * 4 * up + unit * 4 * up * up);
+        front.rotate(side * up * 5);
+        front.fillStyle = paper;
+        front.beginPath();
+        front.roundRect(-size * 0.48, -size * 0.2, size * 0.96, size * 0.22, size * 0.03);
+        front.fill();
+        front.fillStyle = ribbon;
+        front.fillRect(-size * 0.08, -size * 0.2, size * 0.16, size * 0.22);
+        front.strokeStyle = ribbon;
+        front.lineWidth = size * 0.07;
+        for (const k of [-1, 1]) {
+          front.beginPath();
+          front.ellipse(k * size * 0.15, -size * 0.29, size * 0.14, size * 0.08, k * -0.5, 0, Math.PI * 2);
+          front.stroke();
+        }
+        front.restore();
+      }
+      front.globalAlpha = 1;
+    };
+
     const gleam = (ms: number) => {
       const t = (ms - 20) / (best ? 560 : 380);
       const c = shine?.getContext("2d");
@@ -493,8 +592,7 @@ export function SolveFinish({ best = null, colors, sideBySide = false, renderer 
       gleam(ms);
       if (best) {
         fireworks(ms);
-        champagne(ms, -1);
-        champagne(ms, 1);
+        for (const side of [-1, 1] as const) (season === "christmas" ? present : champagne)(ms, side);
       } else {
         streaks(ms);
         flying(ms);

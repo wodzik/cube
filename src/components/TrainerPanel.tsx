@@ -15,7 +15,8 @@
  */
 
 import type { TimerState, TimerTime } from "../logic/timerState";
-import type { ReactNode, RefObject } from "react";
+import { timerRuns } from "../services/timing";
+import { type ReactNode, type RefObject, useEffect } from "react";
 import { TrainLayout, type TrainLayoutMode } from "./TrainLayout";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { CubeOptions } from "./CubeOptions";
@@ -266,6 +267,8 @@ export function TrainerPanel({
   showAo12,
   statsAside,
 }: TrainerPanelProps) {
+  const timing = timerState === "solving";
+  useEffect(() => (timing ? timerRuns() : undefined), [timing]);
   const sequenceSlot = useKeptHeight<HTMLDivElement>(holdSequenceSpace, sequenceSpaceKey);
   return (
     <TrainLayout

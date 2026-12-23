@@ -36,6 +36,7 @@ import { type Move, type State, applyMoves, formatAlg, isSolved, parseAlg, solve
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { SimulatedCube, SmartCubeSession as SmartCubeSessionClass, type SmartCubeSession } from "@wodzik/cubecore/bluetooth";
 import { SKINS } from "@wodzik/cubecore/skin";
+import { timerRuns } from "../services/timing";
 import { openCubeSession, trackKnownCube, useSmartCube } from "../hooks/useSmartCube";
 import { type SkinName, lookForCube, resolveSkin, useCubeLook } from "../hooks/useCubeLook";
 import { useTurnArrows } from "../hooks/useTurnArrows";
@@ -344,6 +345,8 @@ export default function VersusPage() {
     [startAt]
   );
 
+  const racing = phase === "countdown" || phase === "running";
+  useEffect(() => (racing ? timerRuns() : undefined), [racing]);
   const allConnected = sessions.every(Boolean);
   const winnerResult = winner !== null ? results[winner] : null;
   /** 1-based place among those finished. */
