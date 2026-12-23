@@ -26,7 +26,7 @@ export function PageBar({ title, beside, tabs, right, children }: PageBarProps) 
         <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0">{title}</h1>
         {beside}
         {tabs && <div className="order-last sm:order-none w-full sm:w-auto min-w-0 flex flex-wrap items-center gap-x-3 gap-y-2">{tabs}</div>}
-        {right && <div className="ml-auto flex items-center justify-end gap-2 min-w-0">{right}</div>}
+        {right && <div className="ml-auto flex flex-wrap items-center justify-end gap-2 min-w-0">{right}</div>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">{children}</div>}
     </header>

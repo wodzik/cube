@@ -369,7 +369,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
           </div>
 
           {/* The cube: the scramble, then the line of the method shown */}
-          <div className="lg:sticky lg:top-24 flex flex-col items-center gap-2 min-w-0">
+          <div className="lg:sticky lg:top-[calc(var(--header-h)+4.5rem)] flex flex-col items-center gap-2 min-w-0">
             <div className="w-full max-w-80 aspect-square">
               <CubeVisualisation key={`${scramble}|${playAlg}`} setupAlg={scramble} alg={playAlg} controlPanel="bottom-row" tempoScale={2} className="size-full" />
             </div>
