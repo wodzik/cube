@@ -36,6 +36,7 @@ import type { SolveRecord } from "../types/solve";
 import { frameForBottom } from "./trainerCatalog";
 import type { StageBoundary } from "./stageDetection/types";
 import { HOLDS, isLastLayerSet, turnsKey, writtenAs } from "./algorithmTurns";
+import { canonical } from "./caseSetup";
 import { heldTokens, trueGripAt } from "./solveRotations";
 
 export type CaseKind = "f2l" | "af2l" | "oll" | "pll" | "cmll";
@@ -340,8 +341,10 @@ function pairDone(record: SolveRecord, frame: Frame, slot: F2LSlot, from: number
     turns: turnsKey(moves.map((m) => ({ ...m, family: face[m.family as Face] })), "as-held"),
   });
   const tokens = record.scrambleGrip === undefined ? null : heldTokens(record);
-  // Held when the pair itself began: a rotation after the top layer's turns still comes first.
-  const first = moves.findIndex((m) => m.family !== "U");
+  // Held when the pair itself began: a rotation after the top layer's turns, or after something taken back, still comes first.
+  let first = 0;
+  for (let n = 1; n <= moves.length; n++) if (canonical(moves.slice(0, n)).every((m) => m.family === "U")) first = n;
+  first = moves.findIndex((m, i) => i >= first && m.family !== "U");
   const grip = tokens && trueGripAt(record, tokens, from + Math.max(0, first));
   if (!grip) return { held: false, seen: HOLDS.map(seenAs) };
   if (grip.face.D !== frame.face.D) return { held: true, seen: [] };

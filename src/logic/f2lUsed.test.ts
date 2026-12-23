@@ -4,7 +4,7 @@ import { IDENTITY_FRAME, applyMoves, formatAlg, invert, parseAlg, solvedState, t
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { caseList } from "../services/caseList";
 import { defaultChoices } from "../services/defaultChoices";
-import { acceptUsed, keepMine, usedAlgorithms, usedInStage, writeDefaultAs } from "../services/usedAlgorithms";
+import { acceptUsed, f2lDoneIn, keepMine, usedAlgorithms, usedInStage, writeDefaultAs } from "../services/usedAlgorithms";
 import { saveSolve } from "../services/solveStore";
 import type { SolveRecord } from "../types/solve";
 import { algorithmKey, algorithmMark, alsoWrittenAs, startsRotated } from "./algorithmTurns";
@@ -166,6 +166,62 @@ describe("the F2L algorithm really used", () => {
   });
 });
 
+describe("cases a review found", () => {
+  it("a turn taken back before the rotation doesn't fix the slot", () => {
+    const r = solveWith("R U R'", { turned: "y", gyro: "" });
+    const at = r.rotations![0].after;
+    const slip = ["F", "F'"].map((move) => ({ move, timestamp: 0, relativeMs: r.moves[at - 1].relativeMs, phase: "active" as const }));
+    const moves = [...r.moves.slice(0, at), ...slip, ...r.moves.slice(at)];
+    const slipped = { ...r, id: "slip", moves, rotations: [{ after: at + 2, t: 0, move: "y" }], cfop: computeStageBoundaries(cfopStageDetector, moves, startStateOf(r.scramble)) };
+    expect(pairOf(slipped).pair).toEqual({ held: true, seen: [{ slot: "FR", turns: "R U R'" }] });
+  });
+
+  it("hold not known: a default starting with a rotation is the default", () => {
+    const rotated = casesOf("FR").filter((c) => startsRotated(key(getDefaultVariant(c)!.alg)));
+    expect(rotated.length).toBeGreaterThan(0);
+    for (const c of rotated) for (let i = 0; i < 8; i++) save(getDefaultVariant(c)!.alg, { turned: i % 2 ? "y" : "" });
+    for (const c of rotated) expect(used("FR", c.name)).toBeUndefined();
+  });
+
+  it("a default chosen before choices were noted is yours: neither guessed at nor mirrored over", () => {
+    const { alg } = otherOf("FR", "F2L 5");
+    const c = caseOf("FR", "F2L 5");
+    const third = c.algList.find((v) => ![key(alg), key(getDefaultVariant(c)!.alg)].includes(key(v.alg)) && !startsRotated(key(v.alg)))!;
+    caseList("f2l", "front-right").setDefault("F2L 5", third.id, "not-started");
+    expect(defaultChoices("f2l", "front-right")["F2L 5"]).toBeUndefined();
+    for (let i = 0; i < 10; i++) save(alg, { turned: i % 2 ? "y" : "" });
+    expect(used("FR", "F2L 5")).toBeUndefined();
+  });
+
+  it("two slots with different mirrors: one accepted settles it", () => {
+    const [left, back] = mirrorsOf("FR");
+    let tried = 0;
+    for (const c of casesOf("FR").slice(0, 20)) {
+      for (const { slot, mirror } of [left, back]) {
+        const name = mirrorCase("FR", c, { slot, mirror })!;
+        const v = caseOf(slot, name).algList.find((x) => !startsRotated(key(x.alg)) && key(x.alg) !== key(getDefaultVariant(caseOf(slot, name))!.alg) && c.algList.some((w) => key(w.alg) === mirrorTurns(key(x.alg), mirror)));
+        if (v) for (let i = 0; i < 4; i++) save(v.alg, { gyro: "" });
+      }
+      const offer = used("FR", c.name);
+      if (!offer?.mirrorOf) continue;
+      tried++;
+      acceptUsed(listOf("FR"), c.name, offer);
+      expect(used("FR", c.name)).toBeUndefined();
+    }
+    expect(tried).toBeGreaterThan(3);
+  });
+
+  it("the case window counts what was done in its slot, your own way too", () => {
+    const { alg } = otherOf("FR", "F2L 5");
+    const { pair } = pairOf(solveWith(alg, { turned: "y", gyro: "" }));
+    expect(f2lDoneIn("front-right", "F2L 5")(pair!)).toBe(key(alg));
+    expect(f2lDoneIn("front-left", "F2L 5")(pair!)).toBeUndefined();
+    const own = { held: true, seen: [{ slot: "FL" as const, turns: "own" }] };
+    expect(f2lDoneIn("front-left", "F2L 5")(own)).toBeNull();
+    expect(f2lDoneIn("front-right", "F2L 5")(own)).toBeUndefined();
+  });
+});
+
 describe("the mirror to start with", () => {
   it("a mirror's mirror is the case and the turns again", () => {
     for (const slot of SLOTS)
@@ -222,7 +278,7 @@ describe("the mirror to start with", () => {
     const mine = getDefaultVariant(caseOf("FL", name))!;
     expect(key(mine.alg)).toBe(turns);
     expect(mine.learningStatus).toBe("not-started");
-    expect(defaultChoices("f2l", "front-left")[name]?.accepted).toBeUndefined();
+    expect(defaultChoices("f2l", "front-left")[name]?.accepted).toEqual({ turns, mirror: true });
     expect(used("FL", name)).toBeUndefined();
   });
 });

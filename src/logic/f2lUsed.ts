@@ -15,7 +15,7 @@ import { type Face, type Move, applyMoves, invert, parseAlg, solvedState, toFace
 import { type F2LSlot, recognizeF2L } from "@wodzik/cubecore/cfop";
 import type { DefaultChoices } from "../services/defaultChoices";
 import type { AlgorithmCase } from "../types/algorithm";
-import { algorithmKey, startsRotated, turnsKey } from "./algorithmTurns";
+import { algorithmKey, startsRotated, turnsKey, turnsOnly } from "./algorithmTurns";
 import { getDefaultVariant } from "./algGroupConfig";
 import type { PairDone } from "./solveCases";
 import { type CaseUse, type UsedAlgorithm, ENOUGH, drillUses, latestUses, mostOf, offered, usedAlgorithm } from "./usedAlgorithm";
@@ -31,6 +31,8 @@ export interface PairUse {
 export interface SlotCase {
   kase: AlgorithmCase;
   choices: DefaultChoices;
+  /** You chose its default yourself (not one offered here). */
+  byHand: boolean;
 }
 export type SlotCases = Partial<Record<F2LSlot, SlotCase>>;
 
@@ -51,11 +53,26 @@ const defaultKey = (c: SlotCase) => algorithmKey("f2l", getDefaultVariant(c.kase
 const turnsIn = (p: PairUse, slot: F2LSlot) => p.pair.seen.find((s) => s.slot === slot)?.turns;
 
 /** The slot whose default, chosen by hand, the turns are: that's where it was done. */
-const chosenSlot = (p: PairUse, slots: SlotCases) =>
+const chosenSlot = (pair: PairDone, slots: SlotCases) =>
   ORDER.find((s) => {
     const c = slots[s];
-    return c?.choices.chosenAt !== undefined && turnsIn(p, s) === defaultKey(c);
+    return !!c?.byHand && pair.seen.find((x) => x.slot === s)?.turns === turnsOnly(defaultKey(c) ?? "");
   });
+
+const lists = (slots: SlotCases) => new Map(ORDER.map((s) => [s, new Set(slots[s]?.kase.algList.map((v) => algorithmKey("f2l", v.alg)))]));
+/** The slot it's taken for by the turns alone; undefined: no slot's algorithm. */
+const likelySlot = (pair: PairDone, known: ReturnType<typeof lists>) => ORDER.find((s) => pair.seen.some((x) => x.slot === s && known.get(s)!.has(x.turns)));
+
+/** How a pair went in this slot: the algorithm's turns, null for your own way, undefined when it was done in another. An own way with the hold not known is told in the first slot only. */
+export function doneIn(slot: F2LSlot, slots: SlotCases, pair: PairDone): string | null | undefined {
+  const known = lists(slots);
+  const at = pair.held ? pair.seen[0]?.slot : (chosenSlot(pair, slots) ?? likelySlot(pair, known) ?? ORDER[0]);
+  if (at !== slot) return undefined;
+  const turns = pair.seen.find((s) => s.slot === slot)!.turns;
+  const mine = defaultKey(slots[slot]!);
+  if (!pair.held && mine && turns === turnsOnly(mine)) return mine; // (it may have started with the default's rotation)
+  return known.get(slot)!.has(turns) ? turns : null;
+}
 
 interface SlotUses {
   uses: CaseUse[];
@@ -67,19 +84,19 @@ function slotUses(slot: F2LSlot, slots: SlotCases, pairs: readonly PairUse[]): S
   const uses: CaseUse[] = [...drillUses("f2l", slots[slot]!.kase)];
   const open: PairUse[] = [];
   for (const p of pairs) {
-    const at = p.pair.held ? p.pair.seen[0]?.slot : chosenSlot(p, slots);
-    if (at === slot) uses.push({ at: p.at, turns: turnsIn(p, slot)! });
+    const at = p.pair.held ? p.pair.seen[0]?.slot : chosenSlot(p.pair, slots);
+    if (at === slot) uses.push({ at: p.at, turns: p.pair.held ? turnsIn(p, slot)! : defaultKey(slots[slot]!)! });
     else if (!p.pair.held && !at) open.push(p);
   }
   // A default chosen by hand isn't argued with by a guess.
-  return { uses, guess: slots[slot]!.choices.chosenAt === undefined ? guess(slot, slots, open) : null };
+  return { uses, guess: slots[slot]!.byHand ? null : guess(slot, slots, open) };
 }
 
 function guess(slot: F2LSlot, slots: SlotCases, open: readonly PairUse[]): SlotUses["guess"] {
   if (open.length < GUESS_FROM) return null;
-  const known = new Map(ORDER.map((s) => [s, new Set(slots[s]?.kase.algList.map((v) => algorithmKey("f2l", v.alg)))]));
+  const known = lists(slots);
   const latest = open
-    .filter((p) => p.pair.seen.some((s) => known.get(s.slot)!.has(s.turns)))
+    .filter((p) => likelySlot(p.pair, known))
     .sort((a, b) => b.at - a.at)
     .slice(0, GUESS_LAST);
   if (latest.length < GUESS_FROM) return null;
@@ -89,8 +106,11 @@ function guess(slot: F2LSlot, slots: SlotCases, open: readonly PairUse[]): SlotU
   if (count < latest.length * GUESS_SHARE) return null;
   const done = latest.filter((p) => alike(p) === most);
   if (new Set(done.map((p) => p.slot)).size < GUESS_SLOTS) return null;
-  const seenIn = ORDER.find((s) => known.get(s)!.has(turnsIn(done[0], s) ?? null));
-  return seenIn === slot ? { turns: turnsIn(done[0], slot)!, count, of: latest.length } : null;
+  if (likelySlot(done[0].pair, known) !== slot) return null;
+  // The default's turns: it's the default, whether or not it starts with a rotation.
+  const turns = turnsIn(done[0], slot)!;
+  const mine = defaultKey(slots[slot]!) ?? "";
+  return { turns: turns === turnsOnly(mine) ? mine : turns, count, of: latest.length };
 }
 
 /** What the uses say; null: nothing, or the default already. */
@@ -155,15 +175,17 @@ export function f2lUsed(slot: F2LSlot, caseName: string, from: F2LSource): UsedA
   const here = slotUses(slot, slots, from.pairs(caseName));
   const used = usedIn(slot, slots, here);
   if (used) return used;
-  if (here.guess || own.choices.chosenAt !== undefined || latestUses("f2l", own.kase, here.uses, own.choices).length) return null;
+  if (here.guess || own.byHand || latestUses("f2l", own.kase, here.uses, own.choices).length) return null;
   for (const other of mirrorsOf(slot)) {
     const name = mirrorCase(slot, own.kase, other);
     const theirs = name ? from.slots(name) : {};
     const there = theirs[other.slot];
     if (!name || !there) continue;
-    const turns = there.choices.accepted && there.choices.accepted === defaultKey(there) ? there.choices.accepted : usedIn(other.slot, theirs, slotUses(other.slot, theirs, from.pairs(name)))?.turns;
+    const { accepted } = there.choices;
+    const turns = accepted && !accepted.mirror && accepted.turns === defaultKey(there) ? accepted.turns : usedIn(other.slot, theirs, slotUses(other.slot, theirs, from.pairs(name)))?.turns;
     if (!turns || startsRotated(turns)) continue;
     const mirror = mirrorTurns(turns, other.mirror);
+    if (mirror === defaultKey(own)) return null; // that's the one already: not on to the next slot's
     const variant = offered("f2l", own.kase, mirror, own.choices);
     if (variant) return { variant, turns: mirror, count: 0, of: 0, mirrorOf: { slot: other.slot, caseName: name } };
   }

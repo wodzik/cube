@@ -5,12 +5,13 @@
  */
 
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
-import { type AlgorithmSet, type LastLayerSet, algorithmStatus, isLastLayerSet, sameAlgorithm } from "../logic/algorithmTurns";
+import { type AlgorithmSet, type LastLayerSet, algorithmKey, algorithmStatus, isLastLayerSet, sameAlgorithm } from "../logic/algorithmTurns";
 import { getDefaultVariant } from "../logic/algGroupConfig";
-import { type F2LSource, type PairUse, type SlotCases, f2lUsed } from "../logic/f2lUsed";
-import { SLOT_SUBGROUP, type StageCase, isRealCase, solveCases } from "../logic/solveCases";
+import { type F2LSource, type PairUse, type SlotCases, doneIn, f2lUsed } from "../logic/f2lUsed";
+import { type PairDone, SLOT_SUBGROUP, type StageCase, isRealCase, solveCases } from "../logic/solveCases";
 import { type CaseUse, type UsedAlgorithm, drillUses, usedAlgorithm } from "../logic/usedAlgorithm";
 import type { SolveRecord } from "../types/solve";
+import { subgroupCaseSource } from "./algGroupRegistry";
 import { caseList } from "./caseList";
 import { defaultChoices, keepDefault, noteAccepted, noteDefaultChosen } from "./defaultChoices";
 import { getSolves, solveEndedAt } from "./solveStore";
@@ -47,27 +48,43 @@ function solveUses(set: LastLayerSet): Map<string, CaseUse[]> {
   return out;
 }
 
+/** Every slot's F2L list, by case name. */
+function f2lSlots(): F2LSource["slots"] {
+  const lists = (Object.keys(SLOT_SUBGROUP) as F2LSlot[]).map((slot) => ({
+    slot,
+    cases: new Map(caseList("f2l", SLOT_SUBGROUP[slot]).cases().map((c) => [c.name, c])),
+    bundled: new Map(subgroupCaseSource("f2l", SLOT_SUBGROUP[slot]).base().map((c) => [c.name, c])),
+    choices: defaultChoices("f2l", SLOT_SUBGROUP[slot]),
+  }));
+  return (name) =>
+    Object.fromEntries(
+      lists.flatMap(({ slot, cases, bundled, choices }) => {
+        const kase = cases.get(name);
+        if (!kase) return [];
+        const own = choices[name] ?? {};
+        const mine = getDefaultVariant(kase)?.alg ?? "";
+        const first = bundled.get(name);
+        // (Choices made before they were noted: the default isn't the set's.)
+        const byHand = own.accepted?.turns !== algorithmKey("f2l", mine) && (own.chosenAt !== undefined || (!!first && !sameAlgorithm("f2l", mine, getDefaultVariant(first)?.alg ?? "")));
+        return [[slot, { kase, choices: own, byHand }]];
+      })
+    ) as SlotCases;
+}
+
+/** How F2L pairs of a case went in one slot (logic/f2lUsed.doneIn). */
+export function f2lDoneIn(subgroup: string, caseName: string): (pair: PairDone) => string | null | undefined {
+  const slot = slotOf(subgroup);
+  const slots = f2lSlots()(caseName);
+  return (pair) => (slot && slots[slot] ? doneIn(slot, slots, pair) : undefined);
+}
+
 /** The same for F2L pairs, with every slot's list. */
 function f2lSource(): F2LSource {
   const pairs = new Map<string, PairUse[]>();
   eachSolve("CFOP", (cases, at) => {
     for (const c of Object.values(cases)) if (c.kind === "f2l" && isRealCase(c) && c.slot && !c.after) push(pairs, c.name, { at, slot: c.slot, get pair() { return c.pair ?? { held: true, seen: [] }; } });
   });
-  const lists = (Object.keys(SLOT_SUBGROUP) as F2LSlot[]).map((slot) => ({
-    slot,
-    cases: new Map(caseList("f2l", SLOT_SUBGROUP[slot]).cases().map((c) => [c.name, c])),
-    choices: defaultChoices("f2l", SLOT_SUBGROUP[slot]),
-  }));
-  return {
-    pairs: (name) => pairs.get(name) ?? [],
-    slots: (name) =>
-      Object.fromEntries(
-        lists.flatMap(({ slot, cases, choices }) => {
-          const kase = cases.get(name);
-          return kase ? [[slot, { kase, choices: choices[name] ?? {} }]] : [];
-        })
-      ) as SlotCases,
-  };
+  return { pairs: (name) => pairs.get(name) ?? [], slots: f2lSlots() };
 }
 
 /** Per case name: the algorithm used where it isn't the default (`only`: just that case). */
@@ -115,7 +132,7 @@ export function acceptUsed({ set, subgroup }: UsedIn, caseName: string, used: Us
   if (!kase) return;
   const status = algorithmStatus(set, kase, used.variant.alg);
   list.setDefault(caseName, used.variant.id, status === "not-started" && !used.mirrorOf ? "learned" : status);
-  if (set === "f2l" && !used.mirrorOf) noteAccepted(set, subgroup, caseName, used.turns);
+  if (set === "f2l") noteAccepted(set, subgroup, caseName, { turns: used.turns, ...(used.mirrorOf ? { mirror: true } : {}) });
 }
 
 /** "Keep mine": this algorithm isn't offered for the case again. */

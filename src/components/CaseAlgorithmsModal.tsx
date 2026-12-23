@@ -17,9 +17,9 @@ import { type CaseKind, CASE_KIND_LABEL, caseLocation, caseTitle } from "../logi
 import { type CaseRecognizeStats, type CaseSolveStats, caseKey, collectCaseStats, drillCase, fmtMs, fmtSec, recognizeStats, variantStats } from "../logic/caseStats";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { formatRelativeTime } from "../logic/statistics";
-import { alsoWrittenAs, isAlgorithmSet, isLastLayerSet } from "../logic/algorithmTurns";
+import { alsoWrittenAs, isAlgorithmSet, writtenAs } from "../logic/algorithmTurns";
 import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
-import { writeDefaultAs } from "../services/usedAlgorithms";
+import { f2lDoneIn, writeDefaultAs } from "../services/usedAlgorithms";
 import { AlsoWrittenAs, UsedAlgorithmOffer } from "./UsedAlgorithm";
 
 interface CaseAlgorithmsModalProps {
@@ -67,22 +67,22 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
   );
   // Algorithms you've drilled (and the default one) first; the rest of the set on request.
   const [showAll, setShowAll] = useState(false);
-  // How each algorithm went in your solves (by its place in the list; F2L: a pair in another slot was done with that slot's list).
+  // How each algorithm went in your solves (by its place in the list; F2L: those done in this slot, as seen).
   const inSolves = useMemo(() => {
     const by = new Map<number | null, number[]>();
+    const here = kind === "f2l" && kase && location.subgroup ? f2lDoneIn(location.subgroup, name) : null;
     for (const s of stats?.seen ?? []) {
-      let at = s.variantIndex;
+      let at: number | null | undefined;
+      if (here && kase) {
+        const turns = s.pair && here(s.pair);
+        at = turns ? kase.algList.indexOf(writtenAs("f2l", kase, turns)[0]) : turns === null ? null : undefined;
+      } else at = s.variantIndex;
       if (at === undefined) continue;
-      if (at !== null && kind === "f2l") {
-        const alg = s.alg;
-        at = kase?.algList.findIndex((v) => v.alg === alg) ?? -1;
-        if (at < 0) continue;
-      }
       by.set(at, [...(by.get(at) ?? []), s.executionMs]);
     }
     return by;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stats, kase, revision]);
+  }, [stats, kase, revision, location.subgroup]);
   const solveUse = (index: number | null) => {
     const xs = inSolves.get(index);
     return xs?.length ? { count: xs.length, mean: xs.reduce((a, b) => a + b, 0) / xs.length } : null;
@@ -212,7 +212,7 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
                       {(() => {
                         const u = useOf(r);
                         return u ? (
-                          <p className="text-[10px] text-emerald-300/80 mt-0.5" title={isLastLayerSet(kind) ? "Recognised in your solves turn by turn (the AUF and slips aside)" : "Recognised in your solves by what the moves did (setups and slips aside)"}>
+                          <p className="text-[10px] text-emerald-300/80 mt-0.5" title={isAlgorithmSet(kind) ? "Recognised in your solves turn by turn (the AUF and slips aside)" : "Recognised in your solves by what the moves did (setups and slips aside)"}>
                             in your solves: {u.count}× · execution {fmtMs(u.mean)} s
                           </p>
                         ) : null;

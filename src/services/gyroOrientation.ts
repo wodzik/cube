@@ -34,7 +34,8 @@ const SCRAMBLE_MOVES = 5;
 /** The grip most of the session's moves `from`…`to` (numbers; `to` not included) were made in, as a rotation from white top / green front; null: not known. Moves before the last recalibration say nothing. */
 export function mostGrip(recorder: GripRecorder, from: number, to: number): string | null {
   // The first reading (again after a reset) has no rotation: grips before it are from another reference.
-  const since = recorder.history.filter((e) => e.rotation === "").at(-1)?.after ?? Infinity;
+  // (Dropped from a long history: all that's kept came after it.)
+  const since = (recorder.history.filter((e) => e.rotation === "").at(-1) ?? recorder.history[0])?.after ?? Infinity;
   const counts = new Map<string, number>();
   let n = 0;
   for (let i = Math.max(from, since); i < to; i++) {

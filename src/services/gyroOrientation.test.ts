@@ -32,6 +32,8 @@ describe("mostGrip", () => {
     const r = recorder([[0, "y", ""], [12, "y2", "y"], [16, "y", "y'"]]);
     expect(mostGrip(r, 2, 22)).toBe("y");
     expect(mostGrip(r, 12, 17)).toBe("y2");
+    // A long session: the first reading is no longer kept.
+    expect(mostGrip(recorder([[100, "y2", "y"], [112, "y", "y'"]]), 100, 120)).toBe("y2");
   });
 
   it("not known: too few moves, or a recalibration after them", () => {

@@ -61,6 +61,8 @@ function startRotation(moves: readonly Move[]): string | null {
 /** Between the rotation an F2L algorithm starts with and its turns. */
 const HELD = "|";
 export const startsRotated = (key: string): boolean => key.includes(HELD);
+/** The turns alone — all the cube can tell. */
+export const turnsOnly = (key: string): string => key.slice(key.indexOf(HELD) + 1);
 
 function f2lKey(alg: string): string | null {
   const moves = parseAlg(alg);
