@@ -72,6 +72,41 @@ describe("share link codec", () => {
     expect(back({ moves: shifted(0), timeMs: Math.round(last) })).toEqual({ pickupMs: null, putDownMs: null });
   });
 
+  it("carries a solve's rotations, so it's shown as it was seen; when asked; else, and without them, version 1 as before", () => {
+    const base = makeRecord(40, 9);
+    const on = { rotations: true };
+    const rotations = [
+      { after: 3, t: 1234, move: "y" },
+      { after: 3, t: 1300, move: "x y'" },
+      { after: 20, t: 9000, move: "z2" },
+    ];
+    const back = decodeSolve(encodeSolve({ ...base, startRotation: "x2 y", scrambleGrip: "", rotations }, on)!)!.record;
+    expect([back.startRotation, back.scrambleGrip]).toEqual(["x2 y", ""]);
+    expect(back.rotations).toEqual([
+      { after: 3, t: 1230, move: "y" },
+      { after: 3, t: 1300, move: "x y'" },
+      { after: 20, t: 9000, move: "z2" },
+    ]);
+    // Held as the gyro says from the start, nothing turned, no scramble's grip.
+    const still = decodeSolve(encodeSolve({ ...base, startRotation: "" }, on)!)!.record;
+    expect([still.startRotation, still.rotations, still.scrambleGrip]).toEqual(["", [], undefined]);
+    const plain = encodeSolve(base, on)!;
+    // Not asked for: the link stays as short as it was.
+    expect(encodeSolve({ ...base, startRotation: "x2 y", rotations })).toBe(encodeSolve(base)!);
+    expect(decodeSolve(plain)!.record.startRotation).toBeUndefined();
+    expect(plain.startsWith("AQ")).toBe(true); // version byte 1
+    // A rotation past the last move, or cut off: not a link.
+    const withRotations = encodeSolve({ ...base, startRotation: "", rotations: [{ after: 40, t: 0, move: "y" }] }, on)!;
+    expect(decodeSolve(withRotations)).not.toBeNull();
+    // What can't be read back isn't written: the link is the plain one.
+    for (const bad of [[{ after: 41, t: 0, move: "y" }], [{ after: 5, t: 0, move: "" }], Array.from({ length: 201 }, (_, i) => ({ after: 1, t: i * 10, move: "y" }))])
+      expect(encodeSolve({ ...base, startRotation: "", rotations: bad }, on)).toBe(plain);
+    // Stored out of order: carried in the order they're read in.
+    const mixed = decodeSolve(encodeSolve({ ...base, startRotation: "", rotations: [{ after: 12, t: 500, move: "y" }, { after: 11, t: 520, move: "x" }] }, on)!)!.record;
+    expect(mixed.rotations!.map((x) => [x.after, x.move])).toEqual([[11, "x"], [12, "y"]]);
+    expect(decodeSolve(withRotations.slice(0, -2))).toBeNull();
+  });
+
   it("stays compact: a typical solve is a few hundred characters, a 1000-move one still under 2200", () => {
     expect(encodeSolve(makeRecord(60, 1))!.length).toBeLessThan(200);
     expect(encodeSolve(makeRecord(100, 2))!.length).toBeLessThan(300);

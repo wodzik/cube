@@ -12,7 +12,7 @@ import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import type { HandTimes } from "../logic/handTimes";
 import { type StageCase, caseTitle, isRealCase } from "../logic/solveCases";
 import { type CurrentItem, type DisplayItem, isCurrent } from "../logic/solveRotations";
-import type { StepSolution, StepTag, StepVerdict } from "../logic/stepTags";
+import { DETOUR_MIN_OVER, type StepSolution, type StepTag, type StepVerdict } from "../logic/stepTags";
 import { isAlgorithmSet } from "../logic/algorithmTurns";
 import { useStageUsedAlgorithm } from "../hooks/useUsedAlgorithms";
 import { stageCubeColors } from "./cubeColors";
@@ -105,16 +105,91 @@ function tagTitle(tag: StepTag, v: StepVerdict): string {
   }
 }
 
-/** The step's tags (GLOSSARY: Step tag) and how far over the reference it went. */
+/**
+ * A step's moves, counted as they were made: a slice or a wide move is one, a rotation none.
+ * With the rotations recorded that's the moves shown under it. Without them the cube's two face
+ * turns for an M are shown as they came, and the count is the verdict's, which knows an
+ * algorithm's slices; with neither, the face turns.
+ */
+export function stepMoves(timing: StageTiming, items: readonly DisplayItem[], verdict: StepVerdict | undefined, held: boolean): number {
+  if (held) return items.filter((i) => !i.rotation).length || timing.moveCount;
+  return verdict?.count ?? timing.moveCount;
+}
+
+/**
+ * The verdict for the count that is shown: with rotations recorded an M is one move, while the
+ * verdict may have counted its two face turns — so its "over" comes down with the count.
+ */
+export function countedVerdict(v: StepVerdict | undefined, count: number): StepVerdict | undefined {
+  if (!v || count >= v.count) return v;
+  const over = Math.max(0, v.over - (v.count - count));
+  if (over === v.over) return { ...v, count };
+  const moveTag = v.moveTag === "detour" && over < DETOUR_MIN_OVER ? null : v.moveTag;
+  return { ...v, count, over, moveTag: over === 0 && v.reference && (moveTag === null || moveTag === "detour") ? "clean" : moveTag };
+}
+
+/** How a step's move count stands against its reference (GLOSSARY: Step tag), as a colour. */
+type MoveGrade = "shortest" | "brilliant" | "longer" | "detour";
+const GRADE_LOOK: Record<MoveGrade, { look: string; dot: string; legend: string }> = {
+  shortest: { look: "bg-emerald-500/10 text-emerald-300", dot: "bg-emerald-400", legend: "the shortest known" },
+  brilliant: { look: "bg-sky-500/15 text-sky-300", dot: "bg-sky-400", legend: "brilliant: shorter still" },
+  longer: { look: "bg-amber-500/10 text-amber-300", dot: "bg-amber-400", legend: "longer" },
+  detour: { look: "bg-red-500/10 text-red-300", dot: "bg-red-400", legend: "a long way round" },
+};
+function moveGrade(v: StepVerdict | undefined): MoveGrade | null {
+  if (!v) return null;
+  if (v.moveTag === "brilliant") return "brilliant";
+  if (v.moveTag === "detour") return "detour";
+  if (v.over > 0) return "longer";
+  return v.moveTag === "clean" ? "shortest" : null;
+}
+function gradeTitle(grade: MoveGrade | null, v: StepVerdict | undefined): string {
+  const ref = v?.reference?.length;
+  switch (grade) {
+    case "shortest":
+      return "As short as the shortest known here";
+    case "brilliant":
+      return v && ref !== undefined && v.count < ref ? `Shorter than the shortest known here (${ref})` : "The next pair came with it";
+    case "longer":
+      return `${v?.over} more than the shortest known here (${ref})`;
+    case "detour":
+      return `A long way round — ${ref} would do`;
+    default:
+      return "Nothing known to compare it with";
+  }
+}
+
+/** A step's moves on its row, coloured by how they stand against the shortest known. */
+function MoveCount({ count, verdict }: { count: number; verdict?: StepVerdict }) {
+  const grade = moveGrade(verdict);
+  return (
+    <span className={`whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={gradeTitle(grade, verdict)}>
+      {count} {count === 1 ? "move" : "moves"}
+      {grade === "longer" || grade === "detour" ? <span className="opacity-80"> +{verdict!.over}</span> : null}
+    </span>
+  );
+}
+
+/** What the colours of the move counts say. */
+function MoveLegend() {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-[11px] text-gray-400">
+      <span>Moves against the shortest known:</span>
+      {(Object.keys(GRADE_LOOK) as MoveGrade[]).map((g) => (
+        <span key={g} className="flex items-center gap-1.5 whitespace-nowrap">
+          <span className={`size-2 rounded-full ${GRADE_LOOK[g].dot}`} /> {GRADE_LOOK[g].legend}
+        </span>
+      ))}
+    </li>
+  );
+}
+
+/** The step's tags (GLOSSARY: Step tag) beside its move count: the rare ones by name, and how it went in time. */
 function StepTags({ verdict, withTimes }: { verdict: StepVerdict; withTimes: boolean }) {
-  const tags: StepTag[] = [...(verdict.moveTag ? [verdict.moveTag] : []), ...(withTimes ? verdict.timeTags : [])];
+  // (Clean is the move count's green; Brilliant and Detour are worth their word.)
+  const tags: StepTag[] = [...(verdict.moveTag && verdict.moveTag !== "clean" ? [verdict.moveTag] : []), ...(withTimes ? verdict.timeTags : [])];
   return (
     <>
-      {verdict.over > 0 && (
-        <span className="whitespace-nowrap text-[11px] font-semibold tabular-nums text-gray-400" title={`${verdict.over} more than the shortest known here (${verdict.reference?.length})`}>
-          +{verdict.over}
-        </span>
-      )}
       {tags.map((t) => (
         <span key={t} className={`whitespace-nowrap text-[11px] font-semibold rounded-md px-1.5 py-0.5 ${TAG_LOOK[t].look}`} title={tagTitle(t, verdict)}>
           {TAG_LOOK[t].label}
@@ -224,8 +299,9 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
   const timings = steps.map((s) => s.timing);
   return (
     <ul className="divide-y divide-white/[0.06]">
+      {steps.some((s) => moveGrade(s.verdict) !== null) && <MoveLegend />}
       {!moveCountOnly && hands.pickupMs !== null && <HandTimeRow label="Pickup" ms={hands.pickupMs} title="Timer started → first turn" />}
-      {steps.map(({ timing, items, stageCase, verdict, reached, solving, practise }) => {
+      {steps.map(({ timing, items, stageCase, verdict: found, reached, solving, practise }) => {
         const name = stepName(timing.stage, timing.detail);
         // No moves of its own: done by the step before's last turn, or by the scramble — or never got to.
         const skipped = timing.moveCount === 0;
@@ -238,6 +314,9 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
             </li>
           );
         const open = openStage === timing.stage;
+        // An M is one, not the two face turns the cube reports.
+        const count = stepMoves(timing, items, found, held);
+        const verdict = countedVerdict(found, count);
         const realCase = isRealCase(stageCase) ? stageCase : null;
         const used = offerUsed && realCase && isAlgorithmSet(realCase.kind) ? realCase : null;
         const toggle = () => {
@@ -265,10 +344,11 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
                     {caseTitle(realCase)}
                   </button>
                 )}
+                <MoveCount count={count} verdict={verdict} />
                 {verdict && <StepTags verdict={verdict} withTimes={!moveCountOnly} />}
                 {used && !open && <StepUsedAlgorithm stageCase={used} revision={defaultsRevision} open={false} onAnswer={onDefaultChange} />}
               </div>
-              <span className="font-mono tabular-nums text-[15px] font-semibold text-gray-100">{moveCountOnly ? `${timing.moveCount} moves` : seconds(timing.totalMs)}</span>
+              <span className="font-mono tabular-nums text-[15px] font-semibold text-gray-100">{moveCountOnly ? `${count} moves` : seconds(timing.totalMs)}</span>
               <ChevronRight size={16} className={`shrink-0 text-gray-500 transition-transform ${open ? "rotate-90" : ""}`} />
             </div>
             {open && (
@@ -283,7 +363,9 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
                       <Fact label="Execution">{seconds(timing.executionMs)}</Fact>
                     </>
                   )}
-                  <Fact label="Moves">{timing.moveCount}</Fact>
+                  <Fact label="Moves" title={count !== timing.moveCount && !held ? `${timing.moveCount} face turns as the cube reports them — a slice is two` : undefined}>
+                    {count}
+                  </Fact>
                   {stageCase?.after ? (
                     <Fact label="Case after" title="A piece of the pair was stuck in another slot: the case came up once it was out">
                       {stageCase.after} {stageCase.after === 1 ? "move" : "moves"}

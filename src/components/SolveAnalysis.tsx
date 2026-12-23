@@ -38,7 +38,7 @@ import { openAnalyze } from "../services/analyzeNav";
 import type { SolveMethod, SolveRecord } from "../types/solve";
 import type { StageBoundary } from "../logic/stageDetection/types";
 import { SolveReplay, type SolveReplayRef } from "./SolveReplay";
-import { MoveText, RotationMark, SolveSteps } from "./SolveSteps";
+import { MoveText, RotationMark, SolveSteps, stepMoves } from "./SolveSteps";
 import { Popover } from "./Popover";
 import { groupStageTimings } from "./stageGroups";
 import { SolveTimingBar } from "./SolveTimingBar";
@@ -50,6 +50,7 @@ import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import { formatTimeMs, seriesTimeMs } from "../logic/statistics";
 import { patchSolve } from "../services/solveStore";
 import { buildShareUrl, shareBlocker } from "../logic/shareLink";
+import { readShareRotations } from "../hooks/useShareRotations";
 import { copyText } from "../logic/clipboard";
 import { stepName } from "./stageDescriptions";
 import { SLOT_SUBGROUP, type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
@@ -104,7 +105,7 @@ function Stat({ label, children, title }: { label: string; children: ReactNode; 
 }
 
 /** The solve by its parts (Cross / F2L / OLL / PLL…): recognition, execution, total. */
-function PartsTable({ timings, moveCountOnly }: { timings: readonly StageTiming[]; moveCountOnly: boolean }) {
+function PartsTable({ timings, moves, moveCountOnly }: { timings: readonly StageTiming[]; /** A stage's moves as shown (a slice is one). */ moves: (t: StageTiming) => number; moveCountOnly: boolean }) {
   const parts = groupStageTimings(timings).filter((g) => g.timings.some((t) => t.moveCount > 0));
   const sum = (g: (typeof parts)[number], of: (t: StageTiming) => number) => g.timings.reduce((n, t) => n + of(t), 0);
   const time = (ms: number) => (ms / 1000).toFixed(2);
@@ -134,7 +135,7 @@ function PartsTable({ timings, moveCountOnly }: { timings: readonly StageTiming[
                 <td className="py-2 text-right">{g.label === "AUF" ? "—" : time(sum(g, (t) => t.executionMs))}</td>
               </>
             )}
-            <td className="py-2 text-right">{sum(g, (t) => t.moveCount)}</td>
+            <td className="py-2 text-right">{sum(g, moves)}</td>
             {!moveCountOnly && <td className="py-2 text-right font-semibold text-gray-100">{time(sum(g, (t) => t.totalMs))}</td>}
           </tr>
         ))}
@@ -221,7 +222,7 @@ export function SolveAnalysis({
   const shareUnavailable = shareBlocker(record) !== null;
 
   async function handleShare() {
-    const url = buildShareUrl(record, { moveCountOnly });
+    const url = buildShareUrl(record, { moveCountOnly, rotations: readShareRotations() });
     if (!url) return;
     if (await copyText(url)) {
       setManualUrl(null);
@@ -238,6 +239,8 @@ export function SolveAnalysis({
   const rotations = held ? rotationCount(held) : null;
   const tokens = useMemo(() => held ?? plainTokens(record), [held, record]);
   const displayMoves = useMemo(() => displayItems(tokens, 0, record.moves.length), [tokens, record.moves.length]);
+  /** A stage's moves as seen, rotations included. */
+  const stageItems = (t: StageTiming) => (t.startMoveIndex !== null && t.endMoveIndex !== null ? displayItems(tokens, t.startMoveIndex, t.endMoveIndex) : []);
   // The move the replay is at, framed in the lists.
   const [current, setCurrent] = useState<CurrentItem | null>(null);
   const [method, setMethod] = useState<DisplayMethod>(record.method !== "unknown" ? record.method : "CFOP");
@@ -265,6 +268,8 @@ export function SolveAnalysis({
     const grips = Object.fromEntries(timings.map((t) => [t.stage, held && t.startMoveIndex !== null ? gripAt(record.startRotation, held, t.startMoveIndex) : null]));
     return stepVerdicts(record, boundaries, timings, cases, solved, grips);
   }, [method, record, boundaries, timings, cases, solved, held]);
+  // A slice comes as two face turns: the steps count it once (stepMoves), and the total follows them.
+  const totalMoves = record.moveCount - timings.reduce((n, t) => n + Math.max(0, t.moveCount - stepMoves(t, stageItems(t), verdicts[t.stage], held !== null)), 0);
   const crossOptimalNow = solved.cross?.length ?? null;
   const [shown, setShown] = useState<{ stage: string; solution: StepSolution; setup: string } | null>(null);
   const showFrom = (t: StageTiming, solution: StepSolution) =>
@@ -317,7 +322,7 @@ export function SolveAnalysis({
       <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900 border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-5xl max-h-full flex flex-col overflow-hidden">
         <div className="flex items-center gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-white/[0.06]">
           <h2 className="min-w-0 truncate text-white font-semibold text-lg sm:text-3xl font-mono tabular-nums">
-            {moveCountOnly ? `${record.moveCount} moves` : formatTimeMs(seriesTimeMs(record))}
+            {moveCountOnly ? `${totalMoves} moves` : formatTimeMs(seriesTimeMs(record))}
           </h2>
           <span className="relative flex items-center shrink-0">
             <select
@@ -375,7 +380,7 @@ export function SolveAnalysis({
             </div>
             <div className="space-y-6 min-w-0">
               <dl className="grid grid-cols-3 gap-x-4 gap-y-4">
-                <Stat label="Moves">{record.moveCount}</Stat>
+                <Stat label="Moves">{totalMoves}</Stat>
                 {!moveCountOnly && <Stat label="TPS">{record.tps.toFixed(2)}</Stat>}
                 {!moveCountOnly && fluency !== null && (
                   <Stat label="Fluency" title={FLUENCY_TOOLTIP}>
@@ -398,7 +403,7 @@ export function SolveAnalysis({
                   </Stat>
                 )}
               </dl>
-              <PartsTable timings={timings} moveCountOnly={moveCountOnly} />
+              <PartsTable timings={timings} moves={(t) => stepMoves(t, stageItems(t), verdicts[t.stage], held !== null)} moveCountOnly={moveCountOnly} />
             </div>
           </div>
 
@@ -441,7 +446,7 @@ export function SolveAnalysis({
               key={method}
               steps={timings.map((t) => ({
                 timing: t,
-                items: t.startMoveIndex !== null && t.endMoveIndex !== null ? displayItems(tokens, t.startMoveIndex, t.endMoveIndex) : [],
+                items: stageItems(t),
                 stageCase: cases[t.stage],
                 verdict: verdicts[t.stage],
                 reached: boundaries.some((b) => b.stage === t.stage),

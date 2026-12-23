@@ -55,7 +55,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Reference solution** — the shortest known way through a stage from where it
   began: the case's shortest algorithm without M / S / E, or the solver's.
 - **Step tag** — how a stage went against its reference solution (Clean,
-  Brilliant, Detour) or in time (No pause, Stumble).
+  Brilliant, Detour) or in time (No pause, Stumble). A step's move count is
+  coloured by it: green the shortest known, blue brilliant, yellow longer, red
+  a detour. The count is of the moves as shown: an M is one.
 - **Rotations** — whole-cube rotations read from the gyro during a solve; only
   y rotations (regrips) are counted.
 - **Gyro smoothing** — how fast the shown 3D cube catches up with the gyro

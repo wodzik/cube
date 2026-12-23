@@ -27,6 +27,7 @@ import { type ArrowMode, useTurnArrows } from "../hooks/useTurnArrows";
 import { GYRO_SMOOTHING_LEVELS, type GyroSmoothing, useGyro, useGyroSmoothing } from "../hooks/useGyro";
 import { SLICE_MOVES, WIDE_MOVES, setMoveReading, useMoveReading } from "../hooks/useMoveReading";
 import { useRotationCounting } from "../hooks/useRotationCounting";
+import { useShareRotations } from "../hooks/useShareRotations";
 import { listGroups, migrateAlgorithmStorage, resetAlgorithmStorageMigration, resetBuiltInGroup } from "../services/algGroupRegistry";
 import { lookForCube, resolveSkin, useCubeLook, type CubeLook, type SkinName } from "../hooks/useCubeLook";
 import { CubeVisualisation } from "./CubeVisualisation";
@@ -146,6 +147,7 @@ function TurnArrowsSection() {
   const { appMode, setAppMode } = useTurnArrows();
   const { appGyro, setAppGyro } = useGyro();
   const { appOn: appRotations, setAppOn: setAppRotations } = useRotationCounting();
+  const [shareRotations, setShareRotations] = useShareRotations();
   const [smoothing, setSmoothing] = useGyroSmoothing();
   return (
     <Section title="Smart cube">
@@ -183,6 +185,16 @@ function TurnArrowsSection() {
         }
       />
       <MoveReadingRow />
+      <SettingsRow
+        title="Rotations in share links"
+        description="Experimental. A shared solve carries its cube rotations, so it opens with the moves as you saw them (M, not two face turns). The link gets longer. Needs Count rotations on when the solve is made."
+        action={
+          <select className={selectClass} value={shareRotations ? "on" : "off"} onChange={(e) => setShareRotations(e.target.value === "on")}>
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>
+        }
+      />
       <SettingsRow
         title="Turn arrows"
         description="While a smart cube is connected: the next move of the scramble or algorithm drawn on the 3D cube — and the way back after a slip (red), or the right face turned the wrong way (orange). Also switched by the cube; a cube can have its own (My cubes)."

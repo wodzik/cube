@@ -19,6 +19,19 @@
  *           the absolute value, so rounding never accumulates)
  * Varints are unsigned LEB128. A typical 100-move solve is ~245 characters.
  *
+ * Version 2 — a solve with its rotations recorded (gyroscope): the same, then
+ *   byte    bit0 the scramble's grip follows the rotations
+ *   alg     how the cube was held at the start
+ *   varint  rotation count, then per rotation: varint raw moves since the
+ *           previous one · varint time since the previous one (10 ms) · alg
+ *   alg     (bit0) the scramble's grip
+ * where an alg is a varint count and that many bytes (axis×3 + [none, ', 2]).
+ * Without them the preview can't show the moves as they were seen: an M is
+ * two face turns on the faces the cube reports. A solve without rotations is
+ * still written as version 1 — and so is any solve unless asked for
+ * (`rotations`: Settings → Rotations in share links), since it makes the
+ * link longer.
+ *
  * Decoding is strict: unknown version, truncated or trailing bytes, absurd
  * sizes and bad symbols all return null. The result is display-only data.
  */
@@ -28,6 +41,8 @@ import type { SolveMethod, SolveRecord } from "../types/solve";
 import { collapseIdenticalMoves } from "./moveReduction";
 
 export const SHARE_VERSION = 1;
+/** With rotations. */
+export const SHARE_VERSION_ROTATIONS = 2;
 export const SHARE_HASH_KEY = "s";
 /** Timing resolution of shared moves. */
 const TICK_MS = 10;
@@ -139,7 +154,99 @@ function fromBase64Url(text: string): Uint8Array | null {
   }
 }
 
+// ─── rotations ───
+
+const AXES = "xyz";
+const TURNS = ["", "'", "2"];
+/** Far more than a solve has; reading them back costs the square of it (cubecore heldTokens). */
+const MAX_ROTATIONS = 200;
+const MAX_ALG = 8;
+
+/** A rotation alg ("", "x", "x2 y'") as symbols; null if it has anything else in it. */
+function rotationSymbols(alg: string): number[] | null {
+  const out: number[] = [];
+  for (const token of alg.trim().split(/\s+/).filter(Boolean)) {
+    const m = /^([xyz])(2'?|')?$/.exec(token);
+    if (!m) return null;
+    out.push(AXES.indexOf(m[1]) * 3 + (m[2] === undefined ? 0 : m[2] === "'" ? 1 : 2));
+  }
+  return out;
+}
+
+function writeAlg(out: number[], symbols: number[]): void {
+  writeVarint(out, symbols.length);
+  out.push(...symbols);
+}
+
+function readAlg(r: Reader): string | null {
+  const n = r.varint();
+  if (n === null || n > MAX_ALG) return null;
+  const tokens: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const s = r.byte();
+    if (s === null || s > 8) return null;
+    tokens.push(AXES[Math.floor(s / 3)] + TURNS[s % 3]);
+  }
+  return tokens.join(" ");
+}
+
+/** The rotations of a solve as the bytes after version 1's; null: none recorded, or not writable. */
+function rotationBytes(record: SolveRecord): number[] | null {
+  if (record.startRotation === undefined) return null;
+  const start = rotationSymbols(record.startRotation);
+  const grip = record.scrambleGrip === undefined ? undefined : rotationSymbols(record.scrambleGrip);
+  // In the order they're read back in (heldTokens): by the move they came before, then by time.
+  const rotations = (record.rotations ?? []).map((x) => ({ ...x, symbols: rotationSymbols(x.move) })).sort((a, b) => a.after - b.after || a.t - b.t);
+  // Only what decodeSolve takes back: else the link is without them.
+  const fits = (s: number[] | null | undefined, min = 0): s is number[] => !!s && s.length >= min && s.length <= MAX_ALG;
+  if (!fits(start) || (grip !== undefined && !fits(grip)) || rotations.length > MAX_ROTATIONS) return null;
+  if (rotations.some((x) => !fits(x.symbols, 1) || !Number.isInteger(x.after) || x.after < 0 || x.after > record.moves.length)) return null;
+  const out: number[] = [grip ? 1 : 0];
+  writeAlg(out, start);
+  writeVarint(out, rotations.length);
+  let [after, tick] = [0, 0];
+  for (const x of rotations) {
+    const at = x.after;
+    // (Sorted by move first: a time can step back, and is held.)
+    const now = Math.max(tick, Math.round(Math.max(0, x.t) / TICK_MS));
+    writeVarint(out, at - after);
+    writeVarint(out, now - tick);
+    writeAlg(out, x.symbols!);
+    [after, tick] = [at, now];
+  }
+  if (grip) writeAlg(out, grip);
+  return out;
+}
+
+function readRotations(r: Reader, moveCount: number): Pick<SolveRecord, "startRotation" | "rotations" | "scrambleGrip"> | null {
+  const flags = r.byte();
+  if (flags === null || flags > 1) return null;
+  const startRotation = readAlg(r);
+  const count = r.varint();
+  if (startRotation === null || count === null || count > MAX_ROTATIONS) return null;
+  const rotations: NonNullable<SolveRecord["rotations"]> = [];
+  let [after, tick] = [0, 0];
+  for (let i = 0; i < count; i++) {
+    const [moves, ticks] = [r.varint(), r.varint()];
+    const move = readAlg(r);
+    if (moves === null || ticks === null || !move) return null;
+    after += moves;
+    tick += ticks;
+    if (after > moveCount) return null;
+    rotations.push({ after, t: tick * TICK_MS, move });
+  }
+  if (!(flags & 1)) return { startRotation, rotations };
+  const scrambleGrip = readAlg(r);
+  return scrambleGrip === null ? null : { startRotation, rotations, scrambleGrip };
+}
+
 // ─── encode ───
+
+export interface ShareOptions {
+  moveCountOnly?: boolean;
+  /** Put the solve's rotations in the link (version 2). */
+  rotations?: boolean;
+}
 
 /** Why a solve can't be shared, or null if it can. Cheap enough to call while rendering. */
 export function shareBlocker(record: SolveRecord): "unsupported-moves" | "no-moves" | null {
@@ -150,7 +257,7 @@ export function shareBlocker(record: SolveRecord): "unsupported-moves" | "no-mov
 }
 
 /** The base64url payload for a solve, or null if it can't be shared (see shareBlocker). */
-export function encodeSolve(record: SolveRecord, options: { moveCountOnly?: boolean } = {}): string | null {
+export function encodeSolve(record: SolveRecord, options: ShareOptions = {}): string | null {
   if (shareBlocker(record) !== null) return null;
 
   const scramble = record.scramble.trim().split(/\s+/).filter(Boolean).map((token) => {
@@ -163,7 +270,8 @@ export function encodeSolve(record: SolveRecord, options: { moveCountOnly?: bool
   });
 
   const flags = (record.isDNF ? 1 : 0) | (Math.max(0, METHODS.indexOf(record.method)) << 1) | (options.moveCountOnly ? 8 : 0);
-  const out: number[] = [SHARE_VERSION, flags];
+  const rotations = options.rotations ? rotationBytes(record) : null;
+  const out: number[] = [rotations ? SHARE_VERSION_ROTATIONS : SHARE_VERSION, flags];
   writeVarint(out, record.timeMs);
   writeVarint(out, scramble.length);
   pack(out, scramble, 5);
@@ -176,6 +284,7 @@ export function encodeSolve(record: SolveRecord, options: { moveCountOnly?: bool
     writeVarint(out, tick - previousTick);
     previousTick = tick;
   }
+  if (rotations) out.push(...rotations);
   return toBase64Url(out);
 }
 
@@ -186,7 +295,8 @@ export function decodeSolve(payload: string): SharedSolve | null {
   if (!bytes) return null;
   const r = new Reader(bytes);
 
-  if (r.byte() !== SHARE_VERSION) return null;
+  const version = r.byte();
+  if (version !== SHARE_VERSION && version !== SHARE_VERSION_ROTATIONS) return null;
   const flags = r.byte();
   if (flags === null || flags >= 16) return null;
   const timeMs = r.varint();
@@ -212,7 +322,8 @@ export function decodeSolve(payload: string): SharedSolve | null {
     const relativeMs = tick * TICK_MS;
     moves.push({ move: FACES[s >> 1] + (s & 1 ? "'" : ""), timestamp: relativeMs, relativeMs, phase: "active" });
   }
-  if (!r.done) return null;
+  const rotations = version === SHARE_VERSION_ROTATIONS ? readRotations(r, moveCount) : {};
+  if (!rotations || !r.done) return null;
 
   const scrambleMoves = scrambleSymbols.map((s) => FACES[Math.floor(s / 3)] + ["", "'", "2"][s % 3]);
   const reducedMoves = collapseIdenticalMoves(moves.map((m) => m.move));
@@ -243,6 +354,7 @@ export function decodeSolve(payload: string): SharedSolve | null {
       roux: [],
       lbl: [],
       isDNF: (flags & 1) !== 0,
+      ...rotations,
     },
   };
 }
@@ -250,7 +362,7 @@ export function decodeSolve(payload: string): SharedSolve | null {
 // ─── URLs ───
 
 /** `…#s=<payload>` for the current page, or null if the solve can't be shared. */
-export function buildShareUrl(record: SolveRecord, options: { moveCountOnly?: boolean } = {}, base?: string): string | null {
+export function buildShareUrl(record: SolveRecord, options: ShareOptions = {}, base?: string): string | null {
   const payload = encodeSolve(record, options);
   if (payload === null) return null;
   const page = base ?? (typeof location !== "undefined" ? `${location.origin}${location.pathname}` : "");

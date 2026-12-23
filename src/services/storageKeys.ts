@@ -89,6 +89,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_gyro", backup: true },
   { key: "nact_gyro_smoothing", backup: true },
   { key: "nact_rotations", backup: true },
+  { key: "nact_share_rotations", backup: true },
   { key: "nact_move_reading", backup: true },
   { key: "nact_mask_moves", backup: true },
   { key: "nact_chart_shown", backup: true },
