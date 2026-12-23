@@ -82,7 +82,7 @@ const ROUND: F2LSlot[] = ["FL", "FR", "BR", "BL"];
 const slotAfter = (slot: F2LSlot, quarters: number): F2LSlot => ROUND[(ROUND.indexOf(slot) - quarters + 4) % 4];
 
 /** The pairs really out now: with the other slots "solved" one of those can be too, in the middle of an attempt. */
-function pairsOut({ from, frame, slots, free }: PairsToSolve): F2LSlot[] {
+export function pairsOut({ from, frame, slots, free }: PairsToSolve): F2LSlot[] {
   const now = reframe(from, frame);
   return (free ? slots : SLOTS).filter((s) => !checks.pairSolved(now, s));
 }
@@ -91,6 +91,7 @@ function pairsOut({ from, frame, slots, free }: PairsToSolve): F2LSlot[] {
 export async function solveTogether({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution[]> {
   const counted = free ? slots : SLOTS;
   const out = pairsOut({ from, frame, slots, free });
+  if (out.length === 0 && checks.crossSolved(reframe(from, frame))) return [];
   if (out.length > 3) return [];
   const best = async (moves: Face[], quarters: number) => {
     const front = frame.face[FRONT_AFTER[quarters]];

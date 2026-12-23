@@ -69,7 +69,7 @@ import {
   trainerById,
 } from "../logic/trainerCatalog";
 import { heldAlg } from "../logic/frameView";
-import { type F2LSolutions, f2lSolutions, type HintLine, type PairsToSolve, hintLine, keepTables, pairsOf, nextTurn, withFewest } from "../logic/pairSolutions";
+import { type F2LSolutions, f2lSolutions, type HintLine, type PairsToSolve, hintLine, keepTables, pairsOf, nextTurn, pairsOut, withFewest } from "../logic/pairSolutions";
 import { PairSolutions } from "../components/PairSolutions";
 import { LADDER_THRESHOLD, LADDER_WINDOW, type TrainerCase, drawCase, earnsLevelUp, judgeAttempt, solutionsFrom as solutionsOf } from "../logic/trainerSession";
 import { cubecoreSolver } from "../services/cubecoreSolver";
@@ -434,7 +434,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         first = line && nextTurn(line, pairs);
       } else if (!pairs) first = (await solutionsFrom(current, nowState(current), 1))[0]?.split(" ")[0] ?? null;
       if (positionRef.current !== position) return;
-      setNoWay(!first);
+      setNoWay(!first && !(pairs && pairsOut(pairs).length === 0)); // a case that's solved already isn't a dead end
       if (first) {
         setHint(first);
         hintUsedRef.current = true;
@@ -466,7 +466,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
         const all = await withFewest(quick, pairs, cubecoreSolver());
         if (positionRef.current !== position) return;
-        setNoWay(!any && !all.fewest);
+        setNoWay(!any && !all.fewest && pairsOut(pairs).length > 0);
         if (any || all.fewest) {
           setRevealedPairs(all);
           hintUsedRef.current = true;

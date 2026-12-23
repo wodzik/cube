@@ -43,6 +43,12 @@ describe("pairs together", () => {
     for (const s of found) expect(checks.f2lSolved(after(c, s.alg))).toBe(true);
   });
 
+  it("nothing out: no solution of no turns", async () => {
+    const c = caseOf("U", ["FR"]);
+    expect(await solveTogether(c, solver)).toEqual([]);
+    expect(await hintLine(c, solver)).toBeNull();
+  });
+
   it("four slots, two of their pairs out: those two", async () => {
     expect((await solveTogether({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).map((x) => x.length)).toEqual([11, 12]);
   });

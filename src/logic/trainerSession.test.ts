@@ -64,6 +64,21 @@ describe("drawing a case", () => {
     const { solver } = fakeSolver({ noCase: true });
     await expect(drawCase({ def: cross, variant: "", slots: ["FR"], level: 9, frame, virtual: false }, solvedState(), solver)).rejects.toThrow(/9 moves/);
   });
+
+  it("F2L: a case with the pair in already is drawn again", async () => {
+    const { solver, calls } = fakeSolver();
+    const draws = ["U", "U2", "R U R'"];
+    const c = await drawCase({ def: trainerById("f2l")!, variant: "solved", slots: ["FR"], level: null, frame, virtual: true }, solvedState(), {
+      ...solver,
+      randomScramble: async () => {
+        const m = parseAlg(draws.shift()!);
+        calls.push("draw");
+        return { state: applyMoves(solvedState(), m), moves: m };
+      },
+    });
+    expect(calls).toEqual(["draw", "draw", "draw"]);
+    expect(c.caseState).toEqual(applyMoves(solvedState(), parseAlg("R U R'")));
+  });
 });
 
 describe("the verdict", () => {
