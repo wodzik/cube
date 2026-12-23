@@ -14,11 +14,11 @@ const times = (used: UsedAlgorithm) => (used.count === used.of ? `the last ${use
 
 const usedTitle = (used: UsedAlgorithm) => `You did ${used.variant.alg} ${times(used)}, not the default. Open the case to choose`;
 
-export function UsedAlgorithmOffer({ set, caseName, used, onAnswer }: { set: LastLayerSet; caseName: string; used: UsedAlgorithm; onAnswer: () => void }) {
+export function UsedAlgorithmOffer({ set, caseName, used, onAnswer }: { set: LastLayerSet; caseName: string; used: UsedAlgorithm; onAnswer: (changed: boolean) => void }) {
   const answer = (act: typeof acceptUsed) => (e: React.MouseEvent) => {
     e.stopPropagation();
     act(set, caseName, used);
-    onAnswer();
+    onAnswer(act === acceptUsed);
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2.5 py-2 rounded-lg bg-sky-500/10 text-xs text-gray-200" onClick={(e) => e.stopPropagation()}>

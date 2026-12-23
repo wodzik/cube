@@ -97,8 +97,11 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
       const chosen = getDefaultVariant(updated);
       const mine = was && getDefaultVariant(was);
       const same = !!mine && !!chosen && sameAlgorithm(group, mine.alg, chosen.alg);
-      // The status isn't edited here, and the editor's copy of it can be old: an algorithm the case had is as far learned as it was, however it's written now.
-      const algList = updated.algList.map((v) => (was?.algList.some((w) => sameAlgorithm(group, w.alg, v.alg)) ? { ...v, learningStatus: algorithmStatus(group, was, v.alg) } : v));
+      // The status isn't edited here, and the editor's copy of it can be old: each has the one stored,
+      // and an algorithm is as far learned as the furthest way it's written, now or before.
+      const stored = updated.algList.map((v) => ({ ...v, learningStatus: was?.algList.find((w) => w.id === v.id)?.learningStatus ?? v.learningStatus }));
+      const known = { ...updated, algList: [...stored, ...(was?.algList ?? [])] };
+      const algList = stored.map((v) => ({ ...v, learningStatus: algorithmStatus(group, known, v.alg) }));
       saveStructural(applyUpdateCase(before, { ...updated, algList }));
       if (mine && !same) noteDefaultChosen(group, subgroup, updated.name);
     },

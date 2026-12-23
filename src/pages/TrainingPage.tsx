@@ -1078,8 +1078,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           kind={group}
           name={openUsed}
           onClose={() => setOpenUsed(null)}
-          onDefaultChange={() => {
-            setVariantOverride(null); // drilled from now on
+          onDefaultChange={(changed) => {
+            if (changed) setVariantOverride((o) => (o?.caseName === openUsed ? null : o)); // the new one is drilled from now on
             reload();
           }}
         />

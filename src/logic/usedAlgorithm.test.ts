@@ -194,6 +194,11 @@ describe("the algorithm really used", () => {
     list.setLearningStatus("T", mine.id, "learned");
     list.update({ ...now, algList: now.algList.map((v) => ({ ...v, isDefault: v.id === mine.id, learningStatus: "not-started" as const })) });
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: mine.id, learningStatus: "learned" });
+    // Your own one, Learned, put right: it turns out to be one in the set, and stays Learned.
+    const typo = { ...mine, id: "u-typo", name: "Typo", alg: `${alg(b)} F`, builtIn: undefined, isDefault: false, times: [], learningStatus: "learned" as const };
+    list.update({ ...now, algList: [...now.algList, typo] });
+    list.update({ ...now, algList: [...now.algList, { ...typo, alg: alg(b) }] });
+    expect(writtenAs("pll", caseOf("pll", "T"), b).every((v) => v.learningStatus === "learned")).toBe(true);
     const own = { ...mine, id: "u-own", name: "Own", alg: alg(a), builtIn: undefined, isDefault: false, times: [1, 2, 3, 4].map((at) => ({ time: 1, hadErrors: false, at, onCube: algorithmMark("pll", alg(a)) })) };
     const withOwn = { ...c, algList: [...c.algList, own] };
     list.update(withOwn);

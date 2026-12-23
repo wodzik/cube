@@ -32,8 +32,8 @@ interface CaseAlgorithmsModalProps {
   recognizeStats?: CaseRecognizeStats | null;
   /** Called before switching to Algorithms (e.g. to close the modal it was opened from). */
   onNavigate?: () => void;
-  /** A default was chosen here. */
-  onDefaultChange?: () => void;
+  /** The offer was answered or a default chosen here (`changed`: there's another default now). */
+  onDefaultChange?: (changed: boolean) => void;
   layerClassName?: string;
 }
 
@@ -53,9 +53,9 @@ export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognize
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const kase = useMemo(() => drillCase(kind, name), [kind, name, revision]);
   const used = useUsedAlgorithms(kind, revision, name).get(name);
-  const chosen = () => {
+  const chosen = (changed: boolean) => {
     setRevision((r) => r + 1);
-    onDefaultChange?.();
+    onDefaultChange?.(changed);
   };
   const stats = useMemo(() => (solveStats !== undefined ? solveStats : (collectCaseStats(getSolves()).cases.get(caseKey({ kind, name })) ?? null)), [kind, name, solveStats]);
   const variants = useMemo(() => (kase ? variantStats(kase) : null), [kase]);
@@ -211,7 +211,7 @@ export function CaseAlgorithmsModal({ kind, name, onClose, solveStats, recognize
                         variants={r.twins}
                         onPick={(v) => {
                           writeDefaultAs(location.group, name, v.id);
-                          chosen();
+                          chosen(true);
                         }}
                       />
                     </div>
