@@ -5,11 +5,11 @@
  * with nothing found; its worker is stopped, as a search can't be.
  */
 
-import type { Move } from "@wodzik/cubecore/core";
+import { type Move, solvedState } from "@wodzik/cubecore/core";
 import { createSolverWorker, type SolverClient } from "@wodzik/cubecore/solve";
 import type { PairSolver } from "../logic/pairSolutions";
 
-export function limitedSolver(start: () => Pick<SolverClient, "stageSolve" | "warmUp" | "terminate">, limitMs: number): PairSolver {
+export function limitedSolver(start: () => Pick<SolverClient, "stageSolve" | "stageDistance" | "warmUp" | "terminate">, limitMs: number): PairSolver {
   let client: ReturnType<typeof start> | null = null;
   // One at a time, so the limit counts a search's own time, not its wait.
   let last: Promise<unknown> = Promise.resolve();
@@ -23,12 +23,14 @@ export function limitedSolver(start: () => Pick<SolverClient, "stageSolve" | "wa
     stageSolve: (stage, state, options) =>
       inTurn(async () => {
         const mine = (client ??= start());
+        // Its tables first, outside the limit (a phone can take longer over them than over the search).
+        await mine.stageDistance(stage, solvedState());
         let timer: ReturnType<typeof setTimeout> | undefined;
         const late = new Promise<Move[][]>((resolve) => {
           timer = setTimeout(() => {
+            resolve([]); // first: stopping the worker fails the search
             mine.terminate();
             client = null;
-            resolve([]);
           }, limitMs);
         });
         try {
