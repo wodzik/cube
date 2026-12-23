@@ -35,10 +35,10 @@ export const ZETA_SLOTTING_GUIDE: Guide = {
   // Step 1's simple edge insert, corners hidden — this method's first move.
   preview: previewOf(EDGE("edge-right"), "cross-edge"),
   intro: [
-    "\"Layer by layer\" solves the first two layers corner-first: all four white corners, then all four middle edges. Zeta Slotting flips that order — **every edge first, then every corner** — using the exact same cross and the exact same edge-insertion moves you already know.",
-    "Why bother? Once an edge is sitting correctly in its slot, there are only three ways a corner can need inserting above it (not the four-ish of the corner-first order), and those three algorithms are exactly the \"Edge In Slot\" cases from full F2L — so this method doubles as your first real F2L practice, just applied to every slot instead of only when you happen to get lucky.",
+    "\"Layer by layer\" solves the first two layers corner-first: all four white corners, then all four middle edges. Zeta Slotting flips that order — **every edge first, then every corner** — on the same cross. With no corners to protect yet, the edges go in with shorter moves than you know.",
+    "Why bother? Once an edge is sitting correctly in its slot, there are only three ways a corner can wait above it, and the three algorithms for them are exactly the \"Edge In Slot\" cases from full F2L — so this method doubles as your first real F2L practice, just applied to every slot instead of only when you happen to get lucky.",
   ],
-  hero: { alg: "R U R' U' R U R' U' R U R' U'", loop: true, repeat: 2, label: "Sexy move ×3 — corner around a seated edge" },
+  hero: { setup: SOLVED_SETUP, alg: "R U R' U' R U R' U' R U R' U'", loop: true, repeat: 2, label: "Sexy move ×3 — corner around a seated edge" },
   sections: [
     {
       id: "cross",
@@ -61,21 +61,21 @@ export const ZETA_SLOTTING_GUIDE: Guide = {
           kind: "cases",
           cases: [
             solveCase("edge-right", "Goes right", "The edge is above the front face. Its top sticker matches the front centre, its front sticker matches the centre on the right.", "Slot at the front-right.", EDGE("edge-right"), "cross-edge", { note: "Three moves: `R` lifts the slot out of the way, `U'` brings the edge over, `R'` drops it in." }),
-            solveCase("edge-left", "Goes left", "The edge is above the front face. Its top sticker matches the front centre, its front sticker matches the centre on the left.", "Slot at the front-left.", EDGE("edge-left"), "cross-edge-left", { note: "The exact mirror of \"goes right\"." }),
+            solveCase("edge-left", "Goes left", "The edge is above the front face. Its top sticker matches the front centre, its front sticker matches the centre on the left.", "Slot at the front-left.", EDGE("edge-left"), "cross-edge-left", { side: "left", note: "The exact mirror of \"goes right\"." }),
           ],
         },
-        { kind: "p", text: "**Unoriented edges: the front sticker matches the front centre.** Now the top sticker is a side colour, so the edge is the wrong way round for the simple inserts — they would put it in flipped. The hedgeslammer from the Triggers section inserts it directly, right way round." },
+        { kind: "p", text: "**Unoriented edges: the front sticker matches the front centre.** Now the top sticker is a side colour, so the edge is the wrong way round for the simple inserts — they would put it in flipped. The hedgeslammer (a trigger from Getting started) inserts it directly, right way round." },
         {
           kind: "cases",
           cases: [
             solveCase("edge-unoriented-right", "Unoriented · goes right", "The edge is above the front face. Its front sticker matches the front centre, its top sticker matches the centre on the right.", "Slot at the front-right.", EDGE("edge-unoriented-right"), "cross-edge", { note: "The hedgeslammer, used directly — no `U` alignment beyond getting the edge above the front face." }),
-            solveCase("edge-unoriented-left", "Unoriented · goes left", "The edge is above the front face. Its front sticker matches the front centre, its top sticker matches the centre on the left.", "Slot at the front-left.", EDGE("edge-unoriented-left"), "cross-edge-left", { note: "The left hedgeslammer." }),
+            solveCase("edge-unoriented-left", "Unoriented · goes left", "The edge is above the front face. Its front sticker matches the front centre, its top sticker matches the centre on the left.", "Slot at the front-left.", EDGE("edge-unoriented-left"), "cross-edge-left", { side: "left", note: "The left hedgeslammer." }),
           ],
         },
         { kind: "callout", tone: "tip", title: "Oriented or not?", text: ["An edge is **oriented** when its top sticker is the same colour as the front or back centre. An oriented edge can always be inserted with `L`, `U` and `R` moves alone — no `F` or `B`. An **unoriented** edge (top sticker matches a side centre) needs `F` or `B`, which is what the hedgeslammer does."] },
-        { kind: "callout", tone: "note", title: "Edge already in the slot, but flipped", text: ["Insert any other top-layer non-yellow edge into that slot with one of the two triggers above — it kicks the wrong edge back out to the top, same fix as Layer by layer. With no corner there yet, ANY spare edge works, not just a yellow one."] },
+        { kind: "callout", tone: "note", title: "Edge already in the slot, but flipped", text: ["Insert any other top-layer non-yellow edge into that slot with one of the inserts above — it kicks the wrong edge back out to the top, same fix as Layer by layer. With no corner there yet, ANY spare edge works, not just a yellow one."] },
         { kind: "practice", lessonId: "zeta-slotting", stepId: "zeta-edges", label: "Drill both inserts in the Academy" },
-        { kind: "callout", tone: "checkpoint", title: "Checkpoint — cross plus four edges", text: ["All four middle-layer edges seated and correctly oriented. Every corner is still wherever it started — the top layer looks untouched, and that's exactly right."], demo: { setup: SOLVED_SETUP, alg: "", mask: "f2l", label: "Edges done — corners still to come" } },
+        { kind: "callout", tone: "checkpoint", title: "Checkpoint — cross plus four edges", text: ["All four middle-layer edges seated and correctly oriented. The corners (grey in the picture) are all over the place, and that's exactly right: they come next."], demo: { setup: SOLVED_SETUP, alg: "", mask: "f2l-edges", label: "Edges done — corners still to come" } },
       ],
     },
     {
@@ -93,13 +93,14 @@ export const ZETA_SLOTTING_GUIDE: Guide = {
             solveCase("right", "White right", "The corner sits above its slot, white sticker pointing right.", "Slot at the front-right.", CORNER("right"), "f2l-pair", { note: "F2L 34 — the mirror-shaped sibling of \"white front\"." }),
           ],
         },
+        { kind: "callout", tone: "note", title: "Corner already in a slot, but wrong", text: ["Twisted, or in the wrong slot: hold that slot at the front-right and do the \"White up\" algorithm. It puts the corner from above the slot in, and brings the wrong one out on top, with the edge left where it is."] },
         { kind: "p", text: "**Left-hand versions.** The same three cases for the front-left slot — the mirror image of each algorithm, so the left hand does the work. Drill both sides so you never regrip to reach a slot." },
         {
           kind: "cases",
           cases: [
-            solveCase("left-up", "White up · left slot", "The corner sits above the front-left slot, white sticker on top.", "Slot at the front-left.", CORNER("left-up"), "f2l-pair", { note: "The left sexy move, three times — the mirror of the case above, and of the left-hand first-layer corner." }),
-            solveCase("left-front", "White front · left slot", "The corner sits above the front-left slot, white sticker pointing at you.", "Slot at the front-left.", CORNER("left-front"), "f2l-pair", { note: "The mirror of \"white front\"." }),
-            solveCase("left-left", "White left · left slot", "The corner sits above the front-left slot, white sticker pointing left.", "Slot at the front-left.", CORNER("left-left"), "f2l-pair", { note: "The mirror of \"white right\"." }),
+            solveCase("left-up", "White up · left slot", "The corner sits above the front-left slot, white sticker on top.", "Slot at the front-left.", CORNER("left-up"), "f2l-pair", { side: "left", note: "The left sexy move, three times — the mirror of the case above, and of the left-hand first-layer corner." }),
+            solveCase("left-front", "White front · left slot", "The corner sits above the front-left slot, white sticker pointing at you.", "Slot at the front-left.", CORNER("left-front"), "f2l-pair", { side: "left", note: "The mirror of \"white front\"." }),
+            solveCase("left-left", "White left · left slot", "The corner sits above the front-left slot, white sticker pointing left.", "Slot at the front-left.", CORNER("left-left"), "f2l-pair", { side: "left", note: "The mirror of \"white right\"." }),
           ],
         },
         { kind: "practice", lessonId: "zeta-slotting", stepId: "zeta-corners", label: "Drill the three corner cases in the Academy" },
@@ -120,7 +121,7 @@ export const ZETA_SLOTTING_GUIDE: Guide = {
       title: "What's next",
       eyebrow: "Keep going",
       blocks: [
-        { kind: "p", text: "You've now drilled two of F2L's six \"one piece already in the slot\" case families (the two edge-insert triggers, plus these three corner-insert algorithms) without realising it. Full F2L generalises the same idea to pairs that aren't in a slot at all yet." },
+        { kind: "p", text: "The corner step is already a part of full F2L: the cases where the edge is in its slot and the corner is on top. Full F2L does the same with pairs whose pieces are anywhere." },
         { kind: "guideLink", guideId: "beginner-f2l", label: "Beginner F2L", text: "Solve the first two layers in pairs — no algorithms to memorise." },
       ],
     },

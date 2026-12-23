@@ -5,16 +5,19 @@
  * here — they're introduced where they're used, in the last-layer guide.
  */
 
+import type { GuideMaskKind } from "../../logic/guideMasks";
+import { SOLVED_SETUP } from "./helpers";
 import type { Guide, GuideCase, GuideDemo } from "./types";
 
-const loop = (alg: string, label = alg): GuideDemo => ({ alg, label, loop: true, repeat: 60 });
+const loop = (alg: string, label = alg): GuideDemo => ({ setup: SOLVED_SETUP, alg, label, loop: true });
+const pieces = (mask: GuideMaskKind, label: string): GuideDemo => ({ setup: SOLVED_SETUP, alg: "", mask, label });
 
 const trigger = (id: string, name: string, alg: string, recognise: string, note?: string): GuideCase => ({
   id,
   name,
   recognise,
   alg,
-  demo: { alg, loop: true, repeat: 6, tryOnCube: true },
+  demo: { setup: SOLVED_SETUP, alg, loop: true, repeat: 6, tryOnCube: true },
   note,
 });
 
@@ -25,12 +28,12 @@ export const GETTING_STARTED_GUIDE: Guide = {
   category: "basics",
   readingTime: "~20 min",
   intro: [
-    "Ten minutes here saves an hour later. This guide covers what a cube actually is (fewer moving parts than it looks), the one way of holding it that all the other guides assume, and the tiny alphabet algorithms are written in.",
+    "Twenty minutes here saves an hour later. This guide covers what a cube actually is (fewer moving parts than it looks), the one way of holding it that all the other guides assume, and the tiny alphabet algorithms are written in.",
     "You don't need to memorise the notation up front — come back whenever a guide uses a symbol you haven't seen.",
   ],
-  hero: { alg: "R U R' U'", loop: true, repeat: 6, label: "R U R' U' — the sexy move" },
+  hero: { setup: SOLVED_SETUP, alg: "R U R' U'", loop: true, repeat: 6, label: "R U R' U' — the sexy move" },
   // The sexy move from the Triggers section, six times: it comes back to where it started.
-  preview: { alg: "R U R' U'", loop: true, repeat: 6 },
+  preview: { setup: SOLVED_SETUP, alg: "R U R' U'", loop: true, repeat: 6 },
   sections: [
     {
       id: "before-you-start",
@@ -38,6 +41,7 @@ export const GETTING_STARTED_GUIDE: Guide = {
       eyebrow: "Basics",
       blocks: [
         { kind: "p", text: "A 3×3 has three kinds of pieces, and they never change type: **centres** (6, one colour — they never move relative to each other, so the centre defines the colour of that side), **edges** (12, two colours) and **corners** (8, three colours). A sticker never leaves its piece: to move a green-white sticker pair you move the whole green-white edge." },
+        { kind: "demoGrid", columns: 3, demos: [pieces("pieces-centres", "6 centres — one colour"), pieces("pieces-edges", "12 edges — two colours"), pieces("pieces-corners", "8 corners — three colours")] },
         { kind: "callout", tone: "tip", title: "Centres decide everything", text: ["White is always opposite yellow, green opposite blue, red opposite orange. When a guide says \"the green face\", it means the face whose centre is green — wherever that currently is."] },
         { kind: "p", text: "Solving is therefore never about stickers — it's about putting 20 pieces (12 edges + 8 corners) between the right centres, the right way round. Every step in the guides does that for a few pieces at a time without disturbing the ones already placed." },
       ],
@@ -49,6 +53,7 @@ export const GETTING_STARTED_GUIDE: Guide = {
       blocks: [
         { kind: "p", text: "Hold the cube with your fingertips, not your palms. Thumbs and index fingers do almost all the turning; the other fingers just keep the cube from falling. Loose fingers turn faster than a tight grip." },
         { kind: "p", text: "Pick one orientation and keep it while you learn. The solving guides always assume the same one: **white cross on the bottom, yellow on top, green facing you.** Every move letter below is relative to how you're holding the cube right now, not to a colour." },
+        { kind: "demo", demo: { setup: SOLVED_SETUP, alg: "", label: "White down, green in front" }, caption: ["This is the cube every guide and every Academy drill shows: yellow on top, green facing you — which puts orange on your right. White is underneath, where you can't see it.", "Compare it with the cube in your hands before you follow any moves. Held another way, the same letters turn different faces."] },
         { kind: "callout", tone: "tip", text: ["You'll regrip constantly while solving — that's normal. The goal isn't to hold the cube perfectly still, it's to keep your fingers free enough to turn quickly."] },
       ],
     },
@@ -59,7 +64,7 @@ export const GETTING_STARTED_GUIDE: Guide = {
       blocks: [
         { kind: "p", text: "Each face has a letter: `U` (Up), `D` (Down), `L` (Left), `R` (Right), `F` (Front), `B` (Back). A letter on its own means: turn that face a quarter turn (90°) **clockwise, as if you were looking straight at that face.**" },
         { kind: "demoGrid", columns: 3, demos: [loop("U", "U — Up"), loop("D", "D — Down"), loop("L", "L — Left"), loop("R", "R — Right"), loop("F", "F — Front"), loop("B", "B — Back")] },
-        { kind: "callout", tone: "warning", title: "Clockwise from where?", text: ["\"Clockwise\" is judged looking at the face you're turning. From your point of view `R` and `L` therefore go opposite ways: `R` turns the right face away from you (up at the front), `L` turns the left face towards you. Watch `L` and `R` above side by side."] },
+        { kind: "callout", tone: "warning", title: "Clockwise from where?", text: ["\"Clockwise\" is judged looking at the face you're turning. From your point of view `R` and `L` therefore go opposite ways: `R` turns the right face away from you (up at the front), `L` turns the left face towards you. Watch `L` and `R` above side by side: the arrow shows each turn before it happens."] },
       ],
     },
     {
@@ -77,7 +82,7 @@ export const GETTING_STARTED_GUIDE: Guide = {
       eyebrow: "Notation",
       blocks: [
         { kind: "p", text: "A letter followed by 2 — `R2` — means a half turn (180°). Clockwise or counter-clockwise ends in the same place, so there's no separate \"R2 prime\"." },
-        { kind: "p", text: "That's the whole alphabet for the beginner method: a plain letter, a prime, or a 2, for each of the six faces." },
+        { kind: "p", text: "That's all you need for the first two layers: a plain letter, a prime, or a 2, for each of the six faces. **You can go on to Layer by layer now** and come back for the rest when you reach the last layer, which adds `M` and `r`." },
         { kind: "demoGrid", columns: 3, demos: [loop("U2"), loop("D2"), loop("L2"), loop("R2"), loop("F2"), loop("B2")] },
       ],
     },
@@ -117,13 +122,13 @@ export const GETTING_STARTED_GUIDE: Guide = {
       eyebrow: "Building blocks",
       blocks: [
         { kind: "p", text: "A trigger is a short move combination that your hands learn as one unit. Most algorithms are just a few triggers glued together — once you know these, a 10-move algorithm reads as \"sexy move, sledgehammer\" instead of ten separate letters." },
-        { kind: "p", text: "Every trigger below returns the cube to exactly where it started if you perform it 6 times in a row — watch the demo play all six. That makes them ideal for practice: repeat one six times and the cube is back in the same state, ready for the next round. Hit **Try this** and connect your smart cube to drill it." },
+        { kind: "p", text: "Every trigger below returns the cube to exactly where it started if you perform it 6 times in a row — watch the demo play all six. That makes them ideal for practice: repeat one six times and the cube is back in the same state, ready for the next round. Hit **Try on your cube** and connect your smart cube to drill it." },
         {
           kind: "cases",
           cases: [
             trigger("sexy", "Sexy move", "R U R' U'", "The single most common four moves in cubing — it's inside dozens of algorithms. The whole beginner last layer in this app is built from it.", "Right hand: index finger flicks U and U', thumb/fingers do R and R'."),
             trigger("left-sexy", "Left sexy move", "L' U' L U", "The same trigger mirrored onto the left hand, for when the piece you need is on that side. Worth drilling left-handed so you never regrip just to reach a right-side trigger."),
-            trigger("reverse-sexy", "Reverse sexy move", "U R U' R'", "Same two faces as the sexy move with the U turns flipped — a distinct trigger, not the sexy move played backwards. It inserts a matched F2L pair, and it's the one-shot fix for a first-layer corner with white facing front."),
+            trigger("reverse-sexy", "Reverse sexy move", "U R U' R'", "The sexy move undone: the same four turns backwards, each the other way. Do one after the other and nothing has changed. It inserts a matched F2L pair, and it's the one-shot fix for a first-layer corner with white facing front."),
             trigger("left-reverse-sexy", "Left reverse sexy move", "U' L' U L", "Mirror of the reverse sexy move — inserts a pair on the left."),
             trigger("sledge", "Sledgehammer", "R' F R F'", "The sexy move's close cousin on the R and F faces. Sexy move followed by sledgehammer is a combination you'll meet again in the last layer."),
             trigger("left-sledge", "Left sledgehammer", "L F' L' F", "The sledgehammer on the left hand."),

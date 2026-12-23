@@ -7,7 +7,7 @@
  * solve"/F2L track — each is self-contained (its own steps, its own
  * selection storage), not a shared multi-method curriculum:
  *
- *  - "Two first layers": FIRST_LAYER's corners step, then SECOND_LAYER's
+ *  - "First two layers": FIRST_LAYER's corners step, then SECOND_LAYER's
  *    edges step. Mirrors the "Layer by layer" guide's first two steps
  *    (that guide's last-layer step is the separate "Last layer" lesson
  *    below).
@@ -15,7 +15,7 @@
  *    every first-two-layers method — whichever one got you here, this is
  *    the same last layer. Mirrors "The last layer, corners first" guide.
  *  - "Zeta Slotting": edges first (its own step — NOT the same object as
- *    "Two first layers"'s edges step, since Zeta Slotting's edge step
+ *    "First two layers"'s edges step, since Zeta Slotting's edge step
  *    uses shorter, corner-blind edge inserts (plus the two hedgeslammer
  *    "unoriented" cases), which would misleadingly show a first-layer
  *    corner getting disturbed if reused in the corner-first method), then ZETA_CORNERS (F2L's "Edge
@@ -28,7 +28,7 @@
  *
  * FIRST_LAYER and SECOND_LAYER stay exported as their own (non-top-level)
  * AcademyLesson values purely so their `.steps[0]` can be reused by
- * "Two first layers" below without a duplicate object literal.
+ * "First two layers" below without a duplicate object literal.
  *
  * Alg notation may contain "(...)" trigger grouping — e.g.
  * "F (R U R' U') F'" marks the sexy move. Parentheses are DISPLAY-ONLY:
@@ -46,7 +46,12 @@ export interface AcademyAlg {
   alg: string;
   required: boolean;
   description?: string;
+  /** A case of the front-left slot: seen from the left, where its stickers are. */
+  side?: "left";
 }
+
+/** The camera for a case, degrees towards the right: a sticker facing right can't be seen from the left. */
+export const academyCameraLongitude = (alg: AcademyAlg): number => (alg.side === "left" ? -30 : 30);
 
 export interface AcademyStep {
   id: string;
@@ -129,16 +134,15 @@ export const FIRST_LAYER: AcademyLesson = {
       description:
         "Corner above its slot at the front-right. White facing right: R U R' — a sexy move without its last U', " +
         "which only turns the top. White facing up: three sexy moves. " +
-        "White facing you: the reverse sexy move (or five sexy moves). The drill shows the first layer as the " +
-        "BOTTOM layer in yellow — it plays the part of white.",
+        "White facing you: the reverse sexy move (or five sexy moves).",
       view: "first-layer",
       algs: [
         { id: "corner-right", name: "White right", alg: "R U R'", required: true, description: "The corner's white sticker points right. It's a sexy move without its last U' — that turn only moves the top layer, so it isn't needed." },
         { id: "corner-up", name: "White up · ×3", alg: "(R U R' U') (R U R' U') (R U R' U')", required: true, description: "The corner's white sticker points up." },
         { id: "corner-front", name: "White front · reverse", alg: "U R U' R'", required: true, description: "The corner's white sticker points at you. Five sexy moves also work." },
-        { id: "corner-left-sexy", name: "Left hand · ×1", alg: "(L' U' L U)", required: false, description: "Same as \"white right\", mirrored: slot at the front-left, white facing left." },
-        { id: "corner-left-up", name: "Left hand · ×3", alg: "(L' U' L U) (L' U' L U) (L' U' L U)", required: false, description: "Same as \"white up\", mirrored: slot at the front-left, white facing up." },
-        { id: "corner-left-front", name: "Left hand · reverse", alg: "U' L' U L", required: false, description: "Same as \"white front\", mirrored: slot at the front-left, white facing you." },
+        { id: "corner-left-sexy", side: "left", name: "Left hand · ×1", alg: "(L' U' L U)", required: false, description: "Same as \"white right\", mirrored: slot at the front-left, white facing left." },
+        { id: "corner-left-up", side: "left", name: "Left hand · ×3", alg: "(L' U' L U) (L' U' L U) (L' U' L U)", required: false, description: "Same as \"white up\", mirrored: slot at the front-left, white facing up." },
+        { id: "corner-left-front", side: "left", name: "Left hand · reverse", alg: "U' L' U L", required: false, description: "Same as \"white front\", mirrored: slot at the front-left, white facing you." },
       ],
     },
   ],
@@ -164,7 +168,7 @@ export const SECOND_LAYER: AcademyLesson = {
       view: "f2l",
       algs: [
         { id: "edge-right", name: "Goes right", alg: "(U R U' R') (U' F' U F)", required: true, description: "Top sticker matches the centre on the right." },
-        { id: "edge-left", name: "Goes left", alg: "(U' L' U L) (U F U' F')", required: true, description: "Top sticker matches the centre on the left." },
+        { id: "edge-left", side: "left", name: "Goes left", alg: "(U' L' U L) (U F U' F')", required: true, description: "Top sticker matches the centre on the left." },
       ],
     },
   ],
@@ -190,47 +194,47 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
       id: "co",
       title: "1 · Orient corners",
       description:
-        "Get all four last-layer corners showing the top color. Repeat the sexy move inside F … F' " +
-        "until the case resolves, or use Sun / Antisun. A and B are building blocks — learn them cold, " +
+        "Get all four last-layer corners showing yellow on top; ignore the edges. Count the corners that already do, " +
+        "then look which way the other yellow stickers point. A and B are building blocks — learn them cold, " +
         "they become the corner permutation in step 3.",
       view: "oll-corners",
       algs: [
         {
           id: "sexy1",
-          name: "Single sexy",
+          name: "Two done · headlights",
           alg: "F (R U R' U') F'",
           required: true,
-          description: "One sexy move inside F … F'. As a full OLL this is case 45.",
+          description: "Two corners yellow; the other two show yellow on the same side: headlights. Hold the headlights on the left.",
         },
         {
           id: "sexy2",
-          name: "Double sexy",
+          name: "None done · one headlights",
           alg: "F (R U R' U') (R U R' U') F'",
           required: true,
-          description: "Two sexy moves inside F … F'. As a full OLL this is case 48.",
+          description: "No corner yellow; one side shows headlights, the other two yellows point front and back. Hold the headlights on the left.",
         },
         {
           id: "sexy3",
-          name: "Triple sexy",
+          name: "None done · two headlights",
           alg: "F (R U R' U') (R U R' U') (R U R' U') F'",
           required: true,
-          description: "Three sexy moves inside F … F'. As a full OLL this is case 21.",
+          description: "No corner yellow; two pairs of headlights. Hold them in front and at the back.",
         },
-        { id: "sun", name: "Sun", alg: "R U R' U R U2 R'", required: true, description: "The Sune (OLL 27)." },
-        { id: "antisun", name: "Antisun", alg: "R U2 R' U' R U' R'", required: true, description: "The Anti-Sune (OLL 26)." },
+        { id: "sun", name: "One done · Sune", alg: "R U R' U R U2 R'", required: true, description: "One corner yellow. Hold it at the front-left: the front-right corner shows yellow to the front." },
+        { id: "antisun", name: "One done · Antisune", alg: "R U2 R' U' R U' R'", required: true, description: "One corner yellow. Hold it at the back-right: the front-right corner shows yellow to the right." },
         {
           id: "block-a",
-          name: "A (OLL 33)",
+          name: "Two done · opposite (A)",
           alg: "(R U R' U') (R' F R F')",
           required: true,
-          description: "Algorithm A: a sexy move followed by a sledgehammer. Remember it — you'll use it again later.",
+          description: "Two corners yellow; of the other two, one points at you and one away from you. Hold those two on the left. A sexy move, then a sledgehammer.",
         },
         {
           id: "block-b",
-          name: "B (OLL 37)",
+          name: "Two done · diagonal (B)",
           alg: "F R U' R' U' R U R' F'",
           required: true,
-          description: "Algorithm B. Remember it — you'll use it again later.",
+          description: "Two corners yellow, diagonally opposite. Hold a twisted one at the front-left with its yellow facing you.",
         },
       ],
     },
@@ -239,18 +243,18 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
       title: "2 · Orient edges",
       description:
         "Corners are done, so this is a normal OLL view — only the edges can still be flipped. " +
-        "OLL 28 handles two adjacent flipped edges, OLL 57 two opposite ones; for all four flipped, " +
-        "apply either one and finish with the other case.",
+        "Two next to each other, two opposite, or all four. For all four, do the first algorithm from any angle: " +
+        "it leaves two opposite ones.",
       view: "oll",
       algs: [
-        { id: "oll28", name: "OLL 28", alg: "r U R' U' M U R U' R'", required: true },
-        { id: "oll57", name: "OLL 57", alg: "R U R' U' M' U R U' r'", required: true },
+        { id: "oll28", name: "Two flipped, next to each other", alg: "r U R' U' M U R U' R'", required: true, description: "Hold the two flipped edges at the front and the right. (OLL 28.)" },
+        { id: "oll57", name: "Two flipped, opposite", alg: "R U R' U' M' U R U' r'", required: true, description: "Hold the two flipped edges at the front and the back. (OLL 57.)" },
         {
           id: "oll20",
-          name: "OLL 20",
+          name: "All four flipped",
           alg: "r U R' U' M2 U R U' R' U' M'",
           required: false,
-          description: "All four edges flipped — one algorithm instead of chaining OLL 28 into OLL 57.",
+          description: "All four edges flipped — one algorithm instead of two. (OLL 20.)",
         },
       ],
     },
@@ -264,19 +268,19 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
       algs: [
         {
           id: "a-plus-b",
-          name: "A + B",
+          name: "Headlights · A + B",
           alg: "(R U R' U') R' F R2 U' R' U' R U R' F'",
           required: true,
           description:
-            "A then B — swaps two adjacent corners (this is the T permutation). The F' F in the middle " +
+            "Hold the headlights on the left: the two corners on the right swap. (The T permutation.) A, then B: the F' F in the middle " +
             "cancels and R R merges into R2, which is the sequence shown.",
         },
         {
           id: "b-plus-a",
-          name: "B + A",
+          name: "No headlights · B + A",
           alg: "F R U' R' U' R U R' F' (R U R' U') (R' F R F')",
           required: true,
-          description: "B then A — swaps two diagonal corners (this is the Y permutation). No cancellation.",
+          description: "Turn the top until two corners match their centres; hold those at the front-left and back-right. The other two swap. (The Y permutation.)",
         },
       ],
     },
@@ -288,10 +292,10 @@ export const FOUR_LOOK_LL_CORNERS_FIRST: AcademyLesson = {
         "rarer swap cases — nice to know, or solve them with two U-perms.",
       view: "full",
       algs: [
-        { id: "ua", name: "Ua", alg: "R U' R U R U R U' R' U' R2", required: true },
-        { id: "ub", name: "Ub", alg: "R2 U R U R' U' R' U' R' U R'", required: true },
-        { id: "h", name: "H", alg: "M2 U M2 U2 M2 U M2", required: false },
-        { id: "z", name: "Z", alg: "M' U M2 U M2 U M' U2 M2 U'", required: false },
+        { id: "ua", name: "Ua · front goes right", alg: "R U' R U R U R U' R' U' R2", required: true, description: "One edge is right: hold it at the back. The front edge belongs on the right." },
+        { id: "ub", name: "Ub · front goes left", alg: "R2 U R U R' U' R' U' R' U R'", required: true, description: "One edge is right: hold it at the back. The front edge belongs on the left." },
+        { id: "h", name: "H · opposite edges swap", alg: "M2 U M2 U2 M2 U M2", required: false, description: "No edge is right: front and back swap, left and right swap." },
+        { id: "z", name: "Z · neighbours swap", alg: "M' U M2 U M2 U M' U2 M2 U'", required: false, description: "No edge is right: hold it so that front and left swap, and back and right swap." },
       ],
     },
   ],
@@ -311,7 +315,7 @@ const ZETA_CORNERS_STEP: AcademyStep = {
   id: "zeta-corners",
   title: "Corners",
   description:
-    "Corner above its slot at the front-right, edge already correctly seated below it. White facing up: the " +
+    "Corner above its slot at the front-right, edge already correctly seated below it. White facing up: " +
     "the sexy move ×3, exactly as in the first layer. White facing front or right: one longer algorithm each — the edge staying put is what " +
     "makes them longer than plain first-layer inserts.",
   view: "f2l",
@@ -319,9 +323,9 @@ const ZETA_CORNERS_STEP: AcademyStep = {
     { id: "up", name: "White up · ×3", alg: "(R U R' U') (R U R' U') (R U R' U')", required: true, description: "The corner's white sticker points up. The same algorithm as the first-layer corner with white up in the basic method. F2L 32." },
     { id: "front", name: "White front", alg: "U' R U' R' U2 R U' R'", required: true, description: "The corner's white sticker points at you. F2L 33." },
     { id: "right", name: "White right", alg: "U R U R' U2 R U R'", required: true, description: "The corner's white sticker points right. F2L 34." },
-    { id: "left-up", name: "Left hand · white up", alg: "(L' U' L U) (L' U' L U) (L' U' L U)", required: false, description: "Same as \"white up\", mirrored: slot at the front-left." },
-    { id: "left-front", name: "Left hand · white front", alg: "U L' U L U2 L' U L", required: false, description: "Mirror of \"white front\": slot at the front-left, the corner's white sticker points at you." },
-    { id: "left-left", name: "Left hand · white left", alg: "U' L' U' L U2 L' U' L", required: false, description: "Mirror of \"white right\": slot at the front-left, the corner's white sticker points left." },
+    { id: "left-up", side: "left", name: "Left hand · white up", alg: "(L' U' L U) (L' U' L U) (L' U' L U)", required: false, description: "Same as \"white up\", mirrored: slot at the front-left." },
+    { id: "left-front", side: "left", name: "Left hand · white front", alg: "U L' U L U2 L' U L", required: false, description: "Mirror of \"white front\": slot at the front-left, the corner's white sticker points at you." },
+    { id: "left-left", side: "left", name: "Left hand · white left", alg: "U' L' U' L U2 L' U' L", required: false, description: "Mirror of \"white right\": slot at the front-left, the corner's white sticker points left." },
   ],
 };
 
@@ -330,7 +334,7 @@ const ZETA_CORNERS_STEP: AcademyStep = {
  * with no corner to protect, an edge goes in with a much shorter algorithm
  * than the corner-first method's second-layer step. Every alg here
  * disturbs a first-layer corner in passing, which would look like a broken
- * first layer under "Two first layers" (where corners are already solved
+ * first layer under "First two layers" (where corners are already solved
  * by this point). Sharing storage/attempts with that lesson would also be
  * wrong now that the case sets differ.
  *
@@ -351,16 +355,16 @@ const ZETA_EDGES_STEP: AcademyStep = {
   view: "f2l-edges",
   algs: [
     { id: "edge-right", name: "Oriented · goes right", alg: "R U' R'", required: true, description: "Top sticker matches the front centre, front sticker matches the centre on the right." },
-    { id: "edge-left", name: "Oriented · goes left", alg: "L' U L", required: true, description: "Top sticker matches the front centre, front sticker matches the centre on the left." },
+    { id: "edge-left", side: "left", name: "Oriented · goes left", alg: "L' U L", required: true, description: "Top sticker matches the front centre, front sticker matches the centre on the left." },
     { id: "edge-unoriented-right", name: "Unoriented · goes right", alg: "F R' F' R", required: true, description: "Front sticker matches the front centre, top sticker matches the centre on the right. The hedgeslammer." },
-    { id: "edge-unoriented-left", name: "Unoriented · goes left", alg: "F' L F L'", required: false, description: "Front sticker matches the front centre, top sticker matches the centre on the left. The left hedgeslammer." },
+    { id: "edge-unoriented-left", side: "left", name: "Unoriented · goes left", alg: "F' L F L'", required: false, description: "Front sticker matches the front centre, top sticker matches the centre on the left. The left hedgeslammer." },
   ],
 };
 
 export const TWO_FIRST_LAYERS: AcademyLesson = {
   id: "two-first-layers",
   section: "basics",
-  title: "Two first layers",
+  title: "First two layers",
   description:
     "Layer by layer's first two steps: corners into the first layer with the sexy move, then edges into the " +
     "second. See the \"Layer by layer\" guide.",
@@ -403,8 +407,8 @@ export const F2L_METHOD: AcademyLesson = {
       algs: [
         { id: "matched-right", name: "Matched", alg: "U R U' R'", required: true, description: "Reverse sexy move — corner's white sticker faces you, edge joined to its right." },
         { id: "split-right", name: "Split", alg: "R U R'", required: true, description: "Corner above its slot, white facing right; edge across the top, green facing up." },
-        { id: "matched-left", name: "Matched · left hand", alg: "U' L' U L", required: false, description: "Mirror of the matched insert." },
-        { id: "split-left", name: "Split · left hand", alg: "L' U' L", required: false, description: "Mirror of the split insert." },
+        { id: "matched-left", side: "left", name: "Matched · left hand", alg: "U' L' U L", required: false, description: "Mirror of the matched insert." },
+        { id: "split-left", side: "left", name: "Split · left hand", alg: "L' U' L", required: false, description: "Mirror of the split insert." },
       ],
     },
     {

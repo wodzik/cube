@@ -1,21 +1,30 @@
 /**
  * One guide demo (data/guides' GuideDemo) as a cube: either a looping,
- * control-less player (single moves, triggers — LoopingCubeDemo) or a
- * player parked at the START of its scene with TwistyPlayer's own
- * play/scrub controls, so the reader plays the case at their own pace. A
- * demo with an empty alg is a static picture (checkpoints).
+ * control-less cube (single moves, triggers — LoopingCubeDemo) or a picture
+ * of the START of its scene that becomes a player with play / step controls
+ * once asked for, so the reader plays the case at their own pace. A demo with
+ * an empty alg is only a picture (checkpoints).
  *
- * Mounted only while on screen — see LoopingCubeDemo / useInView.
+ * A player (a WebGL context) exists only for a demo that was started, and
+ * while it's on screen: a page of them stuttered as they scrolled by.
  */
 
-import { useMemo, useState } from "react";
-import { Hand } from "lucide-react";
-import { CubeVisualisation } from "./CubeVisualisation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { applyMoves, solvedState } from "@wodzik/cubecore/core";
+import { sharedPictures } from "@wodzik/cubecore/render";
+import { Hand, Play } from "lucide-react";
+import { CubeVisualisation, type CubeVisualisationRef } from "./CubeVisualisation";
 import { LoopingCubeDemo } from "./LoopingCubeDemo";
 import { VariantTest } from "./VariantTest";
+import { useCubeLook } from "../hooks/useCubeLook";
 import { useInView } from "../hooks/useInView";
+import { usePageTheme } from "../hooks/usePageTheme";
+import { orbitMaskToCubecore } from "../logic/cubecoreMask";
+import { WHITE_DOWN } from "../logic/heldAs";
+import { useSkinAssets } from "../services/skinAssets";
 import { guideMask } from "../logic/guideMasks";
 import type { GuideDemo } from "../data/guides";
+import type { StickeringMaskOrbits } from "../types/cube";
 import type { DisplayConfig } from "../types/algorithm";
 
 /** VariantTest only reads stickering/camera from this — the visualization fields are filler to satisfy the type. */
@@ -29,7 +38,7 @@ const TRY_DISPLAY_CONFIG: DisplayConfig = {
 
 interface GuideCubeDemoProps {
   demo: GuideDemo;
-  /** Name shown in the "Try this" popup's header. */
+  /** Name shown in the "Try on your cube" popup's header. */
   tryTitle?: string;
   className?: string;
 }
@@ -42,12 +51,50 @@ export function GuideCubeDemo({ demo, tryTitle, className = "" }: GuideCubeDemoP
   const mask = useMemo(() => (demo.mask ? guideMask(demo.mask) : undefined), [demo.mask]);
   const [ref, inView] = useInView<HTMLDivElement>();
   const [showTry, setShowTry] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!inView) setPlaying(false); // scrolled away: a picture again
+  }, [inView]);
+  const cubeMask = useMemo(() => (mask ? orbitMaskToCubecore(mask) : undefined), [mask]);
+  // A left-slot case is seen from its own side.
+  const cameraLongitude = demo.side === "left" ? -25 : 25;
+  const { skin } = useCubeLook();
+  const theme = usePageTheme();
+  const assets = useSkinAssets();
+  const picture = useMemo(() => {
+    if (demo.loop || !inView) return null;
+    try {
+      return sharedPictures().draw({ state: applyMoves(solvedState(), demo.setup ?? ""), mask: cubeMask, skin, theme, camera: { latitude: cameraLatitude(demo.view), longitude: cameraLongitude } });
+    } catch {
+      return null; // no WebGL: the text still stands
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- assets: drawn again once a logo has loaded
+  }, [demo, inView, cubeMask, skin, theme, cameraLongitude, assets]);
+
+  const tryButton = demo.tryOnCube && demo.alg.trim() !== "" && (
+    <>
+      <button onClick={() => setShowTry(true)} className="btn-secondary text-xs" title="Practise this on a connected smart cube">
+        <Hand size={13} /> Try on your cube
+      </button>
+      {showTry && (
+        <VariantTest
+          caseName={tryTitle ?? demo.label ?? demo.alg}
+          variantName={demo.alg}
+          alg={demo.alg}
+          displayConfig={{ ...TRY_DISPLAY_CONFIG, cameraLongitude }}
+          heldFrame={demo.setup?.startsWith("z2") ? WHITE_DOWN : undefined}
+          cubeMask={cubeMask}
+          onClose={() => setShowTry(false)}
+        />
+      )}
+    </>
+  );
 
   if (demo.loop) {
     return (
       <div className={className}>
         <LoopingCubeDemo alg={demo.alg} setupAlg={demo.setup} repeat={demo.repeat} label={demo.label} mask={mask} cameraLatitude={cameraLatitude(demo.view)} />
-        {demo.tryOnCube && <TryButton title={tryTitle ?? demo.label ?? demo.alg} alg={demo.alg} open={showTry} onOpen={() => setShowTry(true)} onClose={() => setShowTry(false)} />}
+        {tryButton && <div className="flex justify-center mt-2">{tryButton}</div>}
       </div>
     );
   }
@@ -55,39 +102,48 @@ export function GuideCubeDemo({ demo, tryTitle, className = "" }: GuideCubeDemoP
   const isStatic = demo.alg.trim() === "";
   return (
     <div className={`flex flex-col items-center gap-2 ${className}`}>
-      <div ref={ref} className={`w-full rounded-xl border border-white/[0.08] p-2 ${isStatic ? "aspect-square" : "aspect-[4/5]"}`}>
-        {inView && (
-          <CubeVisualisation
-            visualization="3D"
-            background="none"
-            controlPanel={isStatic ? "none" : "bottom-row"}
-            dragInput="none"
-            setupAlg={demo.setup}
-            setupAnchor="start"
-            alg={demo.alg}
-            tempoScale={2}
-            stickeringMaskOrbits={mask}
-            cameraLatitude={cameraLatitude(demo.view)}
-            cameraLongitude={25}
-            className="size-full"
-          />
+      <div ref={ref} className={`w-full rounded-xl border border-white/[0.08] p-2 min-h-0 ${isStatic ? "aspect-square" : "aspect-[4/5]"}`}>
+        {playing && inView ? (
+          <DemoPlayer demo={demo} mask={mask} cameraLongitude={cameraLongitude} />
+        ) : (
+          <div className="size-full flex flex-col">
+            <div className="flex-1 min-h-0">{picture && <img src={picture} alt="" draggable={false} className="size-full object-contain select-none" />}</div>
+            {!isStatic && (
+              <div className="h-20 shrink-0 flex items-center justify-center">
+                <button onClick={() => setPlaying(true)} className="btn-primary text-xs" aria-label={`Play ${demo.alg}`}>
+                  <Play size={13} fill="currentColor" /> Play the moves
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
       {demo.label && <span className="text-xs text-gray-400 text-center">{demo.label}</span>}
-      {demo.tryOnCube && !isStatic && (
-        <TryButton title={tryTitle ?? demo.label ?? demo.alg} alg={demo.alg} open={showTry} onOpen={() => setShowTry(true)} onClose={() => setShowTry(false)} />
-      )}
+      {tryButton}
     </div>
   );
 }
 
-function TryButton({ title, alg, open, onOpen, onClose }: { title: string; alg: string; open: boolean; onOpen: () => void; onClose: () => void }) {
+/** The demo with its controls, playing as soon as it's there. */
+function DemoPlayer({ demo, mask, cameraLongitude }: { demo: GuideDemo; mask?: StickeringMaskOrbits; cameraLongitude: number }) {
+  const cubeRef = useRef<CubeVisualisationRef>(null);
+  useEffect(() => cubeRef.current?.play(), []);
   return (
-    <>
-      <button onClick={onOpen} className="btn-secondary text-xs" title="Practise this on a connected smart cube">
-        <Hand size={13} /> Try this
-      </button>
-      {open && <VariantTest caseName={title} variantName={alg} alg={alg} displayConfig={TRY_DISPLAY_CONFIG} onClose={onClose} />}
-    </>
+    <CubeVisualisation
+      ref={cubeRef}
+      visualization="3D"
+      background="none"
+      controlPanel="bottom-row"
+      dragInput="none"
+      setupAlg={demo.setup}
+      setupAnchor="start"
+      alg={demo.alg}
+      playbackArrows
+      tempoScale={1}
+      stickeringMaskOrbits={mask}
+      cameraLatitude={cameraLatitude(demo.view)}
+      cameraLongitude={cameraLongitude}
+      className="size-full"
+    />
   );
 }

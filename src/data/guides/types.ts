@@ -26,13 +26,15 @@ export interface GuideDemo {
   mask?: GuideMaskKind;
   /** Camera: "top" (default) looks down on the yellow face; "bottom" looks up at the white face — for cross / first-layer checkpoints. */
   view?: "top" | "bottom";
+  /** A case of the front-left slot: seen from the left, where its stickers are. */
+  side?: "left";
   /** Auto-play `alg` on a loop with no controls (single moves, triggers) instead of a parked, play-it-yourself player. */
   loop?: boolean;
-  /** Repeat `alg` this many times back-to-back when looping (e.g. sexy move returns to solved after 6). */
+  /** Play `alg` this many times before the loop starts over (default once; the sexy move is back where it started after 6). */
   repeat?: number;
   /** Caption under the cube. */
   label?: string;
-  /** Show a "Try this" button opening the physical-cube practice popup (VariantTest) for `alg`. */
+  /** Show a "Try on your cube" button opening the physical-cube practice popup (VariantTest) for `alg`. */
   tryOnCube?: boolean;
 }
 

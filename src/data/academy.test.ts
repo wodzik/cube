@@ -96,12 +96,12 @@ describe("4LLL corners-first lesson data", () => {
     }
   });
 
-  it("lesson registry lists Two first layers, Last layer, Zeta Slotting, F2L, Blindfolded in order", () => {
+  it("lesson registry lists First two layers, Last layer, Zeta Slotting, F2L, Blindfolded in order", () => {
     expect(ACADEMY_LESSONS.map((l) => l.id)).toEqual(["two-first-layers", "4lll-corners-first", "zeta-slotting", "f2l", "blindfolded"]);
-    expect(ACADEMY_LESSONS.map((l) => l.title)).toEqual(["Two first layers", "Last layer", "Zeta Slotting", "F2L", "Blindfolded"]);
+    expect(ACADEMY_LESSONS.map((l) => l.title)).toEqual(["First two layers", "Last layer", "Zeta Slotting", "F2L", "Blindfolded"]);
   });
 
-  it("Two first layers reuses FIRST_LAYER/SECOND_LAYER's step objects; Zeta Slotting has its own, distinct edges step", () => {
+  it("First two layers reuses FIRST_LAYER/SECOND_LAYER's step objects; Zeta Slotting has its own, distinct edges step", () => {
     expect(TWO_FIRST_LAYERS.steps.map((s) => s.id)).toEqual(["corners", "edges"]);
     expect(TWO_FIRST_LAYERS.steps[1]).toBe(SECOND_LAYER.steps[0]);
     expect(ZETA_SLOTTING.steps.map((s) => s.id)).toEqual(["zeta-edges", "zeta-corners"]);
@@ -166,7 +166,7 @@ describe("4LLL corners-first lesson data", () => {
     expect(f2l.orbits.CORNERS.pieces[0]!.facelets).toEqual(["ignored", "ignored", "ignored"]);
   });
 
-  it("Two first layers' corner cases: white right / up / front and their left-hand mirrors point white where the names say", async () => {
+  it("First two layers' corner cases: white right / up / front and their left-hand mirrors point white where the names say", async () => {
     const kpuzzle = KPUZZLE;
     const CORNERS = ["URF", "UBR", "ULB", "UFL", "DFR", "DLF", "DBL", "DRB"];
     const step = FIRST_LAYER.steps[0];

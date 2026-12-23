@@ -95,22 +95,30 @@ function Callout({ tone, title, text, demo }: { tone: keyof typeof CALLOUT_STYLE
 }
 
 function CaseCard({ c }: { c: GuideCase }) {
+  // A position to recognise on your cube; else a move sequence and what it's for (triggers, blindfolded swaps).
+  const isPosition = !c.demo.loop && !!c.demo.setup?.startsWith("z2");
   return (
-    <div className="panel p-4 flex flex-col gap-2.5">
+    <div className="panel p-4 flex flex-col gap-3">
+      <h4 className="text-base font-bold text-white">{c.name}</h4>
       <GuideCubeDemo demo={c.demo} tryTitle={c.name} />
-      <div>
-        <h4 className="text-sm font-bold text-white">{c.name}</h4>
-        <p className="text-xs text-gray-400 leading-relaxed mt-1">{renderInline(c.recognise)}</p>
-      </div>
-      {c.hold && (
-        <p className="text-xs text-gray-300 leading-relaxed">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 mr-1.5">Hold</span>
-          {renderInline(c.hold)}
-        </p>
-      )}
-      <p className="font-mono text-sm font-bold text-white tracking-tight break-words">{c.alg}</p>
-      {c.note && <p className="text-[11px] text-gray-500 leading-relaxed">{renderInline(c.note)}</p>}
+      <dl className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2 gap-y-2 text-sm text-gray-300 leading-relaxed">
+        <CaseRow label={isPosition ? "See" : "What"}>{renderInline(c.recognise)}</CaseRow>
+        {c.hold && <CaseRow label="Hold">{renderInline(c.hold)}</CaseRow>}
+        <CaseRow label="Do">
+          <span className="font-mono text-base font-bold text-white break-words">{c.alg}</span>
+        </CaseRow>
+      </dl>
+      {c.note && <p className="text-xs text-gray-400 leading-relaxed">{renderInline(c.note)}</p>}
     </div>
+  );
+}
+
+function CaseRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-[10px] font-bold uppercase tracking-wider text-gray-500 leading-[1.4rem]">{label}</dt>
+      <dd>{children}</dd>
+    </>
   );
 }
 

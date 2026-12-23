@@ -32,13 +32,13 @@ function f2lAlg(id: string): string {
 
 function pairCase(id: string, name: string, recognise: string, hold: string | undefined, note?: string): GuideCase {
   const alg = f2lAlg(id);
-  return { id, name, recognise, hold, alg, note, demo: { setup: guideSetup(alg), alg, mask: "f2l-pair", tryOnCube: true } };
+  return { id, name, recognise, hold, alg, note, demo: { setup: guideSetup(alg), alg, mask: "f2l-pair", side: id.endsWith("-left") && !id.startsWith("white-up") ? "left" : undefined, tryOnCube: true } };
 }
 
 export const BEGINNER_F2L_GUIDE: Guide = {
   id: "beginner-f2l",
   title: "Beginner F2L",
-  tagline: "Solve the first two layers in corner–edge pairs. Four inserts and a few set-up moves cover every case — nothing to memorise.",
+  tagline: "Solve the first two layers in corner–edge pairs. Two inserts, their mirrors and a few set-up moves — understood, not memorised.",
   category: "advanced",
   readingTime: "~45 min",
   prerequisites: ["layer-by-layer"],
@@ -84,6 +84,7 @@ export const BEGINNER_F2L_GUIDE: Guide = {
       eyebrow: "Step 2",
       blocks: [
         { kind: "p", text: "Most of the time the pair isn't ready to insert. Then you spend a few moves getting it into one of the two shapes above — and every set-up below ends in exactly one of the four basic inserts. Read the note under each case: it names the set-up moves and the insert they lead to." },
+        { kind: "callout", tone: "tip", title: "The other colour on top?", text: ["Every case here has the edge's **green** sticker up: the colour of the front centre. When the other colour (orange) is up, turn the whole cube with `y`: now orange is in front, the same slot is at the front-**left**, and the edge again has the front colour on top. Do the mirror of the case, with the left hand."] },
         { kind: "p", text: "**A piece is stuck in the slot.** Pull it out with the same moves you'd use to insert — `R U R'` or `R U' R'` — choosing the direction that makes it land next to its partner." },
         {
           kind: "cases",

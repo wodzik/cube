@@ -352,7 +352,7 @@ export function TrainerPanel({
           </div>
 
           {/* Always a line, empty when there's no hint (a running solve): the timer and cube don't move as hints come and go. No animation: an endless one, even on an empty line, repaints the window on every frame. */}
-          <p className="text-gray-500 text-sm tracking-wide" aria-hidden={!hintText}>
+          <p className="text-gray-500 text-sm tracking-wide text-center" aria-hidden={!hintText}>
             {hintText || "\u00a0"}
           </p>
         </>

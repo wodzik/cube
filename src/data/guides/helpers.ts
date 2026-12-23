@@ -5,7 +5,7 @@ import type { GuideCase, GuideDemo } from "./types";
 
 /**
  * A solving-guide case whose demo scene is "z2 + inverse of alg" unless a
- * hand-built `setup` is given. "Try this" (VariantTest) always presets the
+ * hand-built `setup` is given. "Try on your cube" (VariantTest) always presets the
  * physical cube to the inverse of the alg, so it's only offered for the
  * default scenes — a hand-built scene would show the popup a different
  * situation than the card.
@@ -17,16 +17,16 @@ export function solveCase(
   hold: string | undefined,
   alg: string,
   mask: GuideMaskKind,
-  extra: Partial<GuideCase> & { view?: "top" | "bottom"; setup?: string } = {}
+  extra: Partial<GuideCase> & { view?: "top" | "bottom"; side?: "left"; setup?: string } = {}
 ): GuideCase {
-  const { view, setup, ...rest } = extra;
+  const { view, side, setup, ...rest } = extra;
   return {
     id,
     name,
     recognise,
     hold,
     alg,
-    demo: { setup: setup ?? guideSetup(alg), alg: algTokens(alg).join(" "), mask, view, tryOnCube: setup === undefined },
+    demo: { setup: setup ?? guideSetup(alg), alg: algTokens(alg).join(" "), mask, view, side, tryOnCube: setup === undefined },
     ...rest,
   };
 }
