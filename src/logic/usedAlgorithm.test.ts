@@ -194,6 +194,15 @@ describe("the algorithm really used", () => {
     list.setLearningStatus("T", mine.id, "learned");
     list.update({ ...now, algList: now.algList.map((v) => ({ ...v, isDefault: v.id === mine.id, learningStatus: "not-started" as const })) });
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: mine.id, learningStatus: "learned" });
+    // Another algorithm you know, added in your own notation and starred at once: known.
+    const theirs = c.algList.find((v) => key("pll", v.alg) === b)!;
+    list.setLearningStatus("T", theirs.id, "learned");
+    const again = caseOf("pll", "T");
+    const mineToo = { ...mine, id: "u-too", name: "Too", alg: `y ${alg(b)}`, builtIn: undefined, isDefault: true, times: [], learningStatus: "not-started" as const };
+    list.update({ ...again, algList: [...again.algList.map((v) => ({ ...v, isDefault: false })), mineToo] });
+    expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: "u-too", learningStatus: "learned" });
+    list.setLearningStatus("T", theirs.id, "not-started");
+    list.update(again);
     // Your own one, Learned: it stays so whatever you write in it, and nothing else becomes Learned for it.
     const yours = { ...mine, id: "u-yours", name: "Yours", alg: `${alg(b)} F`, builtIn: undefined, isDefault: false, times: [], learningStatus: "learned" as const };
     list.update({ ...now, algList: [...now.algList, yours] });

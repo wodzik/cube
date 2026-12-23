@@ -97,11 +97,15 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
       const chosen = getDefaultVariant(updated);
       const mine = was && getDefaultVariant(was);
       const same = !!mine && !!chosen && sameAlgorithm(group, mine.alg, chosen.alg);
-      // The status isn't edited here, and the editor's copy of it can be old: each variant keeps the one stored,
-      // whatever its text is now. The default written another way is as far learned as it was.
+      // The status isn't edited here, and the editor's copy of it can be old: each variant keeps the one stored.
+      // Rewriting a variant's text keeps it too, on purpose: a typo put right, a slip undone and another algorithm
+      // can't be told apart, so what you marked Learned stays Learned until you say otherwise.
+      // One just added or made the default is as far learned as the case's same algorithm was.
       const algList = updated.algList.map((v) => {
-        const learningStatus = was?.algList.find((w) => w.id === v.id)?.learningStatus ?? v.learningStatus;
-        return { ...v, learningStatus: v.id === chosen?.id && v.id !== mine?.id && same ? algorithmStatus(group, was!, v.alg) : learningStatus };
+        const old = was?.algList.find((w) => w.id === v.id);
+        const kept = { ...v, learningStatus: old?.learningStatus ?? v.learningStatus };
+        const fresh = !old || (v.id === chosen?.id && v.id !== mine?.id);
+        return was && fresh ? { ...kept, learningStatus: algorithmStatus(group, { ...was, algList: [kept, ...was.algList] }, v.alg) } : kept;
       });
       saveStructural(applyUpdateCase(before, { ...updated, algList }));
       if (mine && !same) noteDefaultChosen(group, subgroup, updated.name);
