@@ -353,17 +353,20 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // switch to its group / folder, drill just that case (focus mode, selection untouched),
   // and drill the requested algorithm of it instead of the default one.
   const [variantOverride, setVariantOverride] = useState<{ caseName: string; variantId: string } | null>(null);
+  /** A set whose weakest cases were asked for: started once its cases are in (below). */
+  const [weakestAsked, setWeakestAsked] = useState<string | null>(null);
   useEffect(() => {
     if (!request) return;
     const meta = getGroupMeta(request.group);
     if (!meta) return;
-    const folder = meta.hasSubgroups ? (request.subgroup ?? null) : null;
+    const folder = meta.hasSubgroups && !request.weakest ? (request.subgroup ?? null) : null;
     if (meta.hasSubgroups && !meta.subgroups?.some((sg) => sg.id === folder)) return;
-    setFocusCase(request.caseName); // just this case — your selection untouched
+    setFocusCase(request.weakest ? null : request.caseName); // just this case — your selection untouched
     weak.stop();
     setGroup(request.group);
     setActiveSubgroupId(folder);
     setCases(folder ? getSubgroupCases(request.group, folder) : loadAlgGroup(request.group));
+    if (request.weakest) return setWeakestAsked(request.group);
     setVariantOverride(request.variantId ? { caseName: request.caseName, variantId: request.variantId } : null);
     drill.clear();
     setJumpToCaseName(request.caseName);
@@ -681,6 +684,12 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       drillWeak(null);
     }
   };
+  useEffect(() => {
+    if (weakestAsked === null || weakestAsked !== group) return;
+    setWeakestAsked(null);
+    toggleWeakest(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weakestAsked, group]);
   // Left open past midnight: another day's cases (never in the middle of an attempt).
   const renewRef = useRef(() => {});
   renewRef.current = () => {

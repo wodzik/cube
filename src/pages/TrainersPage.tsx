@@ -51,7 +51,7 @@ import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { CMLL_CASES, cmllCaseState, recognizeCmll } from "@wodzik/cubecore/roux";
 import { recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
 import { SessionProvider, useSession } from "../state/sessionContext";
-import type { TrainerRequest } from "../services/trainerNav";
+import type { TrainerCaseRequest, TrainerRequest } from "../services/trainerNav";
 import { selectCurrentProgress, selectMoveCount, selectSolveTimeMs, selectTracking } from "../state/sessionSelectors";
 import { collapseIdenticalMoves, collapseToStm } from "../logic/moveReduction";
 import {
@@ -299,7 +299,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   // Opened on one case (a solve's cross… — services/trainerNav): its trainer, level,
   // colour and mode, then that exact case as the first one.
   const pendingCase = useRef<{ caseState: State; attempt: TrainerAttempt } | null>(null);
-  const pendingRequest = useRef<TrainerRequest | null>(null);
+  const pendingRequest = useRef<TrainerCaseRequest | null>(null);
   /** The practice choice the current case was started for. */
   const startedKey = useRef<string | null>(null);
   const [requestSeq, setRequestSeq] = useState(0);
@@ -308,9 +308,10 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     const d = trainerById(request.type);
     if (!d) return;
     const s = settingsRef.current;
+    const chosen = { type: d.id, lastByFamily: { ...s.lastByFamily, [d.family]: d.id } };
+    if (!request.caseState) return setSettings(chosen);
     setSettings({
-      type: d.id,
-      lastByFamily: { ...s.lastByFamily, [d.family]: d.id },
+      ...chosen,
       ...(request.level !== undefined ? { levels: { ...s.levels, [d.id]: request.level } } : {}),
       ...(request.variant !== undefined ? { variants: { ...s.variants, [d.id]: request.variant } } : {}),
       ...(request.slots ? { slots: request.slots as F2LSlot[] } : {}),

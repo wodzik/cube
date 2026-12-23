@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { type AnalyzeRequest, onOpenAnalyze } from "./services/analyzeNav";
 import { type DrillRequest, onOpenDrill } from "./services/drillNav";
 import { onOpenTab } from "./services/tabNav";
@@ -29,13 +29,14 @@ const RecognitionPage = lazy(() => import("./pages/RecognitionPage"));
 const VersusPage = lazy(() => import("./pages/VersusPage"));
 const AnalyzePage = lazy(() => import("./pages/AnalyzePage"));
 const CaseStatsPage = lazy(() => import("./pages/CaseStatsPage"));
+const InsightsPage = lazy(() => import("./pages/InsightsPage"));
 const AcademyPage = lazy(() => import("./pages/AcademyPage"));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
 const DebugPage = lazy(() => import("./pages/DebugPage"));
 // The read-only preview a share link opens (#s=…) — loaded only when there is one.
 const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
 
-type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" | "versus" | "analyze" | "stats" | "academy" | "debug";
+type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" | "versus" | "analyze" | "stats" | "insights" | "academy" | "debug";
 
 const NAV: NavEntry<Tab>[] = [
   { item: { id: "solve", label: "Solve" } },
@@ -58,6 +59,7 @@ const NAV: NavEntry<Tab>[] = [
       items: [
         { id: "analyze", label: "Analyze a scramble" },
         { id: "stats", label: "Stats" },
+        { id: "insights", label: "Insights" },
       ],
     },
   },
@@ -100,7 +102,6 @@ export default function App() {
       }),
     []
   );
-  useEffect(() => onOpenTab((t) => setTab(t as Tab)), []);
   // A trainer on one case (a solve's cross…).
   const [trainerRequest, setTrainerRequest] = useState<TrainerRequest | null>(null);
   useEffect(
@@ -111,6 +112,13 @@ export default function App() {
       }),
     []
   );
+  // Going to a tab yourself: what a link opened there before isn't asked for again.
+  const goTo = useCallback((t: Tab) => {
+    setDrillRequest(null);
+    setTrainerRequest(null);
+    setTab(t);
+  }, []);
+  useEffect(() => onOpenTab((t) => goTo(t as Tab)), [goTo]);
   const updateAvailable = useVersionCheck();
   const dataUpdateAvailable = useAlgorithmDataVersionCheck();
   const [dataNoticeDismissed, setDataNoticeDismissed] = useState(false);
@@ -132,7 +140,7 @@ export default function App() {
               </span>
             </div>
             <div className="min-w-0 flex-1 sm:flex-none overflow-x-auto nav-scroll">
-              <NavBar entries={NAV} tab={tab} onSelect={setTab} />
+              <NavBar entries={NAV} tab={tab} onSelect={goTo} />
             </div>
             <div className="flex items-center justify-end shrink-0">
               <button
@@ -158,6 +166,7 @@ export default function App() {
           {tab === "versus" && <VersusPage />}
           {tab === "analyze" && <AnalyzePage request={analyzeRequest} />}
           {tab === "stats" && <CaseStatsPage />}
+          {tab === "insights" && <InsightsPage />}
           {tab === "academy" && <AcademyPage />}
           {tab === "debug" && <DebugPage />}
         </Suspense>
