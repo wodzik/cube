@@ -122,9 +122,9 @@ export interface AverageSplit {
   stages: StageAverage[];
   /** From the first turn to the last: the stages together. */
   total: PartTime;
-  /** Timer started → first turn, last turn → timer stopped (averages; 0: the cube timed the solves). */
-  pickupMs: number;
-  putDownMs: number;
+  /** Timer started → first turn, last turn → timer stopped: averages of the solves that have them; null: none does (the cube timed them). */
+  pickupMs: number | null;
+  putDownMs: number | null;
 }
 
 /** A skipped stage counts as 0 s, so the stages add up to the solve. */
@@ -135,12 +135,15 @@ export function averageSplit(solves: readonly InsightSolve[], method: InsightMet
     parts: stage.parts.length > 1 ? stage.parts.map((p) => meanTime(solves.map((s) => partTime(s, p)))) : [],
   }));
   const hands = solves.map((s) => handTimes(s.record));
-  const n = solves.length || 1;
+  const mean = (times: (number | null)[]) => {
+    const had = times.filter((t) => t !== null);
+    return had.length ? had.reduce((a, b) => a + b, 0) / had.length : null;
+  };
   return {
     stages,
     total: stages.reduce<PartTime>(add, ZERO),
-    pickupMs: hands.reduce((sum, h) => sum + (h.pickupMs ?? 0), 0) / n,
-    putDownMs: hands.reduce((sum, h) => sum + (h.putDownMs ?? 0), 0) / n,
+    pickupMs: mean(hands.map((h) => h.pickupMs)),
+    putDownMs: mean(hands.map((h) => h.putDownMs)),
   };
 }
 
@@ -154,6 +157,9 @@ export const goalTotal = (goal: GoalSplit): number => Object.values(goal).reduce
 /** 10% under your average, shared out the usual way. */
 export const autoGoal = (method: InsightMethod, averageMs: number): GoalSplit =>
   Object.fromEntries(SPLIT_STAGES[method].map((s) => [s.id, averageMs * AUTO_GOAL * s.share]));
+
+/** The goals you typed in, and the automatic ones of the other stages. */
+export const goalOf = (method: InsightMethod, averageMs: number, typed: GoalSplit): GoalSplit => ({ ...autoGoal(method, averageMs), ...typed });
 
 /** The goal with another total: every stage in proportion. */
 export function scaleGoal(goal: GoalSplit, totalMs: number): GoalSplit {
@@ -178,6 +184,8 @@ export interface Advice {
   /** Its average, and its goal. */
   meanMs: number;
   goalMs: number;
+  /** The goal was typed in (else automatic). */
+  typed: boolean;
   /** Its share of your solve. */
   share: number;
   /** What sets your usual solves apart from your fastest ones at this stage; null: neither. */
@@ -189,12 +197,13 @@ export interface Advice {
  * automatic goal is itself 10% under the average, so against it a stage counts
  * as over only by what it takes beyond its usual share of the solve.
  */
-export function adviceFor(solves: readonly InsightSolve[], split: AverageSplit, goal: GoalSplit, manual: boolean): Advice | null {
-  const even = manual ? 1 : 1 / AUTO_GOAL;
+export function adviceFor(solves: readonly InsightSolve[], split: AverageSplit, method: InsightMethod, typed: GoalSplit): Advice | null {
+  const goal = goalOf(method, split.total.totalMs, typed);
   let worst: { average: StageAverage; over: number } | null = null;
   for (const average of split.stages) {
     const goalMs = goal[average.stage.id];
     if (!(goalMs > 0)) continue;
+    const even = average.stage.id in typed ? 1 : 1 / AUTO_GOAL;
     const over = average.totalMs / goalMs / even - 1;
     if (over > NOTABLE && (!worst || over > worst.over)) worst = { average, over };
   }
@@ -204,6 +213,7 @@ export function adviceFor(solves: readonly InsightSolve[], split: AverageSplit, 
     stage: average.stage,
     meanMs: average.totalMs,
     goalMs: goal[average.stage.id],
+    typed: average.stage.id in typed,
     share: average.totalMs / split.total.totalMs,
     because: slowPart(solves, average.stage),
   };

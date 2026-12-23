@@ -65,7 +65,7 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   (Insights). Hand times aren't part of it.
 - **Goal split** — the time each stage should take. _Automatic_: 10% under your
   average, in the usual shares, and it moves with the average; _manual_: typed
-  in, and it stays.
+  in, for a stage or the whole solve, and it stays.
 - **Balanced** — no stage takes much more than its share (over a manual goal:
   than its goal).
 

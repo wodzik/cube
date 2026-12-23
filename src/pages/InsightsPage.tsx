@@ -9,7 +9,7 @@ import { PageLabel } from "../components/PageLabel";
 import { TempoChart } from "../components/TempoChart";
 import { stageGroupShades } from "../components/stageGroups";
 import { getSessions, getSolves } from "../services/solveStore";
-import { saveSplitGoal, splitGoal } from "../services/splitGoals";
+import { saveTypedGoals, typedGoals } from "../services/splitGoals";
 import { openDrill } from "../services/drillNav";
 import { openTab } from "../services/tabNav";
 import { openTrainer } from "../services/trainerNav";
@@ -24,9 +24,9 @@ import {
   type PartTime,
   type SplitStage,
   adviceFor,
-  autoGoal,
   averageSplit,
   averageTempo,
+  goalOf,
   goalTotal,
   insightSolves,
   parseGoalTime,
@@ -89,12 +89,12 @@ function train({ train: where }: SplitStage) {
   else openDrill({ group: where.weakest, weakest: true });
 }
 
-function AdviceCard({ advice, manual }: { advice: Advice | null; manual: boolean }) {
+function AdviceCard({ advice, anyTyped }: { advice: Advice | null; anyTyped: boolean }) {
   if (!advice)
     return (
       <section className="panel flex items-center gap-3 px-4 py-3">
         <Lightbulb size={18} className="shrink-0 text-gray-500" />
-        <p className="text-sm text-gray-200">{manual ? "No stage is more than 10% over your goal." : "Your split is balanced: no stage takes much more than usual."}</p>
+        <p className="text-sm text-gray-200">{anyTyped ? "No stage stands out against your goal." : "Your split is balanced: no stage takes much more than usual."}</p>
       </section>
     );
   const { stage, because } = advice;
@@ -106,7 +106,7 @@ function AdviceCard({ advice, manual }: { advice: Advice | null; manual: boolean
           {because ? `Work on ${stage.label} ${because.what}` : `Work on ${stage.label}`}
         </p>
         <p className="text-xs text-gray-400">
-          {manual
+          {advice.typed
             ? `${stage.label} takes ${fmtMs(advice.meanMs)} s, ${percent(advice.meanMs / advice.goalMs - 1)} over your goal.`
             : `${stage.label} takes ${percent(advice.share)} of your solve; ${percent(stage.share)} is typical.`}
           {because && ` Its ${because.what}: ${fmtMs(because.meanMs)} s on average, ${fmtMs(because.fastMs)} s when you're fastest.`}
@@ -124,7 +124,7 @@ export default function InsightsPage() {
   const sessions = useMemo(() => getSessions(), []);
   const [chosen, setChosen] = useState<InsightMethod | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [goals, setGoals] = useState(() => ({ CFOP: splitGoal("CFOP"), Roux: splitGoal("Roux") }));
+  const [goals, setGoals] = useState(() => ({ CFOP: typedGoals("CFOP"), Roux: typedGoals("Roux") }));
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 
   const found = useMemo(
@@ -138,15 +138,16 @@ export default function InsightsPage() {
   const tempo = useMemo(() => averageTempo(used, split), [used, split]);
 
   const total = split.total.totalMs;
-  const manual = goals[method];
-  const goal: GoalSplit = manual ?? autoGoal(method, total);
-  const setGoal = (next: GoalSplit | null) => {
-    saveSplitGoal(method, next);
+  const typed = goals[method];
+  const typedLabels = split.stages.filter((s) => s.stage.id in typed).map((s) => s.stage.label);
+  const goal = goalOf(method, total, typed);
+  const setTyped = (next: GoalSplit) => {
+    saveTypedGoals(method, next);
     setGoals((g) => ({ ...g, [method]: next }));
   };
   const enough = used.length >= MIN_INSIGHT_SOLVES;
-  const advice = enough ? adviceFor(used, split, goal, manual !== null) : null;
-  const hands = split.pickupMs + split.putDownMs;
+  const advice = enough ? adviceFor(used, split, method, typed) : null;
+  const hands = [split.pickupMs !== null && `Pickup ${fmtMs(split.pickupMs)}`, split.putDownMs !== null && `Put-down ${fmtMs(split.putDownMs)}`].filter(Boolean).join(" · ");
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-3 sm:px-6">
@@ -197,7 +198,7 @@ export default function InsightsPage() {
         </div>
       ) : (
         <>
-          <AdviceCard advice={advice} manual={manual !== null} />
+          <AdviceCard advice={advice} anyTyped={typedLabels.length > 0} />
 
           <section className="panel overflow-x-auto">
             <table className="w-full text-right font-mono text-xs tabular-nums text-gray-300">
@@ -239,7 +240,7 @@ export default function InsightsPage() {
                         </td>
                         <TimeCells time={time} total={total} />
                         <td className="px-2">
-                          <GoalInput ms={goal[stage.id]} label={stage.label} onChange={(ms) => setGoal({ ...goal, [stage.id]: ms })} />
+                          <GoalInput ms={goal[stage.id]} label={stage.label} onChange={(ms) => setTyped({ ...typed, [stage.id]: ms })} />
                         </td>
                         <td className="px-3">
                           <Difference ms={time.totalMs} goalMs={goal[stage.id]} />
@@ -261,7 +262,7 @@ export default function InsightsPage() {
                   <td className="px-3 py-1.5 text-left font-sans text-sm font-semibold text-gray-100">Solve</td>
                   <TimeCells time={split.total} total={total} />
                   <td className="px-2">
-                    <GoalInput ms={goalTotal(goal)} label="Solve" onChange={(ms) => setGoal(scaleGoal(goal, ms))} />
+                    <GoalInput ms={goalTotal(goal)} label="Solve" onChange={(ms) => setTyped(scaleGoal(goal, ms))} />
                   </td>
                   <td className="px-3">
                     <Difference ms={total} goalMs={goalTotal(goal)} />
@@ -270,19 +271,19 @@ export default function InsightsPage() {
               </tbody>
             </table>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/[0.05] px-3 py-2 text-[11px] text-gray-500">
-              {manual ? (
+              {typedLabels.length > 0 ? (
                 <>
-                  <span>Goal set by you.</span>
-                  <button onClick={() => setGoal(null)} className="font-semibold text-gray-300 hover:text-white" title="Back to the goal worked out from your average">
+                  <span>{typedLabels.length === split.stages.length ? "Goal set by you." : `Goal set by you: ${typedLabels.join(", ")}. The rest is automatic.`}</span>
+                  <button onClick={() => setTyped({})} className="font-semibold text-gray-300 hover:text-white" title="Back to the goal worked out from your average">
                     Auto
                   </button>
                 </>
               ) : (
                 <span title="The usual shares are examples given by solvers, not a rule. Type a time to set your own goal.">Goal: 10% under your average, in the usual shares.</span>
               )}
-              {hands >= 5 && (
+              {hands && (
                 <span className="ml-auto" title="Timer started → first turn, last turn → timer stopped. Not in the split.">
-                  Pickup {fmtMs(split.pickupMs)} · Put-down {fmtMs(split.putDownMs)}
+                  {hands}
                 </span>
               )}
             </div>

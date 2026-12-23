@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { SolveRecord, StoredSession } from "../types/solve";
 import { STAGES_VERSION } from "./stageDetection/lastLayerShared";
 import { ROUX_DETAIL_VERSION } from "./stageDetection/rouxStages";
-import { adviceFor, autoGoal, averageSplit, averageTempo, goalTotal, insightSolves, parseGoalTime, scaleGoal } from "./insights";
+import { adviceFor, autoGoal, averageSplit, averageTempo, goalOf, goalTotal, insightSolves, parseGoalTime, scaleGoal } from "./insights";
 
 const STAGES = ["cross", "f2l-1", "f2l-2", "f2l-3", "f2l-4", "oll", "pll", "auf"];
 type Times = Record<string, [recognition: number, execution: number]>;
@@ -68,6 +68,10 @@ describe("averageSplit", () => {
     expect(split).toMatchObject({ pickupMs: 500, putDownMs: 400 });
     expect(split.total.totalMs).toBe(10_000);
     expect(split.stages[0].totalMs).toBe(1200);
+    // Solves the cube timed have none: not 0.
+    const byHand = solve(USUAL, { startMethod: "spacebar", stopMethod: "spacebar", timeMs: 10_900 }, 500);
+    expect(averageSplit(of([byHand, solve(), solve()]), "CFOP")).toMatchObject({ pickupMs: 500, putDownMs: 400 });
+    expect(averageSplit(of(many()), "CFOP")).toMatchObject({ pickupMs: null, putDownMs: null });
   });
 });
 
@@ -90,10 +94,9 @@ describe("the goal", () => {
 });
 
 describe("adviceFor", () => {
-  const advise = (records: SolveRecord[], manual?: Record<string, number>) => {
+  const advise = (records: SolveRecord[], typed: Record<string, number> = {}) => {
     const solves = of(records);
-    const split = averageSplit(solves, "CFOP");
-    return adviceFor(solves, split, manual ?? autoGoal("CFOP", split.total.totalMs), !!manual);
+    return adviceFor(solves, averageSplit(solves, "CFOP"), "CFOP", typed);
   };
 
   it("the usual shares: balanced, though every stage is over the automatic goal", () => {
@@ -118,7 +121,13 @@ describe("adviceFor", () => {
   it("a manual goal: over it by more than 10%", () => {
     const met = { cross: 1200, f2l: 5000, oll: 1700, pll: 1900 };
     expect(advise(many(), met)).toBeNull();
-    expect(advise(many(), { ...met, f2l: 4600 })?.stage.id).toBe("f2l");
+    expect(advise(many(), { ...met, f2l: 4600 })).toMatchObject({ stage: { id: "f2l" }, typed: true });
+  });
+
+  it("one goal typed in: the other stages still go by the automatic one", () => {
+    expect(advise(many(), { cross: 1200 })).toBeNull();
+    expect(advise(many(), { cross: 1000 })?.stage.id).toBe("cross");
+    expect(goalOf("CFOP", 10_000, { cross: 1200 })).toEqual({ ...autoGoal("CFOP", 10_000), cross: 1200 });
   });
 });
 
