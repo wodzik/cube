@@ -6,8 +6,8 @@
  * at the top edge (chartExtent).
  */
 
-import { useId } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea, useXAxisScale, useYAxisScale } from "recharts";
+import { type MouseEvent, useId, useRef } from "react";
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea, useXAxisInverseScale, useXAxisScale, useYAxisScale } from "recharts";
 import type { Axis } from "../logic/chartAxis";
 import { type ChartMetric, type ChartPoint, indexTicks } from "../logic/chartSeries";
 
@@ -42,6 +42,7 @@ interface GraphProps {
 function GraphTooltip({ active, payload, visible, formatValue, clickable }: { active?: boolean; payload?: { payload: ChartPoint }[]; visible: Record<ChartMetric, boolean>; formatValue: (v: number) => string; clickable: boolean }) {
   const p = payload?.[0]?.payload;
   if (!active || !p) return null;
+  const touch = window.matchMedia("(hover: none)").matches;
   const rows = (["single", ...AVERAGES] as const).filter((m) => m === "single" || (visible[m] && p[m] !== undefined));
   return (
     <div className="bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-xs shadow-xl">
@@ -56,7 +57,7 @@ function GraphTooltip({ active, payload, visible, formatValue, clickable }: { ac
           <span className="ml-auto pl-3 font-mono tabular-nums font-semibold text-gray-100">{p[m] === undefined ? "DNF" : formatValue(p[m])}</span>
         </div>
       ))}
-      {clickable && <div className="mt-1 text-[11px] text-gray-500">Click to open it</div>}
+      {clickable && <div className="mt-1 text-[11px] text-gray-500">{touch ? "Tap again to open it" : "Click to open it"}</div>}
     </div>
   );
 }
@@ -127,6 +128,26 @@ function Ends({ points, visible, axis, formatValue, width }: GraphProps) {
   );
 }
 
+/**
+ * Clicks on the graph. The solve is worked out from the click itself: the
+ * chart only knows of one once the pointer has moved over it. By touch the
+ * first tap shows the solve, a second on the same one opens it.
+ */
+function PickArea({ from, to, onPick }: { from: number; to: number; onPick: (index: number) => void }) {
+  const solveAt = useXAxisInverseScale();
+  const plot = usePlotArea();
+  const tapped = useRef<number | null>(null);
+  if (!solveAt || !plot) return null;
+  const onClick = (e: MouseEvent<SVGRectElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const index = Math.min(to, Math.max(from, Math.round(Number(solveAt(plot.x + e.clientX - box.left)))));
+    const again = tapped.current === index;
+    tapped.current = index;
+    if ((e.nativeEvent as PointerEvent).pointerType !== "touch" || again) onPick(index);
+  };
+  return <rect x={plot.x} y={plot.y} width={plot.width} height={plot.height} fill="transparent" className="cursor-pointer" onClick={onClick} />;
+}
+
 /** `onPick`: a solve (its number, from 1) was clicked. */
 export function SolvesGraph({ points, visible, axis, formatValue, width, height, onPick }: GraphProps & { height: number | "100%"; onPick?: (index: number) => void }) {
   const id = useId();
@@ -142,8 +163,6 @@ export function SolvesGraph({ points, visible, axis, formatValue, width, height,
         data={points}
         margin={{ top: 8, right: names.length ? Math.max(...names) * 6.3 + 12 : 6, bottom: 0, left: 0 }}
         title="Solves chart — arrow keys step through the solves"
-        onClick={onPick && ((e) => e.activeLabel !== undefined && onPick(Number(e.activeLabel)))}
-        className={onPick && "cursor-pointer"}
       >
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
@@ -183,6 +202,7 @@ export function SolvesGraph({ points, visible, axis, formatValue, width, height,
           <Line key={m} dataKey={m} type="monotone" stroke={METRIC_COLOR[m]} strokeWidth={LINE_WIDTH[m]} strokeLinecap="round" dot={false} activeDot={{ r: 3.5, stroke: SURFACE, strokeWidth: 2 }} connectNulls isAnimationActive={false} />
         ))}
         {visible.single && <Line dataKey="single" stroke="none" dot={false} activeDot={{ r: 4.5, fill: "var(--color-gray-100)", stroke: SURFACE, strokeWidth: 2 }} isAnimationActive={false} />}
+        {onPick && <PickArea from={from} to={to} onPick={onPick} />}
         <Ends points={points} visible={visible} axis={axis} formatValue={formatValue} width={width} />
       </ComposedChart>
     </ResponsiveContainer>

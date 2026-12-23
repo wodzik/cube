@@ -582,3 +582,7 @@ cube-player:focus-visible {
   5%, 92% { opacity: 1; transform: translateX(-50%) scale(1); }
   100% { opacity: 0; }
 }
+
+/* A chart takes the focus on a click (its arrow keys step through it): the ring is for the keyboard. */
+.recharts-surface:focus:not(:focus-visible),
+.recharts-surface:focus-visible:active { outline: none; }
