@@ -315,17 +315,17 @@ export function SolveAnalysis({
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
       <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900 border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-5xl max-h-full flex flex-col overflow-hidden">
-        <div className="flex items-center gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-white/[0.06]">
-          <h2 className="text-white font-semibold text-2xl sm:text-3xl font-mono tabular-nums whitespace-nowrap">
+        <div className="flex items-center gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-white/[0.06]">
+          <h2 className="min-w-0 truncate text-white font-semibold text-lg sm:text-3xl font-mono tabular-nums">
             {moveCountOnly ? `${record.moveCount} moves` : formatTimeMs(seriesTimeMs(record))}
           </h2>
-          <span className="relative flex items-center">
+          <span className="relative flex items-center shrink-0">
             <select
               value={method}
               onChange={(e) => setMethod(e.target.value as DisplayMethod)}
               aria-label="Method"
               title="The solve's steps by this method"
-              className="appearance-none bg-white/[0.06] hover:bg-white/10 rounded-lg pl-3 pr-8 py-1.5 text-sm font-semibold text-gray-100 cursor-pointer transition-colors"
+              className="appearance-none bg-white/[0.06] hover:bg-white/10 rounded-lg pl-2.5 pr-7 sm:pl-3 sm:pr-8 py-1.5 text-sm font-semibold text-gray-100 cursor-pointer transition-colors"
             >
               {METHODS.map((m) => (
                 <option key={m} value={m}>
@@ -333,9 +333,9 @@ export function SolveAnalysis({
                 </option>
               ))}
             </select>
-            <ChevronDown size={14} className="absolute right-2.5 text-gray-400 pointer-events-none" />
+            <ChevronDown size={14} className="absolute right-2 sm:right-2.5 text-gray-400 pointer-events-none" />
           </span>
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <div className="ml-auto shrink-0 flex items-center gap-0.5 sm:gap-2">
             {notice && <span className="text-xs font-semibold text-sky-300 bg-sky-500/10 rounded-md px-2 py-1">{notice}</span>}
             {!readOnly && (
               <button
@@ -443,6 +443,7 @@ export function SolveAnalysis({
                 items: t.startMoveIndex !== null && t.endMoveIndex !== null ? displayItems(tokens, t.startMoveIndex, t.endMoveIndex) : [],
                 stageCase: cases[t.stage],
                 verdict: verdicts[t.stage],
+                reached: !record.isDNF || boundaries.some((b) => b.stage === t.stage),
                 solving: t.stage in requests && !(t.stage in solved),
                 practise: practiseFor(t.stage),
               }))}

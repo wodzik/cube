@@ -175,6 +175,8 @@ export interface SolveStep {
   stageCase?: StageCase;
   /** How it went against its reference solution (CFOP). */
   verdict?: StepVerdict;
+  /** The solve got through it (one given up stops before some). */
+  reached: boolean;
   /** The solver is still looking for the reference. */
   solving: boolean;
   /** Practise its exact case (the cross, an F2L pair, OLL, PLL). */
@@ -223,16 +225,16 @@ export function SolveSteps({ steps, hands, current, held, moveCountOnly, offerUs
   return (
     <ul className="divide-y divide-white/[0.06]">
       {!moveCountOnly && hands.pickupMs !== null && <HandTimeRow label="Pickup" ms={hands.pickupMs} title="Timer started → first turn" />}
-      {steps.map(({ timing, items, stageCase, verdict, solving, practise }) => {
+      {steps.map(({ timing, items, stageCase, verdict, reached, solving, practise }) => {
         const name = stepName(timing.stage, timing.detail);
-        // No moves of its own: done by the step before's last turn, or by the scramble.
+        // No moves of its own: done by the step before's last turn, or by the scramble — or never got to.
         const skipped = timing.moveCount === 0;
         if (skipped)
           return (
             <li key={timing.stage} className="flex items-center gap-3 px-3 py-3 text-sm text-gray-500">
               <span className="size-3 shrink-0 rounded-[3px] border border-white/15" />
               <span>{name}</span>
-              <span>skipped</span>
+              <span>{reached ? "skipped" : "not reached"}</span>
             </li>
           );
         const open = openStage === timing.stage;
