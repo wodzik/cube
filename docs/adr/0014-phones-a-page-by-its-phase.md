@@ -3,10 +3,10 @@
 **Status:** accepted (2026-12-24)
 
 ## Context
-ADR 6 gives every page one layout, stacked on phones. Stacked, Solve showed a third of the scramble on one line, a timer at 0.000 while the cube was being mixed, and the cube half off the screen; the header took two rows. What a phone has room for depends on what's going on: mixing needs the moves and the cube, solving needs the time and the stages.
+ADR 6 gives every page one layout, stacked on phones. Stacked, Solve showed a timer at 0.000 while the cube was being mixed, and the cube half off the screen; the header took two rows. What a phone has room for depends on what's going on: mixing needs the moves and the cube, solving needs the time and the stages.
 
 ## Decision
-- A page may give `TrainLayout` its phase (`phone`: mixing or solving). On a phone, upright or on its side, the layout follows it (style.css, "Phones: a page by its phase"): mixing shows the whole scramble and the cube, with no timer; a solve shows its stages with the timer or the cube (the user's choice) and nothing else, the app's header and the page's bar put away. Solve does this; other pages stay stacked until they give a phase.
+- A page may give `TrainLayout` its phase (`phone`: mixing or solving). On a phone, upright or on its side, the layout follows it (style.css, "Phones: a page by its phase"): mixing shows the scramble and the cube, with no timer (the scramble stays one line scrolled along as it's done: the whole of it wrapped was tried on 2026-12-23 and read worse); a solve shows its stages with the timer or the cube (the user's choice) and nothing else, the app's header and the page's bar put away. Solve does this; other pages stay stacked until they give a phase.
 - The solve just done comes up as a card (`SolveSheet`), not as the analysis window; the cube's next turn puts it away. It can be switched off.
 - It is all CSS on one tree: wider screens are as ADR 6 has them, and nothing is mounted twice.
 - The header is one row on a phone: the pages are in a menu behind a button, not a strip to scroll.

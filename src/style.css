@@ -282,14 +282,12 @@ body {
 }
 
 /* ─── Phones: a page by its phase (TrainLayout's `phone`; ADR 14) ───
-   Mixing: the whole scramble and the cube, as large as fits; no timer.
+   Mixing: the scramble (one line, scrolled along as it's done — tried
+   wrapped, and the line reads better) and the cube, as large as fits; no timer.
    Solving: the stages with the timer or the cube, and nothing else — the
    app's header and the page's bar are put away. A phone on its side: the
    scramble beside the cube. Wider screens: as ever. */
 @media (max-width: 639px), (orientation: landscape) and (max-height: 500px) and (max-width: 950px) {
-  .train-layout[data-phone] {
-    --scramble-size: 1.55rem;
-  }
   .train-layout[data-phone] .tl-row {
     @apply gap-4 py-2;
   }
@@ -305,16 +303,6 @@ body {
   }
   .train-layout[data-phone] .tl-sequence > div {
     min-height: 0 !important;
-  }
-  /* The whole scramble, wrapped, not one line scrolled along. */
-  .train-layout[data-phone] .act-sequence-line::part(moves) {
-    flex-wrap: wrap;
-    justify-content: center;
-    overflow-x: visible;
-    mask-image: none;
-  }
-  .train-layout[data-phone] .scramble-reserved {
-    min-height: calc(var(--scramble-size, 1.875rem) * 3.6 + 6px);
   }
 
   .train-layout[data-phone="mixing"] .tp-timer,
@@ -333,7 +321,7 @@ body {
   }
   /* What's left of the height once the header, the bar, the scramble and the line under the cube have theirs. */
   .train-layout[data-phone="mixing"] .tp-cube-cell {
-    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 22.5rem)), 30rem);
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 18.5rem)), 30rem);
   }
 
   html[data-phone-focus] .app-header,
