@@ -41,6 +41,10 @@ import { ConnectionPanel } from "../components/ConnectionPanel";
 import { SolveControls } from "../components/SolveControls";
 import { StageStepper } from "../components/StageStepper";
 import { SolveAnalysis } from "../components/SolveAnalysis";
+import { SolveFinish } from "../components/SolveFinish";
+import { newBests } from "../logic/sessionBests";
+import { solveAnimationOn } from "../hooks/useSolveAnimation";
+import { useCubeLook } from "../hooks/useCubeLook";
 import { ReservedSolveSummary, SolveSummary } from "../components/SolveSummary";
 import { recordFluency, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
 import { CompactRecentList } from "../components/CompactRecentList";
@@ -320,6 +324,11 @@ function SolvePageInner({
   // The solve that JUST finished, shown inline in the stats column so the
   // freshly generated next scramble stays visible — dismissed by the first
   // move of that next scramble (see the effect below the completion one).
+  const { skin } = useCubeLook();
+  // How that solve's end is shown (SolveFinish): settled as it's saved — deleting or moving solves later doesn't change it.
+  const [finish, setFinish] = useState<{ animated: boolean; best: { result: string; what: string } | null } | null>(null);
+  const solvesRef = useRef(solves);
+  solvesRef.current = solves;
   const [summaryRecord, setSummaryRecord] = useState<SolveRecord | null>(null);
   // Said in the hint line until the next attempt gets going: the last solve wasn't saved (its
   // cube times couldn't be trusted — see the save effect), or storage is (nearly) full.
@@ -664,6 +673,20 @@ function SolvePageInner({
       // by switching to that session instead.
       if (record.sessionId === session.id) setSolves((prev) => [...prev, record]);
       setSummaryRecord(record);
+      const moves = session.moveCountOnly;
+      // Moves not recorded (timed without a smart cube) aren't a result.
+      const valueOf = (s: SolveRecord) => (moves && !s.isDNF ? s.moveCount || Infinity : seriesTimeMs(s));
+      const bests = record.sessionId === session.id ? newBests([...solvesRef.current, record].map(valueOf), !moves) : [];
+      setFinish({
+        animated: !record.isDNF && solveAnimationOn(),
+        best: bests.length
+          ? {
+              // The solve's own time, or the average when only that is a best one.
+              result: moves ? `${bests[0].value} moves` : formatTimeMs(bests[0].value),
+              what: bests.map((b) => `${b.what} −${moves ? b.by : (b.by / 1000).toFixed(b.by < 10 ? 3 : 2)}`).join(" · "),
+            }
+          : null,
+      });
       // Auto-advance: the next attempt is started right away, so its scramble
       // is immediately visible next to the inline summary — the summary (its
       // own snapshot of `record`, independent of live session state) stays up
@@ -671,7 +694,7 @@ function SolvePageInner({
       // dismissing effect below).
       startNextAttempt();
     },
-    [session.id, startNextAttempt],
+    [session.id, session.moveCountOnly, startNextAttempt],
   );
 
   // The moves of the cube's stream the scramble was made with: how it was held through them (mostGrip).
@@ -754,16 +777,17 @@ function SolvePageInner({
     if (notice && ((state.phase === "setup" && state.moveLog.length > 0) || state.phase === "active")) setNotice(null);
   }, [notice, state.phase, state.moveLog.length]);
 
+  // A solve given up (Save as DNF) is kept while its own attempt is still "active", for the
+  // moment before the next attempt replaces it: only a NEW attempt's start dismisses it.
+  const ownAttempt = summaryRecord !== null && state.startTime === summaryRecord.timerStartedAt;
+  const underway = (state.phase === "setup" && state.moveLog.length > 0) || (state.phase === "active" && !ownAttempt);
   useEffect(() => {
-    if (!summaryRecord && !analysisRecord) return;
-    // A solve given up (Save as DNF) is kept while its own attempt is still "active", for the
-    // moment before the next attempt replaces it: only a NEW attempt's start dismisses it.
-    const ownAttempt = summaryRecord !== null && state.startTime === summaryRecord.timerStartedAt;
-    if ((state.phase === "setup" && state.moveLog.length > 0) || (state.phase === "active" && !ownAttempt)) {
-      setSummaryRecord(null);
-      setAnalysisRecord(null);
-    }
-  }, [summaryRecord, analysisRecord, state.phase, state.moveLog.length, state.startTime]);
+    if (underway && summaryRecord) setSummaryRecord(null);
+  }, [underway, summaryRecord]);
+  // The analysis only as the attempt gets going: one opened with the cube already turned stays.
+  useEffect(() => {
+    if (underway) setAnalysisRecord(null);
+  }, [underway]);
 
   // Scrambled and waiting shows ready: the next move (or press) starts the timer.
   const timerState = timerStateOf(state.phase, { press: pressState, heldResult: holdingLastResult, showReady: true });
@@ -954,6 +978,14 @@ function SolvePageInner({
           >
             <CheckCircle2 size={13} /> {session.startingStage === "scratch" ? "Use my own scramble" : "Ready"}
           </button>
+        ) : undefined
+      }
+      timerNote={
+        holdingLastResult && finish?.best ? <span className="new-best">New best {finish.best.what}</span> : undefined
+      }
+      cubeEffect={
+        holdingLastResult && summaryRecord && finish?.animated ? (
+          <SolveFinish key={summaryRecord.id} best={finish.best} colors={skin.stickers.colors} sideBySide={viewPrefs.backView === "side-by-side"} renderer={() => cubeRef.current?.renderer() ?? null} />
         ) : undefined
       }
       cubeRef={cubeRef}

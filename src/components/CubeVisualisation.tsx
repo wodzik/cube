@@ -20,7 +20,7 @@
 import { useEffect, useRef, useImperativeHandle, forwardRef } from "react";
 import "@wodzik/cubecore/element"; // registers <cube-player>
 import type { ArrowTarget, CubePlayer } from "@wodzik/cubecore/element";
-import type { Skin } from "@wodzik/cubecore/render";
+import type { CubeRenderer, Skin } from "@wodzik/cubecore/render";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { type Frame, type Mask, type State, applyMoves, isSolved, solvedState } from "@wodzik/cubecore/core";
 import { frameQuaternion } from "../logic/frameView";
@@ -107,6 +107,8 @@ export interface CubeVisualisationRef {
   setState: (state: State) => void;
   /** The player element — where a sequence bar draws its turn arrows. */
   arrowTarget: () => ArrowTarget | null;
+  /** The 3D picture (null in a 2D view) — for effects drawn around it. */
+  renderer: () => CubeRenderer | null;
 }
 
 /** cubing.js visualization names → <cube-player> views. */
@@ -312,6 +314,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
         p.alg = "";
       },
       arrowTarget: () => playerRef.current,
+      renderer: () => playerRef.current?.renderer ?? null,
       setState: (state: State) => {
         const p = playerRef.current;
         if (!p) return;
