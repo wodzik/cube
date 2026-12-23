@@ -16,7 +16,7 @@
 
 import type { TimerState, TimerTime } from "../logic/timerState";
 import { timerRuns } from "../services/timing";
-import { type ReactNode, type RefObject, useEffect } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef } from "react";
 import { TrainLayout, type TrainLayoutMode } from "./TrainLayout";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { CubeOptions } from "./CubeOptions";
@@ -33,7 +33,7 @@ import type { Skin } from "@wodzik/cubecore/render";
 import type { SequenceTracking } from "./MoveSequenceDisplay";
 
 // Singles are whole moves; averages (Ao5 etc.) and axis ticks aren't.
-const formatMoveCount = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(2));
+const formatMoveCount = (v: number): string => (!Number.isFinite(v) ? "DNF" : Number.isInteger(v) ? String(v) : v.toFixed(2));
 
 /** Wraps children in a real button only when there's something to do on click — otherwise a plain container, so idle timers aren't announced as buttons. */
 function Tap({ onClick, className = "", children }: { onClick?: () => void; className?: string; children: ReactNode }) {
@@ -185,6 +185,8 @@ export interface TrainerPanelProps {
   /** Defaults to "fill" (matches the timer+cube column's height) in "stack" layout, or 280px in "side" layout (every page), where the chart is a fixed-height block above the case list. */
   statsHeight?: number | "fill";
   showAo12?: boolean;
+  /** A solve in the chart was clicked: its place in `timesMs`. */
+  onPickSolve?: (i: number) => void;
   /** Rendered ABOVE the chart, inside the same (now fixed-width, page-height) stats column — e.g. a page's own attempt-summary card. Not used by SolvePage, which shows its just-finished solve via `centerReplacement` instead (see SolvePage.tsx). */
   statsAside?: ReactNode;
 }
@@ -264,9 +266,14 @@ export function TrainerPanel({
   moveCounts = [],
   statsLabel = "Statistics",
   statsHeight = layout === "side" ? 280 : "fill",
+  onPickSolve,
   showAo12,
   statsAside,
 }: TrainerPanelProps) {
+  // The same function on every render: the chart isn't drawn again for it.
+  const pickRef = useRef(onPickSolve);
+  pickRef.current = onPickSolve;
+  const pick = useCallback((i: number) => pickRef.current?.(i), []);
   // By the clock, not the look: Time Attack's goes on between cases.
   const timing = "since" in time || isInspecting;
   useEffect(() => (timing ? timerRuns() : undefined), [timing]);
@@ -431,9 +438,9 @@ export function TrainerPanel({
             </h3>
             <div className="flex-1 min-h-0 flex flex-col">
               {moveCountOnly ? (
-                <StatsChart values={moveCounts} formatValue={formatMoveCount} height={statsHeight} showAo12={showAo12} />
+                <StatsChart values={moveCounts} formatValue={formatMoveCount} height={statsHeight} showAo12={showAo12} onPick={onPickSolve && pick} />
               ) : (
-                <StatsChart values={timesMs} height={statsHeight} showAo12={showAo12} />
+                <StatsChart values={timesMs} height={statsHeight} showAo12={showAo12} onPick={onPickSolve && pick} />
               )}
             </div>
           </div>

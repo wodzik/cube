@@ -55,7 +55,7 @@ import type { SessionConfig, StartMethod } from "../types/session";
 import type { SolveRecord, StoredSession } from "../types/solve";
 import { type AttemptSnapshot, type ScrambleEvent, scrambleReactions, dnfRecordOf, solveRecordOf } from "../logic/solveAttempt";
 import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
-import { formatShortDate, formatTimeMs, formatRelativeTime, seriesTimeMs } from "../logic/statistics";
+import { formatShortDate, formatTimeMs, formatRelativeTime, seriesMoves, seriesTimeMs } from "../logic/statistics";
 import {
   CUSTOM_SCRAMBLES_SESSION_NAME,
   deleteSessionAndSolves,
@@ -439,7 +439,7 @@ function SolvePageInner({
     setMoveMenuSolveId(null);
   }
   const sessionTimesMs = solves.map(seriesTimeMs);
-  const sessionMoveCounts = solves.map((s) => s.moveCount);
+  const sessionMoveCounts = solves.map(seriesMoves);
   const { maskMoves, toggleMaskMoves } = useMaskMoves();
 
   // Starting the next attempt: a "scratch" session gets a fresh random
@@ -673,9 +673,7 @@ function SolvePageInner({
       if (record.sessionId === session.id) setSolves((prev) => [...prev, record]);
       setSummaryRecord(record);
       const moves = session.moveCountOnly;
-      // Moves not recorded (timed without a smart cube) aren't a result.
-      const valueOf = (s: SolveRecord) => (moves && !s.isDNF ? s.moveCount || Infinity : seriesTimeMs(s));
-      const bests = record.sessionId === session.id ? newBests([...solvesRef.current, record].map(valueOf), !moves) : [];
+      const bests = record.sessionId === session.id ? newBests([...solvesRef.current, record].map(moves ? seriesMoves : seriesTimeMs), !moves) : [];
       setFinish({
         animated: !record.isDNF && solveAnimationOn(),
         best: bests.length
@@ -988,6 +986,7 @@ function SolvePageInner({
       cubeSetupAlg=""
       timesMs={sessionTimesMs}
       moveCounts={sessionMoveCounts}
+      onPickSolve={(i) => setAnalysisRecord(solves[i])}
       statsLabel={`Session: ${session.name}`}
       leftAside={
         solves.length > 0 ? (

@@ -74,6 +74,8 @@ body {
   --metric-ao5: #818cf8;
   --metric-ao12: #fb923c;
   --metric-ao100: #c084fc;
+  --metric-best: #34d399;
+  --chart-grid: rgba(255, 255, 255, 0.08);
   --player-1: #38bdf8;
   --player-2: #fb923c;
   --player-3: #34d399;
@@ -138,6 +140,8 @@ body {
   --metric-ao5: #4f46e5;
   --metric-ao12: #c2410c;
   --metric-ao100: #9333ea;
+  --metric-best: #047857;
+  --chart-grid: rgba(0, 0, 0, 0.09);
   --player-1: #0369a1;
   --player-2: #c2410c;
   --player-3: #047857;
@@ -578,3 +582,7 @@ cube-player:focus-visible {
   5%, 92% { opacity: 1; transform: translateX(-50%) scale(1); }
   100% { opacity: 0; }
 }
+
+/* A chart takes the focus on a click (its arrow keys step through it): the ring is for the keyboard. */
+.recharts-surface:focus:not(:focus-visible),
+.recharts-surface:focus-visible:active { outline: none; }
