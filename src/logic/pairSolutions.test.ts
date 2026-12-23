@@ -42,13 +42,13 @@ describe("pairs together", () => {
   });
 
   it("four slots, two of their pairs out: those two", async () => {
-    expect((await solveTogether({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).map((x) => x.length)).toEqual([12]);
+    expect((await solveTogether({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver)).map((x) => x.length)).toEqual([11, 12]);
   });
 });
 
 describe("a hint", () => {
   it("a turn that brings the any-face optimum closer, with no turning round", async () => {
-    for (const c of [TWO, caseOf("y U' R U2 R' U R U' R' y'", ["BR"]), caseOf("D R D' R U R' U F' U F", ["FR", "FL"])]) {
+    for (const c of [TWO, caseOf("y U' R U2 R' U R U' R' y'", ["BR"])]) {
       const best = (await solveFewest(c, solver))!.length;
       const turn = nextTurn((await hintLine(c, solver))!, c)!;
       expect(turn).toMatch(/^[RULDFB]['2]?$/);
@@ -75,6 +75,15 @@ describe("a hint", () => {
   it("off the line: no turn of it", async () => {
     const line = (await hintLine({ ...TWO, slots: ["FR", "FL", "BR", "BL"] }, solver))!;
     expect(nextTurn(line, { ...TWO, from: applyMoves(TWO.from, toFaceTurns("D", white).moves) })).toBeNull();
+  });
+});
+
+describe("another slot's pair out in the middle of an attempt", () => {
+  it("only the search that counts it in", async () => {
+    const c = { ...TWO, slots: ["FR"] as F2LSlot[] };
+    expect(await solveFewest(c, solver)).toBeNull();
+    const [best] = await solveTogether(c, solver);
+    expect(checks.f2lSolved(after(c, best.alg))).toBe(true);
   });
 });
 

@@ -80,16 +80,17 @@ const FRONT_AFTER: Face[] = ["F", "R", "B"];
 const ROUND: F2LSlot[] = ["FL", "FR", "BR", "BL"];
 const slotAfter = (slot: F2LSlot, quarters: number): F2LSlot => ROUND[(ROUND.indexOf(slot) - quarters + 4) % 4];
 
-/** How many pairs are really out now: with the other slots "solved" one of those can be too, in the middle of an attempt. */
-function pairsOut({ from, frame, slots, free }: PairsToSolve): number {
+/** The pairs really out now: with the other slots "solved" one of those can be too, in the middle of an attempt. */
+function pairsOut({ from, frame, slots, free }: PairsToSolve): F2LSlot[] {
   const now = reframe(from, frame);
-  return (free ? slots : SLOTS).filter((s) => !checks.pairSolved(now, s)).length;
+  return (free ? slots : SLOTS).filter((s) => !checks.pairSolved(now, s));
 }
 
-/** Every pair at once, shortest first. None: over three pairs out (the search could take minutes), or (three) not without a regrip. */
+/** Every pair at once, shortest first. F only with one or two pairs out, none at all over three (the search could take minutes), or (three) not without a regrip. */
 export async function solveTogether({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution[]> {
   const counted = free ? slots : SLOTS;
-  if (pairsOut({ from, frame, slots, free }) > 3) return [];
+  const out = pairsOut({ from, frame, slots, free });
+  if (out.length > 3) return [];
   const best = async (moves: Face[], quarters: number) => {
     const front = frame.face[FRONT_AFTER[quarters]];
     const grip = FRAMES.find((f) => f.face.D === frame.face.D && f.face.F === front)!;
@@ -103,8 +104,8 @@ export async function solveTogether({ from, frame, slots, free }: PairsToSolve, 
       .sort((a, b) => a.effort - b.effort)[0];
   };
   // Pairs at the back only: F would have nothing to do there (and the search takes seconds) — turned to the front.
-  const atTheBack = slots.every((s) => s === "BR" || s === "BL");
-  const [here, afterY, withF] = await Promise.all([best(RUL, 0), best(RUL, 1), slots.length < 3 ? best(RULF, atTheBack ? 2 : 0) : undefined]);
+  const atTheBack = out.length > 0 && out.every((s) => s === "BR" || s === "BL");
+  const [here, afterY, withF] = await Promise.all([best(RUL, 0), best(RUL, 1), out.length < 3 ? best(RULF, atTheBack ? 2 : 0) : undefined]);
   const noRegrip = [here, afterY].filter((x) => x !== undefined).sort((a, b) => a.length - b.length || a.effort - b.effort)[0];
   return [noRegrip, withF]
     .filter((x, i) => x !== undefined && (i === 0 || !noRegrip || x.length < noRegrip.length))
@@ -112,9 +113,11 @@ export async function solveTogether({ from, frame, slots, free }: PairsToSolve, 
     .sort((a, b) => a.length - b.length);
 }
 
-/** Every pair at once in the fewest turns of any face (one or two pairs; none with all four out, as in `solveTogether`). */
+/** Every pair at once in the fewest turns of any face (one or two pairs). None while a pair of the
+ * other slots is out, in the middle of an attempt: the search's tables don't cover it, so it could take minutes. */
 export async function solveFewest({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution | null> {
-  if (slots.length > 2 || pairsOut({ from, frame, slots, free }) > 3) return null;
+  if (slots.length > 2) return null;
+  if (!free && pairsOut({ from, frame, slots: SLOTS.filter((s) => !slots.includes(s)), free: true }).length > 0) return null;
   const [moves] = await solver.stageSolve(f2lStage(slots, free), from, { frame, all: false, limit: 1 });
   return moves ? { alg: heldAlg(moves, frame), length: moves.length, rul: false } : null;
 }
