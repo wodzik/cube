@@ -237,6 +237,37 @@ describe("cases a review found", () => {
     expect(tried).toBeGreaterThan(5);
   });
 
+  it("turned back after the pair before: not the start of this one's algorithm", () => {
+    // Pair 1 in back left as "y R' U' R y'", then pair 2 in front left.
+    const parts = ["z2 D F2 L2 B D2", "y", "R' U' R", "y'", "L' U L U2 L' U' L", "R U R' U R U2 R' R U R' U' R' F R2 U' R' U' R U R' F'"];
+    const moves: { move: string; timestamp: number; relativeMs: number; phase: "active" }[] = [];
+    const rotations: { after: number; t: number; move: string }[] = [];
+    let { frame } = toFaceTurns(parseAlg("z2"));
+    for (const [i, part] of parts.entries()) {
+      const { moves: turns, frame: next } = toFaceTurns(parseAlg(i ? part : part.slice(3)), frame);
+      frame = next;
+      if (/^y/.test(part)) rotations.push({ after: moves.length, t: 0, move: part });
+      for (const m of turns) for (let k = 0; k < Math.abs(m.amount); k++) moves.push({ move: formatAlg([{ ...m, amount: m.amount < 0 ? -1 : 1 }]), timestamp: 0, relativeMs: moves.length * 100, phase: "active" });
+    }
+    const scramble = formatAlg(invert(parseAlg(moves.map((m) => m.move).join(" "))));
+    const r = { id: "back", method: "CFOP", scramble, moves, scrambleGrip: "", startRotation: "z2", rotations, cfop: computeStageBoundaries(cfopStageDetector, moves, startStateOf(scramble)) } as unknown as SolveRecord;
+    const pairs = Object.values(solveCases(r, "CFOP")).filter((c) => c.kind === "f2l" && c.pair);
+    expect(pairs).toHaveLength(2);
+    expect(pairs[0].pair!.rotated?.turns).toBe(key("y R' U' R"));
+    expect(pairs[1].pair!.seen).toEqual([{ slot: "FL", turns: key("L' U L U2 L' U' L") }]);
+    expect(pairs[1].pair!.rotated).toBeUndefined();
+  });
+
+  it("no hold, no slot's algorithm: your own way; one that starts with a rotation fits its slot too", () => {
+    const own = pairOf(solveWith("R U R' U' R U R' U' R U R'")).pair!;
+    expect(f2lPlaces("F2L 5")({ ...own, seen: own.seen.map((s) => ({ ...s, turns: "none" })) })).toEqual({ slot: null, turns: null, own: true });
+    const c = casesOf("FR").find((x) => startsRotated(key(getDefaultVariant(x)!.alg)))!;
+    const { pair } = pairOf(solveWith(getDefaultVariant(c)!.alg));
+    const place = f2lPlaces(c.name)(pair!);
+    if (place.slot) expect(place).toEqual({ slot: "FR", turns: key(getDefaultVariant(c)!.alg) });
+    else expect(place.own).toBeUndefined();
+  });
+
   it("no gyro: a habit is counted where it was offered", () => {
     const { alg } = otherOf("FR", "F2L 5");
     let last = save(alg);

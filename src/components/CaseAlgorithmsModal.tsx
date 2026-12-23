@@ -78,9 +78,10 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
       let at: number | null | undefined;
       if (placeOf && kase) {
         if (!s.pair) continue;
-        const { rotated, ...seen } = placeOf(s.pair);
+        const { rotated, own, ...seen } = placeOf(s.pair);
         const here = [rotated, seen].find((p) => p?.slot && SLOT_SUBGROUP[p.slot] === location.subgroup);
         if (here) at = here.turns ? kase.algList.indexOf(writtenAs("f2l", kase, here.turns)[0]) : null;
+        else if (own) at = null;
         else elsewhere.set(seen.slot, (elsewhere.get(seen.slot) ?? 0) + 1);
       } else at = s.variantIndex;
       if (at === undefined) continue;

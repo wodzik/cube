@@ -67,6 +67,8 @@ const likelySlot = (pair: PairDone, known: ReturnType<typeof lists>) => ORDER.fi
 export interface PairPlace {
   slot: F2LSlot | null;
   turns: string | null;
+  /** No slot's algorithm, whichever it was. */
+  own?: true;
   /** It's also an algorithm of the slot it was seen in before a rotation, one starting with it. */
   rotated?: PairSeen;
 }
@@ -88,8 +90,14 @@ export function pairPlaces(slots: SlotCases, pairs: readonly PairUse[]): (pair: 
     if (by) return { slot: by, turns: defaultKey(slots[by]!) };
     const often = habitual();
     if (often && pair.seen.some((s) => s.slot === often.slot && s.turns === turnsOnly(often.turns))) return often;
-    const fits = pair.seen.filter((s) => known.get(s.slot)!.has(s.turns));
-    return fits.length === 1 ? fits[0] : { slot: null, turns: null };
+    // (Turns after a rotation look the same to the cube: an algorithm starting with one fits too.)
+    const fits = pair.seen.flatMap((s) => {
+      const keys = [...known.get(s.slot)!].filter((k) => k !== null && turnsOnly(k) === s.turns) as string[];
+      const mine = defaultKey(slots[s.slot]!);
+      const turns = keys.find((k) => k === mine) ?? keys.find((k) => k === s.turns) ?? keys[0];
+      return turns ? [{ slot: s.slot, turns }] : [];
+    });
+    return fits.length === 1 ? fits[0] : { slot: null, turns: null, ...(fits.length ? {} : { own: true }) };
   };
 }
 
