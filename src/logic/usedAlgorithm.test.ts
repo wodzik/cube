@@ -194,16 +194,15 @@ describe("the algorithm really used", () => {
     list.setLearningStatus("T", mine.id, "learned");
     list.update({ ...now, algList: now.algList.map((v) => ({ ...v, isDefault: v.id === mine.id, learningStatus: "not-started" as const })) });
     expect(getDefaultVariant(caseOf("pll", "T"))).toMatchObject({ id: mine.id, learningStatus: "learned" });
-    // Your own one, Learned, put right: it turns out to be one in the set, and stays Learned.
-    const typo = { ...mine, id: "u-typo", name: "Typo", alg: `${alg(b)} F`, builtIn: undefined, isDefault: false, times: [], learningStatus: "learned" as const };
-    list.update({ ...now, algList: [...now.algList, typo] });
-    list.update({ ...now, algList: [...now.algList, { ...typo, alg: alg(b) }] });
-    expect(writtenAs("pll", caseOf("pll", "T"), b).every((v) => v.learningStatus === "learned")).toBe(true);
-    // Rewritten into another algorithm: that one isn't Learned for it.
-    const third = [...new Set(c.algList.map((v) => key("pll", v.alg)))].find((k) => ![key("pll", mine.alg), a, b].includes(k))!;
-    list.update({ ...now, algList: [...now.algList, { ...typo, alg: alg(third) }] });
-    expect(writtenAs("pll", caseOf("pll", "T"), third).every((v) => v.learningStatus === "not-started")).toBe(true);
-    expect(writtenAs("pll", caseOf("pll", "T"), b).every((v) => v.learningStatus === "learned")).toBe(true);
+    // Your own one, Learned: it stays so whatever you write in it, and nothing else becomes Learned for it.
+    const yours = { ...mine, id: "u-yours", name: "Yours", alg: `${alg(b)} F`, builtIn: undefined, isDefault: false, times: [], learningStatus: "learned" as const };
+    list.update({ ...now, algList: [...now.algList, yours] });
+    for (const text of [alg(b), alg(a), `${alg(b)} F`]) {
+      list.update({ ...now, algList: [...now.algList, { ...yours, alg: text, learningStatus: "not-started" as const }] });
+      const others = caseOf("pll", "T").algList.filter((v) => key("pll", v.alg) !== key("pll", mine.alg) && v.id !== yours.id);
+      expect(caseOf("pll", "T").algList.find((v) => v.id === yours.id)!.learningStatus).toBe("learned");
+      expect(others.every((v) => v.learningStatus === "not-started")).toBe(true);
+    }
     const own = { ...mine, id: "u-own", name: "Own", alg: alg(a), builtIn: undefined, isDefault: false, times: [1, 2, 3, 4].map((at) => ({ time: 1, hadErrors: false, at, onCube: algorithmMark("pll", alg(a)) })) };
     const withOwn = { ...c, algList: [...c.algList, own] };
     list.update(withOwn);

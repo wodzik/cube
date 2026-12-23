@@ -16,7 +16,7 @@ import { subgroupCaseSource } from "./algGroupRegistry";
 import { deleteCaseReview } from "./caseReviewStore";
 import { forgetDefaultChoices, noteDefaultChosen } from "./defaultChoices";
 import { getDefaultVariant } from "../logic/algGroupConfig";
-import { algorithmStatus, anotherAlgorithm, sameAlgorithm } from "../logic/algorithmTurns";
+import { algorithmStatus, sameAlgorithm } from "../logic/algorithmTurns";
 import {
   applyAddCase,
   applyClearVariantTimes,
@@ -97,15 +97,12 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
       const chosen = getDefaultVariant(updated);
       const mine = was && getDefaultVariant(was);
       const same = !!mine && !!chosen && sameAlgorithm(group, mine.alg, chosen.alg);
-      // The status isn't edited here, and the editor's copy of it can be old: each has the one stored,
-      // and an algorithm is as far learned as the furthest way it's written, now or before.
-      // One rewritten into another algorithm starts over; a typo put right doesn't.
-      const stored = updated.algList.map((v) => {
-        const old = was?.algList.find((w) => w.id === v.id);
-        return was && old ? { ...v, learningStatus: anotherAlgorithm(group, was, old.alg, v.alg) ? ("not-started" as const) : old.learningStatus } : v;
+      // The status isn't edited here, and the editor's copy of it can be old: each variant keeps the one stored,
+      // whatever its text is now. The default written another way is as far learned as it was.
+      const algList = updated.algList.map((v) => {
+        const learningStatus = was?.algList.find((w) => w.id === v.id)?.learningStatus ?? v.learningStatus;
+        return { ...v, learningStatus: v.id === chosen?.id && v.id !== mine?.id && same ? algorithmStatus(group, was!, v.alg) : learningStatus };
       });
-      const known = { ...updated, algList: [...stored, ...(was?.algList ?? [])] };
-      const algList = stored.map((v) => ({ ...v, learningStatus: algorithmStatus(group, known, v.alg) }));
       saveStructural(applyUpdateCase(before, { ...updated, algList }));
       if (mine && !same) noteDefaultChosen(group, subgroup, updated.name);
     },
