@@ -73,7 +73,7 @@ export async function drawCase(spec: CaseSpec, from: State, solver: TrainerSolve
     caseState = ll.state;
     scramble = await scrambleTo(caseState);
   } else if (d.id === "f2l") {
-    // At random the pairs can come out already in (one slot: about 1 case in 75): nothing to solve, so again.
+    // At random the pairs can come out already in (one slot: now and then): nothing to solve, so again.
     const draw = () => solver.randomScramble({ preset: "f2l", keep: f2lKeep(slots, v === "free"), frame, from });
     const solved = (s: State) => slots.every((slot) => checks.pairSolved(viewOf(s, frame), slot));
     let r = await draw();
