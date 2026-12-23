@@ -146,10 +146,12 @@ function wayBack(state: State, kept: readonly F2LSlot[]): Move[] | null {
 }
 
 const AUFS = ["", "U", "U2", "U'"];
-const TURN_BACK = ["", "y", "y'", "y2", "x", "x'", "z", "z'", "x2", "z2"];
+const Y_TURNS = ["", "y", "y'", "y2"];
+/** Back to the hold from any of the 24 ways an algorithm can leave the cube, the shortest first. */
+const TURN_BACK = [...Y_TURNS, ...["x", "x'", "z", "z'", "x2"].flatMap((r) => Y_TURNS.map((y) => `${r} ${y}`.trim())).sort((a, b) => a.length - b.length)];
 
 /** The algorithm as done from here (a U turn first, the cube turned back after) — if it puts the pair in and keeps `kept`. */
-function doneBy(state: State, slot: F2LSlot, kept: readonly F2LSlot[], alg: string): { alg: string; turns: Move[] } | null {
+export function doneBy(state: State, slot: F2LSlot, kept: readonly F2LSlot[], alg: string): { alg: string; turns: Move[] } | null {
   for (const auf of AUFS) {
     try {
       const written = simplify(parseAlg(`${auf} ${alg}`));

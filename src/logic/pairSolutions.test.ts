@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { type State, applyMoves, checks, formatAlg, invert, solvedState, toFaceTurns, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, F2L_CASES } from "@wodzik/cubecore/cfop";
 import { stageSolver, type StageSolveOptions } from "@wodzik/cubecore/solve";
-import { type PairsToSolve, hintLine, nextTurn, solveFewest, solvePairByPair, solveTogether } from "./pairSolutions";
+import { type PairsToSolve, doneBy, hintLine, nextTurn, solveFewest, solvePairByPair, solveTogether } from "./pairSolutions";
+import { caseList } from "../services/caseList";
+import { SLOT_SUBGROUP } from "./solveCases";
 import { f2lStage, frameForBottom } from "./trainerCatalog";
 
 const solver = { stageSolve: async (def: Parameters<typeof stageSolver>[0], state: State, o?: StageSolveOptions) => stageSolver(def).solve(state, o) };
@@ -97,6 +99,30 @@ describe("all four pairs out in the middle of an attempt", () => {
       const line = (await hintLine(c, solver))!;
       expect(checks.f2lSolved(applyMoves(held(c), line.turns))).toBe(true);
     }
+  });
+});
+
+describe("an algorithm done from here", () => {
+  it("whichever way it leaves the cube held", () => {
+    const start = applyMoves(solvedState(), invert(toFaceTurns("R U R'").moves));
+    for (const x of ["", "x", "x'", "x2", "z", "z'"])
+      for (const y of ["", "y", "y'", "y2"]) {
+        const done = doneBy(start, "FR", [], `R U R' ${x} ${y}`)!;
+        const end = toFaceTurns(done.alg);
+        expect(end.frame.id).toBe(0);
+        expect(checks.f2lSolved(applyMoves(start, end.moves))).toBe(true);
+      }
+  });
+
+  it("every F2L algorithm in the list, in its slot", () => {
+    for (const [slot, subgroup] of Object.entries(SLOT_SUBGROUP) as [F2LSlot, string][])
+      for (const kase of caseList("f2l", subgroup).cases())
+        for (const v of kase.algList) {
+          const { moves } = toFaceTurns(v.alg);
+          const start = applyMoves(solvedState(), invert(moves));
+          // Those that keep the other slots (a few of the lists' use a free one).
+          if (checks.pairSolved(applyMoves(start, moves), slot)) expect([v.alg, doneBy(start, slot, [], v.alg) !== null]).toEqual([v.alg, true]);
+        }
   });
 });
 

@@ -444,9 +444,11 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     }
   };
 
+  const revealRef = useRef(0);
   const requestReveal = async () => {
     if (!current || isRevealLoading) return;
     setIsRevealLoading(true);
+    const reveal = ++revealRef.current;
     setRevealedPairs(null);
     setNoWay(false);
     const position = positionRef.current;
@@ -477,7 +479,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         hintUsedRef.current = true;
       }
     } finally {
-      setIsRevealLoading(false);
+      // A newer press has its own.
+      if (revealRef.current === reveal) setIsRevealLoading(false);
     }
   };
 
