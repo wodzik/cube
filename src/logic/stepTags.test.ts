@@ -193,10 +193,17 @@ describe("the side it was done from", () => {
 
   it("a needless U2 before a case that looks the same from behind: its algorithm is offered as it is", () => {
     const H = "R U2 R' U' R U R' U' R U' R'";
-    const v = verdicts(solveOf([`U2 ${H}`, T_PERM])).oll;
+    const grip = gripAt("", [{ kind: "rotation", move: "y", t: 0, after: 0 }], 0)!;
+    const v = verdicts(solveOf([`U2 ${H}`, T_PERM]), {}, { oll: grip }).oll;
     expect(v).toMatchObject({ count: 12, preAufTurns: 1, over: 0, moveTag: "clean" });
     expect(v.direct?.length).toBe(11);
-    expect(verdicts(solveOf([H, T_PERM])).oll.direct).toBeNull();
+    expect(verdicts(solveOf([H, T_PERM]), {}, { oll: grip }).oll.direct).toBeNull();
+    // The grip unknown (no gyroscope): "as held" would be a guess.
+    expect(verdicts(solveOf([`U2 ${H}`, T_PERM])).oll.direct).toBeNull();
+  });
+
+  it("a U turn taken back is no pre-AUF: two moves too many", () => {
+    expect(verdicts(solveOf([`U U' ${SUNE}`, T_PERM])).oll).toMatchObject({ count: 9, preAufTurns: 0, over: 2, direct: null });
   });
 
   it("an algorithm that needed no U turn first is offered, when it is no longer", () => {

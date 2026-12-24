@@ -89,15 +89,20 @@ const TAG_LOOK: Record<StepTag, { label: string; look: string }> = {
   stumble: { label: "Stumble", look: "bg-amber-500/10 text-amber-300" },
 };
 
+/** What is compared (GLOSSARY: Step tag): the step's moves and its reference's, a pre-AUF left out of both. */
+function compared(v: StepVerdict): { moves: number; ref: number | undefined } {
+  return { moves: v.count - v.preAufTurns, ref: v.reference ? (v.preAufTurns ? bodyLength(v.reference) : v.reference.length) : undefined };
+}
+
 function tagTitle(tag: StepTag, v: StepVerdict): string {
-  const ref = v.reference?.length;
+  const { moves, ref } = compared(v);
   switch (tag) {
     case "clean":
-      return `${v.count} moves — as short as the shortest known here`;
+      return `${moves} moves — as short as the shortest known here`;
     case "brilliant":
-      return v.count < (ref ?? 0) ? `${v.count} moves — the shortest known here is ${ref}` : `${v.count} moves, and the next pair came with it`;
+      return moves < (ref ?? 0) ? `${moves} moves — the shortest known here is ${ref}` : `${moves} moves, and the next pair came with it`;
     case "detour":
-      return `${v.count} moves — ${ref} would do`;
+      return `${moves} moves — ${ref} would do`;
     case "no-pause":
       return "Recognised before the previous step was over";
     case "stumble":
@@ -166,12 +171,12 @@ const countText = (count: number, apart: number) => (apart ? `${apart} + ${count
 const lengthText = (s: StepSolution) => countText(s.length, s.preAufTurns ?? 0);
 
 function gradeTitle(grade: MoveGrade | null, v: StepVerdict | undefined): string {
-  const ref = v?.reference ? (v.preAufTurns ? bodyLength(v.reference) : v.reference.length) : undefined;
+  const { moves, ref } = v ? compared(v) : { moves: 0, ref: undefined };
   switch (grade) {
     case "shortest":
       return "As short as the shortest known here";
     case "brilliant":
-      return v && ref !== undefined && v.count < ref ? `Shorter than the shortest known here (${ref})` : "The next pair came with it";
+      return v && ref !== undefined && moves < ref ? `Shorter than the shortest known here (${ref})` : "The next pair came with it";
     case "longer":
       return `${v?.over} more than the shortest known here (${ref})`;
     case "detour":

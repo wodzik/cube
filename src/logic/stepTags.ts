@@ -316,7 +316,11 @@ function startOf(record: SolveRecord, t: StageTiming, boundaries: readonly Stage
   if (!at) return null;
   const frame = frameForBottom(at.face);
   const grip = grips[t.stage];
-  return { state: at.start, frame, hold: grip && grip.face.D === at.face ? grip : frame, turnedU: t.moves[0]?.[0] === frame.face.U };
+  const gripped = !!grip && grip.face.D === at.face;
+  // A U turn taken back (U U') set nothing up: only what the leading U turns come to counts.
+  const leading = t.moves.findIndex((m) => m[0] !== frame.face.U);
+  const net = t.moves.slice(0, Math.max(leading, 0)).reduce((n, m) => n + (m.includes("2") ? 2 : m.includes("'") ? 3 : 1), 0) % 4;
+  return { state: at.start, frame, hold: gripped ? grip : frame, gripped, turnedU: net !== 0 };
 }
 
 /** Stage → the grip it was started in (gripAt); none: shown cross down. */
@@ -379,8 +383,8 @@ export function stepVerdicts(
     const count = done?.slices ? done.count : t.moveCount;
     // The U turns before a last-layer algorithm are its pre-AUF: counted, shown apart, compared with nothing.
     const lastLayer = c?.kind === "oll" || c?.kind === "pll";
-    const leading = lastLayer ? t.moves.findIndex((m) => m[0] !== at.frame.face.U) : 0;
-    const preAufTurns = leading > 0 ? leading : 0;
+    // One, as the reference has: U and U2 apart are a move too many.
+    const preAufTurns = lastLayer && at.turnedU ? 1 : 0;
     const body = count - preAufTurns;
 
     // The next pair(s) went in with this stage: more was done than the reference does.
@@ -409,7 +413,8 @@ export function stepVerdicts(
     }
 
     const sliceAlg = set.slice && reference && set.slice.length < reference.length && set.slice.length < count ? set.slice : null;
-    const direct = preAufTurns && set.direct && reference && set.direct.length <= Math.min(body, bodyLength(reference)) ? set.direct : null;
+    // (Only in a grip that is known: cross down by guess, "as held" would be a guess too.)
+    const direct = preAufTurns && at.gripped && set.direct && reference && set.direct.length <= Math.min(body, bodyLength(reference)) ? set.direct : null;
     out[t.stage] = { count, preAufTurns, reference, moveTag, over, timeTags, sliceAlg, direct };
   });
   return out;

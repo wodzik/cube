@@ -273,6 +273,7 @@ function f2lCase(record: SolveRecord, frame: Frame, before: State, slot: F2LSlot
     return { kind: "af2l", name, subgroup, preAuf: adv.preAuf, slot };
   }
   // Not in the set: the case the pair became once the stuck piece was out.
+  const had = checks.solvedPairs(before);
   const counts = Array.from({ length: to - from + 1 }, (_, k) => from + k);
   const states = statesAt(record, counts);
   for (const c of counts) {
@@ -280,6 +281,8 @@ function f2lCase(record: SolveRecord, frame: Frame, before: State, slot: F2LSlot
     if (!s) break;
     const v = view(s, frame);
     if (isTrappedF2L(v, slot)) continue;
+    // Out, but the turn that put the cross or a solved pair back is still to come: the case isn't up yet.
+    if (!checks.crossSolved(v) || !had.every((p) => checks.solvedPairs(v).includes(p))) continue;
     const m = recognizeF2L(v, slot);
     if (m && m !== "solved") return { kind: "f2l", name: m.id, preAuf: m.preAuf, slot, after: c - from };
     break;
