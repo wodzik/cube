@@ -12,7 +12,7 @@ import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import type { HandTimes } from "../logic/handTimes";
 import { type StageCase, caseTitle, isRealCase } from "../logic/solveCases";
 import { type CurrentItem, type DisplayItem, isCurrent } from "../logic/solveRotations";
-import { DETOUR_MIN_OVER, type StepSolution, type StepTag, type StepVerdict } from "../logic/stepTags";
+import { DETOUR_MIN_OVER, type StepSolution, type StepTag, type StepVerdict, bodyLength } from "../logic/stepTags";
 import { isAlgorithmSet } from "../logic/algorithmTurns";
 import { useStageUsedAlgorithm } from "../hooks/useUsedAlgorithms";
 import { stageCubeColors } from "./cubeColors";
@@ -144,8 +144,17 @@ function moveGrade(v: StepVerdict | undefined): MoveGrade | null {
   if (v.over > 0) return "longer";
   return v.moveTag === "clean" ? "shortest" : null;
 }
+/** The pre-AUF (GLOSSARY: AUF), apart from the algorithm: "1 + 7". Nothing apart when there is none. */
+function preAufOf(v: StepVerdict | undefined, count: number): number {
+  return v && v.preAufTurns > 0 && v.preAufTurns < count ? v.preAufTurns : 0;
+}
+const PRE_AUF_TITLE = "Pre-AUF + the algorithm. Only the algorithm is compared.";
+const countText = (count: number, apart: number) => (apart ? `${apart} + ${count - apart}` : `${count}`);
+/** A solution's length, its pre-AUF apart. */
+const lengthText = (s: StepSolution) => countText(s.length, s.preAufTurns ?? 0);
+
 function gradeTitle(grade: MoveGrade | null, v: StepVerdict | undefined): string {
-  const ref = v?.reference?.length;
+  const ref = v?.reference ? (v.preAufTurns ? bodyLength(v.reference) : v.reference.length) : undefined;
   switch (grade) {
     case "shortest":
       return "As short as the shortest known here";
@@ -163,9 +172,10 @@ function gradeTitle(grade: MoveGrade | null, v: StepVerdict | undefined): string
 /** A step's moves on its row, coloured by how they stand against the shortest known. */
 function MoveCount({ count, verdict }: { count: number; verdict?: StepVerdict }) {
   const grade = moveGrade(verdict);
+  const apart = preAufOf(verdict, count);
   return (
-    <span className={`whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={gradeTitle(grade, verdict)}>
-      {count} {count === 1 ? "move" : "moves"}
+    <span className={`whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={apart ? `${PRE_AUF_TITLE} ${gradeTitle(grade, verdict)}` : gradeTitle(grade, verdict)}>
+      {countText(count, apart)} {count === 1 ? "move" : "moves"}
       {grade === "longer" || grade === "detour" ? <span className="opacity-80"> (+{verdict!.over})</span> : null}
     </span>
   );
@@ -373,8 +383,8 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                       <Fact label="Execution">{seconds(timing.executionMs)}</Fact>
                     </>
                   )}
-                  <Fact label="Moves" title={count !== timing.moveCount && !asMade ? `${timing.moveCount} face turns as the cube reports them — a slice is two` : undefined}>
-                    {count}
+                  <Fact label="Moves" title={count !== timing.moveCount && !asMade ? `${timing.moveCount} face turns as the cube reports them — a slice is two` : preAufOf(verdict, count) ? PRE_AUF_TITLE : undefined}>
+                    {countText(count, preAufOf(verdict, count))}
                   </Fact>
                   {stageCase?.after ? (
                     <Fact label="Case after" title="A piece of the pair was stuck in another slot: the case came up once it was out">
@@ -391,14 +401,17 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                 {solving && <p className="text-sm text-gray-400">Finding the shortest…</p>}
                 {verdict?.reference && verdict.over > 0 && (
                   <BetterWay
-                    label={`Shorter (${verdict.reference.length})`}
+                    label={`Shorter (${lengthText(verdict.reference)})`}
                     solution={verdict.reference}
                     onShow={(s) => onShow(timing, s)}
                     title={`The shortest known for this step${held ? " — in the grip you started it in" : " — cross down, as the algorithm set writes it"}`}
                   />
                 )}
+                {verdict?.direct && (
+                  <BetterWay muted label={`From this angle (${verdict.direct.length})`} solution={verdict.direct} onShow={(s) => onShow(timing, s)} title="This algorithm does the case as you held the cube — no U turn, no rotation first" />
+                )}
                 {verdict?.sliceAlg && (
-                  <BetterWay muted label={`With M/S/E (${verdict.sliceAlg.length})`} solution={verdict.sliceAlg} onShow={(s) => onShow(timing, s)} title="Shorter with slices — not necessarily faster: M, S and E are harder to turn" />
+                  <BetterWay muted label={`With M/S/E (${lengthText(verdict.sliceAlg)})`} solution={verdict.sliceAlg} onShow={(s) => onShow(timing, s)} title="Shorter with slices — not necessarily faster: M, S and E are harder to turn" />
                 )}
                 {used && <StepUsedAlgorithm stageCase={used} revision={defaultsRevision} open onAnswer={onDefaultChange} />}
                 {practise && (

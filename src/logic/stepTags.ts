@@ -44,11 +44,15 @@ export interface StepSolution {
   hold: Frame;
   /** Turns (a wide move is one; with M / S / E, each of those is one too). */
   length: number;
+  /** Of those, the U turn before a last-layer algorithm (its pre-AUF). */
+  preAufTurns?: number;
 }
 
 export interface StepVerdict {
   /** Moves the stage took — a slice counted once when it was done with an algorithm that has them. */
   count: number;
+  /** Of those, the U turns before a last-layer algorithm: shown apart ("1 + 7"), held against nobody. */
+  preAufTurns: number;
   /** Null: none known (or the solver is still at it). */
   reference: StepSolution | null;
   moveTag: MoveTag | null;
@@ -57,7 +61,12 @@ export interface StepVerdict {
   timeTags: TimeTag[];
   /** An algorithm with M / S / E shorter than the reference and than what was done. */
   sliceAlg: StepSolution | null;
+  /** The stage began with a U turn, and this algorithm of the set needed none (as the cube was held, no y either) — no longer than the reference's, nor than what was done. */
+  direct: StepSolution | null;
 }
+
+/** A solution's turns without its pre-AUF. */
+export const bodyLength = (s: StepSolution): number => s.length - (s.preAufTurns ?? 0);
 
 export const DETOUR_RATIO = 1.6;
 export const DETOUR_MIN_OVER = 4;
@@ -142,16 +151,24 @@ function candidates(c: StageCase): SetAlg[] {
 /**
  * The case's shortest algorithms that do this stage: without slices, and
  * with. Last layer: the side is found by a U turn or by a y. A stage that
- * began with a U turn (`turnedU`) is compared with U turn + algorithm, one
- * that didn't with the algorithm alone — neither way is held against it.
+ * began with a U turn (`turnedU`) is compared with U turn + algorithm (the
+ * turn its pre-AUF), one that didn't with the algorithm alone — neither way
+ * is held against it. `direct`: an algorithm that needed no U turn first.
  */
-function shortestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, frame: Frame, hold: Frame, turnedU: boolean): { plain: StepSolution | null; slice: StepSolution | null } {
+function shortestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, frame: Frame, hold: Frame, turnedU: boolean): { plain: StepSolution | null; slice: StepSolution | null; direct: StepSolution | null } {
   const start = view(physical, hold);
   const slot = c.slot && slotIn(c.slot, frame, hold);
   const pair = c.kind === "f2l" || c.kind === "af2l";
-  const best: Record<"plain" | "slice", (StepSolution & { rotations: number }) | null> = { plain: null, slice: null };
+  const best: Record<"plain" | "slice" | "direct", (StepSolution & { rotations: number }) | null> = { plain: null, slice: null, direct: null };
   for (const { moves: alg, length: body, slices } of algs) {
     const kind = slices ? "slice" : "plain";
+    // Without the U turn the stage began with: the plain algorithms only.
+    if (!pair && turnedU && !slices && !(best.direct && best.direct.length <= body)) {
+      // No y either: a y for a U turn is one setting-up for another.
+      const moves = written([], [], alg);
+      const length = moveCount(moves, "stm");
+      if (length > 0 && stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best.direct = { moves, length, hold, rotations: moves.length - length };
+    }
     if (best[kind] && best[kind].length < body) continue;
     for (const auf of pair ? AUFS : turnedU ? AUFS.slice(1) : NONE) {
       for (const y of YS) {
@@ -160,12 +177,12 @@ function shortestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, f
         const rotations = moves.length - length;
         const b = best[kind];
         if (length === 0 || (b && (b.length < length || (b.length === length && b.rotations <= rotations)))) continue;
-        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best[kind] = { moves, length, hold, rotations };
+        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best[kind] = { moves, length, hold, rotations, ...(!pair && auf.length ? { preAufTurns: 1 } : {}) };
       }
     }
   }
-  const plainly = (b: (StepSolution & { rotations: number }) | null): StepSolution | null => b && { moves: b.moves, length: b.length, hold: b.hold };
-  return { plain: plainly(best.plain), slice: plainly(best.slice) };
+  const plainly = (b: (StepSolution & { rotations: number }) | null): StepSolution | null => b && { moves: b.moves, length: b.length, hold: b.hold, ...(b.preAufTurns ? { preAufTurns: b.preAufTurns } : {}) };
+  return { plain: plainly(best.plain), slice: plainly(best.slice), direct: plainly(best.direct) };
 }
 
 // ─── which of the set's algorithms was done ───
@@ -354,12 +371,17 @@ export function stepVerdicts(
     if (!at) return;
     const { hold } = at;
     const algs = isRealCase(c) ? candidates(c) : [];
-    const set = isRealCase(c) ? shortestOfSet(c, algs, at.state, at.frame, hold, at.turnedU) : { plain: null, slice: null };
+    const set = isRealCase(c) ? shortestOfSet(c, algs, at.state, at.frame, hold, at.turnedU) : { plain: null, slice: null, direct: null };
     const fromSolver = solved[t.stage];
     const reference = set.plain ?? set.slice ?? (fromSolver ? { moves: transformMoves(fromSolver, inverse(hold)), length: fromSolver.length, hold } : null);
 
     const done = doneWith(algs, transformMoves(parseAlg(t.moves.join(" ")), inverse(hold)));
     const count = done?.slices ? done.count : t.moveCount;
+    // The U turns before a last-layer algorithm are its pre-AUF: counted, shown apart, compared with nothing.
+    const lastLayer = c?.kind === "oll" || c?.kind === "pll";
+    const leading = lastLayer ? t.moves.findIndex((m) => m[0] !== at.frame.face.U) : 0;
+    const preAufTurns = leading > 0 ? leading : 0;
+    const body = count - preAufTurns;
 
     // The next pair(s) went in with this stage: more was done than the reference does.
     const next = timings[i + 1];
@@ -368,15 +390,15 @@ export function stepVerdicts(
     let moveTag: MoveTag | null = null;
     let over = 0;
     if (reference) {
-      const { length } = reference;
+      const length = preAufTurns ? bodyLength(reference) : reference.length;
       if (tookNext) {
-        if (count <= length) moveTag = "brilliant";
-      } else if (count <= length) {
+        if (body <= length) moveTag = "brilliant";
+      } else if (body <= length) {
         // Shorter only by its slices: the set has it, nothing brilliant about it.
-        moveTag = count < length && !done?.slices ? "brilliant" : "clean";
+        moveTag = body < length && !done?.slices ? "brilliant" : "clean";
       } else {
-        over = count - length;
-        if (!done?.straight && count >= length * DETOUR_RATIO && over >= DETOUR_MIN_OVER) moveTag = "detour";
+        over = body - length;
+        if (!done?.straight && body >= length * DETOUR_RATIO && over >= DETOUR_MIN_OVER) moveTag = "detour";
       }
     }
 
@@ -387,7 +409,8 @@ export function stepVerdicts(
     }
 
     const sliceAlg = set.slice && reference && set.slice.length < reference.length && set.slice.length < count ? set.slice : null;
-    out[t.stage] = { count, reference, moveTag, over, timeTags, sliceAlg };
+    const direct = preAufTurns && set.direct && reference && set.direct.length <= Math.min(body, bodyLength(reference)) ? set.direct : null;
+    out[t.stage] = { count, preAufTurns, reference, moveTag, over, timeTags, sliceAlg, direct };
   });
   return out;
 }

@@ -178,7 +178,36 @@ describe("the side it was done from", () => {
     }
     for (const auf of ["U", "U2", "U'"]) {
       const v = verdicts(solveOf([`${auf} ${SUNE}`, T_PERM])).oll;
-      expect(v).toMatchObject({ count: 8, over: 0, moveTag: "clean" });
+      expect(v).toMatchObject({ count: 8, preAufTurns: 1, over: 0, moveTag: "clean" });
+      expect(v.reference).toMatchObject({ length: 8, preAufTurns: 1 });
+    }
+  });
+
+  it("the U turns before a last-layer algorithm are its pre-AUF", () => {
+    expect(verdicts(solveOf([SUNE, T_PERM])).oll).toMatchObject({ count: 7, preAufTurns: 0, direct: null });
+    // U U comes as one U2: one move of pre-AUF, the algorithm still as short as it gets.
+    expect(verdicts(solveOf([`U U ${SUNE}`, T_PERM])).oll).toMatchObject({ count: 8, preAufTurns: 1, over: 0, moveTag: "clean" });
+    // A pair's U turn is no pre-AUF.
+    expect(verdicts(solveOf([`U ${PAIR}`, SUNE]))["f2l-4"]?.preAufTurns ?? 0).toBe(0);
+  });
+
+  it("a needless U2 before a case that looks the same from behind: its algorithm is offered as it is", () => {
+    const H = "R U2 R' U' R U R' U' R U' R'";
+    const v = verdicts(solveOf([`U2 ${H}`, T_PERM])).oll;
+    expect(v).toMatchObject({ count: 12, preAufTurns: 1, over: 0, moveTag: "clean" });
+    expect(v.direct?.length).toBe(11);
+    expect(verdicts(solveOf([H, T_PERM])).oll.direct).toBeNull();
+  });
+
+  it("an algorithm that needed no U turn first is offered, when it is no longer", () => {
+    for (const auf of ["U", "U2", "U'"]) {
+      const s = solveOf([`${auf} ${SUNE}`, T_PERM]);
+      const { direct, reference } = verdicts(s).oll;
+      if (!direct) continue;
+      expect(direct.length).toBeLessThanOrEqual(reference!.length - 1);
+      expect(direct.moves.length).toBe(direct.length);
+      const before = applyMoves(solvedState(), parseAlg(s.record.scramble));
+      expect(checks.topOriented(applyMoves(before, toFaceTurns(direct.moves, direct.hold).moves))).toBe(true);
     }
   });
 
