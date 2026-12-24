@@ -57,7 +57,9 @@ import { SLOT_SUBGROUP, type StageCase, caseLocation, caseTitle, crossCaseOf, is
 import { type StepSolution, rotationTo, solverRequests, stepVerdicts } from "../logic/stepTags";
 import { useStageSolutions } from "../hooks/useStageSolutions";
 import { AlgPlaybackModal } from "./AlgPlaybackModal";
-import { formatAlg } from "@wodzik/cubecore/core";
+import { applyMoves, formatAlg, solvedState } from "@wodzik/cubecore/core";
+import { solvePocket } from "@wodzik/cubecore/solve";
+import { puzzleOf } from "../logic/puzzle";
 import { drillCase } from "../logic/caseStats";
 import { openDrill } from "../services/drillNav";
 import { openTrainer } from "../services/trainerNav";
@@ -204,7 +206,107 @@ function DeleteItem({ onDelete }: { onDelete: () => void }) {
   );
 }
 
-export function SolveAnalysis({
+/** A solve's analysis: a 3x3's by its method's steps, a 2x2's against the shortest solution. */
+export function SolveAnalysis(props: SolveAnalysisProps) {
+  return puzzleOf(props.record) === "2x2" ? <PocketSolveAnalysis {...props} /> : <CubeSolveAnalysis {...props} />;
+}
+
+/**
+ * A 2x2 solve: the replay, its numbers, the scramble and the moves — and the
+ * shortest solution there was (cubecore's 2x2 solver; at most 11 turns), to
+ * compare with. No method, no steps, no share link yet.
+ */
+function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMoveToSession, onMoveToNewSession, onDelete, moveCountOnly = false, notice }: SolveAnalysisProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalLayer(onClose, cardRef);
+  const [current, setCurrent] = useState<CurrentItem | null>(null);
+  const tokens = useMemo(() => plainTokens(record), [record]);
+  const moves = useMemo(() => displayItems(tokens, 0, record.moves.length), [tokens, record.moves.length]);
+  const shortest = useMemo(() => {
+    try {
+      return solvePocket(applyMoves(solvedState(), record.scramble));
+    } catch {
+      return null; // a scramble that isn't moves (an old or hand-made record)
+    }
+  }, [record.scramble]);
+  const over = shortest && !record.isDNF ? record.moveCount - shortest.length : null;
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
+      <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" className="outline-none bg-gray-900 border border-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-5xl max-h-full flex flex-col overflow-hidden">
+        <div className="flex items-center gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-white/[0.06]">
+          <h2 className="min-w-0 truncate text-white font-semibold text-lg sm:text-3xl font-mono tabular-nums">{moveCountOnly ? `${record.moveCount} moves` : formatTimeMs(seriesTimeMs(record))}</h2>
+          <span className="shrink-0 rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-sm font-semibold text-gray-100">2×2</span>
+          <div className="ml-auto shrink-0 flex items-center gap-0.5 sm:gap-2">
+            {notice && <span className="text-xs font-semibold text-sky-300 bg-sky-500/10 rounded-md px-2 py-1">{notice}</span>}
+            <SolveMenu moveTargets={moveTargets} onMoveToSession={onMoveToSession} onMoveToNewSession={onMoveToNewSession} onDelete={onDelete} />
+            <button onClick={onClose} aria-label="Close" className="p-1.5 text-gray-400 hover:text-white transition-colors">
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-6 sm:space-y-8">
+          <div className="grid md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] gap-6 md:gap-8 items-center">
+            <div className="w-full max-w-[clamp(18rem,75dvh,26rem)] mx-auto aspect-square rounded-xl overflow-hidden bg-gray-950/50">
+              <SolveReplay record={record} timings={[]} onCurrent={setCurrent} className="size-full" />
+            </div>
+            <div className="space-y-6 min-w-0">
+              <dl className="grid grid-cols-3 gap-x-4 gap-y-4">
+                <Stat label="Moves">{record.moveCount}</Stat>
+                {!moveCountOnly && <Stat label="TPS">{record.tps.toFixed(2)}</Stat>}
+                {shortest && (
+                  <Stat label="Shortest" title="The fewest turns this scramble can be solved in">
+                    {shortest.length}
+                    {over !== null && over > 0 && <span className="text-sm text-gray-400"> (+{over})</span>}
+                  </Stat>
+                )}
+                {!moveCountOnly && record.inspectionMs !== undefined && (
+                  <Stat label="Inspection" title="From the cube scrambled to the timer started — not part of the time">
+                    {(record.inspectionMs / 1000).toFixed(1)}
+                  </Stat>
+                )}
+                {cubeLabel(record.cube) && (
+                  <Stat label="Cube" title={cubeLabel(record.cube) ?? undefined}>
+                    {cubeLabel(record.cube)}
+                  </Stat>
+                )}
+              </dl>
+              {shortest && shortest.length > 0 && (
+                <div className="text-sm">
+                  <p className="text-gray-400">Shortest solution</p>
+                  <p className="mt-1 font-mono text-base text-gray-100 break-words">{formatAlg(shortest)}</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col md:flex-row md:items-center gap-3 rounded-xl bg-white/[0.03] px-4 py-3">
+            <p className="flex-1 min-w-0 text-sm sm:text-base text-gray-200 leading-relaxed font-mono break-words" title="Scramble">
+              {record.scramble}
+            </p>
+            {onUseScramble && (
+              <button onClick={() => onUseScramble(record.scramble)} className="btn-secondary shrink-0" title="Re-scramble to this exact scramble and attempt it again">
+                <RotateCcw size={13} /> Use this scramble
+              </button>
+            )}
+          </div>
+
+          <section className="px-3">
+            <h3 className="mb-2 text-sm font-semibold text-gray-400">Moves</h3>
+            {moves.length > 0 ? (
+              <p className="text-base text-gray-200 font-mono break-words leading-relaxed">
+                <MoveText items={moves} current={current} />
+              </p>
+            ) : (
+              <p className="text-sm text-gray-400">No moves recorded: they come from a smart cube.</p>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CubeSolveAnalysis({
   record,
   onClose,
   onUseScramble,

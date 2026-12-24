@@ -12,10 +12,16 @@
  * Scrambled by hand instead (MANUAL_SETUP_DONE, or a non-scratch starting
  * stage)? `settle()` at "ready" finds the official scramble for the state
  * the cube is actually in (inverse of its solution).
+ *
+ * A 2x2 (usePuzzle): the same, with cubecore's 2x2 scrambles and solver —
+ * quick enough to run here, no worker and nothing kept ahead.
  */
 
 import { useCallback, useRef, useState } from "react";
-import { type State, applyMoves, formatAlg, invert, solvedState, statesEqual } from "@wodzik/cubecore/core";
+import { type State, applyMoves, formatAlg, invert, solvedState } from "@wodzik/cubecore/core";
+import { pocketScramble, pocketWay, solvePocket } from "@wodzik/cubecore/solve";
+import { usePuzzle } from "./usePuzzle";
+import { samePosition } from "../logic/puzzle";
 import { useSession } from "../state/sessionContext";
 import { useSmartCubeConnection } from "./useSmartCube";
 import { cubecoreSolver } from "../services/cubecoreSolver";
@@ -41,6 +47,8 @@ export interface UseSolveScrambleReturn {
 export function useSolveScramble(): UseSolveScrambleReturn {
   const { setTarget } = useSession();
   const cube = useSmartCubeConnection();
+  const puzzle = usePuzzle();
+  const pocket = puzzle === "2x2";
   const cubeRef = useRef(cube);
   cubeRef.current = cube;
   const officialRef = useRef<{ moves: string; state: State } | null>(null);
@@ -58,14 +66,14 @@ export function useSolveScramble(): UseSolveScrambleReturn {
     async (o: { moves: string; state: State }) => {
       const from = cubeRef.current?.session?.state;
       let path = o.moves;
-      if (from && !statesEqual(from, solvedState())) {
-        const between = await cubecoreSolver().solveBetween(from, o.state);
+      if (from && !samePosition(puzzle, from, solvedState())) {
+        const between = pocket ? pocketWay(from, o.state) : await cubecoreSolver().solveBetween(from, o.state);
         if (between) path = formatAlg(between);
       }
       setOfficialScramble(o);
       setTarget(path);
     },
-    [setTarget]
+    [setTarget, puzzle, pocket]
   );
 
   const run = useCallback(async (job: () => Promise<void>) => {
@@ -84,9 +92,12 @@ export function useSolveScramble(): UseSolveScrambleReturn {
     () =>
       run(async () => {
         // One is usually ready (services/scrambleQueue) — no wait for the solver's tables.
-        await arm(await takeScramble());
+        if (pocket) {
+          const s = pocketScramble();
+          await arm({ moves: formatAlg(s.moves), state: s.state });
+        } else await arm(await takeScramble());
       }),
-    [run, arm]
+    [run, arm, pocket]
   );
 
   const use = useCallback(
@@ -111,10 +122,10 @@ export function useSolveScramble(): UseSolveScrambleReturn {
       if (!officialRef.current && performed.trim()) setOfficialScramble({ moves: performed, state: applyMoves(solvedState(), performed) });
       return;
     }
-    if (officialRef.current && statesEqual(officialRef.current.state, now)) return;
-    const solution = await cubecoreSolver().solve(now);
+    if (officialRef.current && samePosition(puzzle, officialRef.current.state, now)) return;
+    const solution = pocket ? solvePocket(now) : await cubecoreSolver().solve(now);
     setOfficialScramble(solution ? { moves: formatAlg(invert(solution)), state: now } : null);
-  }, []);
+  }, [puzzle, pocket]);
 
   return { generate, use, rearm, settle, manual, official, isGenerating, error };
 }

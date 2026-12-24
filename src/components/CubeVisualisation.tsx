@@ -19,6 +19,8 @@
 
 import { useEffect, useRef, useImperativeHandle, forwardRef } from "react";
 import "@wodzik/cubecore/element"; // registers <cube-player>
+import { usePuzzle } from "../hooks/usePuzzle";
+import { cubeSizeOf } from "../logic/puzzle";
 import type { ArrowTarget, CubePlayer } from "@wodzik/cubecore/element";
 import type { CubeRenderer, Skin } from "@wodzik/cubecore/render";
 import { useCubeLook } from "../hooks/useCubeLook";
@@ -184,6 +186,9 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       };
     }, [gyroActive, session, orientation]);
 
+    // The puzzle the app is on: a 2x2 is the same state, its corners drawn alone.
+    const cubeSize = cubeSizeOf(usePuzzle());
+
     useEffect(() => {
       if (!containerRef.current) return;
       const p = document.createElement("cube-player") as CubePlayer;
@@ -198,6 +203,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       p.setAttribute("anchor", setupAnchor);
       p.setAttribute("tempo", String(Math.max(1, tempoScale * 2)));
       p.setAttribute("back-view", backView);
+      p.setAttribute("cube-size", String(cubeSize));
       p.setAttribute("drag", dragInput);
       p.setAttribute("theme", pageTheme());
       // Controls are drawn in currentColor — give them the page's text colour.
@@ -275,6 +281,9 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     useEffect(() => {
       playerRef.current?.setAttribute("back-view", backView);
     }, [backView]);
+    useEffect(() => {
+      playerRef.current?.setAttribute("cube-size", String(cubeSize));
+    }, [cubeSize]);
     useEffect(() => {
       playerRef.current?.setAttribute("drag", dragInput);
     }, [dragInput]);

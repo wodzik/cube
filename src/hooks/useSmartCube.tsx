@@ -247,10 +247,10 @@ export function SmartCubeProvider({ children }: { children: ReactNode }) {
       return listenersRef.current.size;
     };
     // A simulated smart cube: a real SmartCubeSession (state, events) without Bluetooth.
-    const ws = window as unknown as { __nactSimulateConnect?: () => void; __nactCubeState?: () => State | null };
+    const ws = window as unknown as { __nactSimulateConnect?: (size?: 2 | 3) => void; __nactCubeState?: () => State | null };
     ws.__nactCubeState = () => connectionRef.current?.state ?? null;
-    ws.__nactSimulateConnect = () => {
-      simulatedRef.current = new SimulatedCube();
+    ws.__nactSimulateConnect = (size = 3) => {
+      simulatedRef.current = new SimulatedCube({ size });
       use(new SmartCubeSession(simulatedRef.current));
     };
     (window as unknown as { __nactSimulateGyro?: (q: { x: number; y: number; z: number; w: number }) => void }).__nactSimulateGyro = (q) =>

@@ -20,6 +20,7 @@ import { loadGyroTrack } from "../services/solveStore";
 import { handTimes } from "../logic/handTimes";
 import { useReplayGyro } from "../hooks/useReplayGyro";
 import "@wodzik/cubecore/element";
+import { cubeSizeOf, puzzleOf } from "../logic/puzzle";
 import type { CubePlayer } from "@wodzik/cubecore/element";
 import { type Move, parseAlg } from "@wodzik/cubecore/core";
 import type { Segment } from "@wodzik/cubecore/timeline";
@@ -122,6 +123,7 @@ export const SolveReplay = forwardRef<SolveReplayRef, SolveReplayProps>(
       p.setAttribute("progress", "");
       p.setAttribute("markers", "");
       p.setAttribute("aria-label", "Solve replay");
+      p.setAttribute("cube-size", String(cubeSizeOf(puzzleOf(record))));
       p.setAttribute("theme", pageTheme());
       p.style.width = "100%";
       p.style.height = "100%";

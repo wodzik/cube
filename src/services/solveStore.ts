@@ -8,6 +8,7 @@
  * No React hooks.
  */
 
+import { type Puzzle, puzzleOf } from "../logic/puzzle";
 import type { SolveRecord, StoredSession } from "../types/solve";
 import type { MoveRecord } from "../types/session";
 import type { StageBoundary } from "../logic/stageDetection/types";
@@ -871,14 +872,15 @@ export function updateSession(id: string, patch: Partial<Omit<StoredSession, "id
   }
 }
 
-/** Create a default session if none exist, return its id. */
-export function ensureDefaultSession(): string {
+/** Create a puzzle's default session if it has none, return its id. */
+export function ensureDefaultSession(puzzle: Puzzle = "3x3"): string {
   const sessions = getSessions();
-  const existing = sessions.find((s) => s.name !== CUSTOM_SCRAMBLES_SESSION_NAME);
+  const existing = sessions.find((s) => s.name !== CUSTOM_SCRAMBLES_SESSION_NAME && puzzleOf(s) === puzzle);
   if (existing) return existing.id;
   const session: StoredSession = {
     id: crypto.randomUUID(),
-    name: "Main",
+    name: puzzle === "3x3" ? "Main" : `Main ${puzzle}`,
+    ...(puzzle === "3x3" ? {} : { puzzle }),
     inspectionMode: "wca",
     customInspectionSeconds: 15,
     inputMethod: "cube",

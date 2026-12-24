@@ -31,6 +31,8 @@ import { useSpacebar } from "../hooks/useSpacebar";
 import { useTimerDevice } from "../hooks/useTimerDevice";
 import { useSolvedDetection } from "../hooks/useSolvedDetection";
 import { useSolveScramble } from "../hooks/useSolveScramble";
+import { usePuzzle } from "../hooks/usePuzzle";
+import { type Puzzle, puzzleOf } from "../logic/puzzle";
 import { solvedState } from "@wodzik/cubecore/core";
 import { useCountdown } from "../hooks/useCountdown";
 import { useMethodProgress } from "../hooks/useMethodProgress";
@@ -190,11 +192,16 @@ function storageNotice(dropped: number | null): string | null {
 }
 
 export default function SolvePage({ onSolved }: SolvePageProps) {
-  const [sessions, setSessions] = useState<StoredSession[]>(() => {
-    ensureDefaultSession();
-    ensureCustomScramblesSession();
-    return getSessions();
+  // The page is on one puzzle (App remounts it on the other): its sessions only.
+  const puzzle = usePuzzle();
+  const sessionsOf = useCallback(() => getSessions().filter((s) => puzzleOf(s) === puzzle), [puzzle]);
+  const [sessions, setSessionList] = useState<StoredSession[]>(() => {
+    ensureDefaultSession(puzzle);
+    // (Pasted and reused 2x2 scrambles stay in the session they were solved in.)
+    if (puzzle === "3x3") ensureCustomScramblesSession();
+    return sessionsOf();
   });
+  const setSessions = (_all: StoredSession[]) => setSessionList(sessionsOf());
   const [activeSessionId, setActiveSessionId] = useState<string>(
     () => sessions.find((s) => s.name !== CUSTOM_SCRAMBLES_SESSION_NAME)?.id ?? sessions[0].id
   );
@@ -240,7 +247,8 @@ export default function SolvePage({ onSolved }: SolvePageProps) {
 
   function handleDeleteSession(session: StoredSession) {
     deleteSessionAndSolves(session.id);
-    const next = getSessions();
+    ensureDefaultSession(puzzle); // (the puzzle's last one deleted: it gets a new default)
+    const next = sessionsOf();
     setSessions(next);
     if (activeSessionId === session.id) {
       setActiveSessionId(next.find((s) => s.name !== CUSTOM_SCRAMBLES_SESSION_NAME)?.id ?? next[0].id);
@@ -266,11 +274,12 @@ export default function SolvePage({ onSolved }: SolvePageProps) {
           onEditSession={(s) => setEditModal(s)}
           onDeleteSession={handleDeleteSession}
           onSessionsChanged={() => setSessions(getSessions())}
+          puzzle={puzzle}
         />
       </SessionProvider>
 
       {editModal && (
-        <SessionEditModal session={editModal === "new" ? null : editModal} onClose={() => setEditModal(null)} onSave={handleSaveSession} />
+        <SessionEditModal session={editModal === "new" ? null : editModal} puzzle={puzzle} onClose={() => setEditModal(null)} onSave={handleSaveSession} />
       )}
     </>
   );
@@ -287,6 +296,7 @@ interface SolvePageInnerProps extends SolvePageProps {
   onDeleteSession: (session: StoredSession) => void;
   /** The sessions list in storage changed outside the parent's own handlers (e.g. a session created inline as a move target) — re-read it. */
   onSessionsChanged: () => void;
+  puzzle: Puzzle;
 }
 
 function SolvePageInner({
@@ -300,7 +310,9 @@ function SolvePageInner({
   onEditSession,
   onDeleteSession,
   onSessionsChanged,
+  puzzle,
 }: SolvePageInnerProps) {
+  const whole = puzzle === "3x3";
   const { state, submitCubeMove, startInspection, setTarget, confirmManualSetup } = useSession();
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
   const viewPrefs = useCaseViewPrefs(false, "solve");
@@ -452,12 +464,12 @@ function SolvePageInner({
   // hand and taps Ready (confirmManualSetup / ActionType.MANUAL_SETUP_DONE)
   // whenever they're set up.
   const startNextAttempt = useCallback(() => {
-    if (session.startingStage === "scratch") {
+    if (session.startingStage === "scratch" || !whole) {
       void generate();
     } else {
       manual();
     }
-  }, [session.startingStage, generate, manual]);
+  }, [session.startingStage, whole, generate, manual]);
 
 
 
@@ -654,7 +666,8 @@ function SolvePageInner({
   // Cube rotations (gyroscope) are read back at the end. The gyro isn't snapped to a grip at the
   // start: the cube is held at a tilt then (25° measured), and the shown cube kept it as an error (ADR 9).
   const rotationCounting = useRotationCounting();
-  const countRotations = rotationCounting.active ? cube.session : null;
+  // (Not on a 2x2 yet: its cubes' gyroscopes aren't known.)
+  const countRotations = whole && rotationCounting.active ? cube.session : null;
 
   // Gyro track (GLOSSARY): a cube with a gyroscope has its orientations recorded through each solve, for the replay.
   const trackSession = cube.session?.info.capabilities.gyroscope ? cube.session : null;
@@ -669,13 +682,14 @@ function SolvePageInner({
       id: crypto.randomUUID(),
       endedAt: Date.now(),
       scramble,
-      method: session.solveMethod,
+      method: whole ? session.solveMethod : ("unknown" as const),
+      puzzle,
       sessionId: session.id,
       customScramblesSessionId,
       customScramble,
       cube: activeCubeId(),
     }),
-    [scramble, session.solveMethod, session.id, customScramblesSessionId],
+    [scramble, session.solveMethod, session.id, customScramblesSessionId, whole, puzzle],
   );
 
   // Save a finished (or given-up) attempt and move on to the next.
@@ -833,7 +847,7 @@ function SolvePageInner({
   // rest of the attempt, rather than showing a small status text. A fresh
   // scramble (from the auto-advance in the completion effect above) brings
   // the notation back the moment the next "setup" phase's target lands.
-  const showStepperInBar = state.phase === "ready" || state.phase === "inspecting" || state.phase === "active" || state.phase === "done";
+  const showStepperInBar = whole && (state.phase === "ready" || state.phase === "inspecting" || state.phase === "active" || state.phase === "done");
 
   return (
     <>

@@ -4,6 +4,9 @@ import { type DrillRequest, onOpenDrill } from "./services/drillNav";
 import { onOpenTab } from "./services/tabNav";
 import { type TrainerRequest, onOpenTrainer } from "./services/trainerNav";
 import { SmartCubeProvider } from "./hooks/useSmartCube";
+import { PuzzleProvider, usePuzzle } from "./hooks/usePuzzle";
+import { PuzzleSwitch } from "./components/PuzzleSwitch";
+import type { Puzzle } from "./logic/puzzle";
 import { TimerDeviceProvider } from "./hooks/useTimerDevice";
 import { CubeLookProvider } from "./hooks/useCubeLook";
 import { useVersionCheck } from "./hooks/useVersionCheck";
@@ -44,6 +47,19 @@ const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
 
 type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" | "versus" | "analyze" | "stats" | "insights" | "academy" | "debug";
 
+/** The pages a 2x2 has (GLOSSARY: Puzzle); the rest are about the 3x3 and its methods. */
+const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "debug"]);
+
+/** The menu for a puzzle: a 2x2's without the pages it hasn't got, a menu of one page as that page. */
+function navFor(puzzle: Puzzle): NavEntry<Tab>[] {
+  if (puzzle === "3x3") return NAV;
+  return NAV.flatMap((entry): NavEntry<Tab>[] => {
+    if (entry.item) return POCKET_TABS.has(entry.item.id) ? [entry] : [];
+    const items = entry.menu!.items.filter((i) => POCKET_TABS.has(i.id));
+    return items.length === 0 ? [] : items.length === 1 ? [{ item: { id: items[0].id, label: items[0].label } }] : [{ menu: { ...entry.menu!, items } }];
+  });
+}
+
 const NAV: NavEntry<Tab>[] = [
   { item: { id: "solve", label: "Solve" } },
   {
@@ -73,7 +89,21 @@ const NAV: NavEntry<Tab>[] = [
 ];
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("solve");
+  return (
+    <SmartCubeProvider>
+      <PuzzleProvider>
+        <AppShell />
+      </PuzzleProvider>
+    </SmartCubeProvider>
+  );
+}
+
+function AppShell() {
+  const puzzle = usePuzzle();
+  const nav = navFor(puzzle);
+  const [openTab, setTab] = useState<Tab>("solve");
+  // A page the puzzle hasn't got: Solve instead.
+  const tab: Tab = puzzle === "2x2" && !POCKET_TABS.has(openTab) ? "solve" : openTab;
   // Settings: a panel over the page, from the header's top-right corner; Back closes it.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const openSettings = () => setSettingsOpen(true);
@@ -137,7 +167,6 @@ export default function App() {
   const { state: sharedSolve, close: closeSharedSolve } = useSharedSolve();
 
   return (
-    <SmartCubeProvider>
       <TimerDeviceProvider>
       <CubeLookProvider>
       <div className="min-h-dvh flex flex-col">
@@ -154,9 +183,10 @@ export default function App() {
               </button>
             </div>
             <div className="hidden sm:block min-w-0 overflow-x-auto nav-scroll">
-              <NavBar entries={NAV} tab={tab} onSelect={goTo} />
+              <NavBar entries={nav} tab={tab} onSelect={goTo} />
             </div>
             <div className="ml-auto flex items-center justify-end gap-1.5 shrink-0">
+              <PuzzleSwitch />
               <DeviceButtons />
               <button
                 onClick={openSettings}
@@ -169,13 +199,14 @@ export default function App() {
                 <Settings size={18} />
               </button>
               <span className="sm:hidden flex">
-                <NavMenu entries={NAV} tab={tab} onSelect={goTo} />
+                <NavMenu entries={nav} tab={tab} onSelect={goTo} />
               </span>
             </div>
           </div>
           {season === "christmas" && <HeaderLights />}
         </header>
-        <Suspense key={pageEpoch} fallback={null}>
+        {/* (The puzzle in the key: a page starts afresh on the other one.) */}
+        <Suspense key={`${pageEpoch}:${puzzle}`} fallback={null}>
           {tab === "solve" && <SolvePage />}
           {tab === "training" && <TrainingPage request={drillRequest} />}
           {tab === "attack" && <AttackPage />}
@@ -223,6 +254,5 @@ export default function App() {
       </div>
       </CubeLookProvider>
       </TimerDeviceProvider>
-    </SmartCubeProvider>
   );
 }

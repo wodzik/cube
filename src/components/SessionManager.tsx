@@ -11,6 +11,7 @@
  * SessionEditModal: create/edit form, styled like CaseEdit.tsx's modal.
  */
 
+import { type Puzzle, puzzleOf } from "../logic/puzzle";
 import { useEffect, useRef, useState } from "react";
 import { useModalLayer } from "../hooks/useModalLayer";
 import { Box, Check, ChevronDown, Keyboard, Pencil, Plus, SlidersHorizontal, Timer, Trash2, X } from "lucide-react";
@@ -88,7 +89,7 @@ export function SessionPicker({ sessions, activeSessionId, onSwitch, onCreate, o
       >
         {INPUT_METHOD_ICONS[active.inputMethod]}
         <span className="max-w-[9rem] truncate">{active.name}</span>
-        <span className="text-[10px] font-medium text-[var(--accent-bright)]/80 shrink-0">{active.solveMethod}</span>
+        <span className="text-[10px] font-medium text-[var(--accent-bright)]/80 shrink-0">{puzzleOf(active) === "3x3" ? active.solveMethod : puzzleOf(active)}</span>
         {active.startingStage !== "scratch" && (
           <span className="text-[10px] font-medium text-amber-400/80 shrink-0">{STARTING_STAGE_LABELS[active.startingStage]}</span>
         )}
@@ -131,7 +132,7 @@ export function SessionPicker({ sessions, activeSessionId, onSwitch, onCreate, o
                       {INPUT_METHOD_ICONS[s.inputMethod]}
                     </span>
                     <span className={`text-xs truncate ${s.id === activeSessionId ? "text-white font-semibold" : "text-gray-300"}`}>{s.name}</span>
-                    <span className="text-[9px] text-[var(--accent-bright)]/70 shrink-0">{s.solveMethod}</span>
+                    <span className="text-[9px] text-[var(--accent-bright)]/70 shrink-0">{puzzleOf(s) === "3x3" ? s.solveMethod : puzzleOf(s)}</span>
                     {s.startingStage !== "scratch" && (
                       <span className="text-[9px] text-amber-400/70 shrink-0">{STARTING_STAGE_LABELS[s.startingStage]}</span>
                     )}
@@ -192,6 +193,8 @@ export function SessionPicker({ sessions, activeSessionId, onSwitch, onCreate, o
 interface SessionEditModalProps {
   /** null = create mode. */
   session: StoredSession | null;
+  /** The puzzle a new session is for (an edited one keeps its own). */
+  puzzle?: Puzzle;
   onClose: () => void;
   onSave: (session: StoredSession) => void;
 }
@@ -222,7 +225,10 @@ const SOLVE_METHODS: { id: StoredSolveMethod; label: string; description: string
 const inputClass =
   "w-full bg-gray-950/60 border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-[var(--accent)] transition-colors";
 
-export function SessionEditModal({ session, onClose, onSave }: SessionEditModalProps) {
+export function SessionEditModal({ session, puzzle: newPuzzle = "3x3", onClose, onSave }: SessionEditModalProps) {
+  const puzzle = session ? puzzleOf(session) : newPuzzle;
+  // A 2x2 is always solved whole, and has no method to follow.
+  const whole = puzzle === "3x3";
   const [name, setName] = useState(session?.name ?? "");
   const [inputMethod, setInputMethod] = useState<InputMethod>(session?.inputMethod ?? "cube");
   const [startingStage, setStartingStage] = useState<StartingStage>(session?.startingStage ?? "scratch");
@@ -241,6 +247,7 @@ export function SessionEditModal({ session, onClose, onSave }: SessionEditModalP
     onSave({
       id: session?.id ?? crypto.randomUUID(),
       name: name.trim(),
+      ...(puzzle === "3x3" ? {} : { puzzle }),
       inspectionMode,
       customInspectionSeconds: inspectionMode === "custom" ? parsedCustomSeconds : (session?.customInspectionSeconds ?? 15),
       inputMethod,
@@ -299,7 +306,7 @@ export function SessionEditModal({ session, onClose, onSave }: SessionEditModalP
             </div>
           </div>
 
-          <div>
+          {whole && <div>
             <p className="text-xs font-semibold text-gray-400 mb-1.5">Starting point</p>
             <div className="flex flex-col gap-1.5">
               {STARTING_STAGES.map((s) => (
@@ -315,9 +322,9 @@ export function SessionEditModal({ session, onClose, onSave }: SessionEditModalP
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
-          <div>
+          {whole && <div>
             <p className="text-xs font-semibold text-gray-400 mb-1.5">Solving method</p>
             <p className="text-[11px] text-gray-500 mb-2 leading-snug">
               Which stages the live progress bar tracks — auto-detection isn't available yet, so pick the method you're actually using.
@@ -336,7 +343,7 @@ export function SessionEditModal({ session, onClose, onSave }: SessionEditModalP
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           <div>
             <p className="text-xs font-semibold text-gray-400 mb-1.5">Inspection</p>

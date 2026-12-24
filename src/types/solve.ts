@@ -7,6 +7,7 @@
 
 import type { InputMethod, MoveRecord, StartMethod, StopMethod } from "./session";
 import type { StageBoundary } from "../logic/stageDetection/types";
+import type { Puzzle } from "../logic/puzzle";
 
 export type SolveMethod = "CFOP" | "Roux" | "LBL" | "unknown";
 
@@ -15,6 +16,8 @@ export interface SolveRecord {
   sessionId: string;
   /** Which smart cube (services/cubeRegistry short id), when one was connected. */
   cube?: string;
+  /** The puzzle solved (GLOSSARY: Puzzle). Unset: a 3x3. A 2x2 has no method and no stages. */
+  puzzle?: Puzzle;
 
   // Context
   method: SolveMethod;
@@ -86,6 +89,8 @@ export type StartingStage = "scratch" | "cross" | "f2l" | "oll" | "pll";
 export interface StoredSession {
   id: string;
   name: string;
+  /** The puzzle its solves are of (GLOSSARY: Puzzle). Unset: a 3x3. A 2x2's starting stage and method don't apply. */
+  puzzle?: Puzzle;
   /** "wca" = official 15s countdown; "custom" = countdown of customInspectionSeconds; "unlimited" = no countdown, inspect freely. */
   inspectionMode: "wca" | "custom" | "unlimited";
   /** Countdown length for inspectionMode "custom" — ignored by the other modes. */

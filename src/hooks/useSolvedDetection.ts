@@ -9,13 +9,15 @@
  */
 
 import { useEffect, useRef } from "react";
-import { isSolved } from "@wodzik/cubecore/core";
 import { useSession } from "../state/sessionContext";
 import { useSmartCubeConnection } from "./useSmartCube";
+import { usePuzzle } from "./usePuzzle";
+import { puzzleSolved } from "../logic/puzzle";
 
 export function useSolvedDetection(): void {
   const { state, signalSolved } = useSession();
   const cube = useSmartCubeConnection();
+  const puzzle = usePuzzle();
   const signalSolvedRef = useRef(signalSolved);
   signalSolvedRef.current = signalSolved;
 
@@ -27,6 +29,6 @@ export function useSolvedDetection(): void {
     if (state.config.mode !== "solve") return;
     if (!state.config.stopMethod.includes("cube-solved")) return;
     if (moveCount === 0 || !cube?.session) return;
-    if (isSolved(cube.session.state)) signalSolvedRef.current(last?.timestamp);
-  }, [moveCount, last, state.phase, state.config.mode, state.config.stopMethod, cube?.session]);
+    if (puzzleSolved(puzzle, cube.session.state)) signalSolvedRef.current(last?.timestamp);
+  }, [moveCount, last, state.phase, state.config.mode, state.config.stopMethod, cube?.session, puzzle]);
 }

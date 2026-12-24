@@ -11,6 +11,7 @@ import { selectMoveCount, selectSolveTimeMs, selectTPS } from "../state/sessionS
 import { inspectionMsOf } from "./handTimes";
 import { collapseIdenticalMoves } from "./moveReduction";
 import { stagesOf } from "./solveStages";
+import type { Puzzle } from "./puzzle";
 
 /** What the attempt state doesn't know: from the page, the session and the cube. */
 export interface SolveContext {
@@ -21,6 +22,8 @@ export interface SolveContext {
   scramble: string;
   /** The session's configured method (not detected). */
   method: SolveMethod;
+  /** The puzzle solved; unset: a 3x3. */
+  puzzle?: Puzzle;
   sessionId: string;
   customScramblesSessionId: string;
   /** A pasted / reused scramble: the solve goes to the Custom Scrambles session. */
@@ -57,7 +60,8 @@ export function solveRecordOf(state: SessionState, ctx: SolveContext): SolveReco
     // Every method's stages from the exact moves saved — not the live view,
     // which tracks only the session's method and once lagged a render behind
     // a fast trailing AUF, dropping the last stage.
-    ...stagesOf(ctx.scramble, state.moveLog),
+    // (A 2x2 has none of the 3x3 methods' stages.)
+    ...(ctx.puzzle === "2x2" ? { puzzle: ctx.puzzle, cfop: [], roux: [], lbl: [] } : stagesOf(ctx.scramble, state.moveLog)),
     isDNF: false,
     cube: ctx.cube,
   };

@@ -42,7 +42,9 @@ export function heldTokens(record: Pick<SolveRecord, "moves" | "startRotation" |
  * M for the R L' a cube reports, and the moves after it lettered as they were made. Null when it
  * has none (or none of those asked for) — its raw moves are the solve.
  */
-export function slicedTokens(record: Pick<SolveRecord, "moves">, options?: HeldOptions): HeldToken[] | null {
+export function slicedTokens(record: Pick<SolveRecord, "moves" | "puzzle">, options?: HeldOptions): HeldToken[] | null {
+  // A 2x2 has no slices: R with L' there is the cube rolled over, or two turns.
+  if (record.puzzle === "2x2") return null;
   const moves = record.moves.map((m) => ({ move: m.move, t: m.relativeMs }));
   const slices = options?.slices ?? DEFAULT_SLICES;
   const rotations = sliceRotations(moves, slices);
