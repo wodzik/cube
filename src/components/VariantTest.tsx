@@ -22,7 +22,7 @@ import { X } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
 import { buildCaseSetupAlg } from "../logic/moveParser";
-import { readPuzzle } from "../hooks/usePuzzle";
+import { usePuzzle } from "../hooks/usePuzzle";
 import { setupFor } from "../logic/puzzle";
 import { resolveStickeringProps } from "../services/algGroupRegistry";
 import { formatTimeMs } from "../logic/statistics";
@@ -68,6 +68,7 @@ export function VariantTest(props: VariantTestProps) {
 }
 
 function VariantTestInner({ caseName, variantName, alg, displayConfig, heldFrame, cubeMask, onClose }: VariantTestProps) {
+  const puzzle = usePuzzle();
   const { state } = useSession();
   const cubeRef = useRef<CubeVisualisationRef>(null);
   const [attemptsMs, setAttemptsMs] = useState<number[]>([]);
@@ -84,7 +85,7 @@ function VariantTestInner({ caseName, variantName, alg, displayConfig, heldFrame
     },
     armKey: `${alg}|${round}`,
     arm: () => {
-      const setup = setupFor(readPuzzle(), buildCaseSetupAlg(alg));
+      const setup = setupFor(puzzle, buildCaseSetupAlg(alg));
       return heldFrame ? { alg, setup: cubeAlg(setup, heldFrame), orientation: heldOrientation(heldFrame) } : { alg, setup };
     },
     onComplete: ({ timeMs }) => setAttemptsMs((a) => [...a, timeMs]),

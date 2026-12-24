@@ -188,6 +188,10 @@ export default function VersusPage() {
         await session.disconnect().catch(() => undefined);
         throw new Error(`That cube is already player ${taken + 1}'s — pick another one`);
       }
+      if (session.size !== 3) {
+        await session.disconnect().catch(() => undefined);
+        throw new Error("That is a 2x2 — a race is on 3x3 cubes");
+      }
       const { off } = trackKnownCube(session);
       const offDisconnect = session.on("disconnect", () => setExtras((prev) => prev.map((e) => (e?.session === session ? null : e))));
       setExtra(slot, { session, off: () => (off(), offDisconnect()) });

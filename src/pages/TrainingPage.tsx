@@ -40,6 +40,7 @@ import {
 } from "../services/algorithmStore";
 import {
   getGroupMeta,
+  groupPuzzle,
   resolveDisplayConfig,
   resolveStickeringProps,
   getSubgroupCases,
@@ -362,7 +363,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   useEffect(() => {
     if (!request) return;
     const meta = getGroupMeta(request.group);
-    if (!meta) return;
+    // (A request left from the other puzzle — the page remounts on a switch — is not this one's.)
+    if (!meta || groupPuzzle(meta) !== puzzle) return;
     const folder = meta.hasSubgroups && !request.weakest ? (request.subgroup ?? null) : null;
     if (meta.hasSubgroups && !meta.subgroups?.some((sg) => sg.id === folder)) return;
     setFocusCase(request.weakest ? null : request.caseName); // just this case — your selection untouched

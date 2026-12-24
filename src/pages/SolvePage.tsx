@@ -1282,6 +1282,7 @@ function SolvePageInner({
     {createSessionForSolve && (
       <SessionEditModal
         session={null}
+        puzzle={puzzle}
         onClose={() => setCreateSessionForSolve(null)}
         onSave={(newSession) => {
           saveSession(newSession);

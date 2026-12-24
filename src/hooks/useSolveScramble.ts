@@ -66,6 +66,9 @@ export function useSolveScramble(): UseSolveScrambleReturn {
     async (o: { moves: string; state: State }) => {
       const from = cubeRef.current?.session?.state;
       let path = o.moves;
+      // By the cube itself: one that has just connected is here before the app has turned to its puzzle.
+      const size = cubeRef.current?.session?.size ?? (pocket ? 2 : 3);
+      if (size !== (pocket ? 2 : 3)) return; // the other puzzle's cube: the page is about to follow it
       if (from && !samePosition(puzzle, from, solvedState())) {
         const between = pocket ? pocketWay(from, o.state) : await cubecoreSolver().solveBetween(from, o.state);
         if (between) path = formatAlg(between);

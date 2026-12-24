@@ -31,7 +31,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_sessions", backup: true },
   { key: "nact_next_scramble", backup: false },
   // The puzzle the app is on (3x3 / 2x2).
-  { key: "nact_puzzle", backup: true },
+  { key: "nact_puzzle", backup: false },
   { key: "nact_solve_list_page_size", backup: false },
   { key: "nact_split_goals", backup: true },
 

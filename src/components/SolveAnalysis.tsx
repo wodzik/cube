@@ -60,6 +60,7 @@ import { AlgPlaybackModal } from "./AlgPlaybackModal";
 import { applyMoves, formatAlg, solvedState } from "@wodzik/cubecore/core";
 import { solvePocket } from "@wodzik/cubecore/solve";
 import { puzzleOf } from "../logic/puzzle";
+import { PuzzleScope } from "../hooks/usePuzzle";
 import { drillCase } from "../logic/caseStats";
 import { openDrill } from "../services/drillNav";
 import { openTrainer } from "../services/trainerNav";
@@ -208,7 +209,9 @@ function DeleteItem({ onDelete }: { onDelete: () => void }) {
 
 /** A solve's analysis: a 3x3's by its method's steps, a 2x2's against the shortest solution. */
 export function SolveAnalysis(props: SolveAnalysisProps) {
-  return puzzleOf(props.record) === "2x2" ? <PocketSolveAnalysis {...props} /> : <CubeSolveAnalysis {...props} />;
+  // In the solve's own puzzle (a link can open a 3x3 solve while the app is on 2x2): its case pictures and playback follow it.
+  const puzzle = puzzleOf(props.record);
+  return <PuzzleScope puzzle={puzzle}>{puzzle === "2x2" ? <PocketSolveAnalysis {...props} /> : <CubeSolveAnalysis {...props} />}</PuzzleScope>;
 }
 
 /**

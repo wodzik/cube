@@ -12,6 +12,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Plus, Upload, Settings } from "lucide-react";
 import {
   listPuzzleGroups,
+  listGroups,
+  groupPuzzle,
   isAttackAvailable,
   createGroup,
   importGroup,
@@ -90,6 +92,8 @@ export function GroupBar({ title, activeId, onSelect, managementEnabled = false,
     try {
       const text = await file.text();
       const id = importGroup(text, file.name.replace(/\.json$/i, ""), selectedCategory);
+      // A file exported on the other puzzle names a folder this one doesn't have: it goes in the open one.
+      if (groupPuzzle(listGroups().find((g) => g.id === id)) !== puzzle) updateGroupMeta(id, { category: selectedCategory });
       refresh();
       onSelect(id);
       setImportError(null);

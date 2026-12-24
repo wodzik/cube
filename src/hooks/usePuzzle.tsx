@@ -49,5 +49,12 @@ export function PuzzleProvider({ children }: { children: ReactNode }) {
   return <PuzzleContext.Provider value={value}>{children}</PuzzleContext.Provider>;
 }
 
+/** A part of the page that shows one puzzle's things whatever the app is on: a solve opened from a link, in its own puzzle. */
+export function PuzzleScope({ puzzle, children }: { puzzle: Puzzle; children: ReactNode }) {
+  const outer = useContext(PuzzleContext);
+  const value = useMemo(() => ({ puzzle, setPuzzle: outer.setPuzzle }), [puzzle, outer.setPuzzle]);
+  return <PuzzleContext.Provider value={value}>{children}</PuzzleContext.Provider>;
+}
+
 export const usePuzzle = (): Puzzle => useContext(PuzzleContext).puzzle;
 export const usePuzzleSwitch = (): PuzzleContextValue => useContext(PuzzleContext);
