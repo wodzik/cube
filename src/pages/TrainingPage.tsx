@@ -65,7 +65,9 @@ import { ActionRow, SwitchRow } from "../components/OptionRows";
 import { SubgroupGrid } from "../components/SubgroupGrid";
 import type { SessionConfig, SessionState } from "../types/session";
 import type { AlgGroup, AlgorithmCase } from "../types/algorithm";
-import { loadGroupView, saveGroupView, PRACTICE_VIEW_KEY } from "../services/lastView";
+import { loadGroupView, saveGroupView, PRACTICE_VIEW_KEY, PRACTICE_VIEW_KEY_2X2 } from "../services/lastView";
+import { usePuzzle } from "../hooks/usePuzzle";
+import { setupFor } from "../logic/puzzle";
 import type { DrillRequest } from "../services/drillNav";
 import { useCaseSetup } from "../hooks/useCaseSetup";
 import { type CaseMatch, type Followed, doneAfter, matchCase, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
@@ -121,8 +123,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const { maskMoves, toggleMaskMoves } = useMaskMoves();
 
   // Where you were when you last left this tab (validated against what exists now).
-  const [restoredView] = useState(() => loadGroupView(PRACTICE_VIEW_KEY));
-  const [group, setGroup] = useState<AlgGroup>(() => restoredView?.group ?? "f2l");
+  // (The page is on one puzzle — App remounts it on the other — with its own groups and last view.)
+  const puzzle = usePuzzle();
+  const viewKey = puzzle === "2x2" ? PRACTICE_VIEW_KEY_2X2 : PRACTICE_VIEW_KEY;
+  const [restoredView] = useState(() => loadGroupView(viewKey, { puzzle }));
+  const [group, setGroup] = useState<AlgGroup>(() => restoredView?.group ?? (puzzle === "2x2" ? "2x2-ortega-oll" : "f2l"));
   const viewPrefs = useCaseViewPrefs(group.startsWith("f2l"), "practice");
   const [cases, setCases] = useState<AlgorithmCase[]>(() => loadAlgGroup(group));
   const [caseIdx, setCaseIdx] = useState(0);
@@ -224,8 +229,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   };
 
   useEffect(() => {
-    saveGroupView(PRACTICE_VIEW_KEY, group, activeSubgroupId);
-  }, [group, activeSubgroupId]);
+    saveGroupView(viewKey, group, activeSubgroupId);
+  }, [viewKey, group, activeSubgroupId]);
 
   useEffect(() => {
     const meta = getGroupMeta(group);
@@ -526,7 +531,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       return {
         alg: variant.alg,
         orientation: trackingEnabled ? accumulatedOrientation : undefined,
-        setup: buildCaseSetupAlg(variant.alg),
+        setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)),
       };
     },
     onComplete: ({ state: done }) => {

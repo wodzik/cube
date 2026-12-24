@@ -29,6 +29,8 @@ import { buildCanonicalDisplaySetupAlg } from "../logic/moveParser";
 import { namedMaskToCubecore, orbitMaskToCubecore } from "../logic/cubecoreMask";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { frameQuaternion } from "../logic/frameView";
+import { usePuzzle } from "../hooks/usePuzzle";
+import { cubeSizeOf, pocketPictureSetup } from "../logic/puzzle";
 
 /** A short stable id per skin object (for the picture cache key). */
 const skinIds = new WeakMap<Skin, number>();
@@ -68,7 +70,8 @@ export function AlgCaseVisualisation({
 }: AlgCaseVisualisationProps) {
   const cubeRef = useRef<CubeVisualisationRef>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const inverseAlg = useMemo(() => buildCanonicalDisplaySetupAlg(alg), [alg]);
+  const puzzle = usePuzzle();
+  const inverseAlg = useMemo(() => (puzzle === "2x2" ? pocketPictureSetup(alg) : buildCanonicalDisplaySetupAlg(alg)), [alg, puzzle]);
 
   const [visible, setVisible] = useState(false);
 
@@ -110,12 +113,12 @@ export function AlgCaseVisualisation({
     try {
       const mask = cubeMask ?? (stickeringMaskOrbits ? orbitMaskToCubecore(stickeringMaskOrbits) : namedMaskToCubecore(stickering));
       const theme = pageTheme();
-      const key = [inverseAlg, cubeMask ? cubeMask.join("") : stickeringMaskOrbits ? JSON.stringify(stickeringMaskOrbits) : stickering, orientation?.id ?? 0, cameraLatitude, cameraLongitude, skinId(skin), theme].join("|");
-      return sharedPictures().draw({ state: applyMoves(solvedState(), inverseAlg), mask, skin, theme, camera: { latitude: cameraLatitude, longitude: cameraLongitude }, orientation: orientation ? frameQuaternion(orientation) : null }, key);
+      const key = [puzzle, inverseAlg, cubeMask ? cubeMask.join("") : stickeringMaskOrbits ? JSON.stringify(stickeringMaskOrbits) : stickering, orientation?.id ?? 0, cameraLatitude, cameraLongitude, skinId(skin), theme].join("|");
+      return sharedPictures().draw({ cubeSize: cubeSizeOf(puzzle), state: applyMoves(solvedState(), inverseAlg), mask, skin, theme, camera: { latitude: cameraLatitude, longitude: cameraLongitude }, orientation: orientation ? frameQuaternion(orientation) : null }, key);
     } catch {
       return null;
     }
-  }, [visible, is3d, inverseAlg, stickering, stickeringMaskOrbits, cubeMask, orientation, cameraLatitude, cameraLongitude, skin]);
+  }, [visible, is3d, puzzle, inverseAlg, stickering, stickeringMaskOrbits, cubeMask, orientation, cameraLatitude, cameraLongitude, skin]);
 
   return (
     <div ref={wrapperRef} className={`size-full ${className}`}>

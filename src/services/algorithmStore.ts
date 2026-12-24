@@ -31,6 +31,11 @@ import antiPllJson from "../algs/anti-pll.json";
 import edgesOfTheLastLayerJson from "../algs/edges-of-the-last-layer.json";
 import cornersLastSlotJson from "../algs/corners-last-slot.json";
 import eo4aJson from "../algs/eo4a.json";
+import ortegaOllJson from "../algs/2x2/ortega-oll.json";
+import ortegaPblJson from "../algs/2x2/ortega-pbl.json";
+import cllJson from "../algs/2x2/cll.json";
+import eg1Json from "../algs/2x2/eg1.json";
+import eg2Json from "../algs/2x2/eg2.json";
 import { BLD_M2, BLD_OP_CORNERS, BLD_OP_EDGES, BLD_SWAPS } from "../algs/bld";
 
 function storageKey(group: AlgGroup): string {
@@ -121,6 +126,11 @@ const JSON_SOURCES: Record<AlgGroup, unknown> = {
   "edges-of-the-last-layer": edgesOfTheLastLayerJson,
   "corners-last-slot": cornersLastSlotJson,
   eo4a: eo4aJson,
+  "2x2-ortega-oll": ortegaOllJson,
+  "2x2-ortega-pbl": ortegaPblJson,
+  "2x2-cll": cllJson,
+  "2x2-eg1": eg1Json,
+  "2x2-eg2": eg2Json,
   "blind-swaps": BLD_SWAPS,
   "blind-op-edges": BLD_OP_EDGES,
   "blind-op-corners": BLD_OP_CORNERS,

@@ -111,6 +111,7 @@ const KEYS: readonly KeyDecl[] = [
 
   // ─── View state ───
   { key: "nact_last_view_practice", backup: false },
+  { key: "nact_last_view_practice_2x2", backup: false },
   { key: "nact_last_view_attack", backup: false },
   { key: "nact_last_view_academy", backup: false },
   { key: "nact_academy_selected", backup: false },

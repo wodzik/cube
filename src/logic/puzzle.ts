@@ -7,7 +7,7 @@
  * centres, so "the same position" is whichever way it is turned.
  */
 
-import { type State, isPocketSolved, isSolved, pocketNormal, statesEqual } from "@wodzik/cubecore/core";
+import { type State, applyMoves, formatAlg, invert, isPocketSolved, isSolved, pocketFacelets, parseAlg, pocketNormal, solvedState, statesEqual } from "@wodzik/cubecore/core";
 
 export type Puzzle = "3x3" | "2x2";
 export const PUZZLES: readonly Puzzle[] = ["3x3", "2x2"];
@@ -26,3 +26,42 @@ export const puzzleSolved = (puzzle: Puzzle, state: State): boolean => (puzzle =
 
 /** The same position — a 2x2, however it is turned. */
 export const samePosition = (puzzle: Puzzle, a: State, b: State): boolean => (puzzle === "2x2" ? statesEqual(pocketNormal(a), pocketNormal(b)) : statesEqual(a, b));
+
+/** Whole-cube turns to try before a 2x2 case's setup: none first, then the tilts, then each with a y. */
+const HOLDS = ["", "y", "y2", "y'"].flatMap((y) => ["", "x2", "x", "x'", "z", "z'"].map((tilt) => [tilt, y].filter(Boolean).join(" "))).sort((a, b) => a.split(" ").length - b.split(" ").length);
+const BOTTOM = /^.{12}DDDD/; // (a facelet text's D face: its 13th to 16th letters)
+
+/**
+ * A 2x2 case's setup with the bottom colour on the bottom. A 2x2 has no
+ * centres, so an algorithm may leave it solved another way up — and its
+ * inverse, from a cube held the usual way, then shows the case tilted
+ * (yellow where white belongs). This puts the whole-cube turn that
+ * straightens it in front. Unchanged when it already is, or none does.
+ */
+export function pocketSetup(setup: string): string {
+  try {
+    for (const hold of HOLDS) {
+      const whole = [hold, setup].filter(Boolean).join(" ");
+      if (BOTTOM.test(pocketFacelets(applyMoves(solvedState(), whole)))) return whole;
+    }
+  } catch {
+    // not moves: left as it is
+  }
+  return setup;
+}
+
+/** A case's setup, for the puzzle it is of. */
+export const setupFor = (puzzle: Puzzle, setup: string): string => (puzzle === "2x2" ? pocketSetup(setup) : setup);
+
+/**
+ * The picture of a 2x2 case: the position before its algorithm — the
+ * algorithm's own first whole-cube turns included, so a case whose algorithm
+ * starts with x' is still shown as it is recognised, bottom colour down.
+ */
+export function pocketPictureSetup(alg: string): string {
+  try {
+    return pocketSetup(formatAlg(invert(parseAlg(alg))));
+  } catch {
+    return "";
+  }
+}

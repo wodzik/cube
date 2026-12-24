@@ -7,10 +7,11 @@
  * live there); Attack renders the same bar read-only.
  */
 
+import { usePuzzle } from "../hooks/usePuzzle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Plus, Upload, Settings } from "lucide-react";
 import {
-  listGroups,
+  listPuzzleGroups,
   isAttackAvailable,
   createGroup,
   importGroup,
@@ -45,6 +46,8 @@ interface GroupBarProps {
 
 /** Fixed display order — not a general user-extensible taxonomy, just the 3 folders the group-tab row is split into. */
 const CATEGORIES: AlgCategory[] = ["CFOP", "Roux", "Other", "Blind"];
+/** The 2x2 has the one folder, its own. */
+const POCKET_CATEGORIES: AlgCategory[] = ["2x2"];
 
 function groupCategory(g: AlgGroupMeta | undefined): AlgCategory {
   return g?.category ?? "Other";
@@ -61,9 +64,12 @@ function downloadJson(filename: string, json: string): void {
 }
 
 export function GroupBar({ title, activeId, onSelect, managementEnabled = false, attackContext = false, right, options, subgroups }: GroupBarProps) {
-  const [allGroups, setAllGroups] = useState<AlgGroupMeta[]>(() => listGroups());
+  // The puzzle the app is on: its groups only.
+  const puzzle = usePuzzle();
+  const ownCategories = puzzle === "2x2" ? POCKET_CATEGORIES : CATEGORIES;
+  const [allGroups, setAllGroups] = useState<AlgGroupMeta[]>(() => listPuzzleGroups(puzzle));
   const groups = attackContext ? allGroups.filter(isAttackAvailable) : allGroups;
-  const categories = attackContext ? CATEGORIES.filter((c) => groups.some((g) => groupCategory(g) === c)) : CATEGORIES;
+  const categories = attackContext ? ownCategories.filter((c) => groups.some((g) => groupCategory(g) === c)) : ownCategories;
   const [selectedCategory, setSelectedCategory] = useState<AlgCategory>(() => groupCategory(allGroups.find((g) => g.id === activeId)));
   const [settingsFor, setSettingsFor] = useState<AlgGroupMeta | "new" | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -78,7 +84,7 @@ export function GroupBar({ title, activeId, onSelect, managementEnabled = false,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
-  const refresh = () => setAllGroups(listGroups());
+  const refresh = () => setAllGroups(listPuzzleGroups(puzzle));
 
   const handleImportFile = async (file: File) => {
     try {
@@ -109,7 +115,7 @@ export function GroupBar({ title, activeId, onSelect, managementEnabled = false,
     refresh();
     setSettingsFor(null);
     if (id === activeId) {
-      const next = listGroups()[0];
+      const next = listPuzzleGroups(puzzle)[0];
       if (next) onSelect(next.id);
     }
   };

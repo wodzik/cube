@@ -108,7 +108,8 @@ export function GroupSettingsModal({ group, defaultCategory, onSave, onDelete, o
             </p>
           </div>
 
-          <div className="border-t border-white/[0.06] pt-4">
+          {/* (A 2x2 group has the one folder: nothing to choose.) */}
+          <div className={category === "2x2" ? "hidden" : "border-t border-white/[0.06] pt-4"}>
             <p className="text-xs font-semibold text-gray-400 mb-1.5">Category</p>
             <div className="flex gap-1.5">
               {CATEGORIES.map((c) => (

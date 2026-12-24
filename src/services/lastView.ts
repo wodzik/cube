@@ -11,9 +11,12 @@
 
 import { ACADEMY_LESSONS } from "../data/academy";
 import { pathStage } from "../data/academyPath";
-import { getGroupMeta, isAttackAvailable } from "./algGroupRegistry";
+import { getGroupMeta, groupPuzzle, isAttackAvailable } from "./algGroupRegistry";
+import type { Puzzle } from "../logic/puzzle";
 
 export const PRACTICE_VIEW_KEY = "nact_last_view_practice";
+/** The same, in 2x2 puzzle mode. */
+export const PRACTICE_VIEW_KEY_2X2 = "nact_last_view_practice_2x2";
 export const ATTACK_VIEW_KEY = "nact_last_view_attack";
 export const ACADEMY_VIEW_KEY = "nact_last_view_academy";
 
@@ -41,11 +44,12 @@ export interface GroupView {
   subgroup: string | null;
 }
 
-export function loadGroupView(key: string, options: { attackOnly?: boolean } = {}): GroupView | null {
+export function loadGroupView(key: string, options: { attackOnly?: boolean; puzzle?: Puzzle } = {}): GroupView | null {
   const raw = readJson(key) as { group?: unknown; subgroup?: unknown } | null;
   if (!raw || typeof raw.group !== "string") return null;
   const meta = getGroupMeta(raw.group);
   if (!meta || (options.attackOnly && !isAttackAvailable(meta))) return null;
+  if (groupPuzzle(meta) !== (options.puzzle ?? "3x3")) return null;
   let subgroup: string | null = null;
   if (typeof raw.subgroup === "string" && meta.hasSubgroups) {
     const found = meta.subgroups?.find((s) => s.id === raw.subgroup);

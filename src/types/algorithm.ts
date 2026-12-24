@@ -57,7 +57,8 @@ export interface DisplayConfig {
  * user-extensible taxonomy. Undefined (on old data / not explicitly picked)
  * is treated as "Other".
  */
-export type AlgCategory = "CFOP" | "Roux" | "Other" | "Blind";
+/** "2x2": the 2x2's sets — the only folder in 2x2 puzzle mode, and absent from the 3x3's. */
+export type AlgCategory = "CFOP" | "Roux" | "Other" | "Blind" | "2x2";
 
 /**
  * A clickable folder inside a group (e.g. ZBLL grouped by top-layer

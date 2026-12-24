@@ -32,6 +32,7 @@ import { clearCaseReviews } from "./caseReviewStore";
 import { forgetDefaultChoices } from "./defaultChoices";
 import type { StickeringMaskOrbits, VisualizationMode } from "../types/cube";
 import type { CaseSource } from "./caseList";
+import type { Puzzle } from "../logic/puzzle";
 import { loadAlgGroup, saveAlgGroupStructural, resetAlgGroup, hydrateCasesFromRaw, bundledCases, type RawCase } from "./algorithmStore";
 import { type BuiltInOverlay, type CasesOverlay, loadOverlayed, migrateToBuiltIn, readRawOverlay, saveOverlay, saveOverlayStructural, takeOrphanCases, writeOverlayWithQuotaFallback, noteCaseListEdit } from "./algOverlayStore";
 import { buildMaskFromPieceGroups } from "../logic/maskPieceGroups";
@@ -446,6 +447,12 @@ function bldDisplay(kind: "edges" | "corners"): DisplayConfig {
 }
 
 const BUILT_IN_SEED: { id: string; name: string; displayConfig: DisplayConfig; category: AlgCategory; availableInAttack?: boolean }[] = [
+  // The 2x2's sets (speedcubedb, scripts/scrape-2x2.ts). Whole colours: there is nothing to hide on a 2x2. PBL in 3D — its case is both layers.
+  { id: "2x2-ortega-oll", name: "Ortega OLL", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  { id: "2x2-ortega-pbl", name: "Ortega PBL", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "3D", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  { id: "2x2-cll", name: "CLL", category: "2x2", availableInAttack: false, displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  { id: "2x2-eg1", name: "EG-1", category: "2x2", availableInAttack: false, displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  { id: "2x2-eg2", name: "EG-2", category: "2x2", availableInAttack: false, displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "oll", name: "OLL", category: "CFOP", displayConfig: { stickering: { kind: "named", value: "OLL" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "pll", name: "PLL", category: "CFOP", displayConfig: { stickering: { kind: "named", value: "PLL" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   // COLL solves LL corner orientation+permutation together — full-info PLL-style stickering (same reason PLL needs it: permutation matters, not just orientation).
@@ -621,6 +628,11 @@ function seedRegistry(): AlgGroupMeta[] {
 
 /** Fixed display order for the built-ins — everything else (user-created groups) sorts after, in creation order. */
 const BUILT_IN_ORDER = [
+  "2x2-ortega-oll",
+  "2x2-ortega-pbl",
+  "2x2-cll",
+  "2x2-eg1",
+  "2x2-eg2",
   "f2l",
   "oll",
   "pll",
@@ -665,6 +677,16 @@ function sortGroups(groups: AlgGroupMeta[]): AlgGroupMeta[] {
  */
 export function listGroups(): AlgGroupMeta[] {
   return sortGroups(ensureBuiltInExtras(readRegistry() ?? seedRegistry()));
+}
+
+/** The puzzle a group's algorithms are for: the 2x2's are those in its folder. */
+export function groupPuzzle(g: Pick<AlgGroupMeta, "category"> | undefined): Puzzle {
+  return g?.category === "2x2" ? "2x2" : "3x3";
+}
+
+/** The groups of one puzzle (GLOSSARY: Puzzle mode). */
+export function listPuzzleGroups(puzzle: Puzzle): AlgGroupMeta[] {
+  return listGroups().filter((g) => groupPuzzle(g) === puzzle);
 }
 
 /** One group's metadata, with its subgroups' `cases` (if any) fully hydrated from their overlay + bundled base — unlike listGroups(), which leaves them as placeholders. */
