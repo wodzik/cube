@@ -58,7 +58,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   Brilliant, Detour) or in time (No pause, Stumble). A step's move count is
   coloured by it: green the shortest known, blue brilliant, yellow longer, red
   a detour. The count is of the moves as shown: an M is one. A last-layer
-  step's pre-AUF is shown apart ("1 + 7 moves") and left out of the comparison.
+  step's pre-AUF is shown apart ("1 + 7 moves") and left out of the comparison;
+  the moves that freed a pair's piece from another slot are shown apart too
+  ("3 + 7 moves"), and compared with the rest.
 - **Slice reading** — an M, S or E read from the two face turns a cube reports
   for it: opposite faces turned the same way within 60 ms. Needs no gyroscope;
   wide moves and regrips do.

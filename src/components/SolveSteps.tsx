@@ -148,6 +148,18 @@ function moveGrade(v: StepVerdict | undefined): MoveGrade | null {
 function preAufOf(v: StepVerdict | undefined, count: number): number {
   return v && v.preAufTurns > 0 && v.preAufTurns < count ? v.preAufTurns : 0;
 }
+/**
+ * The moves that freed a pair's piece from another slot, before its case came up (StageCase.after,
+ * in the cube's own turns) — as counted on the row. 0: none, or they can't be told apart there.
+ */
+export function freeingMoves(timing: StageTiming, items: readonly DisplayItem[], stageCase: StageCase | undefined, count: number): number {
+  const after = stageCase?.after ?? 0;
+  if (!after || timing.startMoveIndex === null) return 0;
+  const made = items.filter((i) => !i.rotation);
+  const freeing = made.filter((i) => i.last < timing.startMoveIndex! + after).length;
+  return made.length === count && freeing > 0 && freeing < count ? freeing : 0;
+}
+const FREEING_TITLE = "Moves to free the piece + the case's algorithm. All of them are compared: the shortest known does it in one go.";
 const PRE_AUF_TITLE = "Pre-AUF + the algorithm. Only the algorithm is compared.";
 const countText = (count: number, apart: number) => (apart ? `${apart} + ${count - apart}` : `${count}`);
 /** A solution's length, its pre-AUF apart. */
@@ -170,11 +182,12 @@ function gradeTitle(grade: MoveGrade | null, v: StepVerdict | undefined): string
 }
 
 /** A step's moves on its row, coloured by how they stand against the shortest known. */
-function MoveCount({ count, verdict }: { count: number; verdict?: StepVerdict }) {
+function MoveCount({ count, verdict, freeing = 0 }: { count: number; verdict?: StepVerdict; freeing?: number }) {
   const grade = moveGrade(verdict);
-  const apart = preAufOf(verdict, count);
+  const preAuf = preAufOf(verdict, count);
+  const apart = preAuf || freeing;
   return (
-    <span className={`whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={apart ? `${PRE_AUF_TITLE} ${gradeTitle(grade, verdict)}` : gradeTitle(grade, verdict)}>
+    <span className={`whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={`${preAuf ? `${PRE_AUF_TITLE} ` : freeing ? `${FREEING_TITLE} ` : ""}${gradeTitle(grade, verdict)}`}>
       {countText(count, apart)} {count === 1 ? "move" : "moves"}
       {grade === "longer" || grade === "detour" ? <span className="opacity-80"> (+{verdict!.over})</span> : null}
     </span>
@@ -332,6 +345,7 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
         // An M is one, not the two face turns the cube reports.
         const count = stepMoves(timing, items, found, asMade);
         const verdict = countedVerdict(found, count);
+        const freeing = freeingMoves(timing, items, stageCase, count);
         const realCase = isRealCase(stageCase) ? stageCase : null;
         const used = offerUsed && realCase && isAlgorithmSet(realCase.kind) ? realCase : null;
         const toggle = () => {
@@ -362,7 +376,7 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                 {verdict && <StepTags verdict={verdict} withTimes={!moveCountOnly} />}
                 {used && !open && <StepUsedAlgorithm stageCase={used} revision={defaultsRevision} open={false} onAnswer={onDefaultChange} />}
               </div>
-              <MoveCount count={count} verdict={verdict} />
+              <MoveCount count={count} verdict={verdict} freeing={freeing} />
               {!moveCountOnly && (
                 <span className="font-mono tabular-nums text-[15px] font-semibold text-gray-100 min-w-[4.5ch] text-right">
                   {seconds(timing.totalMs)}
@@ -383,8 +397,8 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                       <Fact label="Execution">{seconds(timing.executionMs)}</Fact>
                     </>
                   )}
-                  <Fact label="Moves" title={count !== timing.moveCount && !asMade ? `${timing.moveCount} face turns as the cube reports them — a slice is two` : preAufOf(verdict, count) ? PRE_AUF_TITLE : undefined}>
-                    {countText(count, preAufOf(verdict, count))}
+                  <Fact label="Moves" title={count !== timing.moveCount && !asMade ? `${timing.moveCount} face turns as the cube reports them — a slice is two` : preAufOf(verdict, count) ? PRE_AUF_TITLE : freeing ? FREEING_TITLE : undefined}>
+                    {countText(count, preAufOf(verdict, count) || freeing)}
                   </Fact>
                   {stageCase?.after ? (
                     <Fact label="Case after" title="A piece of the pair was stuck in another slot: the case came up once it was out">
