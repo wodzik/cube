@@ -11,7 +11,8 @@
  *
  * Payload (version 1), base64url without padding:
  *   byte    version (1)
- *   byte    flags: bit0 DNF · bits1-2 method (0 unknown, 1 CFOP, 2 Roux, 3 LBL) · bit3 moveCountOnly
+ *   byte    flags: bit0 DNF · bits1-2 method (0 unknown, 1 CFOP, 2 Roux, 3 LBL) · bit3 moveCountOnly ·
+ *           bit4 a 2x2 solve (a link made before 2x2s never has it; an app from before them refuses one that does)
  *   varint  total time, ms
  *   varint  scramble length, then that many 5-bit symbols (face×3 + [none, ', 2])
  *   varint  move count, then that many 4-bit symbols (face×2 + [none, '])
@@ -269,7 +270,7 @@ export function encodeSolve(record: SolveRecord, options: ShareOptions = {}): st
     return FACES.indexOf(t[1]) * 2 + (t[2] ? 1 : 0);
   });
 
-  const flags = (record.isDNF ? 1 : 0) | (Math.max(0, METHODS.indexOf(record.method)) << 1) | (options.moveCountOnly ? 8 : 0);
+  const flags = (record.isDNF ? 1 : 0) | (Math.max(0, METHODS.indexOf(record.method)) << 1) | (options.moveCountOnly ? 8 : 0) | (record.puzzle === "2x2" ? 16 : 0);
   const rotations = options.rotations ? rotationBytes(record) : null;
   const out: number[] = [rotations ? SHARE_VERSION_ROTATIONS : SHARE_VERSION, flags];
   writeVarint(out, record.timeMs);
@@ -298,7 +299,7 @@ export function decodeSolve(payload: string): SharedSolve | null {
   const version = r.byte();
   if (version !== SHARE_VERSION && version !== SHARE_VERSION_ROTATIONS) return null;
   const flags = r.byte();
-  if (flags === null || flags >= 16) return null;
+  if (flags === null || flags >= 32) return null;
   const timeMs = r.varint();
   if (timeMs === null || timeMs > MAX_TIME_MS) return null;
 
@@ -354,6 +355,7 @@ export function decodeSolve(payload: string): SharedSolve | null {
       roux: [],
       lbl: [],
       isDNF: (flags & 1) !== 0,
+      ...(flags & 16 ? { puzzle: "2x2" as const } : {}),
       ...rotations,
     },
   };

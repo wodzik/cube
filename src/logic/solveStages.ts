@@ -38,9 +38,10 @@ export function stagesOf(scramble: string, moves: readonly TimedMove[]): SolveSt
  * record's shape (no `lbl`, a cross without its colour) is no sign, since
  * the detection itself can leave the cross colour out, and such a record
  * would be recomputed on every start. A solve without moves has nothing to
- * recompute.
+ * recompute, and a 2x2 solve has no stages at all.
  */
 export function isStale(record: SolveRecord): boolean {
+  if (record.puzzle === "2x2") return false; // no stages to it
   if (record.stagesVersion !== STAGES_VERSION) return true;
   return record.moves.length > 0 && record.rouxDetailVersion !== ROUX_DETAIL_VERSION;
 }

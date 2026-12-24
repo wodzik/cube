@@ -181,3 +181,11 @@ describe("share URLs", () => {
     expect(parseShareHash("#s=abc")).toBe("abc");
   });
 });
+
+describe("a 2x2 solve", () => {
+  it("keeps its puzzle through the link, and a 3x3 link says nothing of one", () => {
+    const pocket = decodeSolve(encodeSolve(makeRecord(12, 3, { puzzle: "2x2", method: "unknown" }))!);
+    expect(pocket?.record.puzzle).toBe("2x2");
+    expect(decodeSolve(encodeSolve(makeRecord(12, 3))!)?.record.puzzle).toBeUndefined();
+  });
+});

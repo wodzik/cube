@@ -111,7 +111,7 @@ export async function openCubeSession(): Promise<SmartCubeSession> {
 
 /** Remember a connected cube (Settings → My cubes) and keep its "solved" reference; returns its id and an unsubscribe. */
 export function trackKnownCube(conn: SmartCubeSession): { cubeId: string; off: () => void } {
-  const known = rememberCube({ name: conn.info.name, mac: conn.info.mac, protocol: conn.info.protocol.id });
+  const known = rememberCube({ name: conn.info.name, mac: conn.info.mac, protocol: conn.info.protocol.id, size: conn.size });
   const off = conn.on("base", (b) => updateCube(known.id, { base: b ? (encodeState(b) ?? undefined) : undefined }));
   return { cubeId: known.id, off };
 }

@@ -29,6 +29,22 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **New best** — a solve that beats its session's best single, ao5 or ao12 so
   far (counting moves: the single), from the session's fifth solve on.
 
+## Puzzles
+
+- **Puzzle** — the kind of cube: `3x3` or `2x2`. A session, a solve and an
+  algorithm group are each of one puzzle; one without the field is a 3x3's.
+- **Puzzle mode** — the puzzle the whole app is on: its menu, sessions,
+  algorithm groups and cube views. Set by the header switch, or by the size of
+  the smart cube that connects (ADR 15). _Avoid_: 2x2 section, 2x2 tab.
+- **2x2 state** — a cube state whose corners are the cube. It has no centres:
+  solved, or the same position, whichever way it is turned.
+- **Ortega** — the 2x2 method in three steps: a face, **Ortega OLL** (orient
+  the other face: 7 cases), **PBL** (permute both layers: 6 cases).
+- **CLL** — 2x2 cases with the bottom layer solved: the top's corners oriented
+  and permuted in one algorithm (40 cases).
+- **EG-1**, **EG-2** — as CLL, with the bottom face made but its layer not
+  solved: two neighbouring corners swapped (EG-1), or two opposite (EG-2).
+
 ## Scrambles and targets
 
 - **Scramble** — the official random-state scramble from solved.

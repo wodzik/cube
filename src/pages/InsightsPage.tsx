@@ -3,6 +3,7 @@
  * on, and your turning speed along the solve (logic/insights).
  */
 
+import { puzzleOf } from "../logic/puzzle";
 import { Fragment, useMemo, useState } from "react";
 import { ChevronRight, Lightbulb } from "lucide-react";
 import { PageBar } from "../components/PageBar";
@@ -123,8 +124,9 @@ function AdviceCard({ advice, anyTyped }: { advice: Advice | null; anyTyped: boo
 }
 
 export default function InsightsPage() {
-  const solves = useMemo(() => getSolves(), []);
-  const sessions = useMemo(() => getSessions(), []);
+  // (The 3x3's: a 2x2 solve has none of these steps.)
+  const solves = useMemo(() => getSolves().filter((s) => puzzleOf(s) === "3x3"), []);
+  const sessions = useMemo(() => getSessions().filter((s) => puzzleOf(s) === "3x3"), []);
   const [chosen, setChosen] = useState<InsightMethod | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [goals, setGoals] = useState(() => ({ CFOP: typedGoals("CFOP"), Roux: typedGoals("Roux") }));

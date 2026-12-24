@@ -24,6 +24,8 @@ export interface KnownCube {
   /** Your own name for it. */
   label?: string;
   protocol: string;
+  /** Layers a side, when it isn't a 3x3 (a 2x2: 2). */
+  size?: 2;
   firstSeen: number;
   lastSeen: number;
   /** This cube's look; unset parts follow the app's look (Settings → Cube look). */
@@ -63,7 +65,7 @@ function save(cubes: KnownCube[]): void {
 }
 
 /** Remember a connected cube (or refresh when it was last seen); returns its record. */
-export function rememberCube(device: { name: string; mac?: string | null; protocol: string }): KnownCube {
+export function rememberCube(device: { name: string; mac?: string | null; protocol: string; size?: 2 | 3 }): KnownCube {
   const cubes = listCubes();
   const key = device.mac ? device.mac.toUpperCase() : device.name;
   const now = Date.now();
@@ -71,11 +73,12 @@ export function rememberCube(device: { name: string; mac?: string | null; protoc
   if (found) {
     found.lastSeen = now;
     found.deviceName = device.name;
+    if (device.size === 2) found.size = 2;
     save(cubes);
     return found;
   }
   const next = Math.max(0, ...cubes.map((c) => Number(c.id.slice(1)) || 0)) + 1;
-  const cube: KnownCube = { id: `c${next}`, key, deviceName: device.name, protocol: device.protocol, firstSeen: now, lastSeen: now };
+  const cube: KnownCube = { id: `c${next}`, key, deviceName: device.name, protocol: device.protocol, ...(device.size === 2 ? { size: 2 as const } : {}), firstSeen: now, lastSeen: now };
   save([...cubes, cube]);
   return cube;
 }

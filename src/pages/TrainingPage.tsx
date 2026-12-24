@@ -430,7 +430,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   /** The list, when its cases can be set up on a cube. */
   const setupList = useMemo(() => setupListOf(group, activeSubgroupId), [group, activeSubgroupId]);
   const { connected } = useSmartCube();
-  const onCube = setupPrefs.on && !!setupList && connected;
+  // (3x3 only: leading the cube into a case goes through the 3x3 solver.)
+  const onCube = puzzle === "3x3" && setupPrefs.on && !!setupList && connected;
   const setupMethod = group === "cmll" ? "Roux" : "CFOP";
   const bottomColour = useMemo(
     () => (setupList && setupPrefs.on ? (setupPrefs.bottom[setupMethod] ?? defaultBottom(setupMethod)) : "U"),

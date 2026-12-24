@@ -214,9 +214,22 @@ export function SolveAnalysis(props: SolveAnalysisProps) {
 /**
  * A 2x2 solve: the replay, its numbers, the scramble and the moves — and the
  * shortest solution there was (cubecore's 2x2 solver; at most 11 turns), to
- * compare with. No method, no steps, no share link yet.
+ * compare with. No method and no steps.
  */
-function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMoveToSession, onMoveToNewSession, onDelete, moveCountOnly = false, notice }: SolveAnalysisProps) {
+function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMoveToSession, onMoveToNewSession, onDelete, moveCountOnly = false, readOnly = false, notice }: SolveAnalysisProps) {
+  const [copied, setCopied] = useState(false);
+  // Shown when the clipboard is unavailable, so the link can still be copied by hand.
+  const [manualUrl, setManualUrl] = useState<string | null>(null);
+  const shareUnavailable = shareBlocker(record) !== null;
+  async function handleShare() {
+    const url = buildShareUrl(record, { moveCountOnly });
+    if (!url) return;
+    if (await copyText(url)) {
+      setManualUrl(null);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } else setManualUrl(url);
+  }
   const cardRef = useRef<HTMLDivElement>(null);
   useModalLayer(onClose, cardRef);
   const [current, setCurrent] = useState<CurrentItem | null>(null);
@@ -238,12 +251,23 @@ function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMo
           <span className="shrink-0 rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-sm font-semibold text-gray-100">2×2</span>
           <div className="ml-auto shrink-0 flex items-center gap-0.5 sm:gap-2">
             {notice && <span className="text-xs font-semibold text-sky-300 bg-sky-500/10 rounded-md px-2 py-1">{notice}</span>}
+            {!readOnly && (
+              <button onClick={handleShare} disabled={shareUnavailable} className="btn-secondary" aria-label="Share" title={shareUnavailable ? "This solve can't be shared (it contains moves a link can't hold)" : "Copy a link that opens this solve in a preview"}>
+                {copied ? <Check size={14} /> : <Link2 size={14} />} <span className="hidden sm:inline">{copied ? "Link copied" : "Share"}</span>
+              </button>
+            )}
             <SolveMenu moveTargets={moveTargets} onMoveToSession={onMoveToSession} onMoveToNewSession={onMoveToNewSession} onDelete={onDelete} />
             <button onClick={onClose} aria-label="Close" className="p-1.5 text-gray-400 hover:text-white transition-colors">
               <X size={20} />
             </button>
           </div>
         </div>
+        {manualUrl && (
+          <div className="px-5 py-2 border-b border-white/[0.06] flex items-center gap-2">
+            <span className="text-[11px] text-gray-500 shrink-0">Copy this link:</span>
+            <input readOnly value={manualUrl} onFocus={(e) => e.currentTarget.select()} className="flex-1 min-w-0 bg-gray-950/60 border border-white/10 rounded-lg px-2 py-1 text-[11px] font-mono text-gray-300" />
+          </div>
+        )}
         <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-6 sm:space-y-8">
           <div className="grid md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] gap-6 md:gap-8 items-center">
             <div className="w-full max-w-[clamp(18rem,75dvh,26rem)] mx-auto aspect-square rounded-xl overflow-hidden bg-gray-950/50">
