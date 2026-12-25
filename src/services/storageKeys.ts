@@ -63,6 +63,8 @@ const KEYS: readonly KeyDecl[] = [
   // ─── Recognition ───
   { key: "nact_recognition", backup: true },
   { key: "nact_recognition_results", backup: true },
+  { key: "nact_recognition_2x2", backup: true },
+  { key: "nact_recognition_results_2x2", backup: true },
 
   // ─── Blindfolded ───
   { key: "nact_bld", backup: true },

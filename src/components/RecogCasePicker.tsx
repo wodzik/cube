@@ -9,9 +9,11 @@ interface RecogCasePickerProps {
   groups: { group: string; ids: string[] }[];
   isOn: (id: string) => boolean;
   onChange: (ids: string[], on: boolean) => void;
+  /** Chips wide enough for a name of words ("Anti Sune", "Opp Adj"), not a number. */
+  wide?: boolean;
 }
 
-export function RecogCasePicker({ groups, isOn, onChange }: RecogCasePickerProps) {
+export function RecogCasePicker({ groups, isOn, onChange, wide = false }: RecogCasePickerProps) {
   const all = groups.flatMap((g) => g.ids);
   const count = all.filter(isOn).length;
   return (
@@ -39,13 +41,13 @@ export function RecogCasePicker({ groups, isOn, onChange }: RecogCasePickerProps
                 {on}/{g.ids.length}
               </span>
             </button>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1">
+            <div className={`grid gap-1 ${wide ? "grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]"}`}>
               {g.ids.map((id) => (
                 <button
                   key={id}
                   onMouseDown={keepFocus} onClick={() => onChange([id], !isOn(id))}
                   aria-pressed={isOn(id)}
-                  className={`h-8 rounded-lg text-xs font-semibold transition-colors ${isOn(id) ? "bg-sky-500/15 text-sky-300 hover:bg-sky-500/25" : "bg-white/[0.03] text-gray-600 hover:text-gray-300 hover:bg-white/[0.07]"}`}
+                  className={`h-8 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${isOn(id) ? "bg-sky-500/15 text-sky-300 hover:bg-sky-500/25" : "bg-white/[0.03] text-gray-600 hover:text-gray-300 hover:bg-white/[0.07]"}`}
                 >
                   {id.replace("OLL ", "")}
                 </button>

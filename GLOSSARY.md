@@ -175,7 +175,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   Recognition page). Not the trainers' _Recognize_, where the case is solved.
   Modes: _PLL_ (name the case among the selected ones), _AUF_ (the case is
   named: give its AUF), _OLL_ (name the case among the selected ones of its
-  group). A name is asked among at least two.
+  group). A name is asked among at least two. On a 2x2 a mode per algorithm
+  set (Ortega OLL, Ortega PBL, CLL, EG-1, EG-2): a CLL or EG case is named
+  among the selected ones of its **shape** (the top's: Sune, Pi, L…).
 - **AUF** — a turn of the top layer before a last-layer algorithm (pre-AUF) or
   after it. A case's AUF is the pre-AUF its default variant needs; any pre-AUF
   that solves the layer up to a final AUF counts.
