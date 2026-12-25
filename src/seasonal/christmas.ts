@@ -118,14 +118,18 @@ export function christmas(): Scene {
     c.globalAlpha = 1;
   };
 
-  // In the corner the tree isn't in, standing on the snow.
+  // In the corner the tree isn't in, standing on the snow: beside a list that has that corner (a phone has no room to choose).
+  /** Where he stands now (px from the left); he slides to where he belongs rather than jump. */
+  let stood: number | null = null;
   const snowmanAt = (s: Stage) => {
-    const x = s.small ? 6 : 34;
+    const x = stood ?? (s.small ? 6 : s.taken ? s.taken + 8 : 34);
     return { x, y: top(x + frosty.w / 2) - frosty.h + 7 };
   };
   const drawSnowman = (c: CanvasRenderingContext2D, s: Stage, dt: number) => {
     if (!frosty.image.complete) return;
     hopped += dt;
+    const belongs = s.small ? 6 : s.taken ? s.taken + 8 : 34;
+    stood = stood === null || s.still || !dt || Math.abs(belongs - stood) < 0.5 ? belongs : stood + (belongs - stood) * Math.min(1, dt * 5);
     const at = snowmanAt(s);
     const hop = hopped < 0.9 && !s.still ? Math.abs(Math.sin(hopped * 10.5)) * 12 * (1 - hopped / 0.9) : 0;
     c.save();
