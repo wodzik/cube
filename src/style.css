@@ -365,6 +365,44 @@ body {
   .train-layout[data-phone="solving"][data-phone-show="cube"] .tp-cube-cell {
     width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - 16rem)), 30rem);
   }
+  /* The cube with a small timer under it (Steps): what's turned is read off the cube, the time is by the way. */
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tl-cube,
+  .train-layout[data-phone="case"] .tl-cube {
+    order: 1;
+  }
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tl-center,
+  .train-layout[data-phone="case"] .tl-center {
+    order: 2;
+    @apply gap-2;
+  }
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tp-timer > div,
+  .train-layout[data-phone="case"] .tp-timer > div {
+    font-size: 2rem;
+    line-height: 1;
+  }
+  /* Hint and its answers under the timer, Cancel under them: side by side they wrap raggedly. */
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tp-controls,
+  .train-layout[data-phone="case"] .tp-controls {
+    flex-direction: column-reverse;
+  }
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tp-cube-cell {
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - 20rem)), 30rem);
+  }
+  /* The next scramble with the last step's result under the cube: the cube gives it room. */
+  .train-layout[data-phone="mixing"]:has(.step-result) .tp-cube-cell {
+    width: clamp(9rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 33rem)), 30rem);
+  }
+  .train-layout[data-phone="mixing"]:has(.step-result) .tp-cube-options {
+    display: none;
+  }
+  /* A case on the screen: no scramble to show, so the cube is first; the bars stay. */
+  .train-layout[data-phone="case"] .tl-aside,
+  .train-layout[data-phone="case"] .tp-cube-options {
+    display: none;
+  }
+  .train-layout[data-phone="case"] .tp-cube-cell {
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 28.5rem)), 30rem);
+  }
 }
 
 /* A phone on its side: the scramble and what goes with it on the left, the cube on the right. */
