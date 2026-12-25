@@ -80,6 +80,7 @@ import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { usePuzzle } from "../hooks/usePuzzle";
 import { useIsPhone } from "../hooks/usePhoneSolve";
+import { readTurningHand } from "../hooks/useTurningHand";
 import { StepResult, StepSession } from "../components/StepResult";
 import { TimerDisplay } from "../components/TimerDisplay";
 import type { Puzzle } from "../logic/puzzle";
@@ -451,7 +452,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     setIsHintLoading(true);
     const position = positionRef.current;
     try {
-      const pairs = pairsOf(current, nowState(current));
+      const pairs = pairsOf(current, nowState(current), readTurningHand());
       // On the way the last hint came from: its next turn. Else a way from here.
       let first = pairs && hintLineRef.current ? nextTurn(hintLineRef.current, pairs) : null;
       if (pairs && !first) {
@@ -481,7 +482,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     setNoWay(false);
     const position = positionRef.current;
     try {
-      const pairs = pairsOf(current, nowState(current));
+      const pairs = pairsOf(current, nowState(current), readTurningHand());
       if (pairs) {
         const found = await f2lSolutions(pairs, pairSolver(), (sofar) => {
           if (positionRef.current !== position) return false;
@@ -556,7 +557,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     };
 
     void (async () => {
-      const pairs = pairsOf(a, a.caseState);
+      const pairs = pairsOf(a, a.caseState, readTurningHand());
       if (pairs) await keepTables(pairs, cubecoreSolver()).catch(() => undefined);
       const { attempt, analysis, optimalSolutions } = await judgeAttempt(a, facts, cubecoreSolver(), OPTIMAL_SOLUTIONS_SHOWN);
       saveTrainerAttempt(attempt);

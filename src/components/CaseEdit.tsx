@@ -27,6 +27,9 @@ import { AlgPlaybackModal } from "./AlgPlaybackModal";
 import { VariantTest } from "./VariantTest";
 import { DisplayConfigFields } from "./DisplayConfigFields";
 import { formatTime } from "../logic/statistics";
+import { algCost, byCost } from "../logic/algCost";
+import { CostMark } from "./CostMark";
+import { useTurningHand } from "../hooks/useTurningHand";
 import { resolveStickeringProps } from "../services/algGroupRegistry";
 
 interface CaseEditProps {
@@ -122,6 +125,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
   }, cardRef);
 
   const defaultVariant = variants.find((v) => v.isDefault) ?? variants[0];
+  const hand = useTurningHand();
   const previewAlg = editingId === defaultVariant?.id ? (editBuf.alg ?? defaultVariant.alg) : (defaultVariant?.alg ?? "");
   const cleanPreviewAlg = previewAlg.replace(/[()]/g, "").replace(/\s+/g, " ").trim();
 
@@ -247,10 +251,11 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            {variants.map((v) => (
+            {byCost(variants, group, hand).map((v) => (
               <VariantRow
                 key={v.id}
                 variant={v}
+                cost={algCost(v.alg, group, hand)}
                 isEditing={editingId === v.id}
                 editBuf={editBuf}
                 isConfirmClear={confirmClearId === v.id}
@@ -414,6 +419,8 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
 
 interface VariantRowProps {
   variant: AlgorithmVariant;
+  /** Its execution cost; null: none to give. */
+  cost: number | null;
   isEditing: boolean;
   editBuf: Partial<AlgorithmVariant>;
   isConfirmClear: boolean;
@@ -440,6 +447,7 @@ function VariantRow({
   isConfirmDelete,
   canDelete,
   mine,
+  cost,
   onSetDefault,
   onStartEdit,
   onCommitEdit,
@@ -505,6 +513,7 @@ function VariantRow({
             <div className="flex items-center gap-2">
               <span className="text-sm text-white font-medium truncate">{variant.name}</span>
               {mine && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wider text-sky-300/80">yours</span>}
+              {cost !== null && <CostMark cost={cost} />}
               {variant.youtubeUrl && (
                 <a
                   href={variant.youtubeUrl}

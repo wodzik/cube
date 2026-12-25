@@ -14,10 +14,11 @@
  * Outside React; the solver comes in as a port (logic/trainerSession).
  */
 
-import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
+import { FRAMES, executionCost, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
 import { type F2LSlot, recognizeF2L } from "@wodzik/cubecore/cfop";
 import type { SolverClient } from "@wodzik/cubecore/solve";
 import { heldAlg } from "./frameView";
+import type { TurningHand } from "./algCost";
 import { algorithmsOf } from "./solveCases";
 import { SLOTS, f2lStage } from "./trainerCatalog";
 
@@ -35,6 +36,8 @@ export interface PairsToSolve {
   frame: Frame;
   slots: readonly F2LSlot[];
   free: boolean;
+  /** The hand the user turns with (default the right): which of the ways as short is offered. */
+  hand?: TurningHand;
 }
 
 export interface TogetherSolution {
@@ -71,9 +74,8 @@ function pairsStage(slots: readonly F2LSlot[], moves: Face[]): StageDef {
   return { name: `pairs-${slots.join("")}-${moves.join("")}`, pieces, groups: pieces.slice(4).map((_, i) => [0, 1, 2, 3, 4 + i]), moves };
 }
 
-/** How a line turns: F and half turns cost, so do turns of the left hand a little. */
-const effort = (moves: readonly Move[]) =>
-  moves.reduce((n, m) => n + ({ R: 1, U: 1, L: 1.1, F: 1.8, D: 2, B: 3 }[m.family as Face] ?? 2) + (Math.abs(m.amount) === 2 ? 0.4 : 0), 0);
+/** How a line turns (GLOSSARY: Execution cost), the y before it counted; one the model can't turn costs as two flicks a turn. */
+const cost = (alg: string, turns: number, hand: TurningHand) => executionCost(alg, { hand, countAuf: true }) ?? turns * 2;
 
 /** The cube turned this many quarters (y) before starting. */
 const GRIPS = ["", "y", "y2", "y'"] as const;
@@ -92,7 +94,7 @@ export function pairsOut({ from, frame, slots, free }: PairsToSolve): F2LSlot[] 
 export const isDone = (c: PairsToSolve): boolean => pairsOut(c).length === 0 && checks.crossSolved(reframe(c.from, c.frame));
 
 /** Every pair at once, shortest first. F only with one or two pairs out, none at all over three (the search could take minutes), or (three) not without a regrip. */
-export async function solveTogether({ from, frame, slots, free }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution[]> {
+export async function solveTogether({ from, frame, slots, free, hand = "right" }: PairsToSolve, solver: PairSolver): Promise<TogetherSolution[]> {
   const counted = free ? slots : SLOTS;
   const out = pairsOut({ from, frame, slots, free });
   if (isDone({ from, frame, slots, free })) return [];
@@ -105,7 +107,8 @@ export async function solveTogether({ from, frame, slots, free }: PairsToSolve, 
     return found
       .map((physical) => {
         const text = heldAlg(physical, grip);
-        return { alg: `${GRIPS[quarters]} ${text}`.trim(), length: physical.length, rul: moves === RUL, effort: effort(parseAlg(text)) + (quarters ? 1.5 : 0) };
+        const alg = `${GRIPS[quarters]} ${text}`.trim();
+        return { alg, length: physical.length, rul: moves === RUL, effort: cost(alg, physical.length, hand) };
       })
       .sort((a, b) => a.effort - b.effort)[0];
   };
@@ -236,8 +239,8 @@ export interface F2LSolutions {
 }
 
 /** The F2L of a trainer case, from this state on; null: another step. */
-export const pairsOf = (c: { def: { id: string }; variant: string; slots: readonly F2LSlot[]; frame: Frame }, from: State): PairsToSolve | null =>
-  c.def.id === "f2l" ? { from, frame: c.frame, slots: c.slots, free: c.variant === "free" } : null;
+export const pairsOf = (c: { def: { id: string }; variant: string; slots: readonly F2LSlot[]; frame: Frame }, from: State, hand?: TurningHand): PairsToSolve | null =>
+  c.def.id === "f2l" ? { from, frame: c.frame, slots: c.slots, free: c.variant === "free", hand } : null;
 
 /**
  * Every way through, shown as each is found: pair by pair (at once), the

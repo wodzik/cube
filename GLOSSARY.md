@@ -129,7 +129,11 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Execution cost** — how awkward an algorithm is to turn as it's written
   (its fingering, regrips, rotations), as a number: lower is easier. Says
   nothing of risk or practice. An AUF at either end of a last-layer algorithm
-  isn't part of it. 3×3×3 only.
+  isn't part of it. 3×3×3 only. Shown beside an algorithm as "cost"; orders a
+  case's algorithms under the default one, and never chooses the default.
+- **Turning hand** — the hand the user turns with, right or left. Changes an
+  algorithm's execution cost; never the algorithms themselves (a left-handed
+  algorithm is the user's to choose — see Mirror for what that word means here).
 - **Overlay** — the user's sparse data (times, status, selection, own variants,
   hidden cases) layered over the bundled case JSON.
 - **Drill** — repeated execution of selected cases from a set-up position

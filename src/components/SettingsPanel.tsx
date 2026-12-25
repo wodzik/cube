@@ -27,6 +27,7 @@ import { type ArrowMode, useTurnArrows } from "../hooks/useTurnArrows";
 import { GYRO_SMOOTHING_LEVELS, type GyroSmoothing, useGyro, useGyroSmoothing } from "../hooks/useGyro";
 import { SLICE_MOVES, WIDE_MOVES, setMoveReading, useMoveReading } from "../hooks/useMoveReading";
 import { useShareRotations } from "../hooks/useShareRotations";
+import { setTurningHand, useTurningHand } from "../hooks/useTurningHand";
 import { listGroups, migrateAlgorithmStorage, resetAlgorithmStorageMigration, resetBuiltInGroup } from "../services/algGroupRegistry";
 import { lookForCube, resolveSkin, useCubeLook, type CubeLook, type SkinName } from "../hooks/useCubeLook";
 import { CubeVisualisation } from "./CubeVisualisation";
@@ -588,6 +589,34 @@ function SettingsRow({
   );
 }
 
+function AlgorithmsSection() {
+  const hand = useTurningHand();
+  return (
+    <Section title="Algorithms">
+      <SettingsRow
+        title="Turning hand"
+        description="The hand you turn with. It changes what an algorithm costs to turn — the number beside it, lower is easier — and the order a case's algorithms are listed in. Your algorithms stay as they are."
+        last
+        action={
+          <div role="radiogroup" aria-label="Turning hand" className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06]">
+            {(["left", "right"] as const).map((h) => (
+              <button
+                key={h}
+                role="radio"
+                aria-checked={hand === h}
+                onClick={() => setTurningHand(h)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${hand === h ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
+              >
+                {h === "left" ? "Left" : "Right"}
+              </button>
+            ))}
+          </div>
+        }
+      />
+    </Section>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-6 first:mt-0">
@@ -698,6 +727,7 @@ export default function SettingsPanel({
       <CubeLookSection />
       <TurnArrowsSection />
       <MyCubesSection />
+      <AlgorithmsSection />
 
       <Section title="Algorithm progress">
         <SettingsRow
