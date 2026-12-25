@@ -390,10 +390,14 @@ body {
   }
   /* Steps' line of session figures under the cube, and the last step's result above the next scramble: the cube gives them room. */
   .train-layout[data-phone="mixing"]:has(.step-session) .tp-cube-cell {
-    width: clamp(9rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 23.5rem)), 30rem);
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 21.75rem)), 30rem);
+  }
+  /* (The line under the cube only says to do the scramble, which is on the screen.) */
+  .train-layout[data-phone="mixing"]:has(.step-session) .tp-hint {
+    display: none;
   }
   .train-layout[data-phone="mixing"]:has(.step-result) .tp-cube-cell {
-    width: clamp(9rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 29.5rem)), 30rem);
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 27.75rem)), 30rem);
   }
   /* A case on the screen: no scramble to show, so its place is the last
      step's result — kept whether there's one or not, the cube staying put —

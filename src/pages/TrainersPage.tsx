@@ -877,9 +877,9 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       }
       showAo12={false}
       layout="side"
-      centerFooter={isPhone ? <StepSession timesMs={scopeTimes} avgMoves={avgMoves} /> : undefined}
+      centerFooter={isPhone ? <StepSession timesMs={scopeTimes} extra={def.levels ? (optimalRate !== null ? ["optimal", `${optimalRate}%`] : null) : avgMoves !== null ? ["moves", avgMoves.toFixed(1)] : null} /> : undefined}
       statsAside={
-        // (A phone has the step's result above the cube and the session's figures under it.)
+        // (A phone has the step's result above the cube and the session's figures in a line under it — the optimal rate or the moves among them.)
         isPhone ? undefined : summary ? (
           <TrainerSummary
             key={summary.attempt.id}

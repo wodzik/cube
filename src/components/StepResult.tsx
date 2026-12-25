@@ -8,7 +8,7 @@
 
 import { Repeat2 } from "lucide-react";
 import type { TrainerAttempt } from "../types/trainer";
-import { ao5, ao12, best, mean, formatTimeMs } from "../logic/statistics";
+import { ao5, ao12, best, formatTimeMs } from "../logic/statistics";
 import type { CrossMoveAnalysis } from "./TrainerSummary";
 
 interface StepResultProps {
@@ -66,20 +66,24 @@ export function StepResult({ attempt, analysis, optimalSolutions, onRetry }: Ste
  * The session's figures on a phone, one small line under the cube and always
  * there (the chart with the same is further down the page).
  */
-export function StepSession({ timesMs, avgMoves }: { timesMs: number[]; avgMoves: number | null }) {
-  const time = (v: number | null) => (v === null ? "—" : formatTimeMs(v));
+export function StepSession({ timesMs, extra }: { timesMs: number[]; extra?: [label: string, value: string] | null }) {
+  // Hundredths, and tenths past a minute: six figures have a phone's width between them.
+  const time = (v: number | null) => {
+    if (v === null) return "—";
+    const s = v / 1000;
+    return s < 60 ? s.toFixed(2) : `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+  };
   const figures: [string, string][] = [
     ["ao5", time(ao5(timesMs))],
     ["ao12", time(ao12(timesMs))],
-    ["mean", time(mean(timesMs))],
     ["best", time(best(timesMs))],
   ];
-  if (avgMoves !== null) figures.push(["moves", avgMoves.toFixed(1)]);
+  if (extra) figures.push(extra);
   figures.push(["n", String(timesMs.length)]);
   return (
-    <p aria-label="This session" className="step-session w-full flex justify-center gap-x-2.5 whitespace-nowrap text-[11px] text-gray-500">
+    <p aria-label="This session" className="step-session w-full min-w-0 flex flex-wrap justify-center gap-x-2.5 text-[11px] text-gray-500">
       {figures.map(([label, value]) => (
-        <span key={label}>
+        <span key={label} className="whitespace-nowrap">
           {label} <span className="font-mono tabular-nums text-gray-300">{value}</span>
         </span>
       ))}
