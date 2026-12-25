@@ -48,7 +48,7 @@ const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
 type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" | "versus" | "analyze" | "stats" | "insights" | "academy" | "debug";
 
 /** The pages a 2x2 has (GLOSSARY: Puzzle); the rest are about the 3x3 and its methods. */
-const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "debug"]);
+const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "versus", "debug"]);
 
 /** The menu for a puzzle: a 2x2's without the pages it hasn't got, a menu of one page as that page. */
 function navFor(puzzle: Puzzle): NavEntry<Tab>[] {

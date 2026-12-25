@@ -78,6 +78,8 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_versus_players", backup: true },
   { key: "nact_versus_mode", backup: true },
   { key: "nact_versus_cases", backup: true },
+  { key: "nact_versus_mode_2x2", backup: true },
+  { key: "nact_versus_cases_2x2", backup: true },
 
   // ─── Cubes and settings ───
   { key: "nact_cubes", backup: true },

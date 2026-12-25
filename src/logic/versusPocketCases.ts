@@ -1,0 +1,66 @@
+/**
+ * Versus "Cases" rounds on a 2x2: one case of an algorithm set on every
+ * screen — CLL, EG-1, EG-2 or Ortega PBL, the sets whose case is done when
+ * the cube is solved. Seen from a random side (an AUF before it), bottom
+ * colour down; each player's moves are played onto it, the first to solve it
+ * wins. (Ortega OLL is not here: its step ends with the top oriented, which
+ * needs 2x2 case recognition — ADR 15.)
+ */
+
+import { type State, applyMoves, isPocketSolved, solvedState } from "@wodzik/cubecore/core";
+import { caseList } from "../services/caseList";
+import { getDefaultVariant } from "./algGroupConfig";
+import { buildCaseSetupAlg } from "./moveParser";
+import { pocketSetup } from "./puzzle";
+import { frameForBottom } from "./trainerCatalog";
+import type { VersusCase } from "./versusCases";
+
+/** The sets a 2x2 case can come from, in the picker's order. */
+export const POCKET_SETS = [
+  { id: "2x2-cll", label: "CLL" },
+  { id: "2x2-eg1", label: "EG-1" },
+  { id: "2x2-eg2", label: "EG-2" },
+  { id: "2x2-ortega-pbl", label: "PBL" },
+] as const;
+export type PocketSetId = (typeof POCKET_SETS)[number]["id"];
+const SET_IDS: readonly PocketSetId[] = POCKET_SETS.map((s) => s.id);
+
+/** Which sets a 2x2 case can come from (never empty). */
+export interface PocketPool {
+  sets: PocketSetId[];
+}
+export const DEFAULT_POCKET_POOL: PocketPool = { sets: ["2x2-cll"] };
+
+/** A pool read back from storage: only known sets, never empty. */
+export function sanitizePocketPool(raw: Partial<PocketPool> | null | undefined): PocketPool {
+  const sets = Array.isArray(raw?.sets) ? SET_IDS.filter((id) => (raw.sets as string[]).includes(id)) : [];
+  return sets.length ? { sets } : DEFAULT_POCKET_POOL;
+}
+
+const AUFS = ["", "U", "U2", "U'"] as const;
+
+/** The case an algorithm solves, bottom colour down, after `auf` turns of the top. */
+export function pocketCaseState(alg: string, auf: string): State {
+  return applyMoves(applyMoves(solvedState(), pocketSetup(buildCaseSetupAlg(alg))), auf);
+}
+
+const pick = <T,>(xs: readonly T[], random: () => number) => xs[Math.floor(random() * xs.length)];
+
+/** A random case from the pool — one set at random, then one of its shown cases, from a random side. */
+export function generatePocketCase(pool: PocketPool, random: () => number = Math.random): VersusCase {
+  const set = POCKET_SETS.find((s) => s.id === pick(pool.sets, random))!;
+  const cases = caseList(set.id)
+    .cases()
+    .filter((c) => !c.hidden && getDefaultVariant(c)?.alg.trim());
+  if (!cases.length) throw new Error(`No ${set.label} cases to draw from`);
+  const kase = pick(cases, random);
+  return {
+    kind: "2x2",
+    state: pocketCaseState(getDefaultVariant(kase)!.alg, pick(AUFS, random)),
+    frame: frameForBottom("D"),
+    mask: null,
+    goal: "Solve it!",
+    label: `${set.label} · ${kase.name}`,
+    done: isPocketSolved,
+  };
+}

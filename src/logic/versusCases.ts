@@ -49,11 +49,13 @@ export function sanitizePool(raw: Partial<VersusPool> | null | undefined): Versu
 }
 
 export interface VersusCase {
-  kind: VersusCaseKind;
+  /** "2x2": a case of a 2x2 algorithm set (logic/versusPocketCases). */
+  kind: VersusCaseKind | "2x2";
   /** The case: the physical state shown (as held in `frame`). */
   state: State;
   frame: Frame;
-  mask: Mask;
+  /** Null: the whole cube shown. */
+  mask: Mask | null;
   /** What to do ("Solve the cross!"). */
   goal: string;
   /** Which case it was — told after the round ("Cross · optimal 5", "F2L FR", "OLL 27", "T perm"). */

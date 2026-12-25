@@ -21,6 +21,10 @@
  * physical cube's own state doesn't matter; the first whose step is done
  * wins. The time includes recognising the case.
  *
+ * On a 2x2 (puzzle mode) the same, with 2x2 scrambles and, as Cases, a case
+ * of CLL, EG-1, EG-2 or Ortega PBL (logic/versusPocketCases); a cube of the
+ * other puzzle can't join.
+ *
  * Player 1 uses the app's connected cube (connect it here or anywhere);
  * players 2–4 connect their cubes for this page only. How many cubes can be
  * connected at once is up to the computer's Bluetooth (usually 5–7).
@@ -32,7 +36,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bluetooth, BluetoothConnected, CheckCheck, RefreshCw, RotateCcw, Trophy } from "lucide-react";
 import "@wodzik/cubecore/element";
 import type { CubePlayer, CubeScramble } from "@wodzik/cubecore/element";
-import { type Move, type State, applyMoves, formatAlg, isSolved, parseAlg, solvedState, statesEqual } from "@wodzik/cubecore/core";
+import { type Move, type State, applyMoves, formatAlg, parseAlg, solvedState } from "@wodzik/cubecore/core";
+import { pocketScramble, pocketWay } from "@wodzik/cubecore/solve";
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { SimulatedCube, SmartCubeSession as SmartCubeSessionClass, type SmartCubeSession } from "@wodzik/cubecore/bluetooth";
 import { SKINS } from "@wodzik/cubecore/skin";
@@ -46,11 +51,17 @@ import { takeScramble } from "../services/scrambleQueue";
 import { BOTTOM_COLOURS, SLOTS } from "../logic/trainerCatalog";
 import { frameQuaternion } from "../logic/frameView";
 import { CROSS_LEVELS, type VersusCase, type VersusPool, generateVersusCase, poolKinds, sanitizePool } from "../logic/versusCases";
+import { POCKET_SETS, type PocketPool, type PocketSetId, generatePocketCase, sanitizePocketPool } from "../logic/versusPocketCases";
+import { type Puzzle, cubeSizeOf, puzzleSolved, samePosition } from "../logic/puzzle";
+import { usePuzzle } from "../hooks/usePuzzle";
 
 const NAMES_KEY = "nact_versus_names";
 const COUNT_KEY = "nact_versus_players";
 const MODE_KEY = "nact_versus_mode";
 const POOL_KEY = "nact_versus_cases";
+// The game and the case pool on a 2x2 are its own (the players and their names are the same people).
+const MODE_KEY_2X2 = "nact_versus_mode_2x2";
+const POOL_KEY_2X2 = "nact_versus_cases_2x2";
 const COUNTDOWN_MS = 3000;
 const MAX_PLAYERS = 4;
 // Players 1–4 (sky / orange / emerald / fuchsia) — CSS variables: darker shades in the light theme, for contrast.
@@ -88,9 +99,9 @@ function readCount(): number {
   }
 }
 
-function readMode(): Mode {
+function readMode(key: string): Mode {
   try {
-    return localStorage.getItem(MODE_KEY) === "cases" ? "cases" : "solve";
+    return localStorage.getItem(key) === "cases" ? "cases" : "solve";
   } catch {
     return "solve";
   }
@@ -101,6 +112,14 @@ function readPool(): VersusPool {
     return sanitizePool(JSON.parse(localStorage.getItem(POOL_KEY) ?? "null") as Partial<VersusPool> | null);
   } catch {
     return sanitizePool(null);
+  }
+}
+
+function readPocketPool(): PocketPool {
+  try {
+    return sanitizePocketPool(JSON.parse(localStorage.getItem(POOL_KEY_2X2) ?? "null") as Partial<PocketPool> | null);
+  } catch {
+    return sanitizePocketPool(null);
   }
 }
 
@@ -122,6 +141,9 @@ interface Extra {
 
 export default function VersusPage() {
   const app = useSmartCube();
+  // The page is on one puzzle (App remounts it on the other): every cube in a race is of it.
+  const puzzle = usePuzzle();
+  const pocket = puzzle === "2x2";
   const [count, setCountState] = useState(readCount);
   const [extras, setExtras] = useState<(Extra | null)[]>(() => Array(MAX_PLAYERS - 1).fill(null));
   const [connectError, setConnectError] = useState<string | null>(null);
@@ -142,15 +164,24 @@ export default function VersusPage() {
     });
   const [score, setScore] = useState<number[]>(() => Array(MAX_PLAYERS).fill(0));
 
-  const [mode, setModeState] = useState<Mode>(readMode);
+  const modeKey = pocket ? MODE_KEY_2X2 : MODE_KEY;
+  const [mode, setModeState] = useState<Mode>(() => readMode(modeKey));
   const [pool, setPoolState] = useState<VersusPool>(readPool);
+  const [pocketPool, setPocketPoolState] = useState<PocketPool>(readPocketPool);
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const poolRef = useRef(pool);
   poolRef.current = pool;
+  const pocketPoolRef = useRef(pocketPool);
+  pocketPoolRef.current = pocketPool;
   const setMode = (m: Mode) => {
     setModeState(m);
-    keep(MODE_KEY, m);
+    keep(modeKey, m);
+  };
+  const setPocketPool = (p: PocketPool) => {
+    if (!p.sets.length) return; // something always stays in the pool
+    setPocketPoolState(p);
+    keep(POOL_KEY_2X2, JSON.stringify(p));
   };
   const setPool = (p: VersusPool) => {
     if (!poolKinds(p).length) return; // something always stays in the pool
@@ -188,9 +219,9 @@ export default function VersusPage() {
         await session.disconnect().catch(() => undefined);
         throw new Error(`That cube is already player ${taken + 1}'s — pick another one`);
       }
-      if (session.size !== 3) {
+      if (session.size !== cubeSizeOf(puzzle)) {
         await session.disconnect().catch(() => undefined);
-        throw new Error("That is a 2x2 — a race is on 3x3 cubes");
+        throw new Error(pocket ? "That is a 3x3 — this race is on 2x2 cubes" : "That is a 2x2 — this race is on 3x3 cubes");
       }
       const { off } = trackKnownCube(session);
       const offDisconnect = session.on("disconnect", () => setExtras((prev) => prev.map((e) => (e?.session === session ? null : e))));
@@ -213,7 +244,7 @@ export default function VersusPage() {
     w.__nactVersusConnect = (slot) => {
       const i = slot ?? extrasRef.current.findIndex((e) => !e);
       if (i < 0) return;
-      cubes[i] = new SimulatedCube();
+      cubes[i] = new SimulatedCube({ size: cubeSizeOf(puzzle) });
       setExtra(i, { session: new SmartCubeSessionClass(cubes[i]!), off: () => undefined });
     };
     w.__nactVersusMove = (m, slot = 0) => cubes[slot]?.turn(m);
@@ -221,7 +252,7 @@ export default function VersusPage() {
       delete w.__nactVersusConnect;
       delete w.__nactVersusMove;
     };
-  }, []);
+  }, [puzzle]);
 
   // The page's own cubes go with the page.
   useEffect(
@@ -251,13 +282,14 @@ export default function VersusPage() {
   /** The way from each cube's state to the scrambled one. */
   const planPaths = useCallback(async (target: { moves: Move[]; state: State }) => {
     const plan = async (s: SmartCubeSession | null): Promise<Move[]> => {
-      if (!s || statesEqual(s.state, solvedState())) return target.moves;
+      if (!s || samePosition(puzzle, s.state, solvedState())) return target.moves;
+      if (pocket) return pocketWay(s.state, target.state);
       return (await cubecoreSolver().solveBetween(s.state, target.state)) ?? target.moves;
     };
     const all = [...sessionsRef.current, ...Array(MAX_PLAYERS).fill(null)].slice(0, MAX_PLAYERS);
     setPaths(await Promise.all(all.map(plan)));
     setReady(Array(MAX_PLAYERS).fill(false));
-  }, []);
+  }, [puzzle, pocket]);
 
   const roundSeq = useRef(0);
   const newRound = useCallback(async () => {
@@ -270,14 +302,15 @@ export default function VersusPage() {
     setRoundError(null);
     try {
       if (modeRef.current === "cases") {
-        const c = await generateVersusCase(poolRef.current);
+        const c = pocket ? generatePocketCase(pocketPoolRef.current) : await generateVersusCase(poolRef.current);
         if (seq !== roundSeq.current) return;
         setKase(c);
         setOfficial(null);
       } else {
-        const ready = await takeScramble();
+        // A 2x2 scramble is quick enough to make here; a 3x3 one is usually ready (services/scrambleQueue).
+        const ready = pocket ? null : await takeScramble();
         if (seq !== roundSeq.current) return;
-        const r = { moves: parseAlg(ready.moves), state: ready.state };
+        const r = ready ? { moves: parseAlg(ready.moves), state: ready.state } : pocketScramble();
         setKase(null);
         setOfficial(r);
         await planPaths(r);
@@ -289,10 +322,10 @@ export default function VersusPage() {
       setRoundError(err instanceof Error ? err.message : "Could not prepare the round");
       setPhase("idle");
     }
-  }, [planPaths]);
+  }, [planPaths, pocket]);
 
   // First round on arrival, and a new one whenever the mode or the case pool changes.
-  const roundKey = `${mode}|${mode === "cases" ? JSON.stringify(pool) : ""}`;
+  const roundKey = `${mode}|${mode === "cases" ? JSON.stringify(pocket ? pocketPool : pool) : ""}`;
   useEffect(() => {
     void newRound();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -371,7 +404,7 @@ export default function VersusPage() {
         title="Versus"
         tabs={
           <>
-            <div title="Solve: a full scramble, solve the cube. Cases: a step case (cross, F2L, OLL, PLL) on the screen — recognise it and solve it.">
+            <div title={`Solve: a full scramble, solve the cube. Cases: ${pocket ? "a case of a set (CLL, EG, PBL)" : "a step case (cross, F2L, OLL, PLL)"} on the screen — recognise it and solve it.`}>
               {/* Cases: nothing scrambled to lose — a change just deals a new case. */}
               <Tabs label="Game" items={[{ id: "solve", label: "Solve" }, { id: "cases", label: "Cases" }]} value={mode} onChange={setMode} disabled={mode === "solve" && (phase === "countdown" || phase === "running")} />
             </div>
@@ -418,9 +451,12 @@ export default function VersusPage() {
             ))
           )}
         </div>
-        {mode === "cases" && (
-          <CasePoolPicker pool={pool} onChange={setPool} toggleIn={toggleIn} />
-        )}
+        {mode === "cases" &&
+          (pocket ? (
+            <PocketPoolPicker pool={pocketPool} onChange={setPocketPool} toggleIn={toggleIn} />
+          ) : (
+            <CasePoolPicker pool={pool} onChange={setPool} toggleIn={toggleIn} />
+          ))}
         <p className="text-xs text-gray-500 min-h-4 text-center">
           {roundError
             ? roundError
@@ -453,6 +489,7 @@ export default function VersusPage() {
             divider={i % cols !== 0}
             compact={count > 2}
             colour={COLOURS[i]}
+            puzzle={puzzle}
             session={sessions[i]}
             path={paths[i]}
             fallback={official?.moves ?? null}
@@ -493,6 +530,7 @@ function PlayerSide({
   divider,
   compact,
   colour,
+  puzzle,
   session,
   path,
   fallback,
@@ -515,6 +553,8 @@ function PlayerSide({
   /** Three or four players: a smaller cube. */
   compact: boolean;
   colour: string;
+  /** The puzzle raced on: the size drawn, and what counts as solved. */
+  puzzle: Puzzle;
   session: SmartCubeSession | null;
   path: Move[] | null;
   fallback: Move[] | null;
@@ -563,6 +603,7 @@ function PlayerSide({
     p.tabIndex = -1;
     p.setAttribute("role", "img");
     p.setAttribute("aria-label", "Cube");
+    p.setAttribute("cube-size", String(cubeSizeOf(puzzle)));
     p.style.width = "100%";
     p.style.height = "100%";
     p.skin = skin; // before it's in the page: each skin set builds the whole cube
@@ -666,7 +707,7 @@ function PlayerSide({
     return session.on("move", (e) => {
       const k = kaseRef.current;
       if (!k) {
-        if (isSolved(e.state)) onSolvedRef.current(e.time);
+        if (puzzleSolved(puzzle, e.state)) onSolvedRef.current(e.time);
         return;
       }
       // Turns before the go don't touch the case.
@@ -675,7 +716,7 @@ function PlayerSide({
       player.current?.pushMove(e.move);
       if (k.done(caseNow.current)) onSolvedRef.current(e.time);
     });
-  }, [session]);
+  }, [session, puzzle]);
 
   const status = !session
     ? "Connect a cube"
@@ -803,6 +844,37 @@ function CasePoolPicker({
           PLL
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Cases mode on a 2x2: which algorithm sets a case can come from. */
+function PocketPoolPicker({
+  pool,
+  onChange,
+  toggleIn,
+}: {
+  pool: PocketPool;
+  onChange: (p: PocketPool) => void;
+  toggleIn: <T>(xs: readonly T[], x: T, order: readonly T[]) => T[];
+}) {
+  const order: readonly PocketSetId[] = POCKET_SETS.map((s) => s.id);
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-0.5 max-w-full" title="A case of one of these sets (any of them), seen from any side">
+      <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">Sets</span>
+      {POCKET_SETS.map((s) => {
+        const active = pool.sets.includes(s.id);
+        return (
+          <button
+            key={s.id}
+            onClick={() => onChange({ sets: toggleIn<PocketSetId>(pool.sets, s.id, order) })}
+            aria-pressed={active}
+            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums transition-colors ${active ? "text-white bg-white/10" : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.04]"}`}
+          >
+            {s.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
