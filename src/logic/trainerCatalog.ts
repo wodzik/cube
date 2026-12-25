@@ -37,9 +37,11 @@ import {
 import { CFOP_MASKS, CFOP_TRAINERS, type F2LSlot, OLL_CASES, PLL_CASES } from "@wodzik/cubecore/cfop";
 import { CMLL_CASES, ROUX_MASKS, ROUX_TRAINERS, cmll } from "@wodzik/cubecore/roux";
 import { ZZ_TRAINERS } from "@wodzik/cubecore/zz";
+import { type PocketColour, type PocketGoal, pocketGoalDone } from "@wodzik/cubecore/solve";
 import type { TrainerType } from "../types/trainer";
+import type { Puzzle } from "./puzzle";
 
-export type Family = "cross" | "f2l" | "ll" | "roux" | "zz";
+export type Family = "cross" | "f2l" | "ll" | "roux" | "zz" | "2x2";
 
 export const FAMILIES: { id: Family; label: string }[] = [
   { id: "cross", label: "Cross+" },
@@ -47,7 +49,10 @@ export const FAMILIES: { id: Family; label: string }[] = [
   { id: "ll", label: "LL" },
   { id: "roux", label: "Roux" },
   { id: "zz", label: "ZZ" },
+  { id: "2x2", label: "2x2" },
 ];
+/** A puzzle's families: the 2x2 has its own one, the 3x3 the rest. */
+export const familiesOf = (puzzle: Puzzle) => FAMILIES.filter((f) => (f.id === "2x2") === (puzzle === "2x2"));
 
 export interface Variants {
   /** Label in the header ("Slot", "Side"…). */
@@ -70,7 +75,21 @@ export interface TrainerDef {
   mask: (variant: string, slots: readonly F2LSlot[]) => MaskRule;
   /** Moves counted in slice turns (M = 1) — Roux. */
   stm?: boolean;
+  /**
+   * A step of a 2x2 solve (cubecore's 2x2 goals, not a solver stage): made
+   * wherever on the cube it is made — a 2x2 has no centres — so the cube is
+   * shown as it is, not held by a frame; the frame only carries the colour.
+   */
+  pocket?: PocketGoal;
 }
+
+/** 2x2 steps: in the chosen colour, or in whichever comes first. */
+const POCKET_COLOURS: Variants = { label: "Colour", options: [["colour", "chosen"], ["any", "any"]], default: "colour" };
+const noStage = () => null;
+const allInColour = (): MaskRule => () => "regular";
+
+/** The colour a 2x2 step is made in (null: any): the trainer's colour is carried as the frame's bottom. */
+export const pocketColour = (variant: string, frame: Frame): PocketColour => (variant === "any" ? null : frame.face.D);
 
 export const SLOTS: readonly F2LSlot[] = ["FR", "FL", "BR", "BL"];
 const SLOT_VARIANTS: Variants = { label: "Slot", options: SLOTS.map((s) => [s, s] as const), default: "FR" };
@@ -253,7 +272,13 @@ function eoMask(def: AnyStageDef): MaskRule {
   };
 }
 
-export const trainerById = (id: string): TrainerDef | undefined => TRAINERS.find((t) => t.id === id);
+export const POCKET_TRAINERS: readonly TrainerDef[] = [
+  { id: "2x2-face", family: "2x2", label: "Face", goal: "Make {v} face!", variants: POCKET_COLOURS, levels: { min: 1, max: 5, default: 3 }, stage: noStage, mask: allInColour, pocket: "face" },
+  { id: "2x2-layer", family: "2x2", label: "Layer", goal: "Make {v} layer!", variants: POCKET_COLOURS, levels: { min: 1, max: 7, default: 4 }, stage: noStage, mask: allInColour, pocket: "layer" },
+  { id: "2x2-solve", family: "2x2", label: "Solve", goal: "Solve the cube!", levels: { min: 1, max: 11, default: 6 }, stage: noStage, mask: allInColour, pocket: "solved" },
+];
+
+export const trainerById = (id: string): TrainerDef | undefined => [...TRAINERS, ...POCKET_TRAINERS].find((t) => t.id === id);
 
 /** Colours to build on: the face whose colour goes down (home colour scheme). */
 export const BOTTOM_COLOURS: readonly (readonly [Face, string, string])[] = [
@@ -264,7 +289,7 @@ export const BOTTOM_COLOURS: readonly (readonly [Face, string, string])[] = [
   ["R", "Red", "#ef4444"],
   ["L", "Orange", "#f97316"],
 ];
-export const DEFAULT_BOTTOM: Record<Family, Face> = { cross: "U", f2l: "U", ll: "U", zz: "U", roux: "D" };
+export const DEFAULT_BOTTOM: Record<Family, Face> = { cross: "U", f2l: "U", ll: "U", zz: "U", roux: "D", "2x2": "U" };
 
 /** How the cube is held for `bottom` down: green in front when it can be, else white (U). */
 export function frameForBottom(bottom: Face): Frame {
@@ -277,6 +302,7 @@ export function frameForBottom(bottom: Face): Frame {
  * the page — asked of the worker).
  */
 export function doneLocally(def: TrainerDef, state: State, frame: Frame, variant = "", slots: readonly F2LSlot[] = SLOTS): boolean | null {
+  if (def.pocket) return pocketGoalDone(state, def.pocket, pocketColour(variant, frame));
   if (def.id === "f2l") {
     const s = view(state, frame);
     // Free other slots: the cross and the chosen pairs; else the whole F2L.

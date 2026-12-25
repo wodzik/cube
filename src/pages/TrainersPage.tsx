@@ -57,13 +57,14 @@ import { collapseIdenticalMoves, collapseToStm } from "../logic/moveReduction";
 import {
   BOTTOM_COLOURS,
   DEFAULT_BOTTOM,
-  FAMILIES,
   type Family,
+  POCKET_TRAINERS,
   SLOTS,
   TRAINERS,
   type TrainerDef,
   doneLocally,
   f2lKeep,
+  familiesOf,
   frameForBottom,
   llCase,
   trainerById,
@@ -77,6 +78,8 @@ import { cubecoreSolver } from "../services/cubecoreSolver";
 import { getTrainerAttempts, saveTrainerAttempt, deleteTrainerAttempt } from "../services/trainerStore";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
+import { usePuzzle } from "../hooks/usePuzzle";
+import type { Puzzle } from "../logic/puzzle";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -93,6 +96,9 @@ import type { TrainerAttempt, TrainerType } from "../types/trainer";
 import type { Face } from "@wodzik/cubecore/core";
 
 const STORAGE_KEY = "nact_trainers";
+/** The 2x2 has its own trainers, so its own choice of one. */
+const STORAGE_KEY_2X2 = "nact_trainers_2x2";
+const storageKeyOf = (puzzle: Puzzle) => (puzzle === "2x2" ? STORAGE_KEY_2X2 : STORAGE_KEY);
 const LADDER_STORAGE_KEY = "nact_trainer_ladder";
 const OPTIMAL_SOLUTIONS_SHOWN = 8;
 
@@ -118,7 +124,7 @@ interface Settings {
 
 const DEFAULT_SETTINGS: Settings = {
   type: "cross",
-  lastByFamily: { cross: "cross", f2l: "f2l", ll: "oll", roux: "fb", zz: "eoline" },
+  lastByFamily: { cross: "cross", f2l: "f2l", ll: "oll", roux: "fb", zz: "eoline", "2x2": "2x2-layer" },
   variants: {},
   levels: {},
   slots: ["FR"],
@@ -126,15 +132,20 @@ const DEFAULT_SETTINGS: Settings = {
   virtual: false,
 };
 
-function readSettings(): Settings {
+/** The puzzle's trainers, and the one a visit starts on. */
+const trainersOf = (puzzle: Puzzle): readonly TrainerDef[] => (puzzle === "2x2" ? POCKET_TRAINERS : TRAINERS);
+const firstType = (puzzle: Puzzle): TrainerType => (puzzle === "2x2" ? "2x2-layer" : "cross");
+
+function readSettings(puzzle: Puzzle): Settings {
+  const defaults = { ...DEFAULT_SETTINGS, type: firstType(puzzle) };
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<Settings> | null;
-    const s = { ...DEFAULT_SETTINGS, ...raw, bottom: { ...DEFAULT_BOTTOM, ...raw?.bottom }, lastByFamily: { ...DEFAULT_SETTINGS.lastByFamily, ...raw?.lastByFamily } };
-    if (!trainerById(s.type)) s.type = "cross";
+    const raw = JSON.parse(localStorage.getItem(storageKeyOf(puzzle)) ?? "null") as Partial<Settings> | null;
+    const s = { ...defaults, ...raw, bottom: { ...DEFAULT_BOTTOM, ...raw?.bottom }, lastByFamily: { ...DEFAULT_SETTINGS.lastByFamily, ...raw?.lastByFamily } };
+    if (!trainersOf(puzzle).some((t) => t.id === s.type)) s.type = firstType(puzzle);
     if (!s.slots.length) s.slots = ["FR"];
     return s;
   } catch {
-    return DEFAULT_SETTINGS;
+    return defaults;
   }
 }
 
@@ -150,7 +161,9 @@ const levelOf = (def: TrainerDef, s: Settings) => {
 const slotLabel = (slots: readonly string[]) => slots.join("+");
 
 /** "Insert the FR pair", "…the FR+FL pairs". */
-function goalText(def: TrainerDef, variant: string, slots: readonly string[]): string {
+function goalText(def: TrainerDef, variant: string, slots: readonly string[], bottom?: Face): string {
+  // A 2x2 step: "Make the white layer!", "Make a layer!".
+  if (def.pocket) return def.goal.replace("{v}", variant === "any" ? "a" : `the ${(BOTTOM_COLOURS.find(([f]) => f === bottom)?.[1] ?? "").toLowerCase()}`);
   const v = def.id === "f2l" ? `${slotLabel(slots)} ${slots.length > 1 ? "pairs" : "pair"}` : variant;
   return def.goal.replace("{v}", v);
 }
@@ -181,9 +194,12 @@ const choiceOf = (s: Settings, d: TrainerDef): Pick<Settings, "type" | "lastByFa
 function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const { state, submitCubeMove, setTarget, confirmManualSetup, signalStop } = useSession();
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
+  const puzzle = usePuzzle();
+  const trainers = trainersOf(puzzle);
+  const storageKey = storageKeyOf(puzzle);
 
   const [settings, setSettingsState] = useState<Settings>(() => {
-    const s = readSettings();
+    const s = readSettings(puzzle);
     // Opened on a trainer: from the first render, or a case of the last one would be drawn first.
     const d = request && !request.caseState ? trainerById(request.type) : undefined;
     return d ? { ...s, ...choiceOf(s, d) } : s;
@@ -192,14 +208,14 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     setSettingsState((prev) => {
       const next = { ...prev, ...patch };
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        localStorage.setItem(storageKey, JSON.stringify(next));
       } catch {
         // not persisted
       }
       return next;
     });
-  }, []);
-  const def = trainerById(settings.type) ?? TRAINERS[0];
+  }, [storageKey]);
+  const def = trainers.find((t) => t.id === settings.type) ?? trainers[0];
   const family = def.family;
   const variant = variantOf(def, settings);
   const level = levelOf(def, settings);
@@ -610,9 +626,11 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         !!a.virtual === settings.virtual &&
         (!def.levels
           ? def.id !== "f2l" || ([...(a.slots ?? [])].sort().join(",") === set && (a.slot ?? "solved") === variant)
-          : a.targetLength === level)
+          : a.targetLength === level) &&
+        // A 2x2 step in any colour is nearer than in one: apart too.
+        (!def.pocket || (a.slot ?? "") === variant)
     );
-  }, [attempts, def.id, def.levels, level, settings.slots, settings.virtual, variant]);
+  }, [attempts, def.id, def.levels, def.pocket, level, settings.slots, settings.virtual, variant]);
   const recognitions = scopeAttempts.flatMap((a) => (a.recognitionMs !== undefined ? [a.recognitionMs] : []));
   const avgRecognition = recognitions.length ? recognitions.reduce((x, y) => x + y, 0) / recognitions.length : null;
   const recognitionStat =
@@ -638,6 +656,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     [shownDef, shown?.variant, shown?.slots, variant, settings.slots, frame]
   );
   const isRouxView = shownDef.family === "roux";
+  const families = familiesOf(puzzle);
 
   const time = timerTime(state.startTime, state.endTime, state.phase === "active");
   const moveCount = selectMoveCount(state);
@@ -655,7 +674,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
           : "Make a move to start"
         : state.phase === "active"
           ? shown
-            ? `${goalText(shown.def, shown.variant, shown.slots)}${recognitionMs !== null ? ` · recognised in ${(recognitionMs / 1000).toFixed(2)} s` : ""}`
+            ? `${goalText(shown.def, shown.variant, shown.slots, shown.bottom)}${recognitionMs !== null ? ` · recognised in ${(recognitionMs / 1000).toFixed(2)} s` : ""}`
             : null
           : state.phase === "done"
             ? shown?.level
@@ -665,14 +684,14 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const loadingText = isGenerating
     ? "Generating a case… (the first one of a kind builds its tables)"
     : (genError ?? (shown?.virtual ? "Recognize — no scramble: the case is on the screen; recognise it and solve it from there" : undefined));
-  const canHint = shown && (["cmll", "oll", "pll", "f2l"].includes(shown.def.id) || shown.def.stage(shown.variant, shown.slots) !== null);
+  const canHint = shown && (["cmll", "oll", "pll", "f2l"].includes(shown.def.id) || shown.def.stage(shown.variant, shown.slots) !== null || !!shown.def.pocket);
 
   return (
     <TrainerPanel
       header={
         <PageBar
           title="Steps"
-          tabs={<Tabs label="Part of the solve" items={FAMILIES} value={family} onChange={changeFamily} />}
+          tabs={families.length > 1 ? <Tabs label="Part of the solve" items={families} value={family} onChange={changeFamily} /> : undefined}
           right={
             <>
               <div title="Scramble: the case scrambled on your cube. Recognize: the case on the screen — recognise it and solve it from there (the time to your first turn is measured).">
@@ -687,7 +706,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                 />
               </div>
               <PageOptions>
-                <BottomColourRow label={family === "roux" ? "Block's bottom colour" : "Colour down"} value={bottom} onChange={changeBottom} />
+                <BottomColourRow label={def.pocket ? "Colour" : family === "roux" ? "Block's bottom colour" : "Colour down"} value={bottom} onChange={changeBottom} />
                 {def.levels && (
                   <SwitchRow
                     label="Ladder"
@@ -702,7 +721,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         >
           <Pills
             label="Trainer"
-            items={TRAINERS.filter((t) => t.family === family).map((t) => ({
+            items={trainers.filter((t) => t.family === family).map((t) => ({
               id: t.id,
               label: t.label,
               icon: (
@@ -812,7 +831,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       cubeRef={cubeRef}
       visualization="3D"
       cubeMask={mask}
-      cubeOrientation={frame}
+      cubeOrientation={shownDef.pocket ? null : frame}
       hintFacelets={backStickers ? "floating" : "none"}
       hintFaceletsElevation={viewPrefs.hintElevation}
       backView={viewPrefs.backView}
@@ -827,8 +846,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
           </div>
         ) : undefined
       }
-      cameraLatitude={isRouxView ? -25 : undefined}
-      cameraLongitude={isRouxView ? -35 : undefined}
+      cameraLatitude={isRouxView ? -25 : shownDef.pocket ? 30 : undefined}
+      cameraLongitude={isRouxView ? -35 : shownDef.pocket ? 35 : undefined}
       timesMs={scopeAttempts.map((a) => a.timeMs)}
       statsLabel={
         def.id === "cmll"
@@ -836,7 +855,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
           : def.id === "f2l"
             ? `F2L · ${slotLabel(settings.slots)}${variant === "free" ? " · other slots free" : ""}`
             : def.levels
-              ? `${def.label}${variant ? ` ${variant}` : ""} · optimal ${level}`
+              ? `${def.label}${def.pocket ? (variant === "any" ? " any colour" : "") : variant ? ` ${variant}` : ""} · optimal ${level}`
               : `${def.label} · ${variant}`
       }
       showAo12={false}
@@ -894,7 +913,17 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                 <div key={a.id} className="flex items-center gap-3 px-4 sm:px-6 py-1.5 hover:bg-white/[0.03] transition-colors">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 w-24 sm:w-40 shrink-0 truncate">
                     {trainerById(a.type)?.label ?? a.type}
-                    {a.slots ? ` ${slotLabel(a.slots)}` : a.slot ? ` ${a.slot}` : ""}
+                    {trainerById(a.type)?.pocket
+                      ? a.slot === "any"
+                        ? " any colour"
+                        : a.slot
+                          ? ` ${(BOTTOM_COLOURS.find(([f]) => f === a.face)?.[1] ?? "").toLowerCase()}`
+                          : ""
+                      : a.slots
+                        ? ` ${slotLabel(a.slots)}`
+                        : a.slot
+                          ? ` ${a.slot}`
+                          : ""}
                   </span>
                   <span className="text-xs font-mono tabular-nums text-white w-20 shrink-0">{formatTimeMs(a.timeMs)}</span>
                   <span className="text-xs font-mono tabular-nums text-gray-400 w-16 shrink-0">{a.optimalLength ? `${a.moveCount}/${a.optimalLength}` : `${a.moveCount} mv`}</span>

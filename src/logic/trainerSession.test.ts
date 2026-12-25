@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { parseAlg, solvedState, applyMoves } from "@wodzik/cubecore/core";
-import { trainerById, frameForBottom } from "./trainerCatalog";
-import { LADDER_WINDOW, drawCase, earnsLevelUp, judgeAttempt, type TrainerCase, type TrainerSolver } from "./trainerSession";
+import { parseAlg, solvedState, applyMoves, pocketNormal, statesEqual } from "@wodzik/cubecore/core";
+import { pocketGoalDistance } from "@wodzik/cubecore/solve";
+import { doneLocally, trainerById, frameForBottom, pocketColour } from "./trainerCatalog";
+import { LADDER_WINDOW, drawCase, earnsLevelUp, judgeAttempt, solutionsFrom, type TrainerCase, type TrainerSolver } from "./trainerSession";
 import type { TrainerAttempt } from "../types/trainer";
 
 const cross = trainerById("cross")!;
@@ -132,3 +133,61 @@ describe("the ladder", () => {
   });
 });
 
+
+describe("2x2 steps", () => {
+  const { solver } = fakeSolver();
+  const facts = (alg: string) => ({ id: "a", endedAt: 1, timeMs: 2000, moves: moves(alg), hintUsed: false });
+
+  it("draws a case of the level in the colour, scrambled from wherever the cube is", async () => {
+    for (const [id, variant, bottom, level] of [["2x2-face", "colour", "U", 4], ["2x2-layer", "colour", "F", 5], ["2x2-layer", "any", "U", 3], ["2x2-solve", "", "U", 7]] as const) {
+      const def = trainerById(id)!;
+      const f = frameForBottom(bottom);
+      const from = applyMoves(solvedState(), "R U' F2 L D");
+      const c = await drawCase({ def, variant, slots: [], level, frame: f, virtual: false }, from, solver);
+      expect(statesEqual(applyMoves(from, c.scramble), c.caseState)).toBe(true);
+      expect(pocketGoalDistance(c.caseState, def.pocket!, pocketColour(variant, f)), id).toBe(level);
+      expect(doneLocally(def, c.caseState, f, variant)).toBe(false);
+      // The solutions shown: that long, and they make the step in that colour.
+      const ways = await solutionsFrom(c, c.caseState, 4, solver);
+      expect(ways.length).toBeGreaterThan(0);
+      for (const way of ways) {
+        expect(way.split(" ").length).toBe(level);
+        expect(doneLocally(def, applyMoves(c.caseState, way), f, variant)).toBe(true);
+      }
+      // On the screen: no scramble.
+      const shown = await drawCase({ def, variant, slots: [], level, frame: f, virtual: true }, solvedState(), solver);
+      expect(shown.scramble).toEqual([]);
+      expect(pocketGoalDistance(shown.caseState, def.pocket!, pocketColour(variant, f))).toBe(level);
+      // Again: the same cube, from where it is now.
+      const again = await drawCase({ def, variant, slots: [], level, frame: f, virtual: false, retry: { caseState: c.caseState } }, applyMoves(solvedState(), "F R"), solver);
+      expect(statesEqual(pocketNormal(again.caseState), pocketNormal(c.caseState))).toBe(true);
+    }
+  });
+
+  it("a white layer is not done by a layer of another colour — any colour is", () => {
+    const layer = trainerById("2x2-layer")!;
+    const sune = applyMoves(solvedState(), "R U R' U R U2 R'"); // the yellow (D) layer only
+    expect(doneLocally(layer, sune, frameForBottom("D"), "colour")).toBe(true);
+    expect(doneLocally(layer, sune, frameForBottom("U"), "colour")).toBe(false);
+    expect(doneLocally(layer, sune, frameForBottom("U"), "any")).toBe(true);
+  });
+
+  it("judges an attempt turn by turn against the optimum", async () => {
+    const def = trainerById("2x2-solve")!;
+    const c = trainerCase({ def, variant: "", level: 3, caseState: applyMoves(solvedState(), "R U F"), scramble: parseAlg("R U F") });
+    const { attempt, analysis, optimalSolutions } = await judgeAttempt(c, facts("U U' F' U' R'"), solver, 3);
+    expect(optimalSolutions).toEqual(["F' U' R'"]);
+    expect(attempt.type).toBe("2x2-solve");
+    expect(attempt.optimalLength).toBe(3);
+    expect(attempt.moveCount).toBe(5);
+    expect(attempt.overhead).toBe(2);
+    expect(analysis.map((a) => [a.move, a.distBefore, a.distAfter, a.wasted])).toEqual([
+      ["U", 3, 4, true],
+      ["U'", 4, 3, false],
+      ["F'", 3, 2, false],
+      ["U'", 2, 1, false],
+      ["R'", 1, 0, false],
+    ]);
+    expect(attempt.wastedMoveCount).toBe(1);
+  });
+});

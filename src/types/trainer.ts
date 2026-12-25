@@ -35,7 +35,10 @@ export type TrainerType =
   | "zz-block"
   | "oll"
   | "pll"
-  | "sb-ls";
+  | "sb-ls"
+  | "2x2-face"
+  | "2x2-layer"
+  | "2x2-solve";
 
 export interface TrainerAttempt {
   id: string;

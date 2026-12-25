@@ -6,14 +6,14 @@
  */
 
 import { type Frame, type Move, type State, applyMoves, checks, encodeState, formatAlg, isSolved, parseAlg, toFaceTurns, unreframe, view as viewOf } from "@wodzik/cubecore/core";
-import type { SolverClient } from "@wodzik/cubecore/solve";
+import { type SolverClient, pocketGoalCase, pocketGoalDistance, pocketGoalSolutions, pocketWay } from "@wodzik/cubecore/solve";
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { CMLL_CASES, cmllCaseState, recognizeCmll } from "@wodzik/cubecore/roux";
 import { recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
 import type { Face } from "@wodzik/cubecore/core";
 import type { TrainerAttempt } from "../types/trainer";
 import type { MoveRecord } from "../types/session";
-import { type TrainerDef, f2lKeep, llCase } from "./trainerCatalog";
+import { type TrainerDef, f2lKeep, llCase, pocketColour } from "./trainerCatalog";
 import { collapseIdenticalMoves, collapseToStm } from "./moveReduction";
 import { heldAlg } from "./frameView";
 
@@ -58,7 +58,14 @@ export async function drawCase(spec: CaseSpec, from: State, solver: TrainerSolve
   let caseState: State;
   let scramble: Move[];
   let cmllCase = spec.retry?.caseName;
-  if (spec.retry) {
+  if (d.pocket) {
+    // A 2x2 step: a position that far from it; on the cube, the shortest way there — which leaves the cube
+    // turned as its fixed corner says, so the case is the cube as the scramble leaves it.
+    const drawn = spec.retry?.caseState ?? pocketGoalCase(d.pocket, pocketColour(v, frame), level ?? 0);
+    if (!drawn) throw new Error(`No ${d.label} case at ${level} moves`);
+    scramble = virtual ? [] : pocketWay(from, drawn);
+    caseState = virtual ? drawn : applyMoves(from, scramble);
+  } else if (spec.retry) {
     caseState = spec.retry.caseState;
     scramble = await scrambleTo(caseState);
   } else if (d.id === "cmll") {
@@ -111,6 +118,8 @@ export async function solutionsFrom(c: TrainerCase, from: State, limit: number, 
       return []; // not that step any more (e.g. F2L broken)
     }
   }
+  // A 2x2 step: in R, U and F as the cube is — it isn't held by a frame.
+  if (c.def.pocket) return pocketGoalSolutions(from, c.def.pocket, pocketColour(c.variant, c.frame), limit).map(formatAlg);
   const stage = c.def.stage(c.variant, c.slots);
   if (!stage) return [];
   const sols = await solver.stageSolve(stage, from, { frame: c.frame, all: limit > 1, limit });
@@ -152,7 +161,17 @@ export async function judgeAttempt(c: TrainerCase, facts: AttemptFacts, solver: 
   const optimalLength = c.level ?? (BY_ALGORITHM.has(c.def.id) ? 0 : (optimal[0]?.split(" ").filter(Boolean).length ?? 0));
   const analysis: MoveVerdict[] = [];
   const stage = c.def.stage(c.variant, c.slots);
-  if (stage && collapsed.length <= 40) {
+  if (c.def.pocket && collapsed.length <= 40) {
+    const far = (s: State) => pocketGoalDistance(s, c.def.pocket!, pocketColour(c.variant, c.frame));
+    let s = c.caseState;
+    let before = far(s);
+    for (const move of collapsed) {
+      s = applyMoves(s, move);
+      const after = far(s);
+      analysis.push({ move, distBefore: before, distAfter: after, wasted: after >= before });
+      before = after;
+    }
+  } else if (stage && collapsed.length <= 40) {
     let s = c.caseState;
     let before = await solver.stageDistance(stage, s, { frame: c.frame });
     for (const move of collapsed) {

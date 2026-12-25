@@ -157,7 +157,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 
 - **Trainer** — a skill trainer (cross, XCross, F2L slot, Roux blocks, CMLL,
   EOLine…) defined in `logic/trainerCatalog.ts`. Runs as _Scramble_ (turn the
-  scramble on the cube) or _Recognize_ (case on screen only).
+  scramble on the cube) or _Recognize_ (case on screen only). The 2x2 has its
+  own: **Face** and **Layer** (in a chosen colour or in any; made wherever on
+  the cube they are made — a 2x2 has no centres) and **Solve** (the whole
+  cube), each at an exact number of turns from done.
 - **Level** — a trainer's optimal move-count target.
 - **Ladder** — auto level-up after a window of optimal attempts.
 - **Trainer case** — the case drawn for one trainer attempt: its state, the

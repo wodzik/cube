@@ -57,6 +57,7 @@ const KEYS: readonly KeyDecl[] = [
 
   // ─── Trainers ───
   { key: "nact_trainers", backup: true },
+  { key: "nact_trainers_2x2", backup: true },
   { key: "nact_trainer_attempts", backup: true },
   { key: "nact_trainer_ladder", backup: true },
 
