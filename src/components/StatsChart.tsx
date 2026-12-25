@@ -37,7 +37,7 @@ function StatCard({ label, value, accent }: { label: string; value: string | nul
   return (
     <div className="min-w-0 flex flex-col border-l-2 pl-1.5 sm:pl-2.5" style={{ borderColor: accent ?? "var(--color-gray-800)" }}>
       <span className="text-[10px] text-gray-500 uppercase tracking-wider sm:tracking-widest">{label}</span>
-      <span className="font-mono text-[13px] sm:text-base font-semibold text-white tabular-nums">
+      <span className="font-mono text-[13px] sm:text-base font-semibold text-white tabular-nums truncate">
         {value ?? <span className="text-gray-700">—</span>}
       </span>
     </div>
