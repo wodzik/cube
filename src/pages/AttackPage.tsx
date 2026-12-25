@@ -31,7 +31,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, RotateCcw, ChevronRight, ChevronLeft, Video } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
-import { buildCaseSetupAlg } from "../logic/moveParser";
+import { buildCaseSetupAlg, stripLeadingRotations } from "../logic/moveParser";
+import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import {
   getGroupMeta,
@@ -228,12 +229,24 @@ function AttackPageInner() {
   const currentCase = useMemo(() => cases.find((c) => c.name === queue[0]) ?? null, [cases, queue]);
   const variant = currentCase ? getDefaultVariant(currentCase) : undefined;
 
+  // The view is driven by the algorithm's completed tokens, not the cube's raw
+  // moves (as in Drill Algorithms — see TrainingPage): after a leading rotation,
+  // or a slice or wide move, the cube reports other face letters than the
+  // picture — set up without that rotation — is to turn.
+  const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id]);
+  const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
+  const animatedTokenIndexRef = useRef(-1);
+
   // Arm the case at the head of the queue; record each completed case and
   // move the queue on (hooks/useCaseDrill holds moves made in between).
   const drill = useCaseDrill({
     view,
     armKey: `${variant?.id}|${restartToken}`,
-    arm: () => (variant ? { alg: variant.alg, setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)) } : null),
+    mirrorMoves: false,
+    arm: () => {
+      animatedTokenIndexRef.current = -1;
+      return variant ? { alg: variant.alg, setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)) } : null;
+    },
     onComplete: ({ timeMs, state: done }) => {
       if (!currentCase || !variant) return;
       const endTime = done.endTime!;
@@ -270,6 +283,23 @@ function AttackPageInner() {
       drill.clear(); // fiddling right after completion doesn't belong to the fresh queue
     },
   });
+
+  // (From the move log, not selectCurrentProgress: that is null once the phase is "done", and the last token would never be drawn.)
+  const liveProgress = useMemo(
+    () => (state.target ? sequenceProgress(state.targetNotation, state.target, state.moveLog.map((m) => m.move)) : null),
+    [state.targetNotation, state.target, state.moveLog]
+  );
+  useEffect(() => {
+    if (!liveProgress) return;
+    let maxIdx = animatedTokenIndexRef.current;
+    for (const idx of doneTokens(liveProgress)) {
+      if (idx <= animatedTokenIndexRef.current) continue;
+      if (idx >= leadingRotationCount && algTokens[idx]) view.addMove(algTokens[idx]);
+      if (idx > maxIdx) maxIdx = idx;
+    }
+    animatedTokenIndexRef.current = maxIdx;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveProgress?.done]);
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
