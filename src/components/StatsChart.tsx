@@ -37,7 +37,7 @@ function StatCard({ label, value, accent }: { label: string; value: string | nul
   return (
     <div className="min-w-0 flex flex-col border-l-2 pl-1.5 sm:pl-2.5" style={{ borderColor: accent ?? "var(--color-gray-800)" }}>
       <span className="text-[10px] text-gray-500 uppercase tracking-wider sm:tracking-widest">{label}</span>
-      <span className="font-mono text-[13px] sm:text-base font-semibold text-white tabular-nums truncate">
+      <span className="font-mono text-[13px] sm:text-base font-semibold text-white tabular-nums">
         {value ?? <span className="text-gray-700">—</span>}
       </span>
     </div>
@@ -93,13 +93,25 @@ function ChartBody({ points, visible, height, axis, currentAo5, currentAo12, cur
       </div>
       )}
 
-      <div className={showGraph ? "grid grid-cols-5 gap-x-1 sm:flex sm:flex-row sm:flex-wrap sm:justify-start sm:gap-x-8 sm:gap-y-3 shrink-0" : "flex flex-col gap-3 shrink-0"}>
-        <StatCard label="Ao5" value={currentAo5 ? formatValue(currentAo5) : null} accent={METRIC_COLOR.ao5} />
-        <StatCard label="Ao12" value={currentAo12 ? formatValue(currentAo12) : null} accent={METRIC_COLOR.ao12} />
-        <StatCard label="Ao100" value={currentAo100 ? formatValue(currentAo100) : null} accent={METRIC_COLOR.ao100} />
-        <StatCard label="Mean" value={avg ? formatValue(avg) : null} />
-        <StatCard label="PB" value={pb ? formatValue(pb) : null} accent={METRIC_COLOR.best} />
-      </div>
+      {(() => {
+        const figures: [label: string, value: string | null, accent?: string][] = [
+          ["Ao5", currentAo5 ? formatValue(currentAo5) : null, METRIC_COLOR.ao5],
+          ["Ao12", currentAo12 ? formatValue(currentAo12) : null, METRIC_COLOR.ao12],
+          ["Ao100", currentAo100 ? formatValue(currentAo100) : null, METRIC_COLOR.ao100],
+          ["Mean", avg ? formatValue(avg) : null],
+          ["PB", pb ? formatValue(pb) : null, METRIC_COLOR.best],
+        ];
+        // A phone: the five in one row while they fit it (times under a minute); longer ones wrap, whole.
+        const oneRow = figures.every(([, value]) => (value?.length ?? 0) <= 6);
+        const row = oneRow ? "grid grid-cols-5 gap-x-1 sm:flex sm:flex-row sm:flex-wrap sm:justify-start sm:gap-x-8 sm:gap-y-3 shrink-0" : "flex flex-row flex-wrap justify-center sm:justify-start gap-x-8 gap-y-3 shrink-0";
+        return (
+          <div className={showGraph ? row : "flex flex-col gap-3 shrink-0"}>
+            {figures.map(([label, value, accent]) => (
+              <StatCard key={label} label={label} value={value} accent={accent} />
+            ))}
+          </div>
+        );
+      })()}
     </div>
   );
 }
