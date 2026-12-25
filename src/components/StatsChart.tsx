@@ -35,9 +35,9 @@ const METRICS = ["single", "ao5", "ao12", "ao100", "best"] as const;
 
 function StatCard({ label, value, accent }: { label: string; value: string | null; accent?: string }) {
   return (
-    <div className="flex flex-col border-l-2 pl-2.5" style={{ borderColor: accent ?? "var(--color-gray-800)" }}>
-      <span className="text-[10px] text-gray-500 uppercase tracking-widest">{label}</span>
-      <span className="font-mono text-base font-semibold text-white tabular-nums">
+    <div className="min-w-0 flex flex-col border-l-2 pl-1.5 sm:pl-2.5" style={{ borderColor: accent ?? "var(--color-gray-800)" }}>
+      <span className="text-[10px] text-gray-500 uppercase tracking-wider sm:tracking-widest">{label}</span>
+      <span className="font-mono text-[13px] sm:text-base font-semibold text-white tabular-nums">
         {value ?? <span className="text-gray-700">—</span>}
       </span>
     </div>
@@ -93,7 +93,7 @@ function ChartBody({ points, visible, height, axis, currentAo5, currentAo12, cur
       </div>
       )}
 
-      <div className={showGraph ? "flex flex-row flex-wrap justify-center sm:justify-start gap-x-8 gap-y-3 shrink-0" : "flex flex-col gap-3 shrink-0"}>
+      <div className={showGraph ? "grid grid-cols-5 gap-x-1 sm:flex sm:flex-row sm:flex-wrap sm:justify-start sm:gap-x-8 sm:gap-y-3 shrink-0" : "flex flex-col gap-3 shrink-0"}>
         <StatCard label="Ao5" value={currentAo5 ? formatValue(currentAo5) : null} accent={METRIC_COLOR.ao5} />
         <StatCard label="Ao12" value={currentAo12 ? formatValue(currentAo12) : null} accent={METRIC_COLOR.ao12} />
         <StatCard label="Ao100" value={currentAo100 ? formatValue(currentAo100) : null} accent={METRIC_COLOR.ao100} />

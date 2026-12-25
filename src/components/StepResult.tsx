@@ -27,13 +27,13 @@ export function StepResult({ attempt, analysis, optimalSolutions, onRetry }: Ste
   return (
     <section aria-label="The step just done" className="step-result w-full flex flex-col gap-1 px-1">
       <div className="flex flex-wrap items-baseline gap-x-2.5">
-        <p className={`font-mono font-bold tabular-nums tracking-tight text-xl leading-none ${tone}`}>{formatTimeMs(attempt.timeMs)}</p>
-        <p className="font-mono tabular-nums text-sm text-gray-200">
+        <p className={`font-mono font-bold tabular-nums tracking-tight text-3xl leading-none ${tone}`}>{formatTimeMs(attempt.timeMs)}</p>
+        <p className="font-mono tabular-nums text-base text-gray-200">
           {attempt.moveCount}
           {hasOptimal && <span className="text-gray-500">/{attempt.optimalLength}</span>}
           <span className="text-[11px] text-gray-500"> moves</span>
         </p>
-        {hasOptimal && <p className={`text-[11px] font-bold tracking-wide ${tone}`}>{isOptimal ? "Optimal!" : `+${attempt.overhead} over`}</p>}
+        {hasOptimal && <p className={`text-sm font-bold tracking-wide ${tone}`}>{isOptimal ? "Optimal!" : `+${attempt.overhead} over`}</p>}
         {attempt.hintUsed && <p className="text-[11px] text-sky-300">hint</p>}
         {onRetry && (
           <button onClick={onRetry} className="self-center flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold text-gray-300 bg-white/[0.05] hover:bg-white/[0.1]" title="This exact case again">
