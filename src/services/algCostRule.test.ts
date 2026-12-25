@@ -1,3 +1,4 @@
+import "../testSetup";
 import { describe, expect, test } from "bun:test";
 import { costRuleOf } from "./algCostRule";
 
