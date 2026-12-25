@@ -79,6 +79,7 @@ import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useIsPhone } from "../hooks/usePhoneSolve";
 import { StepResult, StepSession } from "../components/StepResult";
+import { TimerDisplay } from "../components/TimerDisplay";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -778,6 +779,11 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
               onRetry={phoneResult.attempt.caseState ? () => retryAttempt(phoneResult.attempt) : undefined}
             />
             {info && <p className="mt-1 px-1 text-[10px] font-bold text-emerald-400 uppercase tracking-widest">{info}</p>}
+          </div>
+        ) : isPhone && (state.phase === "active" || state.phase === "done") ? (
+          // The clock where the step's result will be: from the first turn, in its place.
+          <div className="step-timer mb-1.5 px-1 flex">
+            <TimerDisplay time={time} state={timerState} className="!min-w-0 !text-left text-3xl font-bold leading-none" />
           </div>
         ) : info || (summary && state.phase === "setup") ? (
           <div className="mb-1.5 px-1 flex items-center gap-3">
