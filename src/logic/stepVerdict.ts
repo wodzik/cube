@@ -4,24 +4,27 @@
  * a little long, but another way altogether.
  */
 
+import type { TrainerType } from "../types/trainer";
+
 export type StepVerdict = "optimal" | "over" | "far-over";
 
 /**
- * Steps solved by a method (pairs put in one after another, a 2x2 by layer and
- * last layer): a right solution is many turns over the shortest there, so
- * "far" starts later.
+ * Steps solved by a method, where a right solution is many turns over the
+ * shortest and "far" starts later: [at least this many over, this share of the
+ * shortest]. Pairs put in one after another; a 2x2 by layer and last layer
+ * (some twenty turns against a shortest of six to eleven).
  */
-const BY_METHOD = new Set(["f2l", "2x2-solve"]);
+const BY_METHOD: Partial<Record<TrainerType, readonly [atLeast: number, share: number]>> = { f2l: [6, 0.75], "2x2-solve": [12, 2] };
 
 /**
  * Far over: half as many turns again as the shortest, and never fewer than
- * four more (one detour on a short cross isn't "far"); for a step solved by a
- * method, three quarters as many again and never fewer than six.
+ * four more (one detour on a short cross isn't "far"); later for a step solved
+ * by a method.
  */
-export function stepVerdict(overhead: number, optimalLength: number, type?: string): StepVerdict {
+export function stepVerdict(overhead: number, optimalLength: number, type?: TrainerType): StepVerdict {
   if (overhead <= 0) return "optimal";
-  const far = type !== undefined && BY_METHOD.has(type) ? Math.max(6, Math.ceil(optimalLength * 0.75)) : Math.max(4, Math.ceil(optimalLength / 2));
-  return overhead >= far ? "far-over" : "over";
+  const [atLeast, share] = (type && BY_METHOD[type]) ?? [4, 0.5];
+  return overhead >= Math.max(atLeast, Math.ceil(optimalLength * share)) ? "far-over" : "over";
 }
 
 /** The verdict's colours: the text alone, and as a badge. */

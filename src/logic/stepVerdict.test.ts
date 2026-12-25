@@ -21,14 +21,15 @@ describe("stepVerdict", () => {
   });
 
   test("a step solved by a method is far over later", () => {
-    for (const type of ["f2l", "2x2-solve"]) {
-      expect(stepVerdict(5, 7, type)).toBe("over");
-      expect(stepVerdict(6, 7, type)).toBe("far-over");
-      expect(stepVerdict(7, 10, type)).toBe("over");
-      expect(stepVerdict(8, 10, type)).toBe("far-over");
-      expect(stepVerdict(8, 12, type)).toBe("over");
-      expect(stepVerdict(9, 12, type)).toBe("far-over");
-    }
+    expect(stepVerdict(5, 7, "f2l")).toBe("over");
+    expect(stepVerdict(6, 7, "f2l")).toBe("far-over");
+    expect(stepVerdict(8, 12, "f2l")).toBe("over");
+    expect(stepVerdict(9, 12, "f2l")).toBe("far-over");
+    // A 2x2 by layer and last layer: about twenty turns is the method, not a detour.
+    expect(stepVerdict(14, 6, "2x2-solve")).toBe("far-over");
+    expect(stepVerdict(11, 6, "2x2-solve")).toBe("over");
+    expect(stepVerdict(15, 9, "2x2-solve")).toBe("over");
+    expect(stepVerdict(18, 9, "2x2-solve")).toBe("far-over");
     expect(stepVerdict(4, 7, "cross")).toBe("far-over");
   });
 });
