@@ -104,6 +104,8 @@ export interface TrainerPanelProps {
 
   // ── Center column ──
   centerTop?: ReactNode;
+  /** Under the hint line (a phone's one-line session figures). */
+  centerFooter?: ReactNode;
   isInspecting?: boolean;
   inspectionSecondsLeft?: number;
   inspectionMode?: "wca" | "custom" | "unlimited";
@@ -228,6 +230,7 @@ export function TrainerPanel({
   sequenceBottom,
   sequenceDecorations,
   centerTop,
+  centerFooter,
   isInspecting = false,
   inspectionSecondsLeft = 0,
   inspectionMode = "wca",
@@ -379,6 +382,7 @@ export function TrainerPanel({
           <p className="tp-hint text-gray-500 text-sm tracking-wide text-center" aria-hidden={!hintText}>
             {hintText || "\u00a0"}
           </p>
+          {centerFooter}
         </>
       }
       cube={

@@ -8,7 +8,7 @@
 
 import { Repeat2 } from "lucide-react";
 import type { TrainerAttempt } from "../types/trainer";
-import { formatTimeMs } from "../logic/statistics";
+import { ao5, ao12, best, mean, formatTimeMs } from "../logic/statistics";
 import type { CrossMoveAnalysis } from "./TrainerSummary";
 
 interface StepResultProps {
@@ -59,5 +59,30 @@ export function StepResult({ attempt, analysis, optimalSolutions, onRetry }: Ste
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The session's figures on a phone, one small line under the cube and always
+ * there (the chart with the same is further down the page).
+ */
+export function StepSession({ timesMs, avgMoves }: { timesMs: number[]; avgMoves: number | null }) {
+  const time = (v: number | null) => (v === null ? "—" : formatTimeMs(v));
+  const figures: [string, string][] = [
+    ["ao5", time(ao5(timesMs))],
+    ["ao12", time(ao12(timesMs))],
+    ["mean", time(mean(timesMs))],
+    ["best", time(best(timesMs))],
+  ];
+  if (avgMoves !== null) figures.push(["moves", avgMoves.toFixed(1)]);
+  figures.push(["n", String(timesMs.length)]);
+  return (
+    <p aria-label="This session" className="step-session w-full flex justify-center gap-x-2.5 whitespace-nowrap text-[11px] text-gray-500">
+      {figures.map(([label, value]) => (
+        <span key={label}>
+          {label} <span className="font-mono tabular-nums text-gray-300">{value}</span>
+        </span>
+      ))}
+    </p>
   );
 }

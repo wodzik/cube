@@ -78,7 +78,7 @@ import { getTrainerAttempts, saveTrainerAttempt, deleteTrainerAttempt } from "..
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useIsPhone } from "../hooks/usePhoneSolve";
-import { StepResult } from "../components/StepResult";
+import { StepResult, StepSession } from "../components/StepResult";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -676,6 +676,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   /** Hidden while turning (the option), unless shown for this attempt by a tap. */
   const [cubeShownFor, setCubeShownFor] = useState<TrainerCase | null>(null);
   const cubeHidden = settings.hideCube && state.phase === "active" && cubeShownFor !== current;
+  const scopeTimes = useMemo(() => scopeAttempts.map((a) => a.timeMs), [scopeAttempts]);
   const phoneView = { phase: settings.virtual ? "case" : state.phase === "ready" || state.phase === "active" || (state.phase === "done" && !summary) ? "solving" : "mixing", show: "both" } as const;
   const loadingText = isGenerating
     ? "Generating a case… (the first one of a kind builds its tables)"
@@ -864,7 +865,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       }
       cameraLatitude={isRouxView ? -25 : undefined}
       cameraLongitude={isRouxView ? -35 : undefined}
-      timesMs={scopeAttempts.map((a) => a.timeMs)}
+      timesMs={scopeTimes}
       statsLabel={
         def.id === "cmll"
           ? `CMLL · ${variant}`
@@ -876,8 +877,10 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       }
       showAo12={false}
       layout="side"
+      centerFooter={isPhone ? <StepSession timesMs={scopeTimes} avgMoves={avgMoves} /> : undefined}
       statsAside={
-        summary ? (
+        // (A phone has the step's result above the cube and the session's figures under it.)
+        isPhone ? undefined : summary ? (
           <TrainerSummary
             key={summary.attempt.id}
             attempt={summary.attempt}
