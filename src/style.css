@@ -388,20 +388,35 @@ body {
   .train-layout[data-phone="solving"][data-phone-show="both"] .tp-cube-cell {
     width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - 20rem)), 30rem);
   }
-  /* The next scramble with the last step's result under the cube: the cube gives it room. */
+  /* The next scramble with the last step's result above it: the cube gives it room. */
   .train-layout[data-phone="mixing"]:has(.step-result) .tp-cube-cell {
-    width: clamp(9rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 33rem)), 30rem);
+    width: clamp(9rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 22.5rem)), 30rem);
   }
-  .train-layout[data-phone="mixing"]:has(.step-result) .tp-cube-options {
-    display: none;
-  }
-  /* A case on the screen: no scramble to show, so the cube is first; the bars stay. */
+  /* A case on the screen: no scramble to show, so its place is the last
+     step's result — kept whether there's one or not, the cube staying put —
+     with the new-case button in its corner; the bars stay. */
   .train-layout[data-phone="case"] .tl-aside,
   .train-layout[data-phone="case"] .tp-cube-options {
     display: none;
   }
+  .train-layout[data-phone="case"] .tl-sequence {
+    position: relative;
+    min-height: 3.25rem;
+  }
+  .train-layout[data-phone="case"] .scramble-card {
+    position: static;
+    padding: 0;
+  }
+  .train-layout[data-phone="case"] .scramble-controls {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .train-layout[data-phone="case"] .step-result {
+    padding-right: 2.75rem;
+  }
   .train-layout[data-phone="case"] .tp-cube-cell {
-    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 28.5rem)), 30rem);
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 25rem)), 30rem);
   }
 }
 

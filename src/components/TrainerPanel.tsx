@@ -163,8 +163,6 @@ export interface TrainerPanelProps {
   showFlatView?: boolean;
   /** The page's view options (back of the cube, flat view), for Cube options under the cube. */
   viewPrefs?: CaseViewPrefs;
-  /** No timer shown (a phone showing the last result in its place). */
-  hideTimer?: boolean;
   /**
    * Rendered as a full-cover overlay directly on top of the cube (dimming
    * it) — e.g. a "Preparing engine…" state while a trainer regenerates for
@@ -264,7 +262,6 @@ export function TrainerPanel({
   flatCubeRef,
   showFlatView = false,
   viewPrefs,
-  hideTimer = false,
   cubeOverlay,
   cameraLatitude,
   cameraLongitude,
@@ -356,7 +353,7 @@ export function TrainerPanel({
               and their row keeps one height whichever buttons it holds. */}
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-6 gap-y-3">
             {phoneLine && <div className="tp-phone-line hidden">{phoneLine}</div>}
-            <Tap onClick={onCenterClick} className={`tp-timer relative ${isInspecting ? "tp-inspecting" : ""} ${hideTimer ? "!hidden" : ""}`}>
+            <Tap onClick={onCenterClick} className={`tp-timer relative ${isInspecting ? "tp-inspecting" : ""}`}>
               {timerNote && <div className="absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap">{timerNote}</div>}
               {isInspecting ? (
                 <InspectionCountdown secondsLeft={inspectionSecondsLeft} mode={inspectionMode} />
