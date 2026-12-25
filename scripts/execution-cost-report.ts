@@ -1,0 +1,49 @@
+/**
+ * Where a built-in set's default algorithm costs clearly more to turn than
+ * another of the case's (cubecore's executionCost) — a list to look through by
+ * hand; nothing is changed. `bun scripts/execution-cost-report.ts [left] > report.md`
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { executionCost } from "@wodzik/cubecore/core";
+
+const hand = process.argv[2] === "left" ? "left" : "right";
+/** Clearly more: by this share, and by this much. */
+const SHARE = 1.15, BY = 1.5;
+
+interface Variant { name?: string; alg: string; isDefault?: boolean }
+interface Case { name: string; algList: Variant[] }
+
+const casesIn = (node: unknown, out: Case[] = []): Case[] => {
+  if (Array.isArray(node)) for (const n of node) casesIn(n, out);
+  else if (node && typeof node === "object") {
+    const o = node as Record<string, unknown>;
+    if (Array.isArray(o.algList)) out.push(o as unknown as Case);
+    else for (const v of Object.values(o)) casesIn(v, out);
+  }
+  return out;
+};
+
+const dir = join(import.meta.dir, "../src/algs");
+let total = 0, unknown = 0, flagged = 0, casesSeen = 0;
+const lines: string[] = [];
+const t0 = performance.now();
+for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
+  const cases = casesIn(JSON.parse(readFileSync(join(dir, file), "utf8")));
+  const rows: string[] = [];
+  let setUnknown = 0, variants = 0;
+  for (const c of cases) {
+    casesSeen++;
+    const costed = c.algList.map((v) => ({ v, cost: executionCost(v.alg, { hand }) }));
+    variants += costed.length;
+    setUnknown += costed.filter((x) => x.cost === null).length;
+    const def = costed.find((x) => x.v.isDefault) ?? costed[0];
+    const best = costed.filter((x) => x.cost !== null).sort((a, b) => a.cost! - b.cost!)[0];
+    if (!def || !best || def.cost === null || best === def) continue;
+    if (def.cost >= best.cost! * SHARE && def.cost - best.cost! >= BY) rows.push(`- **${c.name}**: default ${def.cost} \`${def.v.alg}\` → ${best.cost} \`${best.v.alg}\``);
+  }
+  total += variants; unknown += setUnknown; flagged += rows.length;
+  lines.push(`\n## ${file} — ${cases.length} cases, ${variants} algorithms, ${rows.length} flagged${setUnknown ? `, ${setUnknown} without a cost` : ""}\n`, ...rows);
+}
+console.log(`# Execution cost of the built-in defaults (${hand} hand)\n\n${casesSeen} cases, ${total} algorithms, ${flagged} defaults flagged (≥ ${Math.round((SHARE - 1) * 100)}% and ≥ ${BY} dearer than the case's cheapest), ${unknown} algorithms without a cost. Costed in ${Math.round(performance.now() - t0)} ms.`);
+console.log(lines.join("\n"));
