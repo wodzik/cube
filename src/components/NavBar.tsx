@@ -8,7 +8,8 @@
  */
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, GraduationCap, Menu as MenuIcon } from "lucide-react";
+import { ChevronDown, Download, GraduationCap, Maximize, Menu as MenuIcon, Minimize } from "lucide-react";
+import { useAppWindow } from "../hooks/useAppWindow";
 import { Popover } from "./Popover";
 
 export interface NavItem<T extends string> {
@@ -131,6 +132,7 @@ export function NavBar<T extends string>({ entries, tab, onSelect }: { entries: 
 
 /** Phones: every page in one menu behind a button, the groups as headings. */
 export function NavMenu<T extends string>({ entries, tab, onSelect }: { entries: NavEntry<T>[]; tab: T; onSelect: (t: T) => void }) {
+  const appWindow = useAppWindow();
   return (
     <Popover
       label="Menu"
@@ -167,6 +169,39 @@ export function NavMenu<T extends string>({ entries, tab, onSelect }: { entries:
                   {e.menu.items.map((i) => row(i, true))}
                 </div>
               ) : null
+            )}
+            {/* The app's window, under the pages: out of the way, there when wanted. */}
+            {(appWindow.install || appWindow.toggleFullScreen) && (
+              <div className="mt-1.5 pt-1.5 border-t border-white/10 flex flex-col">
+                {appWindow.install && (
+                  <button
+                    onClick={() => {
+                      close();
+                      appWindow.install?.();
+                    }}
+                    className="w-full flex items-center gap-2.5 text-left px-3 py-2.5 rounded-lg text-[15px] font-semibold text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+                  >
+                    <Download size={16} className="shrink-0 text-gray-500" />
+                    <span>
+                      Install app
+                      <span className="block text-xs font-normal text-gray-500 mt-0.5">Opens without the browser's bars</span>
+                    </span>
+                  </button>
+                )}
+                {appWindow.toggleFullScreen && (
+                  <button
+                    onClick={() => {
+                      close();
+                      appWindow.toggleFullScreen?.();
+                    }}
+                    aria-pressed={appWindow.fullScreen}
+                    className="w-full flex items-center gap-2.5 text-left px-3 py-2.5 rounded-lg text-[15px] font-semibold text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+                  >
+                    {appWindow.fullScreen ? <Minimize size={16} className="shrink-0 text-gray-500" /> : <Maximize size={16} className="shrink-0 text-gray-500" />}
+                    {appWindow.fullScreen ? "Leave full screen" : "Full screen"}
+                  </button>
+                )}
+              </div>
             )}
           </nav>
         );
