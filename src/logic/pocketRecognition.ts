@@ -11,9 +11,8 @@
  * needed for it (ADR 15): the page shows a case it knows.
  */
 
-import { type State, applyMoves } from "@wodzik/cubecore/core";
+import { type State, applyMoves, isPocketSolved } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
-import { getDefaultVariant } from "./algGroupConfig";
 import { pocketCaseState } from "./versusPocketCases";
 
 export const POCKET_RECOG_MODES = [
@@ -37,12 +36,43 @@ export interface PocketRecogEntry {
 /** The Ortega sets are told as a whole; CLL and EG by the top's shape — a case's name without its number ("AS 3" → "AS"). */
 const groupOf = (mode: PocketRecogMode, name: string): string => (mode === "2x2-ortega-oll" || mode === "2x2-ortega-pbl" ? pocketRecogLabel(mode) : name.replace(/\s*\d+$/, ""));
 
+const TURNS = ["", "U", "U2", "U'"] as const;
+const SIDES = ["", "y", "y2", "y'"] as const;
+
+/** The case an algorithm is for (null: it doesn't parse, or does nothing). */
+function caseOf(alg: string): State | null {
+  if (!alg.trim()) return null;
+  const state = pocketCaseState(alg, "");
+  return isPocketSolved(state) ? null : state;
+}
+
+/** Whether `alg` solves the case — from some side, with some turn of the top before and after. */
+function solvesCase(kase: State, alg: string): boolean {
+  try {
+    return SIDES.some((y) => TURNS.some((pre) => TURNS.some((post) => isPocketSolved(applyMoves(kase, `${y} ${pre} ${alg} ${post}`)))));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The algorithm that says what a case is: the user's default one, unless it is
+ * their own and mistyped — not parsing, or solving another case than the
+ * bundled algorithm's — then the bundled one. null: the case can't be shown.
+ */
+export function pocketRecogAlg(variants: readonly { alg: string; isDefault?: boolean; builtIn?: boolean }[]): string | null {
+  const own = (variants.find((v) => v.isDefault) ?? variants[0])?.alg.trim() ?? "";
+  const bundled = variants.find((v) => v.builtIn && caseOf(v.alg))?.alg.trim();
+  if (bundled === undefined) return caseOf(own) ? own : null;
+  return caseOf(own) && solvesCase(caseOf(bundled)!, own) ? own : bundled;
+}
+
 /** Every case a mode can show: the set's shown cases that have an algorithm. */
 export function pocketRecogCases(mode: PocketRecogMode): PocketRecogEntry[] {
   return caseList(mode)
     .cases()
     .flatMap((c) => {
-      const alg = c.hidden ? "" : (getDefaultVariant(c)?.alg.trim() ?? "");
+      const alg = c.hidden ? null : pocketRecogAlg(c.algList);
       return alg ? [{ id: c.name, group: groupOf(mode, c.name), alg }] : [];
     });
 }
@@ -78,9 +108,6 @@ export interface PocketRecogCase {
   /** What may be answered, in button order. */
   choices: readonly string[];
 }
-
-const TURNS = ["", "U", "U2", "U'"] as const;
-const SIDES = ["", "y", "y2", "y'"] as const;
 
 /** A random playable case of the pool, from a random side, the top turned at random. */
 export function drawPocketRecogCase(pool: readonly PocketRecogEntry[], rand: () => number = Math.random): PocketRecogCase | null {

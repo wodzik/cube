@@ -233,7 +233,8 @@ export default function PocketRecognitionPage() {
   const isOn = (id: string) => selected === null || selected.includes(id);
   const setOn = (ids: string[], on: boolean) => {
     const all = cases.map((c) => c.id);
-    const now = new Set(selected ?? all);
+    // Only the cases there are now: a stored name of one hidden since must not count towards "all selected".
+    const now = new Set(selected === null ? all : all.filter((id) => selected.includes(id)));
     for (const id of ids) if (on) now.add(id);
     else now.delete(id);
     setSettings({ selected: { ...settings.selected, [mode]: now.size === all.length ? null : all.filter((id) => now.has(id)) } });

@@ -1,7 +1,7 @@
 import "../testSetup";
 import { describe, expect, test } from "bun:test";
 import { applyMoves, isPocketSolved, pocketFacelets } from "@wodzik/cubecore/core";
-import { POCKET_RECOG_MODES, drawPocketRecogCase, pocketRecogCases, pocketRecogChoices, pocketRecogGroups, pocketRecogPlayable, pocketRecogPool } from "./pocketRecognition";
+import { POCKET_RECOG_MODES, drawPocketRecogCase, pocketRecogAlg, pocketRecogCases, pocketRecogChoices, pocketRecogGroups, pocketRecogPlayable, pocketRecogPool } from "./pocketRecognition";
 
 describe("2x2 recognition", () => {
   test("every set's cases, by shape", () => {
@@ -56,5 +56,19 @@ describe("2x2 recognition", () => {
         for (let a = 0; a < looks.length; a++) for (let b = a + 1; b < looks.length; b++) expect([...looks[a]].some((x) => looks[b].has(x))).toBe(false);
       }
     }
+  });
+
+  test("a mistyped default algorithm of the user's own gives way to the bundled one", () => {
+    const bundled = { alg: "R U R' U R U2 R'", builtIn: true };
+    const own = (alg: string) => [bundled, { alg, isDefault: true }];
+    expect(pocketRecogAlg(own("R U R' U R U2 R' )("))).toBe(bundled.alg);
+    expect(pocketRecogAlg(own("R U R' U'"))).toBe(bundled.alg);
+    expect(pocketRecogAlg(own("R R'"))).toBe(bundled.alg);
+    // Another algorithm for the same case, from another side and ending a turn off, stays.
+    expect(pocketRecogAlg(own("y U2 R U R' U R U2 R' U"))).toBe("y U2 R U R' U R U2 R' U");
+    // A case of the user's own: its algorithm, if it is one.
+    expect(pocketRecogAlg([{ alg: "R U R' U'", isDefault: true }])).toBe("R U R' U'");
+    expect(pocketRecogAlg([{ alg: "R R'", isDefault: true }])).toBeNull();
+    expect(pocketRecogAlg([])).toBeNull();
   });
 });
