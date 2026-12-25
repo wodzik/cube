@@ -670,7 +670,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
             : null;
   // A phone (ADR 14): the cube is what's read — the case in Recognize, the turns once solving — with a small timer under it.
   const isPhone = useIsPhone();
-  /** The step just done, under the cube in the timer's place until the next turn (the full verdict is below the fold on a phone). */
+  /** The step just done, in a strip above the cube until the next turn (the full verdict has no room on a phone). */
   const phoneResult = isPhone && summary && state.phase !== "active" ? summary : null;
   /** Hidden while turning (the option), unless shown for this attempt by a tap. */
   const [cubeShownFor, setCubeShownFor] = useState<TrainerCase | null>(null);
@@ -686,18 +686,6 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
     <>
     <TrainerPanel
       phone={phoneView}
-      hideTimer={!!phoneResult}
-      centerTop={
-        phoneResult ? (
-          <StepResult
-            key={phoneResult.attempt.id}
-            attempt={phoneResult.attempt}
-            analysis={phoneResult.analysis}
-            optimalSolutions={phoneResult.optimalSolutions}
-            onRetry={phoneResult.attempt.caseState ? () => retryAttempt(phoneResult.attempt) : undefined}
-          />
-        ) : undefined
-      }
       header={
         <PageBar
           title="Steps"
@@ -778,7 +766,17 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       reserveScramble={!settings.virtual}
       loadingSpinner={isGenerating}
       sequenceTop={
-        info || (summary && state.phase === "setup") ? (
+        phoneResult ? (
+          <div className="mb-1.5">
+            <StepResult
+              key={phoneResult.attempt.id}
+              attempt={phoneResult.attempt}
+              analysis={phoneResult.analysis}
+              optimalSolutions={phoneResult.optimalSolutions}
+              onRetry={phoneResult.attempt.caseState ? () => retryAttempt(phoneResult.attempt) : undefined}
+            />
+          </div>
+        ) : info || (summary && state.phase === "setup") ? (
           <div className="mb-1.5 px-1 flex items-center gap-3">
             {summary && state.phase === "setup" && <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Next scramble</p>}
             {info && <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">{info}</p>}
