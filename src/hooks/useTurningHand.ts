@@ -32,7 +32,12 @@ export function useTurningHand(): TurningHand {
   useEffect(() => {
     const sync = () => setHand(readTurningHand());
     window.addEventListener(EVENT, sync);
-    return () => window.removeEventListener(EVENT, sync);
+    // Another tab's change, or a backup read in.
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
   return hand;
 }

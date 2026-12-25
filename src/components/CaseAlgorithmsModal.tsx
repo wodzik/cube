@@ -25,6 +25,7 @@ import { f2lPlaces, writeDefaultAs } from "../services/usedAlgorithms";
 import { AlsoWrittenAs, UsedAlgorithmOffer } from "./UsedAlgorithm";
 import { CostMark } from "./CostMark";
 import { algCost } from "../logic/algCost";
+import { costRuleOf } from "../services/algCostRule";
 import { useTurningHand } from "../hooks/useTurningHand";
 
 interface CaseAlgorithmsModalProps {
@@ -56,6 +57,7 @@ function Stat({ label, value, title }: { label: string; value: string; title?: s
 export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats, recognizeStats: recognizedIn, onNavigate, onDefaultChange, layerClassName }: CaseAlgorithmsModalProps) {
   const location = caseLocation(kind, subgroup);
   const hand = useTurningHand();
+  const costRule = useMemo(() => costRuleOf(location.group), [location.group]);
   /** Bumped when a default is chosen here. */
   const [revision, setRevision] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,7 +211,7 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
                         <span className="text-xs text-gray-300 truncate">{r.variant.name}</span>
                         {r.variant.isDefault && <span className="text-[9px] uppercase tracking-wider text-gray-500">default</span>}
                         {(() => {
-                          const cost = algCost(r.variant.alg, location.group, hand);
+                          const cost = algCost(r.variant.alg, costRule, hand);
                           return cost !== null ? <CostMark cost={cost} /> : null;
                         })()}
                         {variants.fastest === r.variant.id && (

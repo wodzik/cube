@@ -18,7 +18,7 @@
  * (variant test / playback) is open.
  */
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useModalLayer } from "../hooks/useModalLayer";
 import { X, Star, Trash2, Plus, Check, ChevronLeft, ChevronRight, RotateCcw, ExternalLink, Play, Video, ChevronDown, Eye, EyeOff } from "lucide-react";
 import type { AlgorithmCase, AlgorithmVariant, AlgGroup, DisplayConfig } from "../types/algorithm";
@@ -29,6 +29,7 @@ import { DisplayConfigFields } from "./DisplayConfigFields";
 import { formatTime } from "../logic/statistics";
 import { algCost, byCost } from "../logic/algCost";
 import { CostMark } from "./CostMark";
+import { costRuleOf } from "../services/algCostRule";
 import { useTurningHand } from "../hooks/useTurningHand";
 import { resolveStickeringProps } from "../services/algGroupRegistry";
 
@@ -126,6 +127,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
 
   const defaultVariant = variants.find((v) => v.isDefault) ?? variants[0];
   const hand = useTurningHand();
+  const costRule = useMemo(() => costRuleOf(group), [group]);
   const previewAlg = editingId === defaultVariant?.id ? (editBuf.alg ?? defaultVariant.alg) : (defaultVariant?.alg ?? "");
   const cleanPreviewAlg = previewAlg.replace(/[()]/g, "").replace(/\s+/g, " ").trim();
 
@@ -251,11 +253,11 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            {byCost(variants, group, hand).map((v) => (
+            {byCost(variants, costRule, hand).map((v) => (
               <VariantRow
                 key={v.id}
                 variant={v}
-                cost={algCost(v.alg, group, hand)}
+                cost={algCost(v.alg, costRule, hand)}
                 isEditing={editingId === v.id}
                 editBuf={editBuf}
                 isConfirmClear={confirmClearId === v.id}

@@ -9,22 +9,23 @@ import { executionCost } from "@wodzik/cubecore/core";
 
 export type TurningHand = "right" | "left";
 
-/** Sets of the whole last layer: a U at either end of their algorithms is an AUF, not the algorithm's. */
-const LAST_LAYER = new Set(["oll", "pll", "coll", "zbll", "cmll", "anti-pll", "edges-of-the-last-layer"]);
-
-/** Sets the model can't turn: another puzzle's, and the blind ones (turned slowly, to be sure). */
-const costed = (group: string): boolean => !group.startsWith("2x2-") && !group.startsWith("blind-");
+/**
+ * How a set's algorithms are costed: "last-layer" — a set of the whole last
+ * layer, where a U at either end is an AUF and not the algorithm's;
+ * "whole" — every turn counts (an F2L pair, a last slot, a set of the
+ * user's); "none" — no cost to give (another puzzle's, the blind ones).
+ */
+export type CostRule = "last-layer" | "whole" | "none";
 
 const known = new Map<string, number | null>();
 
-/** The cost of an algorithm of this set, or null where there's none to give. */
-export function algCost(alg: string, group: string, hand: TurningHand): number | null {
-  if (!costed(group)) return null;
-  const countAuf = !LAST_LAYER.has(group);
-  const key = `${hand}${countAuf ? "+" : "-"}${alg}`;
+/** The cost of an algorithm of a set costed this way, or null where there's none to give. */
+export function algCost(alg: string, rule: CostRule, hand: TurningHand): number | null {
+  if (rule === "none") return null;
+  const key = `${hand}|${rule}|${alg}`;
   let cost = known.get(key);
   if (cost === undefined) {
-    cost = executionCost(alg, { hand, countAuf });
+    cost = executionCost(alg, { hand, countAuf: rule === "whole" });
     known.set(key, cost);
   }
   return cost;
@@ -35,10 +36,12 @@ export function algCost(alg: string, group: string, hand: TurningHand): number |
  * cost never chooses for the user), those without a cost go last, shortest
  * first. Ties keep the order they came in.
  */
-export function byCost<T extends { alg: string; isDefault?: boolean }>(variants: readonly T[], group: string, hand: TurningHand): T[] {
+export function byCost<T extends { alg: string; isDefault?: boolean }>(variants: readonly T[], rule: CostRule, hand: TurningHand): T[] {
+  // (The default as the app has it: the one marked, else the first.)
+  const chosen = variants.find((v) => v.isDefault) ?? variants[0];
   const rank = (v: T): [number, number, number] => {
-    const cost = algCost(v.alg, group, hand);
-    return [v.isDefault ? 0 : 1, cost === null ? 1 : 0, cost ?? v.alg.trim().split(/\s+/).length];
+    const cost = algCost(v.alg, rule, hand);
+    return [v === chosen ? 0 : 1, cost === null ? 1 : 0, cost ?? v.alg.trim().split(/\s+/).length];
   };
   return variants
     .map((v, i) => ({ v, i, r: rank(v) }))

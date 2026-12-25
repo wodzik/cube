@@ -512,7 +512,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
 
   /** The last case's ways through, when its Solutions are opened. */
   const lastPairs = summary?.pairs;
-  const findPairs = useCallback(() => f2lSolutions(lastPairs!, pairSolver()), [lastPairs]);
+  // (The hand as it is when they're opened: it may have been changed since the case.)
+  const findPairs = useCallback(() => f2lSolutions({ ...lastPairs!, hand: readTurningHand() }, pairSolver()), [lastPairs]);
 
   // A hint is for the state it was asked in — the next move makes it stale.
   const solveMoveCount = state.moveLog.length;

@@ -9,10 +9,10 @@ Considered: costs written into the set JSON at build time and into each user alg
 
 ## Decision
 - **Worked out on demand.** `logic/algCost` asks cubecore when a cost is shown and remembers the answer for the session. Nothing is stored with an algorithm, built-in or the user's, so there is nothing to keep current when the model or its weights change.
-- **The cost orders; it does not choose.** A case's default is the user's choice, else the Used algorithm, else the set's default. Cost only orders the other algorithms under it. The set's defaults are changed by hand, with `scripts/execution-cost-report.ts` as the list to go through.
+- **The cost orders; it does not choose.** A case's default is the user's choice, else the Used algorithm, else the set's default. Cost only orders the other algorithms under it, where a case's algorithms are edited (the case's statistics keep their own order, by use, and show the number). The set's defaults are changed by hand, with `scripts/execution-cost-report.ts` as the list to go through.
 - **Turning hand** (Settings → Algorithms, `nact_turning_hand`): the left hand's cost is the cost of the algorithm mirrored left for right. It changes costs and order only.
-- **An AUF isn't the algorithm's.** In sets of the whole last layer a U at either end, and a y before the first turn, are left out; elsewhere (F2L, last slot) they count. A rotation after the last turn never counts.
-- **No cost** for the 2x2's sets (other grips; no model) and the blind ones: shown without one, listed last.
+- **An AUF isn't the algorithm's.** In the built-in sets of the whole last layer a U at either end, and a y before the first turn, are left out; elsewhere (F2L, last slot) they count. A rotation after the last turn never counts.
+- **No cost** for the 2x2's sets (other grips; no model) and the blind ones, copies of them included (asked of the group's folder, not its id): shown without one, listed last. A set of the user's counts every turn: nothing says it is of the whole last layer.
 - F2L pairs solved together (Steps) pick among the shortest lines by this cost, in place of the hand-made "effort".
 
 ## Consequences
