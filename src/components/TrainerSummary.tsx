@@ -7,6 +7,7 @@
  * TrainersPage's effect).
  */
 
+import { VERDICT_BADGE, stepVerdict } from "../logic/stepVerdict";
 import { cubeLabel } from "../services/cubeRegistry";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Repeat2 } from "lucide-react";
@@ -84,9 +85,7 @@ export function TrainerSummary({ attempt, analysis, optimalSolutions, findPairs,
       <div className="flex items-center gap-2">
         {hasOptimal && (
           <div
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide ${
-              isOptimal ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"
-            }`}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide ${VERDICT_BADGE[stepVerdict(attempt.overhead, attempt.optimalLength)]}`}
           >
             {isOptimal ? "Optimal!" : `+${attempt.overhead} ${attempt.overhead === 1 ? "move" : "moves"} over optimal`}
           </div>

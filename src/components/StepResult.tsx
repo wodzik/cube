@@ -10,6 +10,7 @@ import { Repeat2 } from "lucide-react";
 import type { TrainerAttempt } from "../types/trainer";
 import { ao5, ao12, best, formatTimeMs } from "../logic/statistics";
 import type { CrossMoveAnalysis } from "./TrainerSummary";
+import { VERDICT_TEXT, stepVerdict } from "../logic/stepVerdict";
 
 interface StepResultProps {
   attempt: TrainerAttempt;
@@ -22,7 +23,7 @@ interface StepResultProps {
 export function StepResult({ attempt, analysis, optimalSolutions, onRetry }: StepResultProps) {
   const hasOptimal = attempt.optimalLength > 0;
   const isOptimal = attempt.overhead <= 0;
-  const tone = !hasOptimal || isOptimal ? "text-emerald-400" : "text-amber-300";
+  const tone = VERDICT_TEXT[hasOptimal ? stepVerdict(attempt.overhead, attempt.optimalLength) : "optimal"];
   const shortest = hasOptimal && !isOptimal ? optimalSolutions[0] : undefined;
   return (
     <section aria-label="The step just done" className="step-result w-full flex flex-col gap-1 px-1">

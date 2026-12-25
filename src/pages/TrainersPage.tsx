@@ -81,6 +81,7 @@ import { useSmartCube } from "../hooks/useSmartCube";
 import { usePuzzle } from "../hooks/usePuzzle";
 import { useIsPhone } from "../hooks/usePhoneSolve";
 import { readTurningHand } from "../hooks/useTurningHand";
+import { VERDICT_BADGE, stepVerdict } from "../logic/stepVerdict";
 import { StepResult, StepSession } from "../components/StepResult";
 import { TimerDisplay } from "../components/TimerDisplay";
 import type { Puzzle } from "../logic/puzzle";
@@ -976,7 +977,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                   <span className="text-xs font-mono tabular-nums text-white w-20 shrink-0">{formatTimeMs(a.timeMs)}</span>
                   <span className="text-xs font-mono tabular-nums text-gray-400 w-16 shrink-0">{a.optimalLength ? `${a.moveCount}/${a.optimalLength}` : `${a.moveCount} mv`}</span>
                   {a.optimalLength > 0 && (
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${a.overhead <= 0 ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${VERDICT_BADGE[stepVerdict(a.overhead, a.optimalLength)]}`}>
                       {a.overhead <= 0 ? "optimal" : `+${a.overhead}`}
                     </span>
                   )}
