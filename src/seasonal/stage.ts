@@ -70,12 +70,14 @@ export function play(scene: Scene): () => void {
   /** Looked for a few times a second: reading the page's layout every frame would cost. */
   let lookedAt = -Infinity;
   const takenAtTheFoot = (): number => {
-    const column = document.querySelector<HTMLElement>("[data-left-aside]");
-    if (!column) return 0;
-    const r = column.getBoundingClientRect();
-    // Only one at the left edge, narrow enough to stand beside, and at the foot of the window now (a column of the
-    // wide layout, or the list under a narrower page once it's scrolled to).
-    return r.width > 0 && r.left < 80 && r.right < stage.w * 0.45 && r.bottom > stage.h - 120 && r.top < stage.h - 30 ? Math.round(r.right) : 0;
+    for (const column of document.querySelectorAll<HTMLElement>("[data-left-aside]")) {
+      const r = column.getBoundingClientRect();
+      // Only one at the left edge, narrow enough to stand beside, and at the foot of the window now (a column of
+      // the wide layout, or the list under a page once it's scrolled to). As wide as the window (a tablet's
+      // width) there's no beside.
+      if (r.width > 0 && r.left < 80 && r.right < stage.w * 0.45 && r.bottom > stage.h - 160 && r.top < stage.h - 30) return Math.round(r.right);
+    }
+    return 0;
   };
   const draw = (dt: number) => {
     const now = performance.now();
