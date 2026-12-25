@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { applyMoves, isPocketSolved } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
-import { stripLeadingRotations } from "./moveParser";
 import { POCKET_SETS, generatePocketCase, pocketCaseState, sanitizePocketPool } from "./versusPocketCases";
 
 const UNDO: Record<string, string> = { "": "", U: "U'", U2: "U2", "U'": "U" };
@@ -14,11 +13,10 @@ describe("versus 2x2 cases", () => {
     for (const set of POCKET_SETS) {
       for (const c of caseList(set.id).cases()) {
         const alg = getDefaultVariant(c)!.alg;
-        const played = stripLeadingRotations(alg.trim().split(/\s+/)).join(" ");
         for (const auf of Object.keys(UNDO)) {
           const state = pocketCaseState(alg, auf);
           expect(isPocketSolved(state)).toBe(false);
-          expect(isPocketSolved(applyMoves(applyMoves(state, UNDO[auf]), played))).toBe(true);
+          expect(isPocketSolved(applyMoves(applyMoves(state, UNDO[auf]), alg))).toBe(true);
           n++;
         }
       }
@@ -33,6 +31,32 @@ describe("versus 2x2 cases", () => {
         // The D face's four corner stickers (27, 29, 33, 35) are D's.
         expect([27, 29, 33, 35].every((i) => Math.floor(s[i] / 9) === 3)).toBe(true);
       }
+    }
+  });
+
+  test("whichever of a case's algorithms is the default (some start with a whole-cube turn), the case is shown bottom colour down", () => {
+    let tilting = 0;
+    for (const set of POCKET_SETS.filter((s) => s.id !== "2x2-ortega-pbl")) {
+      for (const c of caseList(set.id).cases()) {
+        for (const v of c.algList) {
+          if (/^[xz]/.test(v.alg.trim())) tilting++;
+          const s = pocketCaseState(v.alg, "U2");
+          expect([27, 29, 33, 35].every((i) => Math.floor(s[i] / 9) === 3)).toBe(true);
+          expect(isPocketSolved(applyMoves(applyMoves(s, "U2"), v.alg))).toBe(true);
+        }
+      }
+    }
+    expect(tilting).toBeGreaterThan(0);
+  });
+
+  test("a set with every case hidden is passed over", () => {
+    const list = caseList("2x2-cll");
+    for (const c of list.cases()) list.setHidden(c.name, true);
+    try {
+      for (let i = 0; i < 8; i++) expect(generatePocketCase({ sets: ["2x2-cll", "2x2-eg2"] }, () => i / 8).label.startsWith("EG-2 · ")).toBe(true);
+      expect(() => generatePocketCase({ sets: ["2x2-cll"] })).toThrow();
+    } finally {
+      for (const c of list.cases()) list.setHidden(c.name, false);
     }
   });
 

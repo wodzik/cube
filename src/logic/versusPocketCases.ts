@@ -10,8 +10,7 @@
 import { type State, applyMoves, isPocketSolved, solvedState } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
-import { buildCaseSetupAlg } from "./moveParser";
-import { pocketSetup } from "./puzzle";
+import { pocketPictureSetup } from "./puzzle";
 import { frameForBottom } from "./trainerCatalog";
 import type { VersusCase } from "./versusCases";
 
@@ -39,20 +38,25 @@ export function sanitizePocketPool(raw: Partial<PocketPool> | null | undefined):
 
 const AUFS = ["", "U", "U2", "U'"] as const;
 
-/** The case an algorithm solves, bottom colour down, after `auf` turns of the top. */
+/**
+ * The case an algorithm solves, as it is recognised — bottom colour down, the
+ * algorithm's own first whole-cube turns undone too (pocketPictureSetup) —
+ * after `auf` turns of the top.
+ */
 export function pocketCaseState(alg: string, auf: string): State {
-  return applyMoves(applyMoves(solvedState(), pocketSetup(buildCaseSetupAlg(alg))), auf);
+  return applyMoves(applyMoves(solvedState(), pocketPictureSetup(alg)), auf);
 }
 
 const pick = <T,>(xs: readonly T[], random: () => number) => xs[Math.floor(random() * xs.length)];
 
 /** A random case from the pool — one set at random, then one of its shown cases, from a random side. */
 export function generatePocketCase(pool: PocketPool, random: () => number = Math.random): VersusCase {
-  const set = POCKET_SETS.find((s) => s.id === pick(pool.sets, random))!;
-  const cases = caseList(set.id)
-    .cases()
-    .filter((c) => !c.hidden && getDefaultVariant(c)?.alg.trim());
-  if (!cases.length) throw new Error(`No ${set.label} cases to draw from`);
+  // Among the pool's sets that have a case to show (a set may be all hidden).
+  const sets = POCKET_SETS.filter((s) => pool.sets.includes(s.id))
+    .map((set) => ({ set, cases: caseList(set.id).cases().filter((c) => !c.hidden && getDefaultVariant(c)?.alg.trim()) }))
+    .filter((s) => s.cases.length);
+  if (!sets.length) throw new Error("No cases to draw from: every case of the chosen sets is hidden");
+  const { set, cases } = pick(sets, random);
   const kase = pick(cases, random);
   return {
     kind: "2x2",
