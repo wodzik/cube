@@ -147,7 +147,7 @@ export function MoveSequenceDisplay({
   return (
     <div className={`scramble-card ${className} ${showLoadingOverlay && moves.length === 0 ? "min-h-16" : ""}`}>
       {showLoadingOverlay && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-2xl bg-gray-950/85">
+        <div className="scramble-loading-overlay absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-2xl bg-gray-950/85">
           {loadingSpinner && <RefreshCw size={16} className="text-gray-500 animate-spin" />}
           <span className="text-sm font-medium text-gray-400">{loadingText}</span>
         </div>
