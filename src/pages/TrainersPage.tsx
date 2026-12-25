@@ -689,6 +689,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
               ? `${moveCount} moves · optimal ${shown.level}`
               : `${moveCount} moves`
             : null;
+  // (A step done stays in the solving view, its time on the timer, until its verdict is worked out.)
   // A phone (ADR 14): the cube is what's read — the case in Recognize, the turns once solving — with a small timer under it.
   const isPhone = useIsPhone();
   /** The step just done, in a strip above the cube until the next turn (the full verdict has no room on a phone). */
@@ -696,7 +697,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   /** Hidden while turning (the option), unless shown for this attempt by a tap. */
   const [cubeShownFor, setCubeShownFor] = useState<TrainerCase | null>(null);
   const cubeHidden = settings.hideCube && state.phase === "active" && cubeShownFor !== current;
-  const phoneView = { phase: settings.virtual ? "case" : state.phase === "ready" || state.phase === "active" ? "solving" : "mixing", show: "both" } as const;
+  const phoneView = { phase: settings.virtual ? "case" : state.phase === "ready" || state.phase === "active" || (state.phase === "done" && !summary) ? "solving" : "mixing", show: "both" } as const;
   const loadingText = isGenerating
     ? "Generating a case… (the first one of a kind builds its tables)"
     : // (A phone has the mode's name in the bar and the cube right under it: the line would only push the cube down.)
@@ -796,6 +797,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
               optimalSolutions={phoneResult.optimalSolutions}
               onRetry={phoneResult.attempt.caseState ? () => retryAttempt(phoneResult.attempt) : undefined}
             />
+            {info && <p className="mt-1 px-1 text-[10px] font-bold text-emerald-400 uppercase tracking-widest">{info}</p>}
           </div>
         ) : info || (summary && state.phase === "setup") ? (
           <div className="mb-1.5 px-1 flex items-center gap-3">
@@ -866,7 +868,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       hintFaceletsElevation={viewPrefs.hintElevation}
       backView={viewPrefs.backView}
       flatCubeRef={flatCubeRef}
-      showFlatView={flatView}
+      showFlatView={flatView && !cubeHidden}
       viewPrefs={viewPrefs}
       cubeOverlay={
         isGenerating ? (

@@ -406,6 +406,11 @@ body {
   .train-layout[data-phone="case"] .scramble-card {
     position: static;
     padding: 0;
+    min-height: 0;
+  }
+  /* (The cube says a case is being drawn; here it would cover the result.) */
+  .train-layout[data-phone="case"] .scramble-loading-overlay {
+    display: none;
   }
   .train-layout[data-phone="case"] .scramble-controls {
     position: absolute;
@@ -420,30 +425,45 @@ body {
   }
 }
 
-/* A phone on its side: the scramble and what goes with it on the left, the cube on the right. */
+/* A phone on its side: the scramble (or the step's result, the timer) and what goes with it on the left, the cube on the right. */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 950px) {
-  .train-layout[data-phone="mixing"] .tl-main {
+  .train-layout[data-phone="mixing"] .tl-main,
+  .train-layout[data-phone="case"] .tl-main,
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tl-main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "sequence cube" "center cube";
     align-items: center;
     column-gap: 1.5rem;
   }
-  .train-layout[data-phone="mixing"] .tl-timer-cube {
+  .train-layout[data-phone="mixing"] .tl-timer-cube,
+  .train-layout[data-phone="case"] .tl-timer-cube,
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tl-timer-cube {
     display: contents;
   }
-  .train-layout[data-phone="mixing"] .tl-sequence {
+  .train-layout[data-phone="mixing"] .tl-sequence,
+  .train-layout[data-phone="case"] .tl-sequence,
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tl-sequence {
     grid-area: sequence;
   }
-  .train-layout[data-phone="mixing"] .tl-center {
+  .train-layout[data-phone="mixing"] .tl-center,
+  .train-layout[data-phone="case"] .tl-center,
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tl-center {
     grid-area: center;
     width: auto;
   }
-  .train-layout[data-phone="mixing"] .tl-cube {
+  .train-layout[data-phone="mixing"] .tl-cube,
+  .train-layout[data-phone="case"] .tl-cube,
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tl-cube {
     grid-area: cube;
   }
-  .train-layout[data-phone="mixing"] .tp-cube-cell {
+  .train-layout[data-phone="mixing"] .tp-cube-cell,
+  .train-layout[data-phone="mixing"]:has(.step-result) .tp-cube-cell,
+  .train-layout[data-phone="case"] .tp-cube-cell {
     width: clamp(9rem, min(42vw, calc(100dvh - var(--header-h) - 8.5rem)), 30rem);
+  }
+  .train-layout[data-phone="solving"][data-phone-show="both"] .tp-cube-cell {
+    width: clamp(9rem, min(42vw, calc(100dvh - 3rem)), 30rem);
   }
   .train-layout[data-phone="solving"][data-phone-show="cube"] .tp-cube-cell {
     width: clamp(9rem, min(60vw, calc(100dvh - 9.5rem)), 30rem);
