@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { parseAlg, solvedState, applyMoves, pocketNormal, statesEqual } from "@wodzik/cubecore/core";
+import { parseAlg, solvedState, applyMoves, encodeState, pocketNormal, statesEqual } from "@wodzik/cubecore/core";
 import { pocketGoalDistance } from "@wodzik/cubecore/solve";
 import { doneLocally, trainerById, frameForBottom, pocketColour } from "./trainerCatalog";
 import { LADDER_WINDOW, drawCase, earnsLevelUp, judgeAttempt, solutionsFrom, type TrainerCase, type TrainerSolver } from "./trainerSession";
@@ -157,6 +157,8 @@ describe("2x2 steps", () => {
       // On the screen: no scramble.
       const shown = await drawCase({ def, variant, slots: [], level, frame: f, virtual: true }, solvedState(), solver);
       expect(shown.scramble).toEqual([]);
+      // Every case shown can be kept with its attempt (for Retry).
+      for (let n = 0; n < 20; n++) expect(encodeState((await drawCase({ def, variant, slots: [], level, frame: f, virtual: true }, solvedState(), solver)).caseState)).not.toBeNull();
       expect(pocketGoalDistance(shown.caseState, def.pocket!, pocketColour(variant, f))).toBe(level);
       // Again: the same cube, from where it is now.
       const again = await drawCase({ def, variant, slots: [], level, frame: f, virtual: false, retry: { caseState: c.caseState } }, applyMoves(solvedState(), "F R"), solver);
@@ -189,5 +191,12 @@ describe("2x2 steps", () => {
       ["R'", 1, 0, false],
     ]);
     expect(attempt.wastedMoveCount).toBe(1);
+  });
+
+  it("the ladder counts a colour mode's own attempts", () => {
+    const at = (slot: string) => ({ type: "2x2-layer", targetLength: 4, overhead: 0, slot }) as TrainerAttempt;
+    const history = Array(LADDER_WINDOW).fill(at("any"));
+    expect(earnsLevelUp(history, "2x2-layer", 4, 7, "any")).toBe(true);
+    expect(earnsLevelUp(history, "2x2-layer", 4, 7, "colour")).toBe(false);
   });
 });

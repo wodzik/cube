@@ -196,12 +196,14 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const { cubeRef, flatCubeRef, view } = useCubeViewRefs();
   const puzzle = usePuzzle();
   const trainers = trainersOf(puzzle);
+  /** A trainer of this puzzle: a link to the other puzzle's (held from before the puzzle changed) is not followed. */
+  const ownTrainer = useCallback((id: string) => trainers.find((t) => t.id === id), [trainers]);
   const storageKey = storageKeyOf(puzzle);
 
   const [settings, setSettingsState] = useState<Settings>(() => {
     const s = readSettings(puzzle);
     // Opened on a trainer: from the first render, or a case of the last one would be drawn first.
-    const d = request && !request.caseState ? trainerById(request.type) : undefined;
+    const d = request && !request.caseState ? trainersOf(puzzle).find((t) => t.id === request.type) : undefined;
     return d ? { ...s, ...choiceOf(s, d) } : s;
   });
   const setSettings = useCallback((patch: Partial<Settings>) => {
@@ -278,7 +280,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const startNextAttempt = useCallback(async (retry?: { caseState: State; attempt: TrainerAttempt }) => {
     const seq = ++generationSeqRef.current;
     const s = settingsRef.current;
-    const d = retry ? (trainerById(retry.attempt.type) ?? TRAINERS[0]) : (trainerById(s.type) ?? TRAINERS[0]);
+    const d = ownTrainer(retry ? retry.attempt.type : s.type) ?? trainers[0];
     const fam = d.family;
     const v = retry ? (retry.attempt.slot ?? variantOf(d, s)) : variantOf(d, s);
     const slots = retry ? ((retry.attempt.slots as F2LSlot[] | undefined) ?? s.slots) : s.slots;
@@ -339,7 +341,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const [requestSeq, setRequestSeq] = useState(0);
   useEffect(() => {
     if (!request) return;
-    const d = trainerById(request.type);
+    const d = ownTrainer(request.type);
     if (!d) return;
     const s = settingsRef.current;
     const chosen = choiceOf(s, d);
@@ -376,7 +378,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       // Only once the requested settings are in force — else this render's (old) settings would
       // start it and the settings change right after would replace it with a random case.
       const s = settingsRef.current;
-      const d = trainerById(pending.attempt.type);
+      const d = ownTrainer(pending.attempt.type);
       const req = pendingRequest.current;
       const applied = !!d && !!req && s.type === d.id && s.virtual === req.virtual && s.bottom[d.family] === req.bottom && (req.level === undefined || s.levels[d.id] === req.level);
       if (!applied) return;
@@ -558,7 +560,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       // Ladder: level up after LADDER_WINDOW attempts at this level ≥ LADDER_THRESHOLD optimal.
       const s = settingsRef.current;
       const d = a.def;
-      if (ladderRef.current && d.levels && a.level !== null && d.id === s.type && a.level === levelOf(d, s) && earnsLevelUp(getTrainerAttempts(), d.id, a.level, d.levels.max)) {
+      if (ladderRef.current && d.levels && a.level !== null && d.id === s.type && a.level === levelOf(d, s) && earnsLevelUp(getTrainerAttempts(), d.id, a.level, d.levels.max, d.pocket ? a.variant : undefined)) {
         setInfo(`Level up! ≥${LADDER_THRESHOLD * 100}% optimal over ${LADDER_WINDOW} attempts — optimal ${a.level + 1}`);
         setSettings({ levels: { ...s.levels, [d.id]: a.level + 1 } });
         return; // the level change starts the next case

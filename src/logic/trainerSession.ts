@@ -5,7 +5,7 @@
  * (the cubecore worker in the app, a fake in tests).
  */
 
-import { type Frame, type Move, type State, applyMoves, checks, encodeState, formatAlg, isSolved, parseAlg, toFaceTurns, unreframe, view as viewOf } from "@wodzik/cubecore/core";
+import { type Frame, type Move, type State, applyMoves, solvedState, checks, encodeState, formatAlg, isSolved, parseAlg, toFaceTurns, unreframe, view as viewOf } from "@wodzik/cubecore/core";
 import { type SolverClient, pocketGoalCase, pocketGoalDistance, pocketGoalSolutions, pocketWay } from "@wodzik/cubecore/solve";
 import type { F2LSlot } from "@wodzik/cubecore/cfop";
 import { CMLL_CASES, cmllCaseState, recognizeCmll } from "@wodzik/cubecore/roux";
@@ -63,8 +63,10 @@ export async function drawCase(spec: CaseSpec, from: State, solver: TrainerSolve
     // turned as its fixed corner says, so the case is the cube as the scramble leaves it.
     const drawn = spec.retry?.caseState ?? pocketGoalCase(d.pocket, pocketColour(v, frame), level ?? 0);
     if (!drawn) throw new Error(`No ${d.label} case at ${level} moves`);
-    scramble = virtual ? [] : pocketWay(from, drawn);
-    caseState = virtual ? drawn : applyMoves(from, scramble);
+    // On the screen: the same cube reached by turns from solved (a drawn position's corners alone
+    // may be a cube no turns make, edges counted — it would not be kept with the attempt).
+    scramble = pocketWay(virtual ? solvedState() : from, drawn);
+    caseState = applyMoves(virtual ? solvedState() : from, scramble);
   } else if (spec.retry) {
     caseState = spec.retry.caseState;
     scramble = await scrambleTo(caseState);
@@ -212,9 +214,13 @@ export async function judgeAttempt(c: TrainerCase, facts: AttemptFacts, solver: 
 export const LADDER_WINDOW = 10;
 export const LADDER_THRESHOLD = 0.8;
 
-/** Whether `history` earns a level up from `level` at trainer `type` (below `maxLevel`). */
-export function earnsLevelUp(history: readonly TrainerAttempt[], type: string, level: number, maxLevel: number): boolean {
+/**
+ * Whether `history` earns a level up from `level` at trainer `type` (below
+ * `maxLevel`). `variant`: only attempts at it count (a 2x2 step in any colour
+ * is nearer than in one).
+ */
+export function earnsLevelUp(history: readonly TrainerAttempt[], type: string, level: number, maxLevel: number, variant?: string): boolean {
   if (level >= maxLevel) return false;
-  const recent = history.filter((x) => x.type === type && x.targetLength === level).slice(-LADDER_WINDOW);
+  const recent = history.filter((x) => x.type === type && x.targetLength === level && (variant === undefined || (x.slot ?? "") === variant)).slice(-LADDER_WINDOW);
   return recent.length >= LADDER_WINDOW && recent.filter((x) => x.overhead <= 0).length / recent.length >= LADDER_THRESHOLD;
 }
