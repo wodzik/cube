@@ -13,7 +13,7 @@ export function stepVerdict(overhead: number, optimalLength: number): StepVerdic
 }
 
 /** The verdict's colours: the text alone, and as a badge. */
-export const VERDICT_TEXT: Record<StepVerdict, string> = { optimal: "text-emerald-400", over: "text-amber-300", "far-over": "text-red-400" };
+export const VERDICT_TEXT: Record<StepVerdict, string> = { optimal: "text-emerald-400", over: "text-amber-300", "far-over": "text-red-300" };
 export const VERDICT_BADGE: Record<StepVerdict, string> = {
   optimal: "bg-emerald-500/15 text-emerald-300",
   over: "bg-amber-500/15 text-amber-300",

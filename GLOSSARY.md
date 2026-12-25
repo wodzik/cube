@@ -173,8 +173,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Ladder** — auto level-up after a window of optimal attempts.
 - **Trainer case** — the case drawn for one trainer attempt: its state, the
   scramble to it, the level and frame (`logic/trainerSession.ts`).
-- **Verdict** — the judgement of a trainer attempt: overhead over the optimum,
-  and which moves were wasted (didn't bring the step closer).
+- **Verdict** — the judgement of a trainer attempt: overhead over the optimum
+  (optimal, over, or far over — so many more turns that it was another way
+  altogether), and which moves were wasted (didn't bring the step closer).
 - **Pairs together** — an F2L case's pairs solved at once (multislotting), not
   one after another; the shortest way with R, U, L (and F) turns. Its
   counterpart is **pair by pair**: each pair by your algorithm for its case, in
