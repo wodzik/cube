@@ -126,10 +126,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Mirror** — the algorithm that does in the slot beside or behind what
   another does in this one (for a case with another number). Offered to start
   with in a slot the user hasn't done the case in.
-- **Execution cost** — how awkward an algorithm is to turn, worked out from
-  its notation alone: lower is easier, an easy flick is 1. Says nothing of risk
-  or practice. Orders a case's algorithms; never changes the default
-  algorithm by itself. 3×3×3 only.
+- **Execution cost** — how awkward an algorithm is to turn as it's written
+  (its fingering, regrips, rotations), as a number: lower is easier. Says
+  nothing of risk or practice. An AUF at either end of a last-layer algorithm
+  isn't part of it. 3×3×3 only.
 - **Overlay** — the user's sparse data (times, status, selection, own variants,
   hidden cases) layered over the bundled case JSON.
 - **Drill** — repeated execution of selected cases from a set-up position

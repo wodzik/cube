@@ -7,7 +7,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { executionCost } from "@wodzik/cubecore/core";
 
-const hand = process.argv[2] === "left" ? "left" : "right";
+const arg = process.argv[2] ?? "right";
+if (arg !== "left" && arg !== "right") {
+  console.error(`execution-cost-report: "${arg}" is not a hand (left, right)`);
+  process.exit(1);
+}
+const hand = arg;
 /** Clearly more: by this share, and by this much. */
 const SHARE = 1.15, BY = 1.5;
 
@@ -20,12 +25,16 @@ const LAST_LAYER = new Set(["anti-pll.json", "cmll.json", "coll.json", "edges-of
 interface Variant { name?: string; alg: string; isDefault?: boolean }
 interface Case { name: string; algList: Variant[] }
 
-const casesIn = (node: unknown, out: Case[] = []): Case[] => {
-  if (Array.isArray(node)) for (const n of node) casesIn(n, out);
+/** Every case under a node, named with the subgroup it's in (case names repeat across a set's slots). */
+const casesIn = (node: unknown, out: Case[] = [], within = ""): Case[] => {
+  if (Array.isArray(node)) for (const n of node) casesIn(n, out, within);
   else if (node && typeof node === "object") {
     const o = node as Record<string, unknown>;
-    if (Array.isArray(o.algList)) out.push(o as unknown as Case);
-    else for (const v of Object.values(o)) casesIn(v, out);
+    if (Array.isArray(o.algList)) out.push({ ...(o as unknown as Case), name: within ? `${within} / ${String(o.name)}` : String(o.name) });
+    else {
+      const here = Array.isArray(o.cases) && typeof o.name === "string" ? o.name : within;
+      for (const v of Object.values(o)) casesIn(v, out, here);
+    }
   }
   return out;
 };
@@ -52,5 +61,5 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
   total += variants; unknown += setUnknown; flagged += rows.length;
   lines.push(`\n## ${file} — ${cases.length} cases, ${variants} algorithms, ${rows.length} flagged${countAuf ? ", U at the ends counted" : ""}${setUnknown ? `, ${setUnknown} without a cost` : ""}\n`, ...rows);
 }
-console.log(`# Execution cost of the built-in defaults (${hand} hand)\n\n${casesSeen} cases, ${total} algorithms, ${flagged} defaults flagged (≥ ${Math.round((SHARE - 1) * 100)}% and ≥ ${BY} dearer than the case's cheapest), ${unknown} algorithms without a cost. Costed in ${Math.round(performance.now() - t0)} ms.`);
+console.log(`# Execution cost of the built-in defaults (${hand} hand)\n\n${casesSeen} cases, ${total} algorithms, ${flagged} defaults flagged (≥ ${Math.round((SHARE - 1) * 100)}% and ≥ ${BY} dearer than the case's cheapest), ${unknown} algorithms without a cost. Costed in ${Math.round(performance.now() - t0)} ms. The 3×3×3 sets with variants only: not the 2×2×2 sets, nor the blind ones.`);
 console.log(lines.join("\n"));
