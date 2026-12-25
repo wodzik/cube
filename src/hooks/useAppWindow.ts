@@ -18,7 +18,7 @@ const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault(); // no banner of the browser's own: the menu has the button
+    // (Not prevented: the browser's own offer stays, for screens that have no menu.)
     offered = e as InstallPromptEvent;
     tell();
   });
