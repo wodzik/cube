@@ -85,7 +85,7 @@ export function TrainerSummary({ attempt, analysis, optimalSolutions, findPairs,
       <div className="flex items-center gap-2">
         {hasOptimal && (
           <div
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide ${VERDICT_BADGE[stepVerdict(attempt.overhead, attempt.optimalLength)]}`}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide ${VERDICT_BADGE[stepVerdict(attempt.overhead, attempt.optimalLength, attempt.type)]}`}
           >
             {isOptimal ? "Optimal!" : `+${attempt.overhead} ${attempt.overhead === 1 ? "move" : "moves"} over optimal`}
           </div>

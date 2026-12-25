@@ -23,7 +23,7 @@ interface StepResultProps {
 export function StepResult({ attempt, analysis, optimalSolutions, onRetry }: StepResultProps) {
   const hasOptimal = attempt.optimalLength > 0;
   const isOptimal = attempt.overhead <= 0;
-  const tone = VERDICT_TEXT[hasOptimal ? stepVerdict(attempt.overhead, attempt.optimalLength) : "optimal"];
+  const tone = VERDICT_TEXT[hasOptimal ? stepVerdict(attempt.overhead, attempt.optimalLength, attempt.type) : "optimal"];
   const shortest = hasOptimal && !isOptimal ? optimalSolutions[0] : undefined;
   return (
     <section aria-label="The step just done" className="step-result w-full flex flex-col gap-1 px-1">
