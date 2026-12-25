@@ -60,7 +60,9 @@ import type { SessionConfig } from "../types/session";
 import type { AlgGroup, AlgorithmCase, DisplayConfig } from "../types/algorithm";
 import { formatTimeMs } from "../logic/statistics";
 import { timerTime } from "../logic/timerState";
-import { loadGroupView, saveGroupView, ATTACK_VIEW_KEY } from "../services/lastView";
+import { loadGroupView, saveGroupView, ATTACK_VIEW_KEY, ATTACK_VIEW_KEY_2X2 } from "../services/lastView";
+import { usePuzzle } from "../hooks/usePuzzle";
+import { setupFor } from "../logic/puzzle";
 
 const ATTACK_CONFIG: SessionConfig = {
   mode: "attack",
@@ -128,8 +130,11 @@ function AttackPageInner() {
   const { maskMoves, toggleMaskMoves } = useMaskMoves();
 
   // Where you were when you last left this tab (validated against what is Attack-enabled now).
-  const [restoredView] = useState(() => loadGroupView(ATTACK_VIEW_KEY, { attackOnly: true }));
-  const [group, setGroup] = useState<AlgGroup>(() => restoredView?.group ?? "oll");
+  // (The page is on one puzzle — App remounts it on the other — with its own groups and last view.)
+  const puzzle = usePuzzle();
+  const viewKey = puzzle === "2x2" ? ATTACK_VIEW_KEY_2X2 : ATTACK_VIEW_KEY;
+  const [restoredView] = useState(() => loadGroupView(viewKey, { attackOnly: true, puzzle }));
+  const [group, setGroup] = useState<AlgGroup>(() => restoredView?.group ?? (puzzle === "2x2" ? "2x2-ortega-oll" : "oll"));
   const viewPrefs = useCaseViewPrefs(group.startsWith("f2l"), "attack");
   /** When the active group hasSubgroups: null = browsing the folder grid, set = drilled into one subgroup's own queue. */
   const [activeSubgroupId, setActiveSubgroupId] = useState<string | null>(() => restoredView?.subgroup ?? null);
@@ -199,8 +204,8 @@ function AttackPageInner() {
   };
 
   useEffect(() => {
-    saveGroupView(ATTACK_VIEW_KEY, group, activeSubgroupId);
-  }, [group, activeSubgroupId]);
+    saveGroupView(viewKey, group, activeSubgroupId);
+  }, [viewKey, group, activeSubgroupId]);
 
   useEffect(() => {
     const meta = getGroupMeta(group);
@@ -228,7 +233,7 @@ function AttackPageInner() {
   const drill = useCaseDrill({
     view,
     armKey: `${variant?.id}|${restartToken}`,
-    arm: () => (variant ? { alg: variant.alg, setup: buildCaseSetupAlg(variant.alg) } : null),
+    arm: () => (variant ? { alg: variant.alg, setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)) } : null),
     onComplete: ({ timeMs, state: done }) => {
       if (!currentCase || !variant) return;
       const endTime = done.endTime!;

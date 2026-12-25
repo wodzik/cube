@@ -18,6 +18,8 @@ export const PRACTICE_VIEW_KEY = "nact_last_view_practice";
 /** The same, in 2x2 puzzle mode. */
 export const PRACTICE_VIEW_KEY_2X2 = "nact_last_view_practice_2x2";
 export const ATTACK_VIEW_KEY = "nact_last_view_attack";
+/** The same, in 2x2 puzzle mode. */
+export const ATTACK_VIEW_KEY_2X2 = "nact_last_view_attack_2x2";
 export const ACADEMY_VIEW_KEY = "nact_last_view_academy";
 
 function readJson(key: string): unknown {
