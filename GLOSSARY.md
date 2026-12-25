@@ -38,6 +38,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   the smart cube that connects (ADR 15). _Avoid_: 2x2 section, 2x2 tab.
 - **2x2 state** — a cube state whose corners are the cube. It has no centres:
   solved, or the same position, whichever way it is turned.
+- **Hold hint** — the picture of a smart 2x2 as it is now, under a case that
+  is on the screen only (Algorithms, Time Attack, Steps in Recognize, Versus
+  cases): the cube held like the picture is the cube whose R, U and F the
+  screen follows. A 3x3's centres say that; a 2x2 has none.
 - **Ortega** — the 2x2 method in three steps: a face, **Ortega OLL** (orient
   the other face: 7 cases), **PBL** (permute both layers: 6 cases).
 - **CLL** — 2x2 cases with the bottom layer solved: the top's corners oriented

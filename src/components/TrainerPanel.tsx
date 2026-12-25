@@ -20,6 +20,7 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useRef } from "
 import { TrainLayout, type PhoneView, type TrainLayoutMode } from "./TrainLayout";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { CubeOptions } from "./CubeOptions";
+import { PocketHold } from "./PocketHold";
 import type { CaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { CubeVisualisation, type CubeVisualisationRef, type VisualizationMode } from "./CubeVisualisation";
 import type { StickeringMaskOrbits } from "../types/cube";
@@ -167,6 +168,8 @@ export interface TrainerPanelProps {
   showFlatView?: boolean;
   /** The page's view options (back of the cube, flat view), for Cube options under the cube. */
   viewPrefs?: CaseViewPrefs;
+  /** The case is on the screen only, turned from there on the cube: a smart 2x2 is told how to be held (PocketHold). */
+  caseOnScreen?: boolean;
   /**
    * Rendered as a full-cover overlay directly on top of the cube (dimming
    * it) — e.g. a "Preparing engine…" state while a trainer regenerates for
@@ -268,6 +271,7 @@ export function TrainerPanel({
   flatCubeRef,
   showFlatView = false,
   viewPrefs,
+  caseOnScreen = false,
   cubeOverlay,
   cameraLatitude,
   cameraLongitude,
@@ -457,6 +461,7 @@ export function TrainerPanel({
           </div>
           <div className="tp-cube-options flex flex-wrap items-center justify-center gap-2">
             <CubeOptions prefs={viewPrefs} />
+            {caseOnScreen && <PocketHold />}
           </div>
         </div>
       }

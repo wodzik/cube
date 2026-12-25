@@ -487,6 +487,7 @@ function AttackPageInner() {
           </button>
         </div>
       }
+      caseOnScreen
       cubeRef={cubeRef}
       visualization="3D"
       {...resolveStickeringProps(displayConfig.stickering)}

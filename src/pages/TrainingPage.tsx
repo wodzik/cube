@@ -941,6 +941,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
             </div>
           ) : undefined
         }
+        caseOnScreen={!onCube}
         cubeRef={cubeRef}
         visualization={onCube ? "3D" : displayConfig.cubeVisualization}
         cubeMask={onCube ? setupMask : undefined}

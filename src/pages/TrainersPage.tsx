@@ -870,6 +870,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
           </div>
         ) : undefined
       }
+      caseOnScreen={shown?.virtual ?? settings.virtual}
       cubeRef={cubeRef}
       visualization="3D"
       cubeMask={mask}

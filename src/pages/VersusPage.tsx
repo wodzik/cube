@@ -53,6 +53,7 @@ import { frameQuaternion } from "../logic/frameView";
 import { CROSS_LEVELS, type VersusCase, type VersusPool, generateVersusCase, poolKinds, sanitizePool } from "../logic/versusCases";
 import { POCKET_SETS, type PocketPool, type PocketSetId, generatePocketCase, sanitizePocketPool } from "../logic/versusPocketCases";
 import { type Puzzle, cubeSizeOf, puzzleSolved, samePosition } from "../logic/puzzle";
+import { PocketHold } from "../components/PocketHold";
 import { usePuzzle } from "../hooks/usePuzzle";
 
 const NAMES_KEY = "nact_versus_names";
@@ -758,6 +759,7 @@ function PlayerSide({
       <div className={`w-full aspect-square ${compact ? "max-w-32 sm:max-w-44 md:max-w-60" : "max-w-40 sm:max-w-56 md:max-w-80"}`}>
         <div ref={playerHost} className="size-full" />
       </div>
+      {casesMode && <PocketHold cube={session} />}
       {!session && (
         <button onClick={onConnect} className="btn-secondary text-xs" style={{ color: colour, borderColor: tint(colour, 33) }} title="Connect this player's cube">
           <Bluetooth size={13} /> Connect cube
