@@ -11,6 +11,12 @@ const hand = process.argv[2] === "left" ? "left" : "right";
 /** Clearly more: by this share, and by this much. */
 const SHARE = 1.15, BY = 1.5;
 
+/**
+ * Sets of the whole last layer: a U at either end of their algorithms is an AUF, the case's and not the algorithm's, so
+ * it isn't counted. Everywhere else (an F2L pair, a last slot) a U at the end is a turn the algorithm asks for.
+ */
+const LAST_LAYER = new Set(["anti-pll.json", "cmll.json", "coll.json", "edges-of-the-last-layer.json", "formatted_oll.json", "formatted_pll.json", "zbll.json"]);
+
 interface Variant { name?: string; alg: string; isDefault?: boolean }
 interface Case { name: string; algList: Variant[] }
 
@@ -30,11 +36,12 @@ const lines: string[] = [];
 const t0 = performance.now();
 for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
   const cases = casesIn(JSON.parse(readFileSync(join(dir, file), "utf8")));
+  const countAuf = !LAST_LAYER.has(file);
   const rows: string[] = [];
   let setUnknown = 0, variants = 0;
   for (const c of cases) {
     casesSeen++;
-    const costed = c.algList.map((v) => ({ v, cost: executionCost(v.alg, { hand }) }));
+    const costed = c.algList.map((v) => ({ v, cost: executionCost(v.alg, { hand, countAuf }) }));
     variants += costed.length;
     setUnknown += costed.filter((x) => x.cost === null).length;
     const def = costed.find((x) => x.v.isDefault) ?? costed[0];
@@ -43,7 +50,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
     if (def.cost >= best.cost! * SHARE && def.cost - best.cost! >= BY) rows.push(`- **${c.name}**: default ${def.cost} \`${def.v.alg}\` → ${best.cost} \`${best.v.alg}\``);
   }
   total += variants; unknown += setUnknown; flagged += rows.length;
-  lines.push(`\n## ${file} — ${cases.length} cases, ${variants} algorithms, ${rows.length} flagged${setUnknown ? `, ${setUnknown} without a cost` : ""}\n`, ...rows);
+  lines.push(`\n## ${file} — ${cases.length} cases, ${variants} algorithms, ${rows.length} flagged${countAuf ? ", U at the ends counted" : ""}${setUnknown ? `, ${setUnknown} without a cost` : ""}\n`, ...rows);
 }
 console.log(`# Execution cost of the built-in defaults (${hand} hand)\n\n${casesSeen} cases, ${total} algorithms, ${flagged} defaults flagged (≥ ${Math.round((SHARE - 1) * 100)}% and ≥ ${BY} dearer than the case's cheapest), ${unknown} algorithms without a cost. Costed in ${Math.round(performance.now() - t0)} ms.`);
 console.log(lines.join("\n"));
