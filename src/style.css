@@ -386,11 +386,14 @@ body {
     flex-direction: column-reverse;
   }
   .train-layout[data-phone="solving"][data-phone-show="both"] .tp-cube-cell {
-    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - 20rem)), 30rem);
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - 21.5rem)), 30rem);
   }
-  /* The next scramble with the last step's result above it: the cube gives it room. */
+  /* Steps' line of session figures under the cube, and the last step's result above the next scramble: the cube gives them room. */
+  .train-layout[data-phone="mixing"]:has(.step-session) .tp-cube-cell {
+    width: clamp(9rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 23.5rem)), 30rem);
+  }
   .train-layout[data-phone="mixing"]:has(.step-result) .tp-cube-cell {
-    width: clamp(9rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 22.5rem)), 30rem);
+    width: clamp(9rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 29.5rem)), 30rem);
   }
   /* A case on the screen: no scramble to show, so its place is the last
      step's result — kept whether there's one or not, the cube staying put —
@@ -421,7 +424,7 @@ body {
     padding-right: 2.75rem;
   }
   .train-layout[data-phone="case"] .tp-cube-cell {
-    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 25rem)), 30rem);
+    width: clamp(11rem, min(calc(100vw - 1.5rem), calc(100dvh - var(--header-h) - 26.5rem)), 30rem);
   }
 }
 
@@ -458,6 +461,7 @@ body {
     grid-area: cube;
   }
   .train-layout[data-phone="mixing"] .tp-cube-cell,
+  .train-layout[data-phone="mixing"]:has(.step-session) .tp-cube-cell,
   .train-layout[data-phone="mixing"]:has(.step-result) .tp-cube-cell,
   .train-layout[data-phone="case"] .tp-cube-cell {
     width: clamp(9rem, min(42vw, calc(100dvh - var(--header-h) - 8.5rem)), 30rem);
