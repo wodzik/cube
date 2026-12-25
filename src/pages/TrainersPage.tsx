@@ -27,7 +27,7 @@
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, Lightbulb, Repeat2, Trash2, TrendingUp, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, Lightbulb, Repeat2, Trash2, TrendingUp, RefreshCw } from "lucide-react";
 import {
   type Frame,
   type Move,
@@ -77,6 +77,8 @@ import { cubecoreSolver } from "../services/cubecoreSolver";
 import { getTrainerAttempts, saveTrainerAttempt, deleteTrainerAttempt } from "../services/trainerStore";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
+import { useIsPhone } from "../hooks/usePhoneSolve";
+import { StepResult } from "../components/StepResult";
 import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
@@ -114,6 +116,8 @@ interface Settings {
   slots: F2LSlot[];
   bottom: Record<Family, Face>;
   virtual: boolean;
+  /** The cube put out of sight while the step is turned (it's back for the next case). */
+  hideCube: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -124,6 +128,7 @@ const DEFAULT_SETTINGS: Settings = {
   slots: ["FR"],
   bottom: { ...DEFAULT_BOTTOM },
   virtual: false,
+  hideCube: false,
 };
 
 function readSettings(): Settings {
@@ -555,7 +560,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   // The verdict (and a notice) stays until the next scramble — or, in case mode, the next attempt — begins.
   useEffect(() => {
     if (!summary && !info) return;
-    const started = (state.phase === "setup" || (current?.virtual && state.phase === "active")) && state.moveLog.length > 0;
+    // (Case mode passes through "setup" on its way to the next case, the last attempt's moves still in the log: only a turn counts there.)
+    const started = (current?.virtual ? state.phase === "active" : state.phase === "setup") && state.moveLog.length > 0;
     if (started) {
       setSummary(null);
       setInfo(null);
@@ -662,13 +668,36 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
               ? `${moveCount} moves · optimal ${shown.level}`
               : `${moveCount} moves`
             : null;
+  // A phone (ADR 14): the cube is what's read — the case in Recognize, the turns once solving — with a small timer under it.
+  const isPhone = useIsPhone();
+  /** The step just done, under the cube in the timer's place until the next turn (the full verdict is below the fold on a phone). */
+  const phoneResult = isPhone && summary && state.phase !== "active" ? summary : null;
+  /** Hidden while turning (the option), unless shown for this attempt by a tap. */
+  const [cubeShownFor, setCubeShownFor] = useState<TrainerCase | null>(null);
+  const cubeHidden = settings.hideCube && state.phase === "active" && cubeShownFor !== current;
+  const phoneView = { phase: settings.virtual ? "case" : state.phase === "ready" || state.phase === "active" ? "solving" : "mixing", show: "both" } as const;
   const loadingText = isGenerating
     ? "Generating a case… (the first one of a kind builds its tables)"
-    : (genError ?? (shown?.virtual ? "Recognize — no scramble: the case is on the screen; recognise it and solve it from there" : undefined));
+    : // (A phone has the mode's name in the bar and the cube right under it: the line would only push the cube down.)
+      (genError ?? (shown?.virtual && !isPhone ? "Recognize — no scramble: the case is on the screen; recognise it and solve it from there" : undefined));
   const canHint = shown && (["cmll", "oll", "pll", "f2l"].includes(shown.def.id) || shown.def.stage(shown.variant, shown.slots) !== null);
 
   return (
+    <>
     <TrainerPanel
+      phone={phoneView}
+      hideTimer={!!phoneResult}
+      centerTop={
+        phoneResult ? (
+          <StepResult
+            key={phoneResult.attempt.id}
+            attempt={phoneResult.attempt}
+            analysis={phoneResult.analysis}
+            optimalSolutions={phoneResult.optimalSolutions}
+            onRetry={phoneResult.attempt.caseState ? () => retryAttempt(phoneResult.attempt) : undefined}
+          />
+        ) : undefined
+      }
       header={
         <PageBar
           title="Steps"
@@ -688,6 +717,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
               </div>
               <PageOptions>
                 <BottomColourRow label={family === "roux" ? "Block's bottom colour" : "Colour down"} value={bottom} onChange={changeBottom} />
+                <SwitchRow label="Hide the cube while turning" hint="From your first turn to the step done — the case is planned, then turned unseen; a tap shows it" on={settings.hideCube} onToggle={() => setSettings({ hideCube: !settings.hideCube })} />
                 {def.levels && (
                   <SwitchRow
                     label="Ladder"
@@ -825,6 +855,11 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
             <RefreshCw size={20} className="text-gray-500 animate-spin" />
             <span className="text-sm font-medium text-gray-400">{loadingText}</span>
           </div>
+        ) : cubeHidden ? (
+          <button onClick={() => setCubeShownFor(current)} className="size-full flex flex-col items-center justify-center gap-1 rounded-2xl bg-gray-950 text-sm text-gray-400" title="Show the cube for this attempt">
+            <EyeOff size={22} />
+            Cube hidden — tap to show
+          </button>
         ) : undefined
       }
       cameraLatitude={isRouxView ? -25 : undefined}
@@ -939,6 +974,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         ) : undefined
       }
     />
+    </>
   );
 }
 

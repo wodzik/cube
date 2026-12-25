@@ -54,10 +54,17 @@ interface TrainLayoutProps {
   phone?: PhoneView;
 }
 
-/** `phase`: what's going on. `show`: what a running solve leaves on the screen beside its stages. */
+/**
+ * `phase`: what's going on — mixing (the scramble and the cube), solving (the
+ * page's bars put away), or a case on the screen to be recognised and turned
+ * from there (the cube as large as fits with a small timer under it, the bars
+ * staying: the case is there from one attempt's end to the next one's).
+ * `show`: what a running solve leaves on the screen beside its stages — the
+ * timer, the cube, or the cube with a small timer under it.
+ */
 export interface PhoneView {
-  phase: "mixing" | "solving";
-  show: "timer" | "cube";
+  phase: "mixing" | "solving" | "case";
+  show: "timer" | "cube" | "both";
 }
 
 const CHART_MIN_PX = 240;
