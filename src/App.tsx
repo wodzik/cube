@@ -38,6 +38,7 @@ const RecognitionPage = lazy(() => import("./pages/RecognitionPage"));
 const PocketRecognitionPage = lazy(() => import("./pages/PocketRecognitionPage"));
 const VersusPage = lazy(() => import("./pages/VersusPage"));
 const AnalyzePage = lazy(() => import("./pages/AnalyzePage"));
+const PocketAnalyzePage = lazy(() => import("./pages/PocketAnalyzePage"));
 const CaseStatsPage = lazy(() => import("./pages/CaseStatsPage"));
 const PocketCaseStatsPage = lazy(() => import("./pages/PocketCaseStatsPage"));
 const InsightsPage = lazy(() => import("./pages/InsightsPage"));
@@ -52,14 +53,17 @@ const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
 type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" | "versus" | "analyze" | "stats" | "insights" | "academy" | "debug";
 
 /** The pages a 2x2 has (GLOSSARY: Puzzle); the rest are about the 3x3 and its methods. */
-const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "trainer", "bld", "recognition", "versus", "academy", "debug", "stats"]);
+const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "trainer", "bld", "recognition", "versus", "academy", "debug", "stats", "analyze"]);
+
+/** A page's line in the menu where a 2x2's is another. */
+const POCKET_HINT: Partial<Record<Tab, string>> = { analyze: "Short Ortega, CLL and EG solutions" };
 
 /** The menu for a puzzle: a 2x2's without the pages it hasn't got, a menu of one page as that page. */
 function navFor(puzzle: Puzzle): NavEntry<Tab>[] {
   if (puzzle === "3x3") return NAV;
   return NAV.flatMap((entry): NavEntry<Tab>[] => {
     if (entry.item) return POCKET_TABS.has(entry.item.id) ? [entry] : [];
-    const items = entry.menu!.items.filter((i) => POCKET_TABS.has(i.id));
+    const items = entry.menu!.items.filter((i) => POCKET_TABS.has(i.id)).map((i) => (POCKET_HINT[i.id] ? { ...i, hint: POCKET_HINT[i.id] } : i));
     return items.length === 0 ? [] : items.length === 1 ? [{ item: { id: items[0].id, label: items[0].label } }] : [{ menu: { ...entry.menu!, items } }];
   });
 }
@@ -218,7 +222,7 @@ function AppShell() {
           {tab === "bld" && (puzzle === "2x2" ? <PocketBldPage /> : <BldTrainerPage />)}
           {tab === "recognition" && (puzzle === "2x2" ? <PocketRecognitionPage /> : <RecognitionPage />)}
           {tab === "versus" && <VersusPage />}
-          {tab === "analyze" && <AnalyzePage request={analyzeRequest} />}
+          {tab === "analyze" && (puzzle === "2x2" ? <PocketAnalyzePage request={analyzeRequest} /> : <AnalyzePage request={analyzeRequest} />)}
           {tab === "stats" && (puzzle === "2x2" ? <PocketCaseStatsPage /> : <CaseStatsPage />)}
           {tab === "insights" && <InsightsPage />}
           {tab === "academy" && (puzzle === "2x2" ? <PocketAcademyPage /> : <AcademyPage />)}

@@ -138,6 +138,15 @@ function indexNow(): Index {
   return (index = { solved, orient: casesOf("2x2-ortega-oll") });
 }
 
+/** The cases of these sets that solve the position, each with the side that is down for its algorithm (for a line a solver could go: logic/pocketAnalysis). */
+export function pocketCasesAt(state: State, sets: readonly PocketStepSet[]): { case: PocketStepCase; alg: Move[]; down: string | null }[] {
+  return (indexNow().solved.get(pocketKey(state)) ?? []).filter((h) => sets.includes(h.c.set)).map((h) => ({ case: { set: h.c.set, name: h.c.name, length: h.c.length }, alg: h.c.alg, down: h.down }));
+}
+/** Ortega's OLL cases with their algorithms. */
+export function pocketOrientCases(): { case: PocketStepCase; alg: Move[] }[] {
+  return indexNow().orient.map((c) => ({ case: { set: c.set, name: c.name, length: c.length }, alg: c.alg }));
+}
+
 /** The axis the side of one of these colours is on in this position (its turns are the top's and the bottom's); the top's own where none is whole. */
 function topAxis(state: State, colours: readonly string[]): readonly string[] {
   const f = pocketFacelets(state);

@@ -318,6 +318,18 @@ function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMo
                 <RotateCcw size={13} /> Use this scramble
               </button>
             )}
+            {!readOnly && (
+              <button
+                onClick={() => {
+                  onClose();
+                  openAnalyze({ scramble: record.scramble, solve: { moves: record.reducedMoves, timeMs: record.isDNF ? undefined : record.timeMs, moveCount: record.moveCount } });
+                }}
+                className="btn-secondary shrink-0"
+                title="The scramble through Ortega, CLL and EG, step by step — with your solve next to it"
+              >
+                <Sparkles size={13} /> Analyze
+              </button>
+            )}
           </div>
 
           <PocketSolveSteps record={record} moveCountOnly={moveCountOnly} onOpenCase={readOnly ? undefined : onClose} />
