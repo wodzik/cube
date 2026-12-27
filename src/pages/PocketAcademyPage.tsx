@@ -11,11 +11,11 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, Check, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, Play, RefreshCw } from "lucide-react";
 import type { State } from "@wodzik/cubecore/core";
 import { POCKET_FIRST_SOLVE, type PocketStage, type PocketStageId, pocketStage } from "../data/pocketAcademy";
 import { POCKET_GUIDES, guideById } from "../data/guides";
-import { type Attempt, NOT_THERE, attemptAfter, pocketItemDone, pocketNextItem, pocketPathCount, pocketStageDone } from "../logic/pocketAcademy";
+import { type Attempt, attemptAfter, beginAttempt, pocketItemDone, pocketNextItem, pocketPathCount, pocketStageDone, pocketStageReady } from "../logic/pocketAcademy";
 import { timerTime } from "../logic/timerState";
 import { markPocketStageDone, pocketAcademyProgress, usePocketAcademyProgress } from "../services/pocketAcademyProgress";
 import { useBackLayer } from "../hooks/useBackLayer";
@@ -152,76 +152,74 @@ function Stage({ stage, onOpen, onGuides, onOpenGuide }: StageProps) {
   const session = cube.session;
 
   /**
-   * Where the cube is with the step: not there yet, at its start (`turns`
-   * made from there; `start`: when the clock began), or done (`end`). Done
-   * stays until "Again": what is turned after it belongs to the next step.
+   * The attempt at the step, from "Start" on a cube at its start (the cube
+   * can't tell where a scramble ends, nor which layer is meant) to the step
+   * done. Done stays until "Again": what is turned after it is the next step's.
    */
-  const [at, setAt] = useState<Attempt>(NOT_THERE);
+  const [at, setAt] = useState<Attempt | null>(null);
   const atRef = useRef(at);
   atRef.current = at;
-  const lastTurnRef = useRef<number | null>(null);
   const [solved, setSolved] = useState<number[]>([]);
   const [cubeState, setCubeState] = useState<State | null>(() => session?.state ?? null);
-  const again = () => {
-    // The cube may be at the step's start already (scrambled while the result stood).
-    const next = cubeState ? attemptAfter(NOT_THERE, stage.id, cubeState, false, performance.now(), Infinity) : NOT_THERE;
+  const put = (next: Attempt | null) => {
     atRef.current = next;
     setAt(next);
   };
+  const begin = () => put(session ? beginAttempt(stage.id, session.state) : null);
 
   useEffect(() => {
     if (!session) {
       setCubeState(null);
-      atRef.current = NOT_THERE;
-      setAt(NOT_THERE);
+      put(null);
       return;
     }
-    const see = (state: State, turned: boolean) => {
-      setCubeState(state);
-      const now = performance.now();
-      const sinceTurn = lastTurnRef.current === null ? Infinity : now - lastTurnRef.current;
-      if (turned) lastTurnRef.current = now;
+    view.setState(session.state);
+    setCubeState(session.state);
+    return session.on("state", (e) => {
+      setCubeState(e.state);
       const was = atRef.current;
-      if (was.end !== null) return;
-      const next = attemptAfter(was, stage.id, state, turned, now, sinceTurn);
-      if (next.end !== null && next.start !== null) {
+      if (e.reason !== "move") {
+        view.setState(e.state);
+        // The cube marked solved, or put right after a missed turn: an attempt under way isn't one any more.
+        if (was && was.end === null) put(null);
+        return;
+      }
+      if (!was || was.end !== null) return;
+      const next = attemptAfter(was, stage.id, e.state, performance.now());
+      if (next.end !== null) {
         setSolved((all) => [...all, next.end! - next.start!]);
         markPocketStageDone(stage.id);
       }
-      atRef.current = next;
-      setAt(next);
-    };
-    view.setState(session.state);
-    see(session.state, false);
-    return session.on("state", (e) => {
-      if (e.reason !== "move") view.setState(e.state);
-      see(e.state, e.reason === "move");
+      put(next);
     });
   }, [session, stage.id, view]);
 
   const done = pocketItemDone(stage, progress);
-  const justDone = at.end !== null;
+  const justDone = !!at && at.end !== null;
+  const going = !!at && at.end === null;
   const next = pocketNextItem(progress, stage);
   const number = POCKET_FIRST_SOLVE.indexOf(stage) + 1;
-  const already = cubeState !== null && !at.ready && pocketStageDone(stage.id, cubeState);
-  /** The step before it done and this one a turn away: no case of it (one time in six the corners come out home). */
-  const skipped = cubeState !== null && !at.ready && !already && stage.id === "corners" && pocketStageDone("top", cubeState);
+  const ready = cubeState !== null && pocketStageReady(stage.id, cubeState);
+  const already = cubeState !== null && pocketStageDone(stage.id, cubeState);
+  const before = POCKET_FIRST_SOLVE[number - 2];
+  /** What comes before it is there, and this step a turn away: nothing to do (one time in six the corners come out home; a layer nearly made). */
+  const tooNear = cubeState !== null && !ready && !already && (!before || pocketStageDone(before.id, cubeState));
 
   const hintText = justDone
-    ? "Done. Go on — or press Again and do it once more."
+    ? "Done. Go on — or do it again."
     : !cube.connected
       ? "Connect a smart 2x2 to do it here — or do it on your own cube and tick it off"
-      : at.ready
-        ? at.start !== null
-          ? null
-          : stage.id === "layer"
-            ? "Scramble it, then stop for a moment: the step begins with your next turn."
-            : "Your cube is where this step starts. Go."
-        : already
-          ? `Your cube has this done already. ${stage.from}`
-          : skipped
-            ? "One turn from solved: nothing to do here. Scramble again."
-            : stage.from;
+      : going
+        ? at.start === null
+          ? "Go."
+          : null
+        : ready
+          ? "Your cube is where this step starts. Press Start, then go."
+          : already
+            ? `Your cube has this done already. ${stage.from}`
+            : tooNear
+              ? "One turn from done: nothing to do here. Scramble again."
+              : stage.from;
 
   return (
     <TrainerPanel
@@ -280,8 +278,8 @@ function Stage({ stage, onOpen, onGuides, onOpenGuide }: StageProps) {
           )}
         </div>
       }
-      time={timerTime(at.start, at.end, at.start !== null && at.end === null)}
-      timerState={justDone ? "solved" : at.start !== null ? "solving" : "idle"}
+      time={timerTime(at?.start ?? null, at?.end ?? null, going && at.start !== null)}
+      timerState={justDone ? "solved" : going && at.start !== null ? "solving" : "idle"}
       hintText={hintText}
       controls={
         <div className="flex flex-wrap justify-center gap-2">
@@ -290,9 +288,27 @@ function Stage({ stage, onOpen, onGuides, onOpenGuide }: StageProps) {
               <Check size={13} /> {done ? "Not done after all" : "I did it on my cube"}
             </button>
           )}
-          {justDone && (
-            <button onClick={again} className="btn-secondary text-xs">
-              <RefreshCw size={13} /> Again
+          {cube.connected && !going && (
+            <button
+              onClick={begin}
+              disabled={!ready && !justDone}
+              title={ready ? "Begin the step: the clock starts with your first turn" : stage.from}
+              className={`${justDone ? "btn-secondary" : "btn-primary"} text-xs disabled:opacity-40 disabled:cursor-not-allowed`}
+            >
+              {justDone ? (
+                <>
+                  <RefreshCw size={13} /> Again
+                </>
+              ) : (
+                <>
+                  <Play size={13} /> Start
+                </>
+              )}
+            </button>
+          )}
+          {going && (
+            <button onClick={() => put(null)} className="btn-secondary text-xs">
+              Stop
             </button>
           )}
           {done && next && (

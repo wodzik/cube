@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { applyMoves, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
+import { applyMoves, isPocketSolved, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
 import { pocketScramble, seededRandom } from "@wodzik/cubecore/solve";
 import { invertSequence } from "./moveParser";
 import { SUNE, SWAP } from "../data/pocketAcademy";
-import { type Attempt, MIN_TURNS, NOT_THERE, SCRAMBLE_STOP_MS, attemptAfter, pocketStageDone, pocketStageReady } from "./pocketAcademy";
+import { type Attempt, attemptAfter, beginAttempt, pocketStageDone, pocketStageReady } from "./pocketAcademy";
 
 const plain = (alg: string) => alg.replace(/[()]/g, "");
 const before = (alg: string, lead = "") => applyMoves(solvedState(), `${lead} ${invertSequence(plain(alg).split(/\s+/)).join(" ")}`);
@@ -67,97 +67,79 @@ describe("the 2x2's first solve on a cube", () => {
 });
 
 describe("an attempt at a stage, turn by turn", () => {
-  /** The turns made one after another, `gap` ms apart, from `from`. */
-  function run(stage: "layer" | "top" | "corners", from: string, turns: string, gap = 300, was: Attempt = NOT_THERE) {
-    let state = applyMoves(solvedState(), from);
-    let at = attemptAfter(was, stage, state, false, 0, Infinity);
-    let now = 0;
-    for (const t of turns.split(/\s+/).filter(Boolean)) {
-      state = applyMoves(state, t);
-      now += gap;
-      at = attemptAfter(at, stage, state, true, now, gap);
-    }
-    return { at, state };
-  }
   const undone = (alg: string) => invertSequence(plain(alg).split(/\s+/)).join(" ");
-
-  it("a turn and its undo is no first layer; nor is one on a solved cube", () => {
-    expect(run("layer", "", "R U U'").at).toEqual(NOT_THERE);
-    expect(run("layer", "", "R R'").at.end).toBeNull();
-  });
-
-  it("the A + B hold, a turn and back, is no top done", () => {
-    const { at } = run("top", `z2 ${undone(SWAP)}`, "R R'");
-    expect(at.end).toBeNull();
-  });
-
-  it("Sune from its case is the top done, timed from its first turn", () => {
-    const { at } = run("top", `z2 ${undone(SUNE)}`, SUNE);
-    // (Not a turn early, where the left layer is whole and the right side one colour: the top is the first layer's.)
-    expect(at.end).toBe(7 * 300);
-    expect(at.start).toBe(300);
-    expect(at.turns).toBeGreaterThanOrEqual(MIN_TURNS.top);
-  });
-
-  it("the first layer: the clock waits for a stop in the turning, then starts", () => {
-    // Scrambled without a stop, then solved straight on: all of it is the scramble's, and no step done.
-    const scramble = "R U F R' U2 F' R U'";
-    const straight = run("layer", "", `${scramble} ${undone(scramble)}`);
-    expect(straight.at).toEqual(NOT_THERE);
-    // A layer that comes up in the scramble is no first layer either.
-    expect(run("layer", "", "R U R U' F' U'").at.end).toBeNull();
-    // With a stop after the scramble: timed from the turn after it.
-    const scrambled = run("layer", "", scramble);
-    expect(scrambled.at).toMatchObject({ ready: true, start: null, end: null });
-    let state = scrambled.state;
-    let at = scrambled.at;
-    let now = 10_000;
-    let gap = SCRAMBLE_STOP_MS + 1;
-    for (const t of undone(scramble).split(" ")) {
+  /** An attempt begun at `from`, then these quarter turns, 300 ms apart. */
+  function run(stage: "layer" | "top" | "corners", from: string, turns: string) {
+    let state = applyMoves(solvedState(), from);
+    let at = beginAttempt(stage, state)!;
+    expect(at).not.toBeNull();
+    let now = 0;
+    const seen: Attempt[] = [];
+    for (const t of quarters(turns)) {
       state = applyMoves(state, t);
-      at = attemptAfter(at, "layer", state, true, now, gap);
-      if (at.end === null) expect(at.start).toBe(10_000);
-      now += 200;
-      gap = 200;
+      now += 300;
+      at = attemptAfter(at, stage, state, now);
+      seen.push(at);
     }
-    expect(at.end).not.toBeNull();
-    expect(at.start).toBe(10_000);
+    return { at, state, seen };
+  }
+  /** As the cube reports them: a half turn is two. */
+  const quarters = (alg: string) => plain(alg).split(/\s+/).filter(Boolean).flatMap((t) => (t.endsWith("2") ? [t[0], t[0]] : [t]));
+
+  it("begins only where the stage can: not done, what comes before it there, and more than a turn away", () => {
+    expect(beginAttempt("layer", solvedState())).toBeNull();
+    expect(beginAttempt("layer", applyMoves(solvedState(), "R"))).toBeNull();
+    expect(beginAttempt("layer", applyMoves(solvedState(), "R U F R' U2 F'"))).not.toBeNull();
+    expect(beginAttempt("top", applyMoves(solvedState(), "R U F R' U2 F'"))).toBeNull();
+    expect(beginAttempt("top", before(SUNE, "z2"))).not.toBeNull();
+    expect(beginAttempt("corners", applyMoves(solvedState(), "U"))).toBeNull();
+    expect(beginAttempt("corners", before(SWAP))).not.toBeNull();
+  });
+
+  it("Sune from its case is the top done on its last turn, timed from its first", () => {
+    const { at, seen } = run("top", `z2 ${undone(SUNE)}`, SUNE);
+    // (Not a turn early, where the left layer is whole and the right side one colour: the top is the first layer's.)
+    expect(seen.filter((a) => a.end !== null).length).toBe(1);
+    expect(at).toMatchObject({ turns: 8, start: 300, end: 8 * 300 });
+  });
+
+  it("a turn and its undo is no step done", () => {
+    expect(run("top", `z2 ${undone(SUNE)}`, "R R' U U'").at.end).toBeNull();
+    expect(run("layer", "R U F R' U2 F'", "R R' F F'").at.end).toBeNull();
+    expect(run("corners", undone(SWAP), "R R'").at.end).toBeNull();
+  });
+
+  it("the first layer is done when a layer stands, and the corners when the cube is solved", () => {
+    const scramble = "R U F R' U2 F' R U'";
+    const layer = run("layer", scramble, undone(scramble));
+    expect(layer.at.end).not.toBeNull();
+    expect(layer.at.start).toBe(300);
+    const corners = run("corners", undone(SWAP), SWAP);
+    expect(corners.at.end).toBe(quarters(SWAP).length * 300);
+    expect(isPocketSolved(corners.state)).toBe(true);
   });
 
   it("done stays done: what is turned after it starts nothing", () => {
     const first = run("top", `z2 ${undone(SUNE)}`, SUNE);
-    const after = run("top", "", "", 300, first.at);
-    expect(after.at).toEqual(first.at);
-    // The cube marked solved, or resynced, in the middle of one: no step done.
-    const mid = run("top", `z2 ${undone(SUNE)}`, "R U R'");
-    expect(attemptAfter(mid.at, "top", solvedState(), false, 5000, 100)).toEqual(NOT_THERE);
+    expect(attemptAfter(first.at, "top", applyMoves(first.state, "R"), 9000)).toEqual(first.at);
   });
 
-  it("a side layer made by chance, across from a side of one colour, is no top done", () => {
-    // Every way of two Sunes with turns of the top around them: where the attempt ends, the top is one colour.
+  it("the top is done only when it is one colour, whatever turns of the top go between two Sunes", () => {
     const tops = ["", "U", "U2", "U'"];
     let ended = 0;
     for (const a of tops) for (const b of tops) for (const c of tops) {
-      const turns = [a, SUNE, b, SUNE, c].filter(Boolean).join(" ").split(" ");
       for (const setup of [`z2 ${undone(SUNE)}`, `z2 ${undone(SUNE)} U ${undone(SUNE)}`, `z2 ${undone(SUNE)} U2 ${undone(SUNE)}`]) {
         let state = applyMoves(solvedState(), setup);
-        let at = attemptAfter(NOT_THERE, "top", state, false, 0, Infinity);
-        for (const t of turns) {
+        let at = beginAttempt("top", state)!;
+        for (const t of quarters([a, SUNE, b, SUNE, c].join(" "))) {
           state = applyMoves(state, t);
           const was = at;
-          at = attemptAfter(at, "top", state, true, 0, 300);
-          const top = pocketFacelets(state).slice(0, 4);
-          if (at.end !== null && was.end === null) (ended++, expect(new Set(top).size).toBe(1));
+          at = attemptAfter(at, "top", state, 0);
+          const oneTop = new Set(pocketFacelets(state).slice(0, 4)).size === 1;
+          if (at.end !== null && was.end === null) (ended++, expect(oneTop).toBe(true));
         }
       }
     }
     expect(ended).toBeGreaterThan(20);
-  });
-
-  it("the stage's start found without a turn (Again pressed on a cube made ready) is the attempt's start", () => {
-    const from = applyMoves(solvedState(), `z2 ${undone(SUNE)}`);
-    const at = attemptAfter(NOT_THERE, "top", from, false, 0, Infinity);
-    expect(at.ready).toBe(true);
-    expect(run("top", `z2 ${undone(SUNE)}`, SUNE, 300, at).at.end).not.toBeNull();
   });
 });
