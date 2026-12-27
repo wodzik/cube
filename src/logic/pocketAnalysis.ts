@@ -43,12 +43,12 @@ export interface PocketLine {
 
 const isRotation = (m: Move) => m.family === "x" || m.family === "y" || m.family === "z";
 const turns = (moves: readonly Move[]): number => moves.filter((m) => !isRotation(m)).length;
-/** Turns of the whole cube about one axis that follow each other, as one (y2 y' is y; none, where they undo each other). */
+/** Turns of one kind that follow each other, as one (y2 y' is y, U U is U2; none, where they undo each other). */
 function tidy(moves: readonly Move[]): Move[] {
   const out: Move[] = [];
   for (const m of moves) {
     const before = out[out.length - 1];
-    if (!before || !isRotation(m) || before.family !== m.family) {
+    if (!before || before.family !== m.family) {
       out.push(m);
       continue;
     }
@@ -59,19 +59,37 @@ function tidy(moves: readonly Move[]): Move[] {
   return out;
 }
 const whole = (use: PocketAlgUse): Move[] => tidy([...use.hold, ...use.top, ...use.alg, ...use.last]);
+/**
+ * An algorithm without the turns of the top written at its ends (also past
+ * a turn of the whole cube about the top, which changes nothing of them):
+ * the turn before it and the last one are found for the position (cubecore),
+ * and would be turned twice.
+ */
+function core(alg: readonly Move[]): Move[] {
+  const about = (m: Move) => m.family === "U" || m.family === "y";
+  let from = 0;
+  let to = alg.length;
+  while (from < to && about(alg[from]!)) from++;
+  while (to > from && about(alg[to - 1]!)) to--;
+  return [...alg.slice(0, from).filter((m) => m.family === "y"), ...alg.slice(from, to), ...alg.slice(to).filter((m) => m.family === "y")];
+}
 const LAST_TURNS = ["R", "R2", "R'", "U", "U2", "U'", "F", "F2", "F'"].map((t) => parseAlg(t));
 
 /** The row that finishes a cube by an algorithm of these sets — the shortest there is; null: none fits. */
 function solvingRow(state: State, sets: readonly PocketStepSet[], face: Face, label: (set: PocketStepSet) => string): PocketLineRow | null {
-  let best: PocketLineRow | null = null;
-  for (const hit of pocketCasesAt(state, sets)) {
-    // (The first side down — or up, where the set has the case only so: a PBL with the swap in the first side.)
-    const use = pocketSolveWith(state, hit.alg, [face]) ?? pocketSolveWith(state, hit.alg);
-    if (!use) continue;
-    const moves = whole(use);
-    if (!best || turns(moves) < turns(best.moves)) best = { label: label(hit.case.set), moves, case: hit.case };
-  }
-  return best;
+  const hits = pocketCasesAt(state, sets);
+  const shortest = (down?: readonly string[]): PocketLineRow | null => {
+    let best: PocketLineRow | null = null;
+    for (const hit of hits) {
+      const use = pocketSolveWith(state, core(hit.alg), down);
+      if (!use) continue;
+      const moves = whole(use);
+      if (!best || turns(moves) < turns(best.moves)) best = { label: label(hit.case.set), moves, case: hit.case };
+    }
+    return best;
+  };
+  // The first side down — or, where no case is so, any way up: a PBL with the swap in the first side.
+  return shortest([face]) ?? shortest();
 }
 
 /** What is left of a cube that needs no algorithm: nothing, or one turn. undefined: more than that. */
@@ -110,7 +128,7 @@ function lineOf(start: State, method: PocketMethod, face: Face): PocketLine | nu
     if (!pocketOriented(state, [face])) {
       let best: PocketLineRow | null = null;
       for (const c of pocketOrientCases()) {
-        const use = pocketOrientWith(state, c.alg, [face]);
+        const use = pocketOrientWith(state, core(c.alg), [face]);
         if (use && (!best || turns(whole(use)) < turns(best.moves))) best = { label: "OLL", moves: whole(use), case: c.case };
       }
       if (!best) return null;

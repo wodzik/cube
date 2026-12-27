@@ -141,6 +141,8 @@ function AppShell() {
       }),
     []
   );
+  // A scramble asked about on one puzzle is no question on the other.
+  useEffect(() => setAnalyzeRequest(null), [puzzle]);
   // Drill one case's algorithm from anywhere (a solve's case, the case stats): switch to Algorithms on it.
   const [drillRequest, setDrillRequest] = useState<DrillRequest | null>(null);
   useEffect(

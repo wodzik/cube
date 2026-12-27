@@ -137,7 +137,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
         </form>
         {error && <p className="text-xs text-red-400">{error}</p>}
 
-        {!text ? (
+        {error ? null : !text ? (
           <div className="text-sm text-gray-500 py-10 text-center flex flex-col items-center gap-2">
             <p>Paste a scramble (or take a random one) — or open a solve's analysis and press Analyze.</p>
             <button onClick={() => openTab("solve")} className="min-h-6 px-1 text-xs font-semibold text-[var(--accent-bright)] hover:underline">
@@ -202,6 +202,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                           key={l.face}
                           onClick={() => setPicked((p) => ({ ...p, [method]: l.face }))}
                           aria-pressed={line.face === l.face}
+                          aria-label={`First side ${COLOUR[l.face][0]}: ${l.length} turns`}
                           className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums ${line.face === l.face ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
                           title={`First side ${COLOUR[l.face][0]}`}
                         >

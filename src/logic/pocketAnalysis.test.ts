@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { FACES, applyMoves, formatAlg, isPocketSolved, solvedState } from "@wodzik/cubecore/core";
-import { pocketScramble, solvePocket } from "@wodzik/cubecore/solve";
+import { FACES, applyMoves, formatAlg, isPocketSolved, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
+import { pocketGoalDistance, pocketGoalDone, pocketScramble, solvePocket } from "@wodzik/cubecore/solve";
 import { POCKET_METHODS, pocketLines } from "./pocketAnalysis";
 
 /** A small generator, so that a failure can be made again. */
@@ -23,6 +23,21 @@ describe("a 2x2 scramble by method", () => {
           expect(isPocketSolved(applyMoves(start, line.rows.flatMap((r) => r.moves)))).toBe(true);
           expect(line.length).toBeGreaterThanOrEqual(solvePocket(start).length);
           expect(line.rows[0]!.label).toBe(method === "cll" ? "Layer" : "Face");
+          // The first side is made in the line's colour, by the fewest turns there are to it.
+          const made = applyMoves(start, line.rows[0]!.moves);
+          expect(pocketGoalDone(made, method === "cll" ? "layer" : "face", line.face)).toBe(true);
+          expect(line.rows[0]!.moves.length).toBe(pocketGoalDistance(start, method === "cll" ? "layer" : "face", line.face));
+          expect(line.length).toBe(line.rows.flatMap((r) => r.moves).filter((m) => !"xyz".includes(m.family)).length);
+          // In a row, no turn of a face twice running (a turn of the top written in an algorithm and the one before it are one).
+          for (const row of line.rows) expect(formatAlg(row.moves)).not.toMatch(/\b([RUFLDB])[2']? \1[2']?( |$)/);
+          for (const row of line.rows.slice(1)) {
+            if (!row.case) continue;
+            // An algorithm row is its case's algorithm and at most a turn of the top before it and after.
+            expect(row.moves.filter((m) => !"xyz".includes(m.family)).length).toBeLessThanOrEqual(row.case.length + 2);
+          }
+          // Ortega's OLL is done over the first side: it is still whole after it.
+          const oll = line.rows.findIndex((r) => r.case?.set === "2x2-ortega-oll");
+          if (oll > 0) expect(pocketGoalDone(applyMoves(start, line.rows.slice(0, oll + 1).flatMap((r) => r.moves)), "face", line.face)).toBe(true);
         }
       }
     }
@@ -59,6 +74,21 @@ describe("a 2x2 scramble by method", () => {
       for (const method of POCKET_METHODS)
         for (const line of pocketLines(formatAlg(pocketScramble({ random }).moves), method))
           for (const row of line.rows) expect(formatAlg(row.moves)).not.toMatch(/\b([xyz])[2']? \1/);
+  });
+
+  it("an algorithm with a turn of the top written at its start is not turned back first", () => {
+    // (the reviewer's scramble: the EG line over yellow was U U' … U' U, 19 turns for 15)
+    const line = pocketLines("R2 F' U' R2 U2 F2 U' R", "eg").find((l) => l.face === "D")!;
+    expect(line.length).toBe(15);
+  });
+
+  it("where two sides are whole after the first, the algorithm is the one over the first side", () => {
+    const line = pocketLines("R2 F' U' R2 U2 F2 U' R", "cll").find((l) => l.face === "B")!;
+    expect(line.rows[1]!.case).toBeDefined();
+    const before = applyMoves(applyMoves(solvedState(), "R2 F' U' R2 U2 F2 U' R"), line.rows[0]!.moves);
+    // Held as the row holds it, the blue layer is down: the side under is one colour, blue's.
+    const hold = line.rows[1]!.moves.filter((m, i, all) => "xyz".includes(m.family) && all.slice(0, i).every((x) => "xyz".includes(x.family)));
+    expect(pocketFacelets(applyMoves(before, hold)).slice(12, 16)).toBe("BBBB");
   });
 
   it("not a scramble: it says so", () => {
