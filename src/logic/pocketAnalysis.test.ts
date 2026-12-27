@@ -94,8 +94,20 @@ describe("a 2x2 scramble by method", () => {
   it("an algorithm that tilts the cube keeps its turns as written: its U is not the top's all through", () => {
     const tilted = parseAlg("x L U R' U' L' U R U'");
     expect(pocketAlgCore(tilted)).toEqual(tilted);
+    // (What is before the tilt is the top's.)
+    expect(formatAlg(pocketAlgCore(parseAlg("y' U2 x R' U' R U' R' U' R U' R' U2 R")))).toBe("y' x R' U' R U' R' U' R U' R' U2 R");
+    expect(formatAlg(pocketAlgCore(parseAlg("R U z R U")))).toBe("R U z R U");
     expect(formatAlg(pocketAlgCore(parseAlg("y U2 R U R' U R U2 R' U' y'")))).toBe("y R U R' U R U2 R' y'");
     expect(formatAlg(pocketAlgCore(parseAlg("U R U' R' F' U' F2 R U' R'")))).toBe("R U' R' F' U' F2 R U' R'");
+  });
+
+  it("a PBL is of both faces: it is done over the first side or the one across, whichever is shorter", () => {
+    const line = pocketLines("R2 F' U' R2 U2 F2 U' R", "ortega").find((l) => l.face === "R")!;
+    expect(line.length).toBe(19);
+    const pbl = line.rows.findIndex((r) => r.case?.set === "2x2-ortega-pbl");
+    const before = applyMoves(applyMoves(solvedState(), "R2 F' U' R2 U2 F2 U' R"), line.rows.slice(0, pbl).flatMap((r) => r.moves));
+    const hold = line.rows[pbl]!.moves.filter((m, i, all) => "xyz".includes(m.family) && all.slice(0, i).every((x) => "xyz".includes(x.family)));
+    expect(pocketFacelets(applyMoves(before, hold)).slice(12, 16)).toBe("LLLL");
   });
 
   it("one turn from solved, whichever side's: the line is that turn", () => {

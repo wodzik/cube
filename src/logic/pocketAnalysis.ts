@@ -64,11 +64,17 @@ const whole = (use: PocketAlgUse): Move[] => tidy([...use.hold, ...use.top, ...u
  * a turn of the whole cube about the top, which changes nothing of them):
  * the turn before it and the last one are found for the position (cubecore),
  * and would be turned twice. One that tilts the cube (x, z) is left as it is
- * written: its U is not the top's all the way through.
+ * written from the tilt on: its U is not the top's all the way through.
  */
 export function pocketAlgCore(alg: readonly Move[]): Move[] {
-  if (alg.some((m) => m.family === "x" || m.family === "z")) return [...alg];
   const about = (m: Move) => m.family === "U" || m.family === "y";
+  const tilt = alg.findIndex((m) => m.family === "x" || m.family === "z");
+  if (tilt >= 0) {
+    // Only what is before the tilt is the top's for certain.
+    let from = 0;
+    while (from < tilt && about(alg[from]!)) from++;
+    return [...alg.slice(0, from).filter((m) => m.family === "y"), ...alg.slice(from)];
+  }
   let from = 0;
   let to = alg.length;
   while (from < to && about(alg[from]!)) from++;
@@ -93,7 +99,7 @@ function solvingRow(state: State, sets: readonly PocketStepSet[], face: Face, la
     }
     return best;
   };
-  // (No case over the first side — three sides whole, now and then: one over another, so that the line ends.)
+  // (No case over the first side — sets with cases taken out: one over another side, so that the line ends.)
   return shortest(true) ?? shortest(false);
 }
 
