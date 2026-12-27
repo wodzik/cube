@@ -84,6 +84,13 @@ describe("the steps of a 2x2 solve", () => {
     }
   });
 
+  it("a slip in an algorithm doesn't rename its case to the one that is the same position held the other way", () => {
+    // (Adj Opp's algorithm with two turns too many is as long as Opp Adj's.)
+    const [, , permute] = pocketSolveSteps(solveOf([LAYER, SUNE, "R U' R F F' F2 R' U R'"]))!.steps;
+    expect(permute!.case).toMatchObject({ set: "2x2-ortega-pbl", name: "Adj Opp" });
+    expect(permute).toMatchObject({ own: 9, shortest: 7 });
+  });
+
   it("each of Ortega's cases is found as itself, after a turn of the top too — the two PBLs that are one position held two ways by the side that was first", () => {
     for (const oll of caseList("2x2-ortega-oll").cases())
       for (const pbl of caseList("2x2-ortega-pbl").cases())

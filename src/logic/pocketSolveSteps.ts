@@ -9,8 +9,9 @@
  * corners put home, CLL, EG-1, EG-2 (and PBL) for the rest in one go.
  * (A position with two sides whole at once — one in fifty of those with a
  * layer — is a case over each; the one over the first side is given, and
- * where both were made at once, the first found: which side the solver
- * meant, the moves don't say.) Worked out when asked for and remembered per
+ * where both were made at once, the one whose algorithm has as many turns
+ * as were made, else the first found: which side the solver meant, the
+ * moves don't say.) Worked out when asked for and remembered per
  * solve; the sets as they are now, so a case renamed or given another
  * default algorithm is found by that.
  */
@@ -151,8 +152,9 @@ function topAxis(state: State, colours: readonly string[]): readonly string[] {
  * The case of the step's sets that `state` is, by the algorithm that does
  * it, and the step's own turns (`counted` without the top's around them).
  * Two cases can be one position held two ways (PBL's Adj Opp and Opp Adj, a
- * position with two sides whole): the one whose algorithm has as many turns
- * as were made is it, then the one of the first set, with the first side down.
+ * position with two sides whole): the one with the first side down is it,
+ * then — both sides the first, for all the moves say — the one whose
+ * algorithm has as many turns as were made, then the one of the first set.
  */
 function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: readonly string[], counted: readonly string[]): { case: PocketStepCase | null; own: number } {
   const { solved, orient } = indexNow();
@@ -168,7 +170,7 @@ function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: read
     if (!sets.includes(h.c.set)) continue;
     const first = h.down !== null && colours.includes(h.down);
     const own = over(first ? [h.down!] : colours);
-    const rank = (own === h.c.length ? 0 : 100) + sets.indexOf(h.c.set) * 2 + (first ? 0 : 1);
+    const rank = (first ? 0 : 1000) + (own === h.c.length ? 0 : 100) + sets.indexOf(h.c.set);
     if (!best || rank < best.rank) best = { c: h.c, own, rank };
   }
   return best ? give(best.c, best.own) : { case: null, own: over(colours) };
