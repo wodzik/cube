@@ -10,7 +10,8 @@ import { SLOT_SUBGROUP, solveCases } from "./solveCases";
 import { cfopStageDetector, computeStageBoundaries, startStateOf } from "./stageDetection/methodTracker";
 import { computeStageTimings } from "./stageDetection/stageTiming";
 import { gripAt } from "./solveRotations";
-import { solverRequests, stepVerdicts } from "./stepTags";
+import { algorithmKey, solverRequests, stepVerdicts } from "./stepTags";
+import { algCost } from "./algCost";
 
 const SUNE = "R U R' U R U2 R'";
 const T_PERM = "R U R' U' R' F R2 U' R' U' R U R' F'";
@@ -93,11 +94,23 @@ describe("stepVerdicts", () => {
     }
   });
 
+  it("the shortest and the easiest of one algorithm are known as one, however each is led to", () => {
+    // The OLL begun without a U turn: the shortest is written from its side with a y, the easiest with a U turn.
+    const s = solveOf([PAIR, `${SUNE} U ${SUNE} U' ${SUNE}`, T_PERM]);
+    const v = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "right").oll;
+    expect(v.reference!.of).toBeDefined();
+    if (v.easiest!.cost === v.reference!.cost) expect(v.easiest!.of).toBe(v.reference!.of!);
+    expect(algorithmKey(`(U) ${SUNE} U2`)).toBe(algorithmKey(SUNE));
+    // The left hand has an easiest of its own to find.
+    const left = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "left").oll;
+    expect(left.easiest!.cost).toBe(algCost(formatAlg(left.easiest!.moves), "last-layer", "left")!);
+  });
+
   it("a pair's easiest: the whole line is costed, the way to the algorithm too", () => {
     const s = solveOf([`${PAIR} U U' U U'`, SUNE, T_PERM]);
     const v = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "right")["f2l-4"];
     expect(v.easiest).not.toBeNull();
-    expect(v.easiest!.cost).toBeGreaterThan(0);
+    expect(v.easiest!.cost).toBe(algCost(formatAlg(v.easiest!.moves), "whole", "right")!);
     expect(v.easiest!.preAufTurns).toBeUndefined();
   });
 

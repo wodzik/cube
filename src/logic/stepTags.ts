@@ -55,6 +55,8 @@ export interface StepSolution {
   preAufTurns?: number;
   /** Its execution cost for the turning hand; unset: not asked for, or none to give. */
   cost?: number;
+  /** The set's algorithm it is (algorithmKey), whatever U turn or rotation leads to it here; unset: the solver's. */
+  of?: string;
 }
 
 /** How a stage's ways are costed (logic/algCost): the last layer's without their AUF. */
@@ -137,6 +139,8 @@ function withoutAuf(alg: Move[]): Move[] {
 /** An algorithm of a set, its AUF left out. */
 interface SetAlg {
   moves: Move[];
+  /** The algorithm itself, as one text for every way of writing it with another AUF. */
+  key: string;
   /** Turns, each slice one. */
   length: number;
   slices: boolean;
@@ -152,7 +156,7 @@ function setAlg(text: string): SetAlg | null {
   if (alg === undefined) {
     try {
       const moves = written(withoutAuf(parseAlg(text.replace(/[()]/g, " "))));
-      alg = moves.length ? { moves, length: moveCount(moves, "stm"), slices: moves.some(isSlice) } : null;
+      alg = moves.length ? { moves, key: formatAlg(moves), length: moveCount(moves, "stm"), slices: moves.some(isSlice) } : null;
     } catch {
       alg = null;
     }
@@ -160,6 +164,9 @@ function setAlg(text: string): SetAlg | null {
   }
   return alg;
 }
+
+/** A set's algorithm as StepSolution.of names it (null: not one that reads). */
+export const algorithmKey = (text: string): string | null => setAlg(text)?.key ?? null;
 
 /** The algorithms of a case, shortest first; a pair's from every slot's set (the same case, from another side). */
 function candidates(c: StageCase): SetAlg[] {
@@ -180,14 +187,14 @@ function shortestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, f
   const slot = c.slot && slotIn(c.slot, frame, hold);
   const pair = c.kind === "f2l" || c.kind === "af2l";
   const best: Record<"plain" | "slice" | "direct", (StepSolution & { rotations: number }) | null> = { plain: null, slice: null, direct: null };
-  for (const { moves: alg, length: body, slices } of algs) {
+  for (const { moves: alg, length: body, slices, key: of } of algs) {
     const kind = slices ? "slice" : "plain";
     // Without the U turn the stage began with: the plain algorithms only.
     if (!pair && turnedU && !slices && !(best.direct && best.direct.length <= body)) {
       // No y either: a y for a U turn is one setting-up for another.
       const moves = written([], [], alg);
       const length = moveCount(moves, "stm");
-      if (length > 0 && stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best.direct = { moves, length, hold, rotations: moves.length - length };
+      if (length > 0 && stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best.direct = { moves, length, hold, of, rotations: moves.length - length };
     }
     if (best[kind] && best[kind].length < body) continue;
     for (const auf of pair ? AUFS : turnedU ? AUFS.slice(1) : NONE) {
@@ -197,11 +204,11 @@ function shortestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, f
         const rotations = moves.length - length;
         const b = best[kind];
         if (length === 0 || (b && (b.length < length || (b.length === length && b.rotations <= rotations)))) continue;
-        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best[kind] = { moves, length, hold, rotations, ...(!pair && auf.length ? { preAufTurns: 1 } : {}) };
+        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best[kind] = { moves, length, hold, of, rotations, ...(!pair && auf.length ? { preAufTurns: 1 } : {}) };
       }
     }
   }
-  const plainly = (b: (StepSolution & { rotations: number }) | null): StepSolution | null => b && { moves: b.moves, length: b.length, hold: b.hold, ...(b.preAufTurns ? { preAufTurns: b.preAufTurns } : {}) };
+  const plainly = (b: (StepSolution & { rotations: number }) | null): StepSolution | null => b && { moves: b.moves, length: b.length, hold: b.hold, of: b.of, ...(b.preAufTurns ? { preAufTurns: b.preAufTurns } : {}) };
   return { plain: plainly(best.plain), slice: plainly(best.slice), direct: plainly(best.direct) };
 }
 
@@ -218,7 +225,7 @@ function easiestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, fr
   const pair = c.kind === "f2l" || c.kind === "af2l";
   const rule = stageCostRule(c.kind);
   let best: (StepSolution & { cost: number; rotations: number; body: number }) | null = null;
-  for (const { moves: alg } of algs)
+  for (const { moves: alg, key: of } of algs)
     // Every U turn, also none where the stage began with one: the cost is the algorithm's, whatever leads to it.
     for (const auf of AUFS)
       for (const y of YS) {
@@ -230,7 +237,7 @@ function easiestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, fr
         // (The last layer's pre-AUF is no part of the algorithm's length: a U turn first is no worse than none, and better than a y.)
         const body = length - (!pair && auf.length ? 1 : 0);
         if (cost === null || (best && (best.cost < cost || (best.cost === cost && (best.body < body || (best.body === body && best.rotations <= rotations)))))) continue;
-        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best = { moves, length, hold, cost, rotations, body, ...(!pair && auf.length ? { preAufTurns: 1 } : {}) };
+        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best = { moves, length, hold, of, cost, rotations, body, ...(!pair && auf.length ? { preAufTurns: 1 } : {}) };
       }
   if (!best) return null;
   const { rotations: _not, body: _nor, ...solution } = best;
