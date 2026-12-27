@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { FACES, applyMoves, formatAlg, isPocketSolved, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
+import { FACES, applyMoves, formatAlg, isPocketSolved, parseAlg, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
 import { pocketGoalDistance, pocketGoalDone, pocketScramble, solvePocket } from "@wodzik/cubecore/solve";
-import { POCKET_METHODS, pocketLines } from "./pocketAnalysis";
+import { POCKET_METHODS, pocketAlgCore, pocketLines } from "./pocketAnalysis";
 
 /** A small generator, so that a failure can be made again. */
 function seeded(seed: number) {
@@ -89,6 +89,23 @@ describe("a 2x2 scramble by method", () => {
     // Held as the row holds it, the blue layer is down: the side under is one colour, blue's.
     const hold = line.rows[1]!.moves.filter((m, i, all) => "xyz".includes(m.family) && all.slice(0, i).every((x) => "xyz".includes(x.family)));
     expect(pocketFacelets(applyMoves(before, hold)).slice(12, 16)).toBe("BBBB");
+  });
+
+  it("an algorithm that tilts the cube keeps its turns as written: its U is not the top's all through", () => {
+    const tilted = parseAlg("x L U R' U' L' U R U'");
+    expect(pocketAlgCore(tilted)).toEqual(tilted);
+    expect(formatAlg(pocketAlgCore(parseAlg("y U2 R U R' U R U2 R' U' y'")))).toBe("y R U R' U R U2 R' y'");
+    expect(formatAlg(pocketAlgCore(parseAlg("U R U' R' F' U' F2 R U' R'")))).toBe("R U' R' F' U' F2 R U' R'");
+  });
+
+  it("one turn from solved, whichever side's: the line is that turn", () => {
+    for (const turn of ["R", "F2", "U'"])
+      for (const method of POCKET_METHODS) {
+        const [best] = pocketLines(turn, method);
+        expect(best!.length).toBe(1);
+        // (Over the side the turn leaves whole, the first side is made already and the turn is the last.)
+        expect(pocketLines(turn, method).some((l) => l.length === 1 && l.rows[0]!.moves.length === 0 && l.rows[1]?.label === "Last turn")).toBe(true);
+      }
   });
 
   it("not a scramble: it says so", () => {
