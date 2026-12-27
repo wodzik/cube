@@ -75,6 +75,15 @@ describe("the steps of a 2x2 solve", () => {
     expect(last.own).toBe(last.shortest!);
   });
 
+  it("two sides whole where the rest begins: the case is the one whose algorithm was turned", () => {
+    for (const [name, alg] of [["T 3", "F U' R U2 R' U' F2 R U R'"], ["U 2", "R' U' R2 U R' U2 R U2 R' U R'"]] as const) {
+      expect(algOf("2x2-cll", name)).toBe(alg);
+      const [, last] = pocketSolveSteps(solveOf([LAYER, `U2 ${alg} U2`]))!.steps;
+      expect(last!.case).toMatchObject({ set: "2x2-cll", name });
+      expect(last!.own).toBe(last!.shortest!);
+    }
+  });
+
   it("each of Ortega's cases is found as itself, after a turn of the top too — the two PBLs that are one position held two ways by the side that was first", () => {
     for (const oll of caseList("2x2-ortega-oll").cases())
       for (const pbl of caseList("2x2-ortega-pbl").cases())

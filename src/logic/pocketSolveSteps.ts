@@ -137,29 +137,7 @@ function indexNow(): Index {
   return (index = { solved, orient: casesOf("2x2-ortega-oll") });
 }
 
-/**
- * The case of the step's sets that `state` is, by the algorithm that does it
- * — with the first side down, where that says anything: two cases can be one
- * position held two ways (PBL's Adj Opp and Opp Adj).
- */
-function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: readonly string[]): { case: PocketStepCase; down: string | null } | null {
-  const { solved, orient } = indexNow();
-  let hit: SetCase | undefined;
-  let down: string | null = null;
-  if (step === "orient") hit = orient.find((c) => pocketOrientedBy(state, c.alg, colours)) ?? orient.find((c) => pocketOrientedBy(state, c.alg));
-  else {
-    const sets = SETS_OF[step];
-    const hits = (solved.get(pocketKey(state)) ?? []).filter((h) => sets.includes(h.c.set));
-    // The first set's first, and in it the one with the first side down.
-    const rank = (h: (typeof hits)[number]) => sets.indexOf(h.c.set) * 2 + (h.down !== null && colours.includes(h.down) ? 0 : 1);
-    const best = hits.reduce<(typeof hits)[number] | undefined>((b, h) => (!b || rank(h) < rank(b) ? h : b), undefined);
-    hit = best?.c;
-    down = best?.down ?? null;
-  }
-  return hit ? { case: { set: hit.set, name: hit.name, length: hit.length }, down } : null;
-}
-
-/** The axis the first side is on in this position (its turns are the top's and the bottom's); the top's own where no side is whole. */
+/** The axis the side of one of these colours is on in this position (its turns are the top's and the bottom's); the top's own where none is whole. */
 function topAxis(state: State, colours: readonly string[]): readonly string[] {
   const f = pocketFacelets(state);
   for (let side = 0; side < 6; side++) {
@@ -167,6 +145,33 @@ function topAxis(state: State, colours: readonly string[]): readonly string[] {
     if (colours.includes(c) && f.slice(side * 4, side * 4 + 4) === c.repeat(4)) return AXES[side % 3]!;
   }
   return AXES[0];
+}
+
+/**
+ * The case of the step's sets that `state` is, by the algorithm that does
+ * it, and the step's own turns (`counted` without the top's around them).
+ * Two cases can be one position held two ways (PBL's Adj Opp and Opp Adj, a
+ * position with two sides whole): the one whose algorithm has as many turns
+ * as were made is it, then the one of the first set, with the first side down.
+ */
+function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: readonly string[], counted: readonly string[]): { case: PocketStepCase | null; own: number } {
+  const { solved, orient } = indexNow();
+  const over = (down: readonly string[]) => withoutEnds(counted, topAxis(state, down));
+  const give = (c: SetCase, own: number) => ({ case: { set: c.set, name: c.name, length: c.length }, own });
+  if (step === "orient") {
+    const hit = orient.find((c) => pocketOrientedBy(state, c.alg, colours)) ?? orient.find((c) => pocketOrientedBy(state, c.alg));
+    return hit ? give(hit, over(colours)) : { case: null, own: over(colours) };
+  }
+  const sets = SETS_OF[step];
+  let best: { c: SetCase; own: number; rank: number } | null = null;
+  for (const h of solved.get(pocketKey(state)) ?? []) {
+    if (!sets.includes(h.c.set)) continue;
+    const first = h.down !== null && colours.includes(h.down);
+    const own = over(first ? [h.down!] : colours);
+    const rank = (own === h.c.length ? 0 : 100) + sets.indexOf(h.c.set) * 2 + (first ? 0 : 1);
+    if (!best || rank < best.rank) best = { c: h.c, own, rank };
+  }
+  return best ? give(best.c, best.own) : { case: null, own: over(colours) };
 }
 
 /** By the solve and its moves: a solve's moves never change, a shared one's id is of a part of it only. */
@@ -209,10 +214,9 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
             step.shortest = pocketGoalDistance(s.state, told.side);
           }
         } else {
-          const found = caseOf(s.state, s.id, told.colours);
-          // (The top is over the side the case was told by, where two are whole.)
-          step.own = withoutEnds(counted, topAxis(s.state, found?.down && told.colours.includes(found.down) ? [found.down] : told.colours));
-          step.case = found?.case ?? null;
+          const found = caseOf(s.state, s.id, told.colours, counted);
+          step.own = found.own;
+          step.case = found.case;
           if (step.case) step.shortest = step.case.length;
         }
         return step;
