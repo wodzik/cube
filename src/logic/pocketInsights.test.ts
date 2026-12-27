@@ -3,7 +3,7 @@ import { type Frame, IDENTITY_FRAME, formatAlg, invert, parseAlg, toFaceTurns } 
 import { caseList } from "../services/caseList";
 import type { SolveRecord, StoredSession } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
-import { MIN_INSIGHT_SOLVES, adviceFor, averageSplit, averageTempo, insightMethods, insightSolves, mainMethod, pocketRestSet } from "./insights";
+import { MIN_INSIGHT_SOLVES, adviceFor, averageSplit, averageTempo, insightMethods, insightSolves, pocketMainMethod, pocketRestSet } from "./insights";
 
 const SUNE = "R U R' U R U2 R'";
 const SWAP = "R U R' U' R' F R2 U' R' U' R U R' F'";
@@ -70,11 +70,17 @@ describe("a 2x2's insights", () => {
     expect(split.stages.map((s) => s.stage.label)).toEqual(["First side", "OLL", "PBL"]);
   });
 
-  it("the way opened is the one of the latest solve with enough of them", () => {
-    const found = { Ortega: insightSolves(many(() => ortega()), [session("a")], "Ortega"), "One look": insightSolves(many(() => oneLook(), 3), [session("a")], "One look") };
-    expect(found["One look"].length).toBe(3);
-    expect(mainMethod(found, insightMethods("2x2"))).toBe("Ortega");
-    expect(mainMethod({ Ortega: [], "One look": found["One look"] }, insightMethods("2x2"))).toBe("One look");
+  it("the way opened is the one with more solves; as many of each, the latest solve's", () => {
+    const some = (make: () => SolveRecord, count: number, way: "Ortega" | "One look") => insightSolves(many(make, count), [session("a")], way);
+    expect(pocketMainMethod({ Ortega: some(() => ortega(), 12, "Ortega"), "One look": some(() => oneLook(), 3, "One look") })).toBe("Ortega");
+    expect(pocketMainMethod({ Ortega: some(() => ortega(), 3, "Ortega"), "One look": some(() => oneLook(), 12, "One look") })).toBe("One look");
+    expect(pocketMainMethod({ Ortega: [], "One look": [] })).toBe("Ortega");
+    // A solver who changed way: fifty of each are found, and the latest are one look — its skips with them.
+    const changed = [...many(() => ortega(), 60), ...many(() => oneLook(), 55), pblSkip(), ...many(() => oneLook(), 4)];
+    const found = { Ortega: insightSolves(changed, [session("a")], "Ortega"), "One look": insightSolves(changed, [session("a")], "One look") };
+    expect([found.Ortega.length, found["One look"].length]).toEqual([50, 50]);
+    expect(pocketMainMethod(found)).toBe("One look");
+    expect(found["One look"].some((s) => s.record.id === changed[115]!.id)).toBe(true);
   });
 
   it("the advice is the step furthest over its share, with where to practise it", () => {
@@ -89,6 +95,13 @@ describe("a 2x2's insights", () => {
     expect(pocketRestSet(eg)).toBe("2x2-eg1");
     const rest = insightSolves(many(() => oneLook([0, 6000])), [session("a")], "One look");
     expect(pocketRestSet(rest)).toBe("2x2-cll");
+    // EG's cases the most: its set to practise, and a face to make first.
+    const egSolves = insightSolves([...many(() => solve([EG1], [0]), 9).map((r) => ({ ...r })), ...many(() => oneLook([0, 6000]), 4)], [session("a")], "One look");
+    expect(adviceFor(egSolves, averageSplit(egSolves, "One look"), "One look", { side: 1e9, last: 1 })!.stage).toMatchObject({ id: "last", train: { weakest: "2x2-eg1" }, trainLabel: "EG-1" });
+    expect(adviceFor(egSolves, averageSplit(egSolves, "One look"), "One look", { side: 1, last: 1e9 })!.stage).toMatchObject({ id: "side", train: { trainer: "2x2-face" } });
+    // An Ortega solver's first side is a face whatever else.
+    const ortegas = insightSolves(many(() => ortega()), [session("a")], "Ortega");
+    expect(adviceFor(ortegas, averageSplit(ortegas, "Ortega"), "Ortega", { side: 1, orient: 1e9, permute: 1e9 })!.stage.train).toEqual({ trainer: "2x2-face" });
     const slowRest = rest;
     expect(adviceFor(slowRest, averageSplit(slowRest, "One look"), "One look", {})!.stage).toMatchObject({ id: "last", train: { weakest: "2x2-cll" }, trainLabel: "CLL" });
     // A first side over a goal typed in: a layer's trainer for CLL.

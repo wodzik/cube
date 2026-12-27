@@ -113,7 +113,7 @@ function pocketWay(record: SolveRecord): PocketWay {
   return step("orient") ? "Ortega" : "either";
 }
 
-/** The way most of these solves went, of those that say: where the ones that could be either belong. */
+/** The way most of the latest of these solves (newest first) went, of those that say: where the ones that could be either belong. The latest only: a solver changes way. */
 function usualWay(records: readonly SolveRecord[]): InsightMethod {
   let ortega = 0;
   let oneLook = 0;
@@ -121,6 +121,7 @@ function usualWay(records: readonly SolveRecord[]): InsightMethod {
     const way = pocketWay(r);
     if (way === "Ortega") ortega++;
     else if (way === "One look") oneLook++;
+    if (ortega + oneLook === INSIGHT_SOLVES) break;
   }
   return ortega > oneLook ? "Ortega" : "One look";
 }
@@ -193,6 +194,12 @@ export function mainMethod(found: Partial<Record<InsightMethod, readonly Insight
   const enough = methods.filter((m) => of(m).length >= MIN_INSIGHT_SOLVES);
   const by = (m: InsightMethod) => (enough.length ? endedAt(of(m)[0].record) : of(m).length);
   return (enough.length ? enough : methods).reduce((a, b) => (by(b) > by(a) ? b : a));
+}
+
+/** A 2x2's way to open on: the one with more solves (its latest solve may be an odd one out); as many of each: that of the latest. */
+export function pocketMainMethod(found: Partial<Record<InsightMethod, readonly InsightSolve[]>>): InsightMethod {
+  const [a, b] = POCKET_INSIGHT_METHODS.map((m) => found[m]?.length ?? 0);
+  return a === b ? mainMethod(found, POCKET_INSIGHT_METHODS) : a > b ? "Ortega" : "One look";
 }
 
 // ─── the split ───
