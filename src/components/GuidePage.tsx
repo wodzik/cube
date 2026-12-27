@@ -20,6 +20,7 @@ import { GuideCubeDemo } from "./GuideCubeDemo";
 import { openTab } from "../services/tabNav";
 import { ACADEMY_SECTIONS } from "../data/academySections";
 import type { StageId } from "../data/academyPath";
+import type { PocketStageId } from "../data/pocketAcademy";
 import { guideById, guidesIn, type Guide, type GuideBlock, type GuideCase, type GuideDemo } from "../data/guides";
 
 interface GuidePageProps {
@@ -32,7 +33,7 @@ interface GuidePageProps {
   closeLabel: string;
   onOpenGuide: (guideId: string) => void;
   onPractice: (lessonId: string, stepId: string) => void;
-  onStage: (stageId: StageId) => void;
+  onStage: (stageId: StageId | PocketStageId) => void;
   /** The section to open at. */
   section?: string;
 }
@@ -310,7 +311,7 @@ export function GuidePage({ guide, onBack, onClose, closeLabel, onOpenGuide, onP
   const index = siblings.findIndex((g) => g.id === guide.id);
   const prev = siblings[index - 1] ?? null;
   const next = siblings[index + 1] ?? null;
-  const section = ACADEMY_SECTIONS.find((s) => s.id === guide.category)?.title ?? "Reference";
+  const section = ACADEMY_SECTIONS.find((s) => s.id === guide.category)?.title ?? (guide.category === "pocket" ? "2x2" : "Reference");
   const activeSection = guide.sections.find((s) => s.id === active);
 
   return (
@@ -370,7 +371,7 @@ export function GuidePage({ guide, onBack, onClose, closeLabel, onOpenGuide, onP
             <div className="flex flex-col md:flex-row gap-6 md:items-start">
               <div className="flex-1 min-w-0">
                 <p className="text-[10px] font-bold text-[var(--accent-bright)] uppercase tracking-widest mb-2">
-                  {guide.category === "basics" ? `${section} · Part ${index + 1}` : section}
+                  {guide.category === "basics" || guide.category === "pocket" ? `${section} · Part ${index + 1}` : section}
                 </p>
                 <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">{guide.title}</h1>
                 <p className="text-sm text-gray-400 mt-2 max-w-2xl">{guide.tagline}</p>

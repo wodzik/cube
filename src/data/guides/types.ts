@@ -17,6 +17,7 @@
 import type { AcademySectionId } from "../academySections";
 import type { GuideMaskKind } from "../../logic/guideMasks";
 import type { StageId } from "../academyPath";
+import type { PocketStageId } from "../pocketAcademy";
 
 export interface GuideDemo {
   /** Applied before `alg`, literally (not inverted). Use guideSetup() to build "z2 + inverse of alg" scenes. */
@@ -64,7 +65,7 @@ export type GuideBlock =
   /** "Practice this in the Academy drill" — jumps to a lesson step. */
   | { kind: "practice"; lessonId: string; stepId: string; label: string }
   /** A stage of the first solve, done on a case (data/academyPath). */
-  | { kind: "stage"; stageId: StageId; label: string }
+  | { kind: "stage"; stageId: StageId | PocketStageId; label: string }
   /** Link to another guide. */
   | { kind: "guideLink"; guideId: string; label: string; text?: string }
   /** A table (cells take the same inline notation as text). */
@@ -87,8 +88,8 @@ export interface Guide {
   tagline: string;
   /** Opening paragraphs under the title. */
   intro: string[];
-  /** Where it is on the guides page: an Academy section, or the reference pages after them. */
-  category: AcademySectionId | "reference";
+  /** Where it is on the guides page: an Academy section, or the reference pages after them; "pocket": the 2x2's own Academy. */
+  category: AcademySectionId | "reference" | "pocket";
   /** e.g. "~45 min", shown on the index card and header. */
   readingTime: string;
   /** Guide ids the reader should have done first — rendered as chips linking to them. */

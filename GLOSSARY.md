@@ -256,7 +256,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   (`data/academyPath.ts`). A stage is done on a random case on the screen, as
   a trainer's _Recognize_, or ticked off by hand without a smart cube: doing
   one algorithm from one case doesn't count. Kept in the browser, unlike
-  Academy attempt times.
+  Academy attempt times. A 2x2 has its own, of three stages — first layer,
+  top one colour, corners home — each done on the user's own cube: the app
+  looks at what a smart 2x2 has become, however it is held (ADR 15).
 - **Seasonal look** — Christmas or New Year decorations behind the page, by the
   date or kept on in Settings (`logic/season.ts`, `seasonal/`). Not a theme: the
   theme is dark or light, and either can have one.

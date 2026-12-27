@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { useInView } from "../hooks/useInView";
 import { usePageTheme } from "../hooks/usePageTheme";
+import { usePuzzle } from "../hooks/usePuzzle";
+import { cubeSizeOf } from "../logic/puzzle";
 import { orbitMaskToCubecore } from "../logic/cubecoreMask";
 import { playLoop } from "../services/cubeLoops";
 import type { StickeringMaskOrbits } from "../types/cube";
@@ -28,11 +30,12 @@ export function LoopingCubeDemo({ alg, setupAlg, repeat = 1, label, mask, camera
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { skin } = useCubeLook();
   const theme = usePageTheme();
+  const cubeSize = cubeSizeOf(usePuzzle());
   const cubeMask = useMemo(() => (mask ? orbitMaskToCubecore(mask) : null), [mask]);
   useEffect(() => {
     if (!inView || !canvasRef.current) return;
-    return playLoop(canvasRef.current, { alg, setup: setupAlg, repeat, mask: cubeMask, skin, theme, latitude: cameraLatitude, longitude: 25 });
-  }, [inView, alg, setupAlg, repeat, cubeMask, skin, theme, cameraLatitude]);
+    return playLoop(canvasRef.current, { alg, setup: setupAlg, repeat, mask: cubeMask, skin, theme, latitude: cameraLatitude, longitude: 25, cubeSize });
+  }, [inView, alg, setupAlg, repeat, cubeMask, skin, theme, cameraLatitude, cubeSize]);
   return (
     <div ref={ref} className={`flex flex-col items-center gap-2 ${className}`}>
       <div className="w-full aspect-square rounded-xl border border-white/[0.08] p-2">

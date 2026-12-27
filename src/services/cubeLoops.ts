@@ -23,6 +23,8 @@ export interface CubeLoop {
   theme: "light" | "dark";
   latitude: number;
   longitude: number;
+  /** 2: the cube's corners alone, as a 2x2. Default 3. */
+  cubeSize?: 2 | 3;
 }
 
 const HOLD_START_MS = 900;
@@ -84,6 +86,7 @@ const running = new Set<Running>();
 let renderer: CubeRenderer | null = null;
 let skin: Skin | null = null;
 let theme: string | null = null;
+let cubeSize: 2 | 3 = 3;
 let arrowOn = false;
 let frame = 0;
 
@@ -121,6 +124,7 @@ function draw(r: Running, { applied, progress }: LoopPosition): void {
   const { loop } = r;
   if (loop.skin !== skin) cube.setSkin((skin = loop.skin));
   if (loop.theme !== theme) cube.setTheme((theme = loop.theme) as CubeLoop["theme"]);
+  if ((loop.cubeSize ?? 3) !== cubeSize) cube.setCubeSize((cubeSize = loop.cubeSize ?? 3));
   cube.setCamera({ latitude: loop.latitude, longitude: loop.longitude });
   cube.setMask(loop.mask ?? null);
   cube.showPartial(r.states[applied], r.moves[applied] ?? null, ease(progress), r.spins[applied]);

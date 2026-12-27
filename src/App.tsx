@@ -32,6 +32,7 @@ const TrainingPage = lazy(() => import("./pages/TrainingPage"));
 const AttackPage = lazy(() => import("./pages/AttackPage"));
 const TrainersPage = lazy(() => import("./pages/TrainersPage"));
 const BldTrainerPage = lazy(() => import("./pages/BldTrainerPage"));
+const PocketAcademyPage = lazy(() => import("./pages/PocketAcademyPage"));
 const PocketBldPage = lazy(() => import("./pages/PocketBldPage"));
 const RecognitionPage = lazy(() => import("./pages/RecognitionPage"));
 const PocketRecognitionPage = lazy(() => import("./pages/PocketRecognitionPage"));
@@ -50,7 +51,7 @@ const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
 type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" | "versus" | "analyze" | "stats" | "insights" | "academy" | "debug";
 
 /** The pages a 2x2 has (GLOSSARY: Puzzle); the rest are about the 3x3 and its methods. */
-const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "trainer", "bld", "recognition", "versus", "debug"]);
+const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "trainer", "bld", "recognition", "versus", "academy", "debug"]);
 
 /** The menu for a puzzle: a 2x2's without the pages it hasn't got, a menu of one page as that page. */
 function navFor(puzzle: Puzzle): NavEntry<Tab>[] {
@@ -219,7 +220,7 @@ function AppShell() {
           {tab === "analyze" && <AnalyzePage request={analyzeRequest} />}
           {tab === "stats" && <CaseStatsPage />}
           {tab === "insights" && <InsightsPage />}
-          {tab === "academy" && <AcademyPage />}
+          {tab === "academy" && (puzzle === "2x2" ? <PocketAcademyPage /> : <AcademyPage />)}
           {tab === "debug" && <DebugPage />}
         </Suspense>
 

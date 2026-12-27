@@ -433,7 +433,7 @@ function AcademyInner() {
         <GuidePage
           guide={guide}
           section={academyView.section}
-          onStage={(stage) => setAcademyView({ stage })}
+          onStage={(stage) => pathStage(stage) && setAcademyView({ stage: stage as StageId })}
           onBack={() => setAcademyView(academyView.from ? { stage: academyView.from } : "guides")}
           onClose={() => (academyView.from ? setAcademyView({ stage: academyView.from }) : backToPractice())}
           closeLabel={academyView.from ? "Back to the step" : "Back to practice"}

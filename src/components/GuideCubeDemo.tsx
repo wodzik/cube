@@ -19,6 +19,8 @@ import { VariantTest } from "./VariantTest";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { useInView } from "../hooks/useInView";
 import { usePageTheme } from "../hooks/usePageTheme";
+import { usePuzzle } from "../hooks/usePuzzle";
+import { cubeSizeOf } from "../logic/puzzle";
 import { orbitMaskToCubecore } from "../logic/cubecoreMask";
 import { WHITE_DOWN } from "../logic/heldAs";
 import { useSkinAssets } from "../services/skinAssets";
@@ -61,15 +63,16 @@ export function GuideCubeDemo({ demo, tryTitle, className = "" }: GuideCubeDemoP
   const { skin } = useCubeLook();
   const theme = usePageTheme();
   const assets = useSkinAssets();
+  const cubeSize = cubeSizeOf(usePuzzle());
   const picture = useMemo(() => {
     if (demo.loop || !inView) return null;
     try {
-      return sharedPictures().draw({ state: applyMoves(solvedState(), demo.setup ?? ""), mask: cubeMask, skin, theme, camera: { latitude: cameraLatitude(demo.view), longitude: cameraLongitude } });
+      return sharedPictures().draw({ state: applyMoves(solvedState(), demo.setup ?? ""), mask: cubeMask, skin, theme, camera: { latitude: cameraLatitude(demo.view), longitude: cameraLongitude }, cubeSize });
     } catch {
       return null; // no WebGL: the text still stands
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- assets: drawn again once a logo has loaded
-  }, [demo, inView, cubeMask, skin, theme, cameraLongitude, assets]);
+  }, [demo, inView, cubeMask, skin, theme, cameraLongitude, assets, cubeSize]);
 
   const tryButton = demo.tryOnCube && demo.alg.trim() !== "" && (
     <>

@@ -16,7 +16,7 @@ interface GuidesIndexProps {
   onBack: () => void;
 }
 
-function GuideCard({ guide, step, onOpen }: { guide: Guide; step?: number; onOpen: () => void }) {
+export function GuideCard({ guide, step, onOpen }: { guide: Guide; step?: number; onOpen: () => void }) {
   return (
     <button onClick={onOpen} data-tour={step === 1 ? "first-guide" : undefined} className="panel p-5 text-left flex gap-5 hover:bg-white/[0.05] transition-colors group">
       <div className="w-24 sm:w-28 shrink-0">
