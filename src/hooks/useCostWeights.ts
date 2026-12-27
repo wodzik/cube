@@ -11,15 +11,20 @@ import { type CostWeights, DEFAULT_COST_WEIGHTS, setCostWeights } from "../logic
 const KEY = "nact_cost_weights";
 const EVENT = "nact-cost-weights";
 
-/** What is kept, with anything that isn't a weight left out. */
+/** The weights the user can set: the model has two more (how a grip is unsettled, a turn in another's way) that say little to anyone and stay its own. */
+export const OWN_COST_WEIGHTS = ["wrist", "push", "ring", "double", "slice", "overwork", "regrip", "rotation"] as const satisfies readonly (keyof CostWeights)[];
+/** No weight is worth more: a slip of the finger (150 for 1.5) would bury every other number. */
+export const MAX_COST_WEIGHT = 20;
+
+/** What is kept, with anything that isn't one of those weights left out. */
 export function readCostWeights(): Partial<CostWeights> {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!v || typeof v !== "object" || Array.isArray(v)) return {};
     const out: Partial<CostWeights> = {};
-    for (const k of Object.keys(DEFAULT_COST_WEIGHTS) as (keyof CostWeights)[]) {
+    for (const k of OWN_COST_WEIGHTS) {
       const x = (v as Record<string, unknown>)[k];
-      if (typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 20 && x !== DEFAULT_COST_WEIGHTS[k]) out[k] = x;
+      if (typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= MAX_COST_WEIGHT && x !== DEFAULT_COST_WEIGHTS[k]) out[k] = x;
     }
     return out;
   } catch {
@@ -27,38 +32,45 @@ export function readCostWeights(): Partial<CostWeights> {
   }
 }
 
-/** The kept weights into the costing (at start, and when another tab changed them). */
-export function loadCostWeights(): void {
-  setCostWeights(readCostWeights());
+/** The weights in use: what the costing has, whether or not storage took them. */
+let own: Partial<CostWeights> = {};
+
+function use(next: Partial<CostWeights>): void {
+  own = next;
+  setCostWeights(next);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENT));
 }
 
-/** `own`: the weights that differ from the model's (none: back to the model's). */
-export function saveCostWeights(own: Partial<CostWeights>): void {
+/** The kept weights into the costing (at start). */
+export function loadCostWeights(): void {
+  use(readCostWeights());
+}
+
+/** `next`: the weights that differ from the model's (none: back to the model's). */
+export function saveCostWeights(next: Partial<CostWeights>): void {
   try {
-    if (Object.keys(own).length) localStorage.setItem(KEY, JSON.stringify(own));
+    if (Object.keys(next).length) localStorage.setItem(KEY, JSON.stringify(next));
     else localStorage.removeItem(KEY);
   } catch {
     // not kept: they hold for this visit
   }
-  setCostWeights(own);
-  window.dispatchEvent(new Event(EVENT));
+  use(next);
 }
+
+// Another tab changed them (or cleared everything): this one's costs follow, whatever page it is on.
+if (typeof window !== "undefined")
+  window.addEventListener("storage", (e) => {
+    if (e.key === null || e.key === KEY) loadCostWeights();
+  });
 
 /** The user's own weights; whoever shows a cost reads this, to show it anew when they change. */
 export function useCostWeights(): Partial<CostWeights> {
-  const [own, setOwn] = useState(readCostWeights);
+  const [mine, setMine] = useState(own);
   useEffect(() => {
-    const here = () => setOwn(readCostWeights());
-    const elsewhere = () => {
-      loadCostWeights();
-      here();
-    };
-    window.addEventListener(EVENT, here);
-    window.addEventListener("storage", elsewhere);
-    return () => {
-      window.removeEventListener(EVENT, here);
-      window.removeEventListener("storage", elsewhere);
-    };
+    const sync = () => setMine(own);
+    sync();
+    window.addEventListener(EVENT, sync);
+    return () => window.removeEventListener(EVENT, sync);
   }, []);
-  return own;
+  return mine;
 }

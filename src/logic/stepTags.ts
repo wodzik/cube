@@ -58,7 +58,7 @@ export interface StepSolution {
 }
 
 /** How a stage's ways are costed (logic/algCost): the last layer's without their AUF. */
-export const stageCostRule = (kind: StageCase["kind"]): CostRule => (kind === "oll" || kind === "pll" ? "last-layer" : "whole");
+export const stageCostRule = (kind: StageCase["kind"]): CostRule => (kind === "oll" || kind === "pll" || kind === "cmll" ? "last-layer" : "whole");
 
 function costed<T extends StepSolution | null>(s: T, rule: CostRule, hand: TurningHand | undefined): T {
   if (!s || !hand) return s;
@@ -205,24 +205,36 @@ function shortestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, f
   return { plain: plainly(best.plain), slice: plainly(best.slice), direct: plainly(best.direct) };
 }
 
-/** The case's algorithm that does this stage at the lowest execution cost (the shorter one of two that cost the same) — tried as shortestOfSet tries them. */
-function easiestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, frame: Frame, hold: Frame, turnedU: boolean, hand: TurningHand): StepSolution | null {
+/**
+ * The case's algorithm that does this stage at the lowest execution cost,
+ * from any side (a U turn, a y, both). Of two that cost the same the shorter
+ * (a pre-AUF aside), then the one with fewer rotations: in the last layer a U turn or a y first
+ * costs nothing, so the same algorithm is found from several sides, and it's
+ * to be written as the shortest is.
+ */
+function easiestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, frame: Frame, hold: Frame, hand: TurningHand): StepSolution | null {
   const start = view(physical, hold);
   const slot = c.slot && slotIn(c.slot, frame, hold);
   const pair = c.kind === "f2l" || c.kind === "af2l";
   const rule = stageCostRule(c.kind);
-  let best: (StepSolution & { cost: number }) | null = null;
+  let best: (StepSolution & { cost: number; rotations: number; body: number }) | null = null;
   for (const { moves: alg } of algs)
-    for (const auf of pair ? AUFS : turnedU ? AUFS.slice(1) : NONE)
+    // Every U turn, also none where the stage began with one: the cost is the algorithm's, whatever leads to it.
+    for (const auf of AUFS)
       for (const y of YS) {
         const moves = written(auf, y, alg);
         const length = moveCount(moves, "stm");
         if (length === 0) continue;
         const cost = algCost(formatAlg(moves), rule, hand);
-        if (cost === null || (best && (best.cost < cost || (best.cost === cost && best.length <= length)))) continue;
-        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best = { moves, length, hold, cost, ...(!pair && auf.length ? { preAufTurns: 1 } : {}) };
+        const rotations = moves.length - length;
+        // (The last layer's pre-AUF is no part of the algorithm's length: a U turn first is no worse than none, and better than a y.)
+        const body = length - (!pair && auf.length ? 1 : 0);
+        if (cost === null || (best && (best.cost < cost || (best.cost === cost && (best.body < body || (best.body === body && best.rotations <= rotations)))))) continue;
+        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best = { moves, length, hold, cost, rotations, body, ...(!pair && auf.length ? { preAufTurns: 1 } : {}) };
       }
-  return best;
+  if (!best) return null;
+  const { rotations: _not, body: _nor, ...solution } = best;
+  return solution;
 }
 
 // ─── which of the set's algorithms was done ───
@@ -460,7 +472,7 @@ export function stepVerdicts(
     const rule = stageCostRule(c?.kind ?? "f2l");
     // (The solver's way has no cost: it's the shortest, not one to turn fast.)
     const fromSet = reference !== null && (reference === set.plain || reference === set.slice);
-    const easiest = hand && isRealCase(c) ? easiestOfSet(c, algs, at.state, at.frame, hold, at.turnedU, hand) : null;
+    const easiest = hand && isRealCase(c) ? easiestOfSet(c, algs, at.state, at.frame, hold, hand) : null;
     out[t.stage] = { count, preAufTurns, reference: fromSet ? costed(reference, rule, hand) : reference, moveTag, over, timeTags, sliceAlg: costed(sliceAlg, rule, hand), direct: costed(direct, rule, hand), easiest };
   });
   return out;

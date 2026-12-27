@@ -271,6 +271,14 @@ function StepUsedAlgorithm({ stageCase, revision, open, onAnswer }: { stageCase:
   );
 }
 
+/** An algorithm without what only leads to it or ends it (U turns and a y first, U turns and rotations last), however it's spaced. */
+function algorithmOf(text: string): string {
+  const tokens = text.replace(/[()]/g, " ").trim().split(/\s+/).filter(Boolean);
+  while (tokens.length && /^[Uy]/.test(tokens[0])) tokens.shift();
+  while (tokens.length && /^[Uxyz]/.test(tokens[tokens.length - 1])) tokens.pop();
+  return tokens.join(" ");
+}
+
 /** The same moves (one algorithm shown under two names says nothing more). */
 const sameWay = (a: StepSolution, b: StepSolution | null) => !!b && formatAlg(a.moves) === formatAlg(b.moves);
 
@@ -374,7 +382,9 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
         const lastLayer = realCase?.kind === "oll" || realCase?.kind === "pll";
         const found_ = open ? (verdict?.easiest ?? null) : null;
         const easierThanDone = lastLayer && doneCost !== null && found_?.cost !== undefined ? found_.cost + EASIER_BY < doneCost : null;
-        const easiest = found_ && (easierThanDone ?? (verdict?.over ?? 0) > 0) ? found_ : null;
+        // (A pair's costs aren't of the same thing — the line's has the way to the algorithm in it — so there it's told by the algorithm itself.)
+        const didIt = !!found_ && doneAlg !== null && algorithmOf(doneAlg) === algorithmOf(formatAlg(found_.moves));
+        const easiest = found_ && !didIt && (easierThanDone ?? (verdict?.over ?? 0) > 0) ? found_ : null;
         const toggle = () => {
           setOpenStage(open ? null : timing.stage);
           if (!open && timing.startMoveIndex !== null) onJump(timing.stage, timing.startMoveIndex);
@@ -451,7 +461,7 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                     label={`Easiest (${sizeText(easiest)})`}
                     solution={easiest}
                     onShow={(s) => onShow(timing, s)}
-                    title={`The algorithm of this case's set that is easiest to turn here${easiest.length > count ? " — more moves than you made, but easier ones" : ""}. ${COST_TITLE}`}
+                    title={`The algorithm of this case's set that is easiest to turn here${easiest.length > count ? " — more moves than you made, but easier ones" : ""}. ${lastLayer ? COST_TITLE : "Its cost is of the whole line: the U turns and the rotation that lead to the algorithm are part of it."}`}
                   />
                 )}
                 {verdict?.reference && verdict.over > 0 && !sameWay(verdict.reference, easiest) && (

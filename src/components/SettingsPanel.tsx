@@ -10,7 +10,7 @@
 
 import { detourNoteOn, setDetourNote } from "../services/toLearnStore";
 import { type CostWeights, DEFAULT_COST_WEIGHTS } from "../logic/algCost";
-import { saveCostWeights, useCostWeights } from "../hooks/useCostWeights";
+import { MAX_COST_WEIGHT, type OWN_COST_WEIGHTS, saveCostWeights, useCostWeights } from "../hooks/useCostWeights";
 import { OverlayModal } from "./OverlayModal";
 import { useSeasonPreference } from "../hooks/useSeason";
 import type { ThemePreference, UseThemeReturn } from "../hooks/useTheme";
@@ -644,8 +644,8 @@ function AlgorithmsSection() {
   );
 }
 
-/** The execution cost's weights the user can set (the model has two more, left as they are: they say little to anyone). */
-const COST_WEIGHTS: readonly { key: keyof CostWeights; label: string; hint: string }[] = [
+/** The execution cost's weights the user can set (hooks/useCostWeights: OWN_COST_WEIGHTS), as they're named here. */
+const COST_WEIGHTS: readonly { key: (typeof OWN_COST_WEIGHTS)[number]; label: string; hint: string }[] = [
   { key: "wrist", label: "Wrist turn", hint: "A turn of the wrist (R, L). A flick of a finger is 1." },
   { key: "push", label: "Push", hint: "A finger pushing a layer, the other way than a flick." },
   { key: "ring", label: "Ring finger", hint: "A turn made by the ring finger." },
@@ -716,8 +716,7 @@ function CostWeightsRow() {
     </details>
   );
 }
-/** No weight is worth more: a slip of the finger (150 for 1.5) would bury every other number. */
-const MAX_WEIGHT = 20;
+const MAX_WEIGHT = MAX_COST_WEIGHT;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

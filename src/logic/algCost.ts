@@ -22,6 +22,7 @@ export type CostWeights = ExecutionWeights;
 export const DEFAULT_COST_WEIGHTS: Readonly<CostWeights> = EXECUTION_WEIGHTS;
 
 const known = new Map<string, number | null>();
+const REMEMBERED = 20_000;
 /** The user's own weights, over the model's (Settings → Algorithms → Advanced; hooks/useCostWeights keeps them). */
 let weights: Partial<CostWeights> = {};
 
@@ -38,6 +39,8 @@ export function algCost(alg: string, rule: CostRule, hand: TurningHand): number 
   let cost = known.get(key);
   if (cost === undefined) {
     cost = executionCost(alg, { hand, weights, countAuf: rule === "whole" });
+    // (The sets' algorithms are a few thousand; the solver's lines in a long session are without end.)
+    if (known.size >= REMEMBERED) known.clear();
     known.set(key, cost);
   }
   return cost;

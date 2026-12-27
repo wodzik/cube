@@ -137,7 +137,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   lowest execution cost from where the step began: what the analysis offers to
   do instead. Not the reference solution, which is the shortest and is what
   the step's moves are held against. A pair's cost there includes the U turns
-  and the rotation that lead to the algorithm; a last-layer one's has no AUF.
+  and the rotation that lead to the algorithm; a last-layer one's has no AUF
+  (nor a y in its place).
 - **Turning hand** — the hand the user turns with, right or left. Changes an
   algorithm's execution cost; never the algorithms themselves (a left-handed
   algorithm is the user's to choose — see Mirror for what that word means here).

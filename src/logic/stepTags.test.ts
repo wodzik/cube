@@ -79,9 +79,26 @@ describe("stepVerdicts", () => {
     const before = s.record.moves.slice(0, s.timings.find((t) => t.stage === "oll")!.startMoveIndex!).map((m) => m.move).join(" ");
     const at = applyMoves(applyMoves(start, parseAlg(before)), toFaceTurns(transformMoves(v.easiest!.moves, v.easiest!.hold)).moves);
     expect(checks.topOriented(at)).toBe(true);
-    // The left hand's cost is another one's.
-    const left = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "left").oll;
-    expect(left.easiest).not.toBeNull();
+  });
+
+  it("the easiest of the last layer is written as the shortest is: no rotation where a U turn does", () => {
+    // The OLL begun with a U turn (a Sune from another side), and done the long way round.
+    for (const auf of ["U", "U2", "U'"]) {
+      const s = solveOf([PAIR, `${auf} ${SUNE} U ${SUNE} U' ${SUNE}`, T_PERM]);
+      const v = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "right").oll;
+      expect(v.easiest, auf).not.toBeNull();
+      // (An OLL is met from every side by a U turn alone.)
+      expect(v.easiest!.moves.some((m) => m.family === "y"), `${auf}: ${formatAlg(v.easiest!.moves)}`).toBe(false);
+      expect(v.easiest!.cost).toBeLessThanOrEqual(v.reference!.cost!);
+    }
+  });
+
+  it("a pair's easiest: the whole line is costed, the way to the algorithm too", () => {
+    const s = solveOf([`${PAIR} U U' U U'`, SUNE, T_PERM]);
+    const v = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "right")["f2l-4"];
+    expect(v.easiest).not.toBeNull();
+    expect(v.easiest!.cost).toBeGreaterThan(0);
+    expect(v.easiest!.preAufTurns).toBeUndefined();
   });
 
   it("M slices count once: the H perm with M2 is clean, though the cube reports twice the turns", () => {

@@ -46,14 +46,17 @@ describe("the user's own weights", () => {
   test("change every cost from then on, and go back with none", () => {
     const sexy = "R U R' U'";
     const before = algCost(sexy, "whole", "right")!;
-    setCostWeights({ wrist: 5 });
-    expect(algCost(sexy, "whole", "right")!).toBeGreaterThan(before);
-    setCostWeights({});
+    try {
+      setCostWeights({ wrist: 5 });
+      expect(algCost(sexy, "whole", "right")!).toBeGreaterThan(before);
+    } finally {
+      setCostWeights({}); // other files' costs are the model's
+    }
     expect(algCost(sexy, "whole", "right")).toBe(before);
   });
 
   test("only what is a weight is read from storage, and the model's own values aren't kept", () => {
-    localStorage.setItem("nact_cost_weights", JSON.stringify({ wrist: 1.2, push: DEFAULT_COST_WEIGHTS.push, ring: -1, double: "2", rotation: 500, other: 3 }));
+    localStorage.setItem("nact_cost_weights", JSON.stringify({ wrist: 1.2, push: DEFAULT_COST_WEIGHTS.push, ring: -1, double: "2", rotation: 500, other: 3, moveBlock: 2 }));
     expect(readCostWeights()).toEqual({ wrist: 1.2 });
     localStorage.setItem("nact_cost_weights", "[1]");
     expect(readCostWeights()).toEqual({});
