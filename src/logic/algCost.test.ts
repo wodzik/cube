@@ -58,6 +58,11 @@ describe("the user's own weights", () => {
   test("only what is a weight is read from storage, and the model's own values aren't kept", () => {
     localStorage.setItem("nact_cost_weights", JSON.stringify({ wrist: 1.2, push: DEFAULT_COST_WEIGHTS.push, ring: -1, double: "2", rotation: 500, other: 3, moveBlock: 2 }));
     expect(readCostWeights()).toEqual({ wrist: 1.2 });
+    // The weights that came with cubecore 0.2.4: kept where they differ from the model's (a discount of 0, a multiplier of 1).
+    localStorage.setItem("nact_cost_weights", JSON.stringify({ trigger: 0, twoGen: 1, offHand: 1.5, wide: 1, back: 0 }));
+    expect(readCostWeights()).toEqual({ offHand: 1.5, back: 0 });
+    localStorage.setItem("nact_cost_weights", JSON.stringify({ trigger: 0.5, twoGen: 0.9 }));
+    expect(readCostWeights()).toEqual({ trigger: 0.5, twoGen: 0.9 });
     localStorage.setItem("nact_cost_weights", "[1]");
     expect(readCostWeights()).toEqual({});
     localStorage.removeItem("nact_cost_weights");

@@ -57,6 +57,8 @@ export function play(scene: Scene): () => void {
   let raf = 0;
   let last = 0;
 
+  /** Looked for a few times a second: reading the page's layout every frame would cost. */
+  let lookedAt = -Infinity;
   const size = () => {
     stage.w = document.documentElement.clientWidth;
     stage.h = window.innerHeight;
@@ -64,11 +66,11 @@ export function play(scene: Scene): () => void {
     ratio = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (stage.w * stage.h)));
     canvas.width = Math.round(stage.w * ratio);
     canvas.height = Math.round(stage.h * ratio);
+    // (What a list takes is of the window's width: looked for anew at the next frame.)
+    lookedAt = -Infinity;
     scene.resize(stage);
     if (stage.still) draw(0);
   };
-  /** Looked for a few times a second: reading the page's layout every frame would cost. */
-  let lookedAt = -Infinity;
   const takenAtTheFoot = (): number => {
     for (const column of document.querySelectorAll<HTMLElement>("[data-left-aside]")) {
       const r = column.getBoundingClientRect();

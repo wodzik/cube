@@ -657,8 +657,8 @@ const COST_WEIGHTS: readonly { key: (typeof OWN_COST_WEIGHTS)[number]; label: st
   { key: "overwork", label: "Finger again", hint: "How long a finger needs before it can turn again: the higher, the more a repeated finger costs." },
   { key: "regrip", label: "Regrip", hint: "Changing the grip when no finger can make the next turn." },
   { key: "rotation", label: "Rotation", hint: "A y or z rotation of the whole cube." },
-  { key: "trigger", label: "Trigger (off)", hint: "Taken off for each well-known trigger in an algorithm (R U R' U', R' F R F', their inverses and mirrors). 0: nothing off." },
-  { key: "twoGen", label: "Two kinds of turn (×)", hint: "An algorithm of two kinds of turn only (R and U, M and U) costs this many times its cost. 1: no different; 0.9: a tenth less." },
+  { key: "trigger", label: "Trigger discount", hint: "Taken off the cost for each well-known trigger inside an algorithm (R U R' U', R' F R F', their inverses and mirrors; not one that ends on the last U of a last-layer algorithm). 0: nothing off." },
+  { key: "twoGen", label: "Two kinds of turn, ×", hint: "An algorithm of two kinds of turn only (R and U, M and U) costs this many times its cost. 1: no different; 0.9: a tenth less." },
 ];
 
 /** Advanced: the user's own weights for the execution cost — a change shows in every cost at once (nothing is stored with the algorithms). */
@@ -681,7 +681,7 @@ function CostWeightsRow() {
         {changed > 0 && <span className="ml-2 text-xs font-normal text-sky-300">{changed} changed</span>}
       </summary>
       <p className="mt-2 text-xs text-gray-500">
-        What each kind of turn adds to an algorithm's cost, with a flick of a finger as 1. Raise what is hard for you, lower what is easy: every cost, and the order algorithms are offered in, follows at once. Your algorithms stay as they are.
+        What each kind of turn adds to an algorithm's cost, with a flick of a finger as 1. Raise what is hard for you, lower what is easy: every cost, and the order algorithms are offered in, follows at once. Your algorithms stay as they are. The last two work the other way: a discount, and a multiplier under 1, make algorithms cheaper.
       </p>
       <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
         {COST_WEIGHTS.map(({ key, label, hint }) => {
