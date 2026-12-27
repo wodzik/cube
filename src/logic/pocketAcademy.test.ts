@@ -94,6 +94,11 @@ describe("an attempt at a stage, turn by turn", () => {
     expect(beginAttempt("top", before(SUNE, "z2"))).not.toBeNull();
     expect(beginAttempt("corners", applyMoves(solvedState(), "U"))).toBeNull();
     expect(beginAttempt("corners", before(SWAP))).not.toBeNull();
+    // A half turn away is a turn away; and a layer a turn away is no layer to make.
+    expect(beginAttempt("corners", applyMoves(solvedState(), "U2"))).toBeNull();
+    const nearLayer = applyMoves(solvedState(), `${invertSequence(plain(SUNE).split(/\s+/)).join(" ")} R2`);
+    expect(pocketStageDone("layer", nearLayer)).toBe(false);
+    expect(beginAttempt("layer", nearLayer)).toBeNull();
   });
 
   it("Sune from its case is the top done on its last turn, timed from its first", () => {
