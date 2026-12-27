@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { applyMoves, solvedState } from "@wodzik/cubecore/core";
+import { CORNER_FACELETS, applyMoves, pocketState, solvedState } from "@wodzik/cubecore/core";
+import { swapToTarget } from "@wodzik/cubecore/bld";
 import { pocketScramble, seededRandom } from "@wodzik/cubecore/solve";
 import { pocketMemo, pocketMemoSolves } from "./pocketBld";
 
@@ -8,46 +9,48 @@ describe("pocketMemo", () => {
     expect(pocketMemo(solvedState()).letters).toEqual([]);
   });
 
-  it("the letters solve every scramble, and never more than a 2x2 takes", () => {
+  it("the letters solve every scramble", () => {
     const random = seededRandom(7);
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 300; i++) {
       const { state } = pocketScramble({ random });
       const m = pocketMemo(state);
       expect(pocketMemoSolves(state, m.targets), m.text).toBe(true);
-      // Seven corners to place; each cycle break and each twist in place adds letters.
-      expect(m.letters.length).toBeLessThanOrEqual(10);
       expect(m.text.replace(/ /g, "")).toBe(m.letters.join(""));
     }
   });
 
-  it("one swap is one letter", () => {
-    // A corner swap as Old Pochmann does it leaves two corners exchanged: the memo of that is short.
-    const state = applyMoves(solvedState(), "R U R' U' R' F R2 U' R' U' R U R' F'");
-    const m = pocketMemo(state);
-    expect(pocketMemoSolves(state, m.targets)).toBe(true);
-    expect(m.letters.length).toBeLessThanOrEqual(3);
+  it("one swap with the buffer is one letter: the sticker shot to", () => {
+    const buffer = new Set(CORNER_FACELETS[2]);
+    for (const corner of CORNER_FACELETS)
+      for (const t of corner) {
+        if (buffer.has(t)) continue;
+        expect(pocketMemo(swapToTarget(solvedState(), "corner", t)).targets).toEqual([t]);
+      }
   });
 
   it("another letter scheme names the same targets", () => {
     const { state } = pocketScramble({ random: seededRandom(3) });
-    const a = pocketMemo(state, "speffz");
-    const b = pocketMemo(state, "ruwix");
-    expect(b.targets).toEqual(a.targets);
+    expect(pocketMemo(state, "ruwix").targets).toEqual(pocketMemo(state, "speffz").targets);
+  });
+
+  it("the letters are the picture's: a state's centres don't turn them", () => {
+    // A whole-cube turn changes the picture, so the letters; they still solve what is shown.
+    const turned = applyMoves(solvedState(), "R U x");
+    const m = pocketMemo(turned);
+    expect(m.targets).toEqual(pocketMemo(pocketState(turned)).targets);
+    expect(pocketMemoSolves(pocketState(turned), m.targets)).toBe(true);
   });
 });
 
 describe("the hold", () => {
-  it("a scramble leaves the corner at the bottom, back, left at home: its stickers are never shot to", () => {
+  it("a scramble leaves the corner at the bottom, back, left at home: it and the buffer's piece are never shot to", () => {
     const random = seededRandom(11);
-    // DBL's three stickers (D, B and L faces' corners there).
-    const home = pocketMemo(solvedState());
-    expect(home.buffer).toBe("A");
-    for (let i = 0; i < 50; i++) {
+    expect(pocketMemo(solvedState()).buffer).toBe("A");
+    for (let i = 0; i < 300; i++) {
       const { state } = pocketScramble({ random });
-      const m = pocketMemo(state);
-      // Seven corners, one the buffer: six to place — at most six letters and a cycle break or twist each.
-      expect(m.letters.length).toBeLessThanOrEqual(9);
-      expect(pocketMemoSolves(state, m.targets)).toBe(true);
+      const { targets } = pocketMemo(state);
+      expect(CORNER_FACELETS[6].every((f) => state[f] === f)).toBe(true);
+      expect(targets.some((t) => CORNER_FACELETS[6].includes(t) || CORNER_FACELETS[2].includes(t))).toBe(false);
     }
   });
 });

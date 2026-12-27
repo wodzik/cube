@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyMoves, buildMask, solvedState } from "@wodzik/cubecore/core";
+import { type State, applyMoves, buildMask, solvedState } from "@wodzik/cubecore/core";
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { type PocketScheme, pocketMemo } from "../logic/pocketBld";
 import { SessionProvider, useSession } from "../state/sessionContext";
@@ -68,7 +68,7 @@ function readTimes(): BldTime[] {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "[]");
     if (!Array.isArray(v)) return [];
-    return v.filter((t): t is BldTime => !!t && typeof t === "object" && Number.isFinite(t.at) && Number.isFinite(t.memoMs) && Number.isFinite(t.execMs) && typeof t.solved === "boolean");
+    return v.filter((t): t is BldTime => !!t && typeof t === "object" && Number.isFinite(t.at) && Number.isFinite(t.memoMs) && Number.isFinite(t.execMs) && typeof t.solved === "boolean" && (t.cube === undefined || typeof t.cube === "string"));
   } catch {
     return [];
   }
@@ -111,7 +111,8 @@ function Inner() {
       return next;
     });
   const [times, setTimes] = useState<BldTime[]>(readTimes);
-  const [last, setLast] = useState<BldTime | null>(null);
+  /** The last attempt, and the letters it had (to check a memo against, hidden or not). */
+  const [last, setLast] = useState<(BldTime & { letters: string }) | null>(null);
 
   // First scramble.
   useEffect(() => {
@@ -132,7 +133,7 @@ function Inner() {
   sessionRef.current = session;
   const officialRef = useRef(official);
   officialRef.current = official;
-  const [memoOf, setMemoOf] = useState<ReturnType<typeof solvedState> | null>(null);
+  const [memoOf, setMemoOf] = useState<State | null>(null);
   useEffect(() => {
     if (phase === "active") {
       // The cube itself; without one, the scramble done from solved.
@@ -148,6 +149,8 @@ function Inner() {
     } else if (phase === "setup" || phase === "idle") setMemoOf(null);
   }, [phase]);
   const memo = useMemo(() => (memoOf ? pocketMemo(memoOf, settings.scheme) : null), [memoOf, settings.scheme]);
+  const memoRef = useRef(memo);
+  memoRef.current = memo;
 
   // ─── the result ───
 
@@ -162,7 +165,7 @@ function Inner() {
         write(TIMES_KEY, next);
         return next;
       });
-      setLast(t);
+      setLast({ ...t, letters: memoRef.current?.text ?? "" });
     },
     [state.startTime, state.endTime, state.moveLog]
   );
@@ -234,7 +237,7 @@ function Inner() {
       sequenceContent={
         showLetters ? (
           <div className="scramble-card">
-            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Corners · buffer {pocketMemo(solvedState(), settings.scheme).buffer}</p>
+            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Corners · buffer {memo.buffer}</p>
             <p className="mt-1 font-mono text-2xl tracking-wider text-white">
               {settings.reveal === "none" ? <span className="text-gray-600">hidden</span> : memo.letters.length ? memo.text : <span className="text-gray-500">nothing to shoot</span>}
             </p>
@@ -246,6 +249,7 @@ function Inner() {
           <p className="text-sm text-gray-400 font-mono tabular-nums">
             memo {formatTimeMs(last.memoMs)} · execution {formatTimeMs(last.execMs)} ·{" "}
             <span className={last.solved ? "text-emerald-300" : "text-red-400"}>{last.solved ? formatTimeMs(last.memoMs + last.execMs) : "DNF"}</span>
+            {last.letters && <span className="block mt-0.5 text-gray-500">its letters: {last.letters}</span>}
           </p>
         ) : undefined
       }
