@@ -46,6 +46,45 @@ export function pocketStageReady(stage: PocketStageId, state: State): boolean {
   return stage !== "corners" || !TURNS.some((t) => isPocketSolved(applyMoves(state, t)));
 }
 
+// ─── an attempt at a stage, turn by turn ───
+
+/** Not there yet (`ready` false); at the stage's start, `turns` made since; done at `end`. `start`: when the clock began. */
+export interface Attempt {
+  ready: boolean;
+  turns: number;
+  start: number | null;
+  end: number | null;
+}
+export const NOT_THERE: Attempt = { ready: false, turns: 0, start: null, end: null };
+
+/**
+ * Fewer turns than this from a stage's start to its end is no doing of it: a
+ * turn and its undo, or a case that fell out nearly done. (Sune is seven
+ * turns, A + B fourteen; a layer of two turns is a lucky scramble.)
+ */
+export const MIN_TURNS: Record<PocketStageId, number> = { layer: 4, top: 6, corners: 6 };
+/** The first layer's clock starts with the first turn after a stop this long: the scramble has no end the cube could tell. */
+export const SCRAMBLE_STOP_MS = 1500;
+
+/**
+ * The attempt after the cube became `state`. `turned`: by a turn of the
+ * user's (not a resync, nor the cube marked solved — those do no step);
+ * `sinceTurn`: ms since the turn before it.
+ */
+export function attemptAfter(was: Attempt, stage: PocketStageId, state: State, turned: boolean, now: number, sinceTurn: number): Attempt {
+  if (was.end !== null) return was;
+  if (pocketStageReady(stage, state)) {
+    if (!was.ready) return { ready: true, turns: 0, start: null, end: null };
+    if (!turned) return was;
+    const starts = was.start === null && (stage !== "layer" || sinceTurn >= SCRAMBLE_STOP_MS);
+    return { ...was, turns: was.turns + 1, start: starts ? now : was.start };
+  }
+  if (!was.ready) return was;
+  if (!turned) return NOT_THERE;
+  if (!pocketStageDone(stage, state)) return { ...was, turns: was.turns + 1, start: was.start ?? (stage === "layer" ? null : now) }; // in the middle of it: an algorithm opens the layer under it
+  return was.turns + 1 >= MIN_TURNS[stage] ? { ...was, turns: was.turns + 1, end: now } : NOT_THERE;
+}
+
 // ─── progress (the 3x3's shape, its own stages) ───
 
 export const pocketItemDone = (stage: PocketStage, p: AcademyProgress): boolean => p.done.includes(stage.id);

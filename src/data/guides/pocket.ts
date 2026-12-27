@@ -87,9 +87,9 @@ export const POCKET_FIRST_SOLVE_GUIDE: Guide = {
       blocks: [
         { kind: "p", text: "**Goal:** all four top corners with yellow up. Where they are doesn't matter yet. One algorithm does it — **Sune** — done up to three times:" },
         { kind: "cases", cases: [pocketCase("sune", "Sune", "One top corner has yellow up.", "That corner at the front-left.", SUNE, "ll-corners-orient", { note: "It turns the other three corners, and leaves the first layer as it was." })] },
-        { kind: "p", text: "Count the top corners that already show yellow up, turn the **whole cube** to match, do Sune and count again:" },
+        { kind: "p", text: "Count the top corners that already show yellow up, turn the top (or the whole cube) to match, do Sune and count again:" },
         { kind: "list", items: [
-          "**One** — hold it at the front-left. One Sune finishes.",
+          "**One** — hold it at the front-left. One Sune finishes, or leaves one again: then once more.",
           "**None** — hold the cube so the front-left corner shows its yellow on the **left** side.",
           "**Two** — hold the cube so the front-left corner shows its yellow at the **front**, facing you.",
         ] },
@@ -131,7 +131,7 @@ export const POCKET_ORTEGA_GUIDE: Guide = {
   prerequisites: ["2x2-first-solve"],
   intro: [
     "Ortega is the first 2x2 method worth timing. It keeps the three steps of your first solve and shortens each: the first step makes only a **side** of one colour, the second turns the top in **one** algorithm, the third puts **both** layers right at once.",
-    "Twelve algorithms in all, most of them known from a 3x3. Its sets are in Practice → Algorithms, to drill and to time.",
+    "Thirteen algorithms in all, most of them known from a 3x3. Its sets are in Practice → Algorithms, to drill and to time.",
   ],
   preview: previewOf(ortegaAlg("pbl", "Adj Opp"), "full"),
   sections: [
