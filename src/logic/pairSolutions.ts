@@ -14,11 +14,11 @@
  * Outside React; the solver comes in as a port (logic/trainerSession).
  */
 
-import { FRAMES, executionCost, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
+import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
 import { type F2LSlot, recognizeF2L } from "@wodzik/cubecore/cfop";
 import type { SolverClient } from "@wodzik/cubecore/solve";
 import { heldAlg } from "./frameView";
-import type { TurningHand } from "./algCost";
+import { type TurningHand, algCost } from "./algCost";
 import { algorithmsOf } from "./solveCases";
 import { SLOTS, f2lStage } from "./trainerCatalog";
 
@@ -75,7 +75,7 @@ function pairsStage(slots: readonly F2LSlot[], moves: Face[]): StageDef {
 }
 
 /** How a line turns (GLOSSARY: Execution cost), the y before it counted; one the model can't turn costs as two flicks a turn. */
-const cost = (alg: string, turns: number, hand: TurningHand) => executionCost(alg, { hand, countAuf: true }) ?? turns * 2;
+const cost = (alg: string, turns: number, hand: TurningHand) => algCost(alg, "whole", hand) ?? turns * 2;
 
 /** The cube turned this many quarters (y) before starting. */
 const GRIPS = ["", "y", "y2", "y'"] as const;

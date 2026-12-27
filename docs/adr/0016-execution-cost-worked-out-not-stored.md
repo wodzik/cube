@@ -15,7 +15,11 @@ Considered: costs written into the set JSON at build time and into each user alg
 - **No cost** for the 2x2's sets (other grips; no model) and the blind ones, copies of them included (asked of the group's folder, not its id): shown without one, listed last. A set of the user's counts every turn: nothing says it is of the whole last layer.
 - F2L pairs solved together (Steps) pick among the shortest lines by this cost, in place of the hand-made "effort".
 
+- **Tags by moves, advice by cost** (2026-12-27). A solve's step is still judged against the shortest way (Step tag, Detour, To learn): a count is a fact, a cost is one model's opinion. What the analysis offers to do instead is the set's **easiest** algorithm for the step, shown with both its moves and its cost; the shortest stays beside it when it's another one. The cross and the pairs that are none of the sets' cases keep the solver's shortest, without a cost.
+- **The user's own weights** (2026-12-27; Settings → Algorithms → Advanced, `nact_cost_weights`): eight of the model's ten, the changed ones only. They go into `logic/algCost`, which forgets what it remembered; nothing is recounted, because nothing was stored.
+
 ## Consequences
 - A cubecore change to the model changes every cost shown, with no migration.
 - Costs are only as good as the model: they are a hint beside the algorithm, and the reason they may not pick for the user.
-- Custom weights and solver lines longer than the shortest (to trade turns for ease) are not built yet; neither needs stored data.
+- With weights of their own, two users see different costs and orders for the same algorithms: a cost is never part of shared or exported data.
+- Solver lines longer than the shortest (to trade turns for ease) are not built yet; they need no stored data either.

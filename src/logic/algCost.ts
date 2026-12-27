@@ -1,11 +1,11 @@
 /**
  * An algorithm's execution cost (GLOSSARY: Execution cost) as the app shows
  * it: for the turning hand, with an AUF left out where the set is of the whole
- * last layer. Worked out when asked for and remembered — nothing is stored
- * with the algorithms (ADR 16).
+ * last layer, by the user's own weights where they set some. Worked out when
+ * asked for and remembered — nothing is stored with the algorithms (ADR 16).
  */
 
-import { executionCost } from "@wodzik/cubecore/core";
+import { EXECUTION_WEIGHTS, type ExecutionWeights, executionCost } from "@wodzik/cubecore/core";
 
 export type TurningHand = "right" | "left";
 
@@ -17,7 +17,19 @@ export type TurningHand = "right" | "left";
  */
 export type CostRule = "last-layer" | "whole" | "none";
 
+export type CostWeights = ExecutionWeights;
+/** The model's own weights (a flick is 1). */
+export const DEFAULT_COST_WEIGHTS: Readonly<CostWeights> = EXECUTION_WEIGHTS;
+
 const known = new Map<string, number | null>();
+/** The user's own weights, over the model's (Settings → Algorithms → Advanced; hooks/useCostWeights keeps them). */
+let weights: Partial<CostWeights> = {};
+
+/** Other weights from here on: every cost is worked out anew. */
+export function setCostWeights(own: Partial<CostWeights>): void {
+  weights = { ...own };
+  known.clear();
+}
 
 /** The cost of an algorithm of a set costed this way, or null where there's none to give. */
 export function algCost(alg: string, rule: CostRule, hand: TurningHand): number | null {
@@ -25,7 +37,7 @@ export function algCost(alg: string, rule: CostRule, hand: TurningHand): number 
   const key = `${hand}|${rule}|${alg}`;
   let cost = known.get(key);
   if (cost === undefined) {
-    cost = executionCost(alg, { hand, countAuf: rule === "whole" });
+    cost = executionCost(alg, { hand, weights, countAuf: rule === "whole" });
     known.set(key, cost);
   }
   return cost;

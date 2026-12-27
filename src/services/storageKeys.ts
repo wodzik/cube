@@ -103,6 +103,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_move_reading", backup: true },
   { key: "nact_mask_moves", backup: true },
   { key: "nact_turning_hand", backup: true },
+  { key: "nact_cost_weights", backup: true },
   { key: "nact_chart_shown", backup: true },
   { key: "nact_phone_solve_show", backup: true },
   { key: "nact_phone_solve_summary", backup: true },

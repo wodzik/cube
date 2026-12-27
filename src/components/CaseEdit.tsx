@@ -31,6 +31,7 @@ import { algCost, byCost } from "../logic/algCost";
 import { CostMark } from "./CostMark";
 import { costRuleOf } from "../services/algCostRule";
 import { useTurningHand } from "../hooks/useTurningHand";
+import { useCostWeights } from "../hooks/useCostWeights";
 import { resolveStickeringProps } from "../services/algGroupRegistry";
 
 interface CaseEditProps {
@@ -129,6 +130,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
 
   const defaultVariant = variants.find((v) => v.isDefault) ?? variants[0];
   const hand = useTurningHand();
+  useCostWeights(); // costs anew when the weights change
   const costRule = useMemo(() => costRuleOf(group), [group]);
   const previewAlg = editingId === defaultVariant?.id ? (editBuf.alg ?? defaultVariant.alg) : (defaultVariant?.alg ?? "");
   const cleanPreviewAlg = previewAlg.replace(/[()]/g, "").replace(/\s+/g, " ").trim();

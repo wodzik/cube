@@ -63,6 +63,27 @@ describe("stepVerdicts", () => {
     expect(v.moveTag).toBe("detour");
   });
 
+  it("with a turning hand: each way has its cost, and the easiest is the set's cheapest that does the step", () => {
+    const s = solveOf([PAIR, `${SUNE} U ${SUNE} U' ${SUNE}`, T_PERM]);
+    const without = verdicts(s).oll;
+    expect(without.easiest).toBeNull();
+    expect(without.reference!.cost).toBeUndefined();
+    const v = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "right").oll;
+    // The tag is the moves' own: the same with or without a hand.
+    expect(v.moveTag).toBe(without.moveTag);
+    expect(v.over).toBe(without.over);
+    expect(v.reference!.cost).toBeGreaterThan(0);
+    expect(v.easiest!.cost).toBeLessThanOrEqual(v.reference!.cost!);
+    // It does the step from where it began.
+    const start = startStateOf(s.record.scramble);
+    const before = s.record.moves.slice(0, s.timings.find((t) => t.stage === "oll")!.startMoveIndex!).map((m) => m.move).join(" ");
+    const at = applyMoves(applyMoves(start, parseAlg(before)), toFaceTurns(transformMoves(v.easiest!.moves, v.easiest!.hold)).moves);
+    expect(checks.topOriented(at)).toBe(true);
+    // The left hand's cost is another one's.
+    const left = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "left").oll;
+    expect(left.easiest).not.toBeNull();
+  });
+
   it("M slices count once: the H perm with M2 is clean, though the cube reports twice the turns", () => {
     const s = solveOf(["M2 U M2 U2 M2 U M2"]);
     const v = verdicts(s).pll;

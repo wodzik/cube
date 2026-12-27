@@ -55,6 +55,8 @@ import { copyText } from "../logic/clipboard";
 import { stepName } from "./stageDescriptions";
 import { SLOT_SUBGROUP, type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
 import { type StepSolution, rotationTo, solverRequests, stepVerdicts } from "../logic/stepTags";
+import { useTurningHand } from "../hooks/useTurningHand";
+import { useCostWeights } from "../hooks/useCostWeights";
 import { useStageSolutions } from "../hooks/useStageSolutions";
 import { AlgPlaybackModal } from "./AlgPlaybackModal";
 import { applyMoves, formatAlg, solvedState } from "@wodzik/cubecore/core";
@@ -396,11 +398,14 @@ function CubeSolveAnalysis({
   const crossCase = method === "CFOP" ? crossCaseOf(record, boundaries) : null;
   const requests = useMemo(() => (method === "CFOP" ? solverRequests(record, boundaries, timings, cases) : {}), [method, record, boundaries, timings, cases]);
   const solved = useStageSolutions(requests);
+  const hand = useTurningHand();
+  const ownWeights = useCostWeights();
   const verdicts = useMemo(() => {
     if (method !== "CFOP") return {};
     const grips = Object.fromEntries(timings.map((t) => [t.stage, held && t.startMoveIndex !== null ? gripAt(record.startRotation, held, t.startMoveIndex) : null]));
-    return stepVerdicts(record, boundaries, timings, cases, solved, grips);
-  }, [method, record, boundaries, timings, cases, solved, held]);
+    return stepVerdicts(record, boundaries, timings, cases, solved, grips, hand);
+    // (ownWeights: every cost anew when they change.)
+  }, [method, record, boundaries, timings, cases, solved, held, hand, ownWeights]);
   // A slice comes as two face turns: the steps count it once (stepMoves), and the total follows them.
   const stepCount = (t: StageTiming) => stepMoves(t, stageItems(t), verdicts[t.stage], asMade);
   // The steps' sum when they are the whole solve (a run split by a step's end counts in both, as their rows show it).

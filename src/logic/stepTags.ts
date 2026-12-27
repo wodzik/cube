@@ -21,11 +21,18 @@
  * become a reference, doing it from another side costs nothing, and the
  * algorithm reads as the set writes it.
  *
+ * The tags are a matter of moves. What to do instead is a matter of turning:
+ * given the turning hand, each way gets its execution cost (GLOSSARY), and the
+ * set's **easiest** one that does the stage — the lowest cost, not the fewest
+ * moves — is found too. A last-layer algorithm's AUF isn't part of its cost;
+ * a pair's U turns and rotations are.
+ *
  * Computed when a solve is opened, never stored. PURE FUNCTIONS.
  */
 
-import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, effectKey, moveCount, moveKind, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
+import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, effectKey, formatAlg, moveCount, moveKind, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
 import { CFOP_TRAINERS, type F2LSlot } from "@wodzik/cubecore/cfop";
+import { type CostRule, type TurningHand, algCost } from "./algCost";
 import type { SolveRecord } from "../types/solve";
 import { SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
 import type { StageTiming } from "./stageDetection/stageTiming";
@@ -46,6 +53,17 @@ export interface StepSolution {
   length: number;
   /** Of those, the U turn before a last-layer algorithm (its pre-AUF). */
   preAufTurns?: number;
+  /** Its execution cost for the turning hand; unset: not asked for, or none to give. */
+  cost?: number;
+}
+
+/** How a stage's ways are costed (logic/algCost): the last layer's without their AUF. */
+export const stageCostRule = (kind: StageCase["kind"]): CostRule => (kind === "oll" || kind === "pll" ? "last-layer" : "whole");
+
+function costed<T extends StepSolution | null>(s: T, rule: CostRule, hand: TurningHand | undefined): T {
+  if (!s || !hand) return s;
+  const cost = algCost(formatAlg(s.moves), rule, hand);
+  return cost === null ? s : { ...s, cost };
 }
 
 export interface StepVerdict {
@@ -63,6 +81,8 @@ export interface StepVerdict {
   sliceAlg: StepSolution | null;
   /** The stage began with a U turn, and this algorithm of the set needed none (as the cube was held, no y either) — no longer than the reference's, nor than what was done. */
   direct: StepSolution | null;
+  /** The set's algorithm that does the stage at the lowest execution cost (it may be longer than the reference). Null: no turning hand given, or no algorithm of the set with a cost does it. */
+  easiest: StepSolution | null;
 }
 
 /** A solution's turns without its pre-AUF. */
@@ -183,6 +203,26 @@ function shortestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, f
   }
   const plainly = (b: (StepSolution & { rotations: number }) | null): StepSolution | null => b && { moves: b.moves, length: b.length, hold: b.hold, ...(b.preAufTurns ? { preAufTurns: b.preAufTurns } : {}) };
   return { plain: plainly(best.plain), slice: plainly(best.slice), direct: plainly(best.direct) };
+}
+
+/** The case's algorithm that does this stage at the lowest execution cost (the shorter one of two that cost the same) — tried as shortestOfSet tries them. */
+function easiestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, frame: Frame, hold: Frame, turnedU: boolean, hand: TurningHand): StepSolution | null {
+  const start = view(physical, hold);
+  const slot = c.slot && slotIn(c.slot, frame, hold);
+  const pair = c.kind === "f2l" || c.kind === "af2l";
+  const rule = stageCostRule(c.kind);
+  let best: (StepSolution & { cost: number }) | null = null;
+  for (const { moves: alg } of algs)
+    for (const auf of pair ? AUFS : turnedU ? AUFS.slice(1) : NONE)
+      for (const y of YS) {
+        const moves = written(auf, y, alg);
+        const length = moveCount(moves, "stm");
+        if (length === 0) continue;
+        const cost = algCost(formatAlg(moves), rule, hand);
+        if (cost === null || (best && (best.cost < cost || (best.cost === cost && best.length <= length)))) continue;
+        if (stageDone(c.kind, slot, start, applyMoves(start, toFaceTurns(moves).moves))) best = { moves, length, hold, cost, ...(!pair && auf.length ? { preAufTurns: 1 } : {}) };
+      }
+  return best;
 }
 
 // ─── which of the set's algorithms was done ───
@@ -365,7 +405,9 @@ export function stepVerdicts(
   timings: readonly StageTiming[],
   cases: Readonly<Record<string, StageCase>>,
   solved: Readonly<Record<string, readonly Move[] | undefined>> = {},
-  grips: Grips = {}
+  grips: Grips = {},
+  /** The turning hand: with it, each way's execution cost and the easiest one (left out where only the tags are wanted). */
+  hand?: TurningHand
 ): Record<string, StepVerdict> {
   const out: Record<string, StepVerdict> = {};
   timings.forEach((t, i) => {
@@ -415,7 +457,11 @@ export function stepVerdicts(
     const sliceAlg = set.slice && reference && set.slice.length < reference.length && set.slice.length < count ? set.slice : null;
     // (Only in a grip that is known: cross down by guess, "as held" would be a guess too.)
     const direct = preAufTurns && at.gripped && set.direct && reference && set.direct.length <= Math.min(body, bodyLength(reference)) ? set.direct : null;
-    out[t.stage] = { count, preAufTurns, reference, moveTag, over, timeTags, sliceAlg, direct };
+    const rule = stageCostRule(c?.kind ?? "f2l");
+    // (The solver's way has no cost: it's the shortest, not one to turn fast.)
+    const fromSet = reference !== null && (reference === set.plain || reference === set.slice);
+    const easiest = hand && isRealCase(c) ? easiestOfSet(c, algs, at.state, at.frame, hold, at.turnedU, hand) : null;
+    out[t.stage] = { count, preAufTurns, reference: fromSet ? costed(reference, rule, hand) : reference, moveTag, over, timeTags, sliceAlg: costed(sliceAlg, rule, hand), direct: costed(direct, rule, hand), easiest };
   });
   return out;
 }

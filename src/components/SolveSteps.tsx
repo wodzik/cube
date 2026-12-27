@@ -12,7 +12,10 @@ import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import type { HandTimes } from "../logic/handTimes";
 import { type StageCase, caseTitle, isRealCase } from "../logic/solveCases";
 import { type CurrentItem, type DisplayItem, isCurrent } from "../logic/solveRotations";
-import { DETOUR_MIN_OVER, type StepSolution, type StepTag, type StepVerdict, bodyLength } from "../logic/stepTags";
+import { DETOUR_MIN_OVER, type StepSolution, type StepTag, type StepVerdict, bodyLength, stageCostRule } from "../logic/stepTags";
+import { algCost, formatCost } from "../logic/algCost";
+import { useTurningHand } from "../hooks/useTurningHand";
+import { useCostWeights } from "../hooks/useCostWeights";
 import { isAlgorithmSet } from "../logic/algorithmTurns";
 import { useStageUsedAlgorithm } from "../hooks/useUsedAlgorithms";
 import { stageCubeColors } from "./cubeColors";
@@ -169,6 +172,11 @@ const PRE_AUF_TITLE = "Pre-AUF + the algorithm. Only the algorithm is compared."
 const countText = (count: number, apart: number) => (apart ? `${apart} + ${count - apart}` : `${count}`);
 /** A solution's length, its pre-AUF apart. */
 const lengthText = (s: StepSolution) => countText(s.length, s.preAufTurns ?? 0);
+/** The same with its execution cost, where it has one: "7 moves · cost 5.2". */
+const sizeText = (s: StepSolution) => `${lengthText(s)} ${s.length === 1 ? "move" : "moves"}${s.cost === undefined ? "" : ` · cost ${formatCost(s.cost)}`}`;
+/** A cost this much lower is worth a word: under it, two ways turn as easily. */
+const EASIER_BY = 0.05;
+const COST_TITLE = "Execution cost: how awkward it is to turn (fingering, regrips, rotations) — lower is easier. A last-layer algorithm's AUF isn't part of it.";
 
 function gradeTitle(grade: MoveGrade | null, v: StepVerdict | undefined): string {
   const { moves, ref } = v ? compared(v) : { moves: 0, ref: undefined };
@@ -263,6 +271,9 @@ function StepUsedAlgorithm({ stageCase, revision, open, onAnswer }: { stageCase:
   );
 }
 
+/** The same moves (one algorithm shown under two names says nothing more). */
+const sameWay = (a: StepSolution, b: StepSolution | null) => !!b && formatAlg(a.moves) === formatAlg(b.moves);
+
 function Fact({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
   return (
     <span className="whitespace-nowrap" title={title}>
@@ -330,6 +341,8 @@ function HandTimeRow({ label, ms, title }: { label: string; ms: number; title: s
 export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly, offerUsed, defaultsRevision, onDefaultChange, onJump, onOpenCase, onShow }: SolveStepsProps) {
   const [openStage, setOpenStage] = useState<string | null>(null);
   const timings = steps.map((s) => s.timing);
+  const hand = useTurningHand();
+  useCostWeights(); // costs anew when the weights change
   return (
     <ul className="divide-y divide-white/[0.06]">
       {steps.some((s) => moveGrade(s.verdict) !== null) && <MoveLegend />}
@@ -353,6 +366,15 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
         const freeing = freeingMoves(timing, items, stageCase, count);
         const realCase = isRealCase(stageCase) ? stageCase : null;
         const used = offerUsed && realCase && isAlgorithmSet(realCase.kind) ? realCase : null;
+        // Open: the cost of the algorithm it was done with (as the set writes it), and the set's easiest — when that
+        // is worth a word: the step took more moves than the shortest, or (last layer, where the two costs are of
+        // the same thing) the algorithm done is harder to turn. Done with the easiest already: nothing to say.
+        const doneAlg = open && realCase ? (realCase.done?.alg ?? null) : null;
+        const doneCost = doneAlg === null || !realCase ? null : algCost(doneAlg, stageCostRule(realCase.kind), hand);
+        const lastLayer = realCase?.kind === "oll" || realCase?.kind === "pll";
+        const found_ = open ? (verdict?.easiest ?? null) : null;
+        const easierThanDone = lastLayer && doneCost !== null && found_?.cost !== undefined ? found_.cost + EASIER_BY < doneCost : null;
+        const easiest = found_ && (easierThanDone ?? (verdict?.over ?? 0) > 0) ? found_ : null;
         const toggle = () => {
           setOpenStage(open ? null : timing.stage);
           if (!open && timing.startMoveIndex !== null) onJump(timing.stage, timing.startMoveIndex);
@@ -410,6 +432,11 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                       {stageCase.after} {stageCase.after === 1 ? "move" : "moves"}
                     </Fact>
                   ) : null}
+                  {doneCost !== null && (
+                    <Fact label="Cost" title={`Of the algorithm you did it with. ${COST_TITLE}`}>
+                      {formatCost(doneCost)}
+                    </Fact>
+                  )}
                   {realCase && realCase.done !== undefined && <DoneWith stageCase={realCase} />}
                   {stageCase?.name === "other" && (
                     <span className="text-gray-400" title="Not one of the set's cases (e.g. a piece was in another slot)">
@@ -418,19 +445,29 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                   )}
                 </div>
                 {solving && <p className="text-sm text-gray-400">Finding the shortest…</p>}
-                {verdict?.reference && verdict.over > 0 && (
+                {/* What to do instead goes by ease of turning; the move count above, by the shortest (GLOSSARY: Step tag). */}
+                {easiest && (
                   <BetterWay
-                    label={`Shorter (${lengthText(verdict.reference)})`}
+                    label={`Easiest (${sizeText(easiest)})`}
+                    solution={easiest}
+                    onShow={(s) => onShow(timing, s)}
+                    title={`The algorithm of this case's set that is easiest to turn here${easiest.length > count ? " — more moves than you made, but easier ones" : ""}. ${COST_TITLE}`}
+                  />
+                )}
+                {verdict?.reference && verdict.over > 0 && !sameWay(verdict.reference, easiest) && (
+                  <BetterWay
+                    muted={!!easiest}
+                    label={`Shorter (${sizeText(verdict.reference)})`}
                     solution={verdict.reference}
                     onShow={(s) => onShow(timing, s)}
                     title={`The shortest known for this step${held ? " — in the grip you started it in" : " — cross down, as the algorithm set writes it"}`}
                   />
                 )}
-                {verdict?.direct && (
-                  <BetterWay muted label={`From this angle (${verdict.direct.length})`} solution={verdict.direct} onShow={(s) => onShow(timing, s)} title="This algorithm does the case as you held the cube — no U turn, no rotation first" />
+                {verdict?.direct && !sameWay(verdict.direct, easiest) && (
+                  <BetterWay muted label={`From this angle (${sizeText(verdict.direct)})`} solution={verdict.direct} onShow={(s) => onShow(timing, s)} title="This algorithm does the case as you held the cube — no U turn, no rotation first" />
                 )}
-                {verdict?.sliceAlg && (
-                  <BetterWay muted label={`With M/S/E (${lengthText(verdict.sliceAlg)})`} solution={verdict.sliceAlg} onShow={(s) => onShow(timing, s)} title="Shorter with slices — not necessarily faster: M, S and E are harder to turn" />
+                {verdict?.sliceAlg && !sameWay(verdict.sliceAlg, easiest) && (
+                  <BetterWay muted label={`With M/S/E (${sizeText(verdict.sliceAlg)})`} solution={verdict.sliceAlg} onShow={(s) => onShow(timing, s)} title="Shorter with slices — not necessarily faster: M, S and E are harder to turn" />
                 )}
                 {used && <StepUsedAlgorithm stageCase={used} revision={defaultsRevision} open onAnswer={onDefaultChange} />}
                 {practise && (

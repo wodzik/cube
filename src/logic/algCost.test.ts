@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { algCost, byCost, formatCost } from "./algCost";
+import { algCost, byCost, formatCost, DEFAULT_COST_WEIGHTS, setCostWeights } from "./algCost";
+import "../testSetup";
+import { readCostWeights } from "../hooks/useCostWeights";
 
 describe("algCost", () => {
   test("an AUF is left out in a last-layer set, counted elsewhere", () => {
@@ -37,5 +39,24 @@ describe("byCost", () => {
     const sorted = byCost(list, "whole", "right");
     expect(sorted[0]).toBe(list[0]);
     expect(sorted).not.toBe(list);
+  });
+});
+
+describe("the user's own weights", () => {
+  test("change every cost from then on, and go back with none", () => {
+    const sexy = "R U R' U'";
+    const before = algCost(sexy, "whole", "right")!;
+    setCostWeights({ wrist: 5 });
+    expect(algCost(sexy, "whole", "right")!).toBeGreaterThan(before);
+    setCostWeights({});
+    expect(algCost(sexy, "whole", "right")).toBe(before);
+  });
+
+  test("only what is a weight is read from storage, and the model's own values aren't kept", () => {
+    localStorage.setItem("nact_cost_weights", JSON.stringify({ wrist: 1.2, push: DEFAULT_COST_WEIGHTS.push, ring: -1, double: "2", rotation: 500, other: 3 }));
+    expect(readCostWeights()).toEqual({ wrist: 1.2 });
+    localStorage.setItem("nact_cost_weights", "[1]");
+    expect(readCostWeights()).toEqual({});
+    localStorage.removeItem("nact_cost_weights");
   });
 });

@@ -5,11 +5,15 @@ import App from "./App";
 import { prepareScrambles } from "./services/scrambleQueue";
 import { healStageBoundaries } from "./services/stageHeal";
 import { countEarlierSolves } from "./services/toLearnSolves";
+import { loadCostWeights } from "./hooks/useCostWeights";
 import { migrateAlgorithmStorage } from "./services/algGroupRegistry";
 import { initSolveStore } from "./services/solveStore";
 
 // Built-in algorithm sets became read-only (stable ids): move stored progress over, once, before anything reads it.
 migrateAlgorithmStorage();
+
+// The user's own cost weights, before any cost is shown.
+loadCostWeights();
 
 // Start the solver worker right away (its tables take a moment) and keep a scramble ready.
 prepareScrambles();

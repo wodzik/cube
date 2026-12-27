@@ -27,6 +27,7 @@ import { CostMark } from "./CostMark";
 import { algCost } from "../logic/algCost";
 import { costRuleOf } from "../services/algCostRule";
 import { useTurningHand } from "../hooks/useTurningHand";
+import { useCostWeights } from "../hooks/useCostWeights";
 
 interface CaseAlgorithmsModalProps {
   kind: CaseKind;
@@ -57,6 +58,7 @@ function Stat({ label, value, title }: { label: string; value: string; title?: s
 export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats, recognizeStats: recognizedIn, onNavigate, onDefaultChange, layerClassName }: CaseAlgorithmsModalProps) {
   const location = caseLocation(kind, subgroup);
   const hand = useTurningHand();
+  useCostWeights(); // costs anew when the weights change
   const costRule = useMemo(() => costRuleOf(location.group), [location.group]);
   /** Bumped when a default is chosen here. */
   const [revision, setRevision] = useState(0);

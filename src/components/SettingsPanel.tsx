@@ -9,6 +9,8 @@
  */
 
 import { detourNoteOn, setDetourNote } from "../services/toLearnStore";
+import { type CostWeights, DEFAULT_COST_WEIGHTS } from "../logic/algCost";
+import { saveCostWeights, useCostWeights } from "../hooks/useCostWeights";
 import { OverlayModal } from "./OverlayModal";
 import { useSeasonPreference } from "../hooks/useSeason";
 import type { ThemePreference, UseThemeReturn } from "../hooks/useTheme";
@@ -614,6 +616,7 @@ function AlgorithmsSection() {
           </div>
         }
       />
+      <CostWeightsRow />
       <SettingsRow
         title="Detour note after a solve"
         description="A line under a solve's result when a case was done the long way round, with a button to put it on your To learn list. Off: no line — the list still fills by itself after three detours on a case."
@@ -640,6 +643,81 @@ function AlgorithmsSection() {
     </Section>
   );
 }
+
+/** The execution cost's weights the user can set (the model has two more, left as they are: they say little to anyone). */
+const COST_WEIGHTS: readonly { key: keyof CostWeights; label: string; hint: string }[] = [
+  { key: "wrist", label: "Wrist turn", hint: "A turn of the wrist (R, L). A flick of a finger is 1." },
+  { key: "push", label: "Push", hint: "A finger pushing a layer, the other way than a flick." },
+  { key: "ring", label: "Ring finger", hint: "A turn made by the ring finger." },
+  { key: "double", label: "Half turn", hint: "A half turn, times a quarter turn's cost." },
+  { key: "slice", label: "S and E", hint: "An S or E turn, times a face turn's cost." },
+  { key: "overwork", label: "Finger again", hint: "How long a finger needs before it can turn again: the higher, the more a repeated finger costs." },
+  { key: "regrip", label: "Regrip", hint: "Changing the grip when no finger can make the next turn." },
+  { key: "rotation", label: "Rotation", hint: "A y or z rotation of the whole cube." },
+];
+
+/** Advanced: the user's own weights for the execution cost — a change shows in every cost at once (nothing is stored with the algorithms). */
+function CostWeightsRow() {
+  const own = useCostWeights();
+  const changed = Object.keys(own).length;
+  // What is typed, until it's a number again (an empty field while retyping isn't a 0).
+  const [typed, setTyped] = useState<Partial<Record<keyof CostWeights, string>>>({});
+  const set = (key: keyof CostWeights, text: string) => {
+    setTyped((t) => ({ ...t, [key]: text }));
+    const value = Number(text.replace(",", "."));
+    if (text.trim() === "" || !Number.isFinite(value) || value < 0 || value > MAX_WEIGHT) return;
+    const { [key]: _before, ...rest } = own;
+    saveCostWeights(value === DEFAULT_COST_WEIGHTS[key] ? rest : { ...rest, [key]: value });
+  };
+  return (
+    <details className="py-4 border-b border-white/[0.06]">
+      <summary className="cursor-pointer select-none text-sm font-medium text-gray-200">
+        Advanced: cost weights
+        {changed > 0 && <span className="ml-2 text-xs font-normal text-sky-300">{changed} changed</span>}
+      </summary>
+      <p className="mt-2 text-xs text-gray-500">
+        What each kind of turn adds to an algorithm's cost, with a flick of a finger as 1. Raise what is hard for you, lower what is easy: every cost, and the order algorithms are offered in, follows at once. Your algorithms stay as they are.
+      </p>
+      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+        {COST_WEIGHTS.map(({ key, label, hint }) => {
+          const value = own[key] ?? DEFAULT_COST_WEIGHTS[key];
+          return (
+            <label key={key} className="flex items-center justify-between gap-3 text-xs text-gray-300" title={`${hint} The model's: ${DEFAULT_COST_WEIGHTS[key]}.`}>
+              <span>
+                {label}
+                {own[key] !== undefined && <span className="ml-1.5 text-gray-500">(was {DEFAULT_COST_WEIGHTS[key]})</span>}
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={MAX_WEIGHT}
+                step={0.05}
+                value={typed[key] ?? String(value)}
+                onChange={(e) => set(key, e.target.value)}
+                onBlur={() => setTyped(({ [key]: _done, ...rest }) => rest)}
+                aria-label={label}
+                className={`w-20 rounded-lg bg-white/[0.04] border px-2 py-1 text-right font-mono tabular-nums text-gray-100 ${own[key] !== undefined ? "border-sky-500/50" : "border-white/[0.08]"}`}
+              />
+            </label>
+          );
+        })}
+      </div>
+      <button
+        onClick={() => {
+          setTyped({});
+          saveCostWeights({});
+        }}
+        disabled={changed === 0}
+        className="btn-secondary text-xs mt-3 disabled:opacity-40"
+      >
+        Restore defaults
+      </button>
+    </details>
+  );
+}
+/** No weight is worth more: a slip of the finger (150 for 1.5) would bury every other number. */
+const MAX_WEIGHT = 20;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

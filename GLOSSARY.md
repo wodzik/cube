@@ -131,6 +131,13 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   nothing of risk or practice. An AUF at either end of a last-layer algorithm
   isn't part of it. 3×3×3 only. Shown beside an algorithm as "cost"; orders a
   case's algorithms under the default one, and never chooses the default.
+  **Cost weights**: what each kind of turn adds to it, a flick being 1; the
+  model's, or the user's own.
+- **Easiest** — the algorithm of a case's set that does a solve's step at the
+  lowest execution cost from where the step began: what the analysis offers to
+  do instead. Not the reference solution, which is the shortest and is what
+  the step's moves are held against. A pair's cost there includes the U turns
+  and the rotation that lead to the algorithm; a last-layer one's has no AUF.
 - **Turning hand** — the hand the user turns with, right or left. Changes an
   algorithm's execution cost; never the algorithms themselves (a left-handed
   algorithm is the user's to choose — see Mirror for what that word means here).
