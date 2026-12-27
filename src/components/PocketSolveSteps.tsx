@@ -47,16 +47,16 @@ function what(step: PocketSolveStep): string {
 /** The moves against the fewest: "9 (+2)". */
 function MovesCell({ step }: { step: PocketSolveStep }) {
   if (step.moves === 0) return <span className="text-gray-500">—</span>;
-  const over = step.shortest === undefined ? null : step.moves - step.shortest;
+  const over = step.shortest === undefined ? null : step.own - step.shortest;
   return (
-    <span title={step.shortest === undefined ? undefined : step.id === "side" ? `The fewest turns to it from the scramble: ${step.shortest}` : `Its algorithm has ${step.shortest} turns`}>
+    <span title={step.shortest === undefined ? undefined : step.id === "side" ? `The fewest turns to it from the scramble: ${step.shortest}` : `Its algorithm has ${step.shortest} turns; yours had ${step.own} (turns of the top before and after aside)`}>
       {step.moves}
       {over !== null && over !== 0 && <span className={`ml-1 text-xs ${over > 0 ? "text-amber-300" : "text-emerald-300"}`}>({over > 0 ? "+" : "−"}{Math.abs(over)})</span>}
     </span>
   );
 }
 
-export function PocketSolveSteps({ record, moveCountOnly = false, canOpenCase = true }: { record: SolveRecord; moveCountOnly?: boolean; canOpenCase?: boolean }) {
+export function PocketSolveSteps({ record, moveCountOnly = false, onOpenCase }: { record: SolveRecord; moveCountOnly?: boolean; /** Called before a case is opened in Algorithms; unset: cases aren't links. */ onOpenCase?: () => void }) {
   const told = useMemo(() => pocketSolveSteps(record), [record]);
   if (!told || !told.steps.length) return null;
   return (
@@ -87,9 +87,12 @@ export function PocketSolveSteps({ record, moveCountOnly = false, canOpenCase = 
                   {step.case ? (
                     <span className="flex items-center gap-2">
                       <PocketCasePicture set={step.case.set} name={step.case.name} className="size-9" />
-                      {canOpenCase ? (
+                      {onOpenCase ? (
                         <button
-                          onClick={() => openDrill({ group: step.case!.set, caseName: step.case!.name })}
+                          onClick={() => {
+                            onOpenCase();
+                            openDrill({ group: step.case!.set, caseName: step.case!.name });
+                          }}
                           title="Open the case in Algorithms"
                           className="text-left text-gray-100 hover:text-white underline-offset-2 hover:underline"
                         >

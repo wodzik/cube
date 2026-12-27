@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { applyMoves, formatAlg, invert, parseAlg, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
+import { type Frame, IDENTITY_FRAME, applyMoves, formatAlg, invert, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
 import type { SolveRecord } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
@@ -7,8 +7,11 @@ import { collectPocketCaseStats, pocketCaseKey, pocketSolveSteps } from "./pocke
 
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 const algOf = (set: Parameters<typeof caseList>[0], name: string) => strip(getDefaultVariant(caseList(set).cases().find((c) => c.name === name)!)!.alg);
-/** As a smart cube reports it: quarter turns of R, U and F, no rotations. */
-const quarters = (alg: string) => parseAlg(alg).flatMap((m) => (m.amount === 2 ? [m.family, m.family] : [m.amount === -1 ? `${m.family}'` : m.family]));
+/** As a smart cube reports it: quarter turns of its faces, no turns of the whole cube (they only change which faces the next turns are of). */
+function quarters(alg: string, frame: Frame): { moves: string[]; frame: Frame } {
+  const turned = toFaceTurns(alg, frame);
+  return { frame: turned.frame, moves: turned.moves.flatMap((m) => (Math.abs(m.amount) === 2 ? [m.family, m.family] : [m.amount < 0 ? `${m.family}'` : m.family])) };
+}
 
 let n = 0;
 /** A 2x2 solve of these parts, each begun `pause` ms after the one before and turned 100 ms a quarter turn. */
@@ -16,18 +19,24 @@ function solveOf(parts: string[], pause = 1000): SolveRecord {
   const all = parts.join(" ");
   const scramble = formatAlg(invert(parseAlg(all)));
   let t = 0;
-  const moves = parts.flatMap((p) =>
-    quarters(p).map((move, i) => {
+  let frame = IDENTITY_FRAME;
+  const moves = parts.flatMap((p) => {
+    const turned = quarters(p, frame);
+    frame = turned.frame;
+    return turned.moves.map((move, i) => {
       t += i === 0 ? pause : 100;
       return { move, timestamp: t, relativeMs: t, phase: "active" as const };
-    }),
-  );
+    });
+  });
   return { id: `pocket-${n++}`, puzzle: "2x2", isDNF: false, scramble, moves, endedAt: 1000 + n, timeMs: t } as unknown as SolveRecord;
 }
 
 const SUNE = "R U R' U R U2 R'";
 const SWAP = "R U R' U' R' F R2 U' R' U' R U R' F'";
 const LAYER = "F' U F R2"; // undone, it leaves a layer on the bottom alone
+const LAYER_FACE = "F' U F R2"; // (Ortega's first side may be a whole layer too)
+let found = 0;
+let twoSided = 0;
 
 describe("the steps of a 2x2 solve", () => {
   it("a layer, the top one colour, the corners home: each with its case, its moves and its times", () => {
@@ -36,13 +45,54 @@ describe("the steps of a 2x2 solve", () => {
     expect(told.steps.map((s) => s.id)).toEqual(["side", "orient", "permute"]);
     const [side, orient, permute] = told.steps;
     expect(side).toMatchObject({ made: "layer", moves: 4, recognitionMs: 1000, executionMs: 400, totalMs: 1400 });
-    expect(side!.shortest).toBeLessThanOrEqual(4);
-    expect(orient!.case).toMatchObject({ set: "2x2-ortega-oll" });
-    expect(orient).toMatchObject({ moves: 7, recognitionMs: 1000, executionMs: 700 });
-    expect(permute!.case).toMatchObject({ set: "2x2-ortega-pbl" });
-    // The case found is the one whose own algorithm does the same.
-    expect(applyMoves(applyMoves(solvedState(), invert(parseAlg(SWAP))), SWAP)).toEqual(solvedState());
-    expect(permute!.shortest).toBe(permute!.case!.length);
+    expect(side!.shortest).toBe(3);
+    expect(orient!.case).toMatchObject({ set: "2x2-ortega-oll", name: "Sune", length: 7 });
+    expect(orient).toMatchObject({ moves: 7, own: 7, shortest: 7, recognitionMs: 1000, executionMs: 700 });
+    expect(permute!.case).toMatchObject({ set: "2x2-ortega-pbl", name: "Adj" });
+    expect(permute!.shortest).toBe(13);
+    expect(told.steps.reduce((sum, s) => sum + s.totalMs, 0)).toBe(told.steps[2]!.totalMs + 1400 + 1700);
+  });
+
+  it("turns of the top before and after an algorithm are not counted against it", () => {
+    const [, plain] = pocketSolveSteps(solveOf([LAYER, SUNE]))!.steps;
+    const [, around] = pocketSolveSteps(solveOf([LAYER, `U2 ${SUNE} U'`]))!.steps;
+    expect(plain!.case).toMatchObject({ set: "2x2-cll" });
+    expect(around!.case).toEqual(plain!.case!);
+    expect(plain).toMatchObject({ moves: 7, own: 7, shortest: 7 });
+    expect(around).toMatchObject({ moves: 9, own: 7, shortest: 7 });
+  });
+
+  it("each of Ortega's cases is found as itself, after a turn of the top too — the two PBLs that are one position held two ways by the side that was first", () => {
+    for (const oll of caseList("2x2-ortega-oll").cases())
+      for (const pbl of caseList("2x2-ortega-pbl").cases())
+        for (const top of ["", "U"]) {
+          const told = pocketSolveSteps(solveOf([LAYER_FACE, `${top} ${algOf("2x2-ortega-oll", oll.name)}`, `${top} ${algOf("2x2-ortega-pbl", pbl.name)}`]))!;
+          const orient = told.steps.find((s) => s.id === "orient");
+          const permute = told.steps.find((s) => s.id === "permute");
+          if (!orient || !permute) continue; // (the two together are an algorithm of another set, or leave a turn)
+          found++;
+          if (orient.case?.name !== oll.name) {
+            // Two sides whole when the first was made: the top is a case over each.
+            twoSided++;
+            continue;
+          }
+          expect(permute.case?.name).toBe(pbl.name);
+          expect(permute.own).toBe(permute.shortest!);
+        }
+    expect(found).toBeGreaterThan(60);
+    expect(twoSided).toBeLessThanOrEqual(1);
+  });
+
+  it("a solve not finished has the steps it got to; one begun by its first turn has no recognition there", () => {
+    const whole = solveOf([LAYER, SUNE, SWAP]);
+    const cut = { ...whole, id: "cut", moves: whole.moves.slice(0, 13).map((m) => ({ ...m, relativeMs: m.relativeMs - 1000 })) };
+    const told = pocketSolveSteps(cut)!;
+    expect(told.solved).toBe(false);
+    expect(told.steps.map((s) => s.id)).toEqual(["side", "orient"]);
+    expect(told.steps[0]).toMatchObject({ recognitionMs: 0, totalMs: 400 });
+    expect(told.steps[1]!.case).toMatchObject({ name: "Sune" });
+    // Another solve under the same id is another solve.
+    expect(pocketSolveSteps({ ...whole, id: "cut" })!.solved).toBe(true);
   });
 
   it("the rest in one go is a case of CLL, by the name the set gives it", () => {
@@ -53,13 +103,14 @@ describe("the steps of a 2x2 solve", () => {
   });
 
   it("every case of every set is found as itself — or, where two sides are whole at once, as the case it is over the other", () => {
-    let twoSided = 0;
+    let other = 0;
     for (const [set, lead] of [["2x2-cll", LAYER], ["2x2-eg1", ""], ["2x2-eg2", ""], ["2x2-ortega-pbl", ""]] as const) {
       for (const c of caseList(set).cases()) {
         const record = solveOf([lead, algOf(set, c.name)].filter(Boolean));
         const told = pocketSolveSteps(record)!;
         const last = told.steps[told.steps.length - 1]!;
         expect(last.case).not.toBeNull();
+        // (PBL alone begins with both faces whole, either the first: its names are pinned with Ortega's pairs above.)
         if (set === "2x2-ortega-pbl") expect(last.case!.set).toBe(set);
         else if (last.case!.set !== set || last.case!.name !== c.name) {
           // Two sides of one colour at the step's start (beside the ones across from them): the position is a case over each.
@@ -67,11 +118,11 @@ describe("the steps of a 2x2 solve", () => {
           const whole = [0, 1, 2, 3, 4, 5].filter((f) => new Set(at.slice(f * 4, f * 4 + 4)).size === 1);
           expect(whole.length).toBeGreaterThanOrEqual(2);
           expect(whole.some((f) => whole.some((g) => g !== f && g !== (f + 3) % 6))).toBe(true);
-          twoSided++;
+          other++;
         }
       }
     }
-    expect(twoSided).toBeLessThan(8);
+    expect(other).toBeLessThan(8);
   });
 
   it("a 3x3 solve, or one with no moves, has none", () => {

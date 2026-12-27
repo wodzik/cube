@@ -320,7 +320,7 @@ function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMo
             )}
           </div>
 
-          <PocketSolveSteps record={record} moveCountOnly={moveCountOnly} canOpenCase={!readOnly} />
+          <PocketSolveSteps record={record} moveCountOnly={moveCountOnly} onOpenCase={readOnly ? undefined : onClose} />
 
           <section className="px-3">
             <h3 className="mb-2 text-sm font-semibold text-gray-400">Moves</h3>

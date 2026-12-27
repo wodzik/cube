@@ -8,15 +8,15 @@
  * step's start position: Ortega OLL for the top made one colour, PBL for the
  * corners put home, CLL, EG-1, EG-2 (and PBL) for the rest in one go.
  * (A position with two sides whole at once — one in fifty of those with a
- * layer — is a case over each; the first found is given: which side the
- * solver meant, the moves don't say.) Worked
- * out when asked for and remembered per solve (a solve's moves never change);
- * the sets as they are now, so a case renamed or given another default
- * algorithm is found by that.
+ * layer — is a case over each; the one over the first side is given, and
+ * where both were made at once, the first found: which side the solver
+ * meant, the moves don't say.) Worked out when asked for and remembered per
+ * solve; the sets as they are now, so a case renamed or given another
+ * default algorithm is found by that.
  */
 
-import { type Move, type State, applyMoves, parseAlg, solvedState } from "@wodzik/cubecore/core";
-import { type PocketStepId, pocketGoalDistance, pocketOrientedBy, pocketSolvedBy, pocketSteps } from "@wodzik/cubecore/solve";
+import { type Move, type State, applyMoves, parseAlg, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
+import { type PocketStepId, pocketGoalDistance, pocketKey, pocketOrientedBy, pocketSolvedPositions, pocketSteps } from "@wodzik/cubecore/solve";
 import { caseListEdits } from "../services/algOverlayStore";
 import { caseList } from "../services/caseList";
 import { solveEndedAt } from "../services/solveStore";
@@ -46,7 +46,7 @@ export const POCKET_STEP_LABEL: Record<PocketStepId, string> = { side: "First si
 export interface PocketStepCase {
   set: PocketStepSet;
   name: string;
-  /** The turns of its default algorithm (rotations aside): what the step is counted against. */
+  /** The turns of its default algorithm (rotations, and turns of the top at its ends, aside): what the step is counted against. */
   length: number;
 }
 
@@ -57,6 +57,8 @@ export interface PocketSolveStep {
   to: number;
   /** Its moves as counted (R R is one R2); 0: it was there already. */
   moves: number;
+  /** Those without the turns of the top (and the bottom) before and after: what an algorithm's turns are counted against. The first side's: all of them. */
+  own: number;
   /** From the step before it done (the timer's start, for the first) to this one done; before its first turn; turning. */
   totalMs: number;
   recognitionMs: number;
@@ -76,13 +78,22 @@ export interface PocketSolveSteps {
 
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 const isRotation = (m: Move) => m.family === "x" || m.family === "y" || m.family === "z";
-
-interface SetCase {
-  name: string;
-  alg: Move[];
-  length: number;
+/** The turns that are of one axis: the top's and the bottom's, and so on. */
+const AXES = [["U", "D"], ["R", "L"], ["F", "B"]] as const;
+/** How many moves are left with the turns of this axis at both ends taken off: an algorithm without the turns of the top around it. */
+function withoutEnds(moves: readonly string[], axis: readonly string[]): number {
+  const of = (m: string) => axis.includes(m[0]!);
+  let from = 0;
+  let to = moves.length;
+  while (from < to && of(moves[from]!)) from++;
+  while (to > from && of(moves[to - 1]!)) to--;
+  return to - from;
 }
-/** A set's cases with the algorithm that says what each is; read each time (the user's default may have changed). */
+
+interface SetCase extends PocketStepCase {
+  alg: Move[];
+}
+/** A set's cases with the algorithm that says what each is. */
 function casesOf(set: PocketStepSet): SetCase[] {
   const out: SetCase[] = [];
   for (const c of caseList(set).cases()) {
@@ -90,7 +101,8 @@ function casesOf(set: PocketStepSet): SetCase[] {
     if (!text?.trim()) continue;
     try {
       const alg = parseAlg(strip(text));
-      out.push({ name: c.name, alg, length: alg.filter((m) => !isRotation(m)).length });
+      const turns = alg.filter((m) => !isRotation(m)).map((m) => m.family);
+      out.push({ set, name: c.name, alg, length: withoutEnds(turns, AXES[0]) });
     } catch {
       // not an algorithm (a note in its place): no case to tell by it
     }
@@ -98,29 +110,71 @@ function casesOf(set: PocketStepSet): SetCase[] {
   return out;
 }
 
-/** The case of these sets that `state` is, by the algorithm that does it. */
-function caseOf(state: State, step: Exclude<PocketStepId, "side">, sets: Map<PocketStepSet, SetCase[]>): PocketStepCase | null {
-  for (const set of SETS_OF[step]) {
-    let cases = sets.get(set);
-    if (!cases) sets.set(set, (cases = casesOf(set)));
-    const hit = cases.find((c) => (step === "orient" ? pocketOrientedBy(state, c.alg) : pocketSolvedBy(state, c.alg)));
-    if (hit) return { set, name: hit.name, length: hit.length };
-  }
-  return null;
+/**
+ * The sets' cases, to look a position up in: the positions each solving
+ * algorithm solves (cubecore's pocketSolvedPositions) with the side that is
+ * down for it, and Ortega's OLL cases, few enough to try. Made once for the
+ * sets as they are (some 30 ms), again when a case list is edited.
+ */
+interface Index {
+  solved: Map<string, { c: SetCase; down: string | null }[]>;
+  orient: SetCase[];
+}
+let index: Index | null = null;
+let indexAt = -1;
+function indexNow(): Index {
+  if (index && indexAt === caseListEdits()) return index;
+  const solved: Index["solved"] = new Map();
+  for (const set of SETS_OF.last)
+    for (const c of casesOf(set))
+      for (const { key, down } of pocketSolvedPositions(c.alg)) {
+        const at = solved.get(key);
+        if (at) at.push({ c, down });
+        else solved.set(key, [{ c, down }]);
+      }
+  known.clear();
+  indexAt = caseListEdits();
+  return (index = { solved, orient: casesOf("2x2-ortega-oll") });
 }
 
+/**
+ * The case of the step's sets that `state` is, by the algorithm that does it
+ * — with the first side down, where that says anything: two cases can be one
+ * position held two ways (PBL's Adj Opp and Opp Adj).
+ */
+function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: readonly string[]): PocketStepCase | null {
+  const { solved, orient } = indexNow();
+  let hit: SetCase | undefined;
+  if (step === "orient") hit = orient.find((c) => pocketOrientedBy(state, c.alg, colours)) ?? orient.find((c) => pocketOrientedBy(state, c.alg));
+  else {
+    const sets = SETS_OF[step];
+    const hits = (solved.get(pocketKey(state)) ?? []).filter((h) => sets.includes(h.c.set));
+    // The first set's first, and in it the one with the first side down.
+    const rank = (h: (typeof hits)[number]) => sets.indexOf(h.c.set) * 2 + (h.down !== null && colours.includes(h.down) ? 0 : 1);
+    hit = hits.reduce<(typeof hits)[number] | undefined>((best, h) => (!best || rank(h) < rank(best) ? h : best), undefined)?.c;
+  }
+  return hit ? { set: hit.set, name: hit.name, length: hit.length } : null;
+}
+
+/** The axis the first side is on in this position (its turns are the top's and the bottom's); the top's own where no side is whole. */
+function topAxis(state: State, colours: readonly string[]): readonly string[] {
+  const f = pocketFacelets(state);
+  for (let side = 0; side < 6; side++) {
+    const c = f[side * 4]!;
+    if (colours.includes(c) && f.slice(side * 4, side * 4 + 4) === c.repeat(4)) return AXES[side % 3]!;
+  }
+  return AXES[0];
+}
+
+/** By the solve and its moves: a solve's moves never change, a shared one's id is of a part of it only. */
 const known = new Map<string, PocketSolveSteps | null>();
-/** The sets' edits `known` is of: a case is told by their algorithms, so a change to one starts it anew. */
-let knownAt = -1;
 
 /** The steps of a 2x2 solve, or null where there are none to tell (no moves recorded, a scramble that isn't moves). */
-export function pocketSolveSteps(record: SolveRecord, sets: Map<PocketStepSet, SetCase[]> = new Map()): PocketSolveSteps | null {
+export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
   if (record.puzzle !== "2x2" || !record.moves.length) return null;
-  if (knownAt !== caseListEdits()) {
-    known.clear();
-    knownAt = caseListEdits();
-  }
-  const cached = known.get(record.id);
+  indexNow();
+  const id = `${record.id}:${record.moves.length}:${record.scramble}`;
+  const cached = known.get(id);
   if (cached !== undefined) return cached;
   let out: PocketSolveSteps | null = null;
   try {
@@ -135,11 +189,13 @@ export function pocketSolveSteps(record: SolveRecord, sets: Map<PocketStepSet, S
         const done = s.to > s.from;
         const first = done ? Math.max(began, at(s.from)) : began;
         const end = done ? Math.max(first, at(s.to - 1)) : began;
+        const counted = collapseIdenticalMoves(record.moves.slice(s.from, s.to).map((m) => m.move));
         const step: PocketSolveStep = {
           id: s.id,
           from: s.from,
           to: s.to,
-          moves: collapseIdenticalMoves(record.moves.slice(s.from, s.to).map((m) => m.move)).length,
+          moves: counted.length,
+          own: counted.length,
           totalMs: end - began,
           recognitionMs: first - began,
           executionMs: end - first,
@@ -150,7 +206,8 @@ export function pocketSolveSteps(record: SolveRecord, sets: Map<PocketStepSet, S
             step.shortest = pocketGoalDistance(s.state, told.side);
           }
         } else {
-          step.case = caseOf(s.state, s.id, sets);
+          step.own = withoutEnds(counted, topAxis(s.state, told.colours));
+          step.case = caseOf(s.state, s.id, told.colours);
           if (step.case) step.shortest = step.case.length;
         }
         return step;
@@ -159,7 +216,7 @@ export function pocketSolveSteps(record: SolveRecord, sets: Map<PocketStepSet, S
   } catch {
     out = null;
   }
-  known.set(record.id, out);
+  known.set(id, out);
   return out;
 }
 
@@ -173,8 +230,9 @@ export interface PocketCaseStats {
   bestMs: number;
   meanRecognitionMs: number;
   meanExecutionMs: number;
+  /** Your turns on it, those of the top before and after aside. */
   meanMoves: number;
-  /** The turns of its algorithm. */
+  /** The turns of its algorithm, counted the same. */
   length: number;
   lastAt: number;
 }
@@ -194,13 +252,12 @@ const avg = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0
 
 /** Every case that came up in these solves' steps, with how it went, and the first side. A solve given up (DNF), or not finished, isn't a timed run through its steps. */
 export function collectPocketCaseStats(solves: readonly SolveRecord[]): { cases: Map<string, PocketCaseStats>; side: PocketSideStats; solves: number } {
-  const sets = new Map<PocketStepSet, SetCase[]>();
   const seen = new Map<string, { c: PocketStepCase; steps: PocketSolveStep[]; lastAt: number }>();
   const sides: PocketSolveStep[] = [];
   let counted = 0;
   for (const record of solves) {
     if (record.puzzle !== "2x2" || record.isDNF) continue;
-    const told = pocketSolveSteps(record, sets);
+    const told = pocketSolveSteps(record);
     if (!told?.solved) continue;
     counted++;
     for (const s of told.steps) {
@@ -227,7 +284,7 @@ export function collectPocketCaseStats(solves: readonly SolveRecord[]): { cases:
       bestMs: Math.min(...e.steps.map((s) => s.totalMs)),
       meanRecognitionMs: avg(e.steps.map((s) => s.recognitionMs)),
       meanExecutionMs: avg(e.steps.map((s) => s.executionMs)),
-      meanMoves: avg(e.steps.map((s) => s.moves)),
+      meanMoves: avg(e.steps.map((s) => s.own)),
       lastAt: e.lastAt,
     });
   }

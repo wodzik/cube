@@ -113,7 +113,7 @@ export default function PocketCaseStatsPage() {
                         <th className="py-1 pr-3 font-medium text-right" title="Average pause before the first turn">
                           Recog.
                         </th>
-                        <th className="py-1 pr-3 font-medium text-right hidden sm:table-cell" title="Your moves on average, and the turns of its algorithm">
+                        <th className="py-1 pr-3 font-medium text-right hidden sm:table-cell" title="Your turns on average, and the turns of its algorithm (turns of the top before and after aside)">
                           Moves
                         </th>
                         <th className="py-1 font-medium text-right hidden sm:table-cell">Last</th>
