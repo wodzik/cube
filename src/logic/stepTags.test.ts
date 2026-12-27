@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { type Move, applyMoves, checks, formatAlg, frameFor, invert, parseAlg, solvedState, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
+import { type Move, simplify, applyMoves, checks, formatAlg, frameFor, invert, parseAlg, solvedState, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
 import { F2L_CASES } from "@wodzik/cubecore/cfop";
 import { f2lStage } from "@wodzik/cubecore/analyze";
 import { STAGES, seededRandom, stageSolver } from "@wodzik/cubecore/solve";
@@ -10,7 +10,7 @@ import { SLOT_SUBGROUP, solveCases } from "./solveCases";
 import { cfopStageDetector, computeStageBoundaries, startStateOf } from "./stageDetection/methodTracker";
 import { computeStageTimings } from "./stageDetection/stageTiming";
 import { gripAt } from "./solveRotations";
-import { algorithmKey, solverRequests, stepVerdicts } from "./stepTags";
+import { algorithmKey, isAlgorithm, solverRequests, stepVerdicts } from "./stepTags";
 import { algCost } from "./algCost";
 
 const SUNE = "R U R' U R U2 R'";
@@ -99,11 +99,30 @@ describe("stepVerdicts", () => {
     const s = solveOf([PAIR, `${SUNE} U ${SUNE} U' ${SUNE}`, T_PERM]);
     const v = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "right").oll;
     expect(v.reference!.of).toBeDefined();
-    if (v.easiest!.cost === v.reference!.cost) expect(v.easiest!.of).toBe(v.reference!.of!);
+    // (An OLL has algorithms that cost less than its shortest, or the two are one: either way each knows its own.)
+    expect(v.easiest!.of).toBeDefined();
+    expect(v.easiest!.cost === v.reference!.cost ? v.easiest!.of === v.reference!.of : v.easiest!.of !== v.reference!.of).toBe(true);
+    expect(isAlgorithm(v.reference!, formatAlg(v.reference!.moves))).toBe(true);
     expect(algorithmKey(`(U) ${SUNE} U2`)).toBe(algorithmKey(SUNE));
     // The left hand has an easiest of its own to find.
     const left = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "left").oll;
     expect(left.easiest!.cost).toBe(algCost(formatAlg(left.easiest!.moves), "last-layer", "left")!);
+  });
+
+  it("a pair done with its slot's own algorithm is that algorithm, whichever slot's set the line was found through", () => {
+    // Every case's front-left algorithm, with two turns wasted first (so there is something to offer).
+    let offered = 0;
+    for (const kase of F2L_CASES.slice(0, 12)) {
+      const alg = kase.algs.FL;
+      const s = solveOf([`U U' ${alg}`, SUNE, T_PERM]);
+      const stage = Object.keys(s.cases).find((k) => s.cases[k].kind === "f2l" && s.cases[k].name !== "skip" && s.cases[k].name !== "other");
+      if (!stage) continue;
+      const v = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "right")[stage];
+      if (!v?.easiest || formatAlg(v.easiest.moves) !== formatAlg(simplify(parseAlg(alg)))) continue;
+      offered++;
+      expect(isAlgorithm(v.easiest, alg), `${kase.id}: ${alg} / of ${v.easiest.of}`).toBe(true);
+    }
+    expect(offered).toBeGreaterThan(0);
   });
 
   it("a pair's easiest: the whole line is costed, the way to the algorithm too", () => {

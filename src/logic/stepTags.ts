@@ -168,6 +168,17 @@ function setAlg(text: string): SetAlg | null {
 /** A set's algorithm as StepSolution.of names it (null: not one that reads). */
 export const algorithmKey = (text: string): string | null => setAlg(text)?.key ?? null;
 
+/**
+ * Is this way the algorithm `text` (as a set writes it)? By the set's
+ * algorithm it came from, or by the line itself: a pair's sets write one
+ * algorithm with a y in one slot and without in another, and the line found
+ * through the one is the other's.
+ */
+export function isAlgorithm(way: StepSolution, text: string): boolean {
+  const key = algorithmKey(text);
+  return key !== null && (key === way.of || key === algorithmKey(formatAlg(way.moves)));
+}
+
 /** The algorithms of a case, shortest first; a pair's from every slot's set (the same case, from another side). */
 function candidates(c: StageCase): SetAlg[] {
   const cases = c.kind === "f2l" ? SLOTS.map((slot) => algorithmsOf({ ...c, slot })) : c.kind === "af2l" ? SLOTS.map((slot) => algorithmsOf({ ...c, subgroup: SLOT_SUBGROUP[slot] })) : [algorithmsOf(c)];

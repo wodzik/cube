@@ -12,7 +12,7 @@ import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import type { HandTimes } from "../logic/handTimes";
 import { type StageCase, caseTitle, isRealCase } from "../logic/solveCases";
 import { type CurrentItem, type DisplayItem, isCurrent } from "../logic/solveRotations";
-import { DETOUR_MIN_OVER, type StepSolution, type StepTag, type StepVerdict, algorithmKey, bodyLength, stageCostRule } from "../logic/stepTags";
+import { DETOUR_MIN_OVER, type StepSolution, type StepTag, type StepVerdict, bodyLength, isAlgorithm, stageCostRule } from "../logic/stepTags";
 import { algCost, formatCost } from "../logic/algCost";
 import { useTurningHand } from "../hooks/useTurningHand";
 import { useCostWeights } from "../hooks/useCostWeights";
@@ -272,7 +272,7 @@ function StepUsedAlgorithm({ stageCase, revision, open, onAnswer }: { stageCase:
 }
 
 /** The same algorithm, whatever U turn or rotation leads to it (shown under two names it says nothing more); the solver's ways by their moves. */
-const sameWay = (a: StepSolution, b: StepSolution | null) => !!b && (a.of !== undefined && b.of !== undefined ? a.of === b.of : formatAlg(a.moves) === formatAlg(b.moves));
+const sameWay = (a: StepSolution, b: StepSolution | null) => !!b && ((a.of !== undefined && a.of === b.of) || formatAlg(a.moves) === formatAlg(b.moves));
 
 function Fact({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
   return (
@@ -375,7 +375,7 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
         const found_ = open ? (verdict?.easiest ?? null) : null;
         const easierThanDone = lastLayer && doneCost !== null && found_?.cost !== undefined ? found_.cost + EASIER_BY < doneCost : null;
         // (A pair's costs aren't of the same thing — the line's has the way to the algorithm in it — so there it's told by the algorithm itself.)
-        const didIt = !!found_ && doneAlg !== null && algorithmKey(doneAlg) === found_.of;
+        const didIt = !!found_ && doneAlg !== null && isAlgorithm(found_, doneAlg);
         const easiest = found_ && !didIt && (easierThanDone ?? (verdict?.over ?? 0) > 0) ? found_ : null;
         const toggle = () => {
           setOpenStage(open ? null : timing.stage);
