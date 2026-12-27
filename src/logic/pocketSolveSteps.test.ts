@@ -62,6 +62,19 @@ describe("the steps of a 2x2 solve", () => {
     expect(around).toMatchObject({ moves: 9, own: 7, shortest: 7 });
   });
 
+  it("held another way — the first side on a side of the cube as it reports — the top's turns are told by that side", () => {
+    for (const hold of ["x", "z", "x2"]) {
+      const [, last] = pocketSolveSteps(solveOf([`${hold} ${LAYER}`, `U2 ${SUNE} U'`]))!.steps;
+      expect(last).toMatchObject({ moves: 9, own: 7, shortest: 7 });
+    }
+    // An algorithm with a turn of the top written at its end is counted as the solver's turns are.
+    const withTop = caseList("2x2-eg1").cases().map((c) => algOf("2x2-eg1", c.name)).find((a) => /U[2']?$/.test(a))!;
+    const told = pocketSolveSteps(solveOf([withTop]))!;
+    const last = told.steps[told.steps.length - 1]!;
+    expect(last.case).not.toBeNull();
+    expect(last.own).toBe(last.shortest!);
+  });
+
   it("each of Ortega's cases is found as itself, after a turn of the top too — the two PBLs that are one position held two ways by the side that was first", () => {
     for (const oll of caseList("2x2-ortega-oll").cases())
       for (const pbl of caseList("2x2-ortega-pbl").cases())
@@ -143,6 +156,8 @@ describe("the cases of many 2x2 solves", () => {
     expect(got.count).toBe(2);
     expect(got.meanRecognitionMs).toBe(1500);
     expect(got.bestMs).toBeLessThan(got.meanMs);
+    const around = solveOf([LAYER, `U ${algOf("2x2-cll", cll)} U`]);
+    expect(collectPocketCaseStats([around]).cases.get(pocketCaseKey({ set: "2x2-cll", name: cll }))!.meanMoves).toBe(got.meanMoves);
     expect(side).toMatchObject({ count: 2, layers: 2, meanMoves: 4 });
   });
 });

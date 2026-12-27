@@ -15,7 +15,7 @@
  * default algorithm is found by that.
  */
 
-import { type Move, type State, applyMoves, parseAlg, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
+import { type Move, type State, applyMoves, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { type PocketStepId, pocketGoalDistance, pocketKey, pocketOrientedBy, pocketSolvedPositions, pocketSteps } from "@wodzik/cubecore/solve";
 import { caseListEdits } from "../services/algOverlayStore";
 import { caseList } from "../services/caseList";
@@ -77,7 +77,6 @@ export interface PocketSolveSteps {
 }
 
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
-const isRotation = (m: Move) => m.family === "x" || m.family === "y" || m.family === "z";
 /** The turns that are of one axis: the top's and the bottom's, and so on. */
 const AXES = [["U", "D"], ["R", "L"], ["F", "B"]] as const;
 /** How many moves are left with the turns of this axis at both ends taken off: an algorithm without the turns of the top around it. */
@@ -101,7 +100,8 @@ function casesOf(set: PocketStepSet): SetCase[] {
     if (!text?.trim()) continue;
     try {
       const alg = parseAlg(strip(text));
-      const turns = alg.filter((m) => !isRotation(m)).map((m) => m.family);
+      // As a cube reports it — the faces turned, whichever way it was held — so that it is counted as the solver's turns are.
+      const turns = toFaceTurns(alg).moves.map((m) => m.family);
       out.push({ set, name: c.name, alg, length: withoutEnds(turns, AXES[0]) });
     } catch {
       // not an algorithm (a note in its place): no case to tell by it
@@ -114,7 +114,7 @@ function casesOf(set: PocketStepSet): SetCase[] {
  * The sets' cases, to look a position up in: the positions each solving
  * algorithm solves (cubecore's pocketSolvedPositions) with the side that is
  * down for it, and Ortega's OLL cases, few enough to try. Made once for the
- * sets as they are (some 30 ms), again when a case list is edited.
+ * sets as they are (some 120 ms), again when a case list is edited.
  */
 interface Index {
   solved: Map<string, { c: SetCase; down: string | null }[]>;
@@ -142,18 +142,21 @@ function indexNow(): Index {
  * — with the first side down, where that says anything: two cases can be one
  * position held two ways (PBL's Adj Opp and Opp Adj).
  */
-function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: readonly string[]): PocketStepCase | null {
+function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: readonly string[]): { case: PocketStepCase; down: string | null } | null {
   const { solved, orient } = indexNow();
   let hit: SetCase | undefined;
+  let down: string | null = null;
   if (step === "orient") hit = orient.find((c) => pocketOrientedBy(state, c.alg, colours)) ?? orient.find((c) => pocketOrientedBy(state, c.alg));
   else {
     const sets = SETS_OF[step];
     const hits = (solved.get(pocketKey(state)) ?? []).filter((h) => sets.includes(h.c.set));
     // The first set's first, and in it the one with the first side down.
     const rank = (h: (typeof hits)[number]) => sets.indexOf(h.c.set) * 2 + (h.down !== null && colours.includes(h.down) ? 0 : 1);
-    hit = hits.reduce<(typeof hits)[number] | undefined>((best, h) => (!best || rank(h) < rank(best) ? h : best), undefined)?.c;
+    const best = hits.reduce<(typeof hits)[number] | undefined>((b, h) => (!b || rank(h) < rank(b) ? h : b), undefined);
+    hit = best?.c;
+    down = best?.down ?? null;
   }
-  return hit ? { set: hit.set, name: hit.name, length: hit.length } : null;
+  return hit ? { case: { set: hit.set, name: hit.name, length: hit.length }, down } : null;
 }
 
 /** The axis the first side is on in this position (its turns are the top's and the bottom's); the top's own where no side is whole. */
@@ -206,8 +209,10 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
             step.shortest = pocketGoalDistance(s.state, told.side);
           }
         } else {
-          step.own = withoutEnds(counted, topAxis(s.state, told.colours));
-          step.case = caseOf(s.state, s.id, told.colours);
+          const found = caseOf(s.state, s.id, told.colours);
+          // (The top is over the side the case was told by, where two are whole.)
+          step.own = withoutEnds(counted, topAxis(s.state, found?.down && told.colours.includes(found.down) ? [found.down] : told.colours));
+          step.case = found?.case ?? null;
           if (step.case) step.shortest = step.case.length;
         }
         return step;
