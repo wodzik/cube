@@ -163,8 +163,10 @@ function Stage({ stage, onOpen, onGuides, onOpenGuide }: StageProps) {
   const [solved, setSolved] = useState<number[]>([]);
   const [cubeState, setCubeState] = useState<State | null>(() => session?.state ?? null);
   const again = () => {
-    atRef.current = NOT_THERE;
-    setAt(NOT_THERE);
+    // The cube may be at the step's start already (scrambled while the result stood).
+    const next = cubeState ? attemptAfter(NOT_THERE, stage.id, cubeState, false, performance.now(), Infinity) : NOT_THERE;
+    atRef.current = next;
+    setAt(next);
   };
 
   useEffect(() => {
@@ -182,8 +184,8 @@ function Stage({ stage, onOpen, onGuides, onOpenGuide }: StageProps) {
       const was = atRef.current;
       if (was.end !== null) return;
       const next = attemptAfter(was, stage.id, state, turned, now, sinceTurn);
-      if (next.end !== null) {
-        if (next.start !== null) setSolved((all) => [...all, next.end! - next.start!]);
+      if (next.end !== null && next.start !== null) {
+        setSolved((all) => [...all, next.end! - next.start!]);
         markPocketStageDone(stage.id);
       }
       atRef.current = next;
@@ -202,23 +204,23 @@ function Stage({ stage, onOpen, onGuides, onOpenGuide }: StageProps) {
   const next = pocketNextItem(progress, stage);
   const number = POCKET_FIRST_SOLVE.indexOf(stage) + 1;
   const already = cubeState !== null && !at.ready && pocketStageDone(stage.id, cubeState);
-  /** The step before it done and this one a turn away: no case of it (one time in six, the corners are home already). */
+  /** The step before it done and this one a turn away: no case of it (one time in six the corners come out home). */
   const skipped = cubeState !== null && !at.ready && !already && stage.id === "corners" && pocketStageDone("top", cubeState);
 
   const hintText = justDone
-    ? "Done. Go on — or scramble and do it again."
+    ? "Done. Go on — or press Again and do it once more."
     : !cube.connected
       ? "Connect a smart 2x2 to do it here — or do it on your own cube and tick it off"
       : at.ready
         ? at.start !== null
           ? null
           : stage.id === "layer"
-            ? "Scrambled? Stop for a moment: the clock starts with your next turn."
+            ? "Scramble it, then stop for a moment: the step begins with your next turn."
             : "Your cube is where this step starts. Go."
         : already
           ? `Your cube has this done already. ${stage.from}`
           : skipped
-            ? "The corners came out home: a turn of the top finishes, and there is nothing to do here. Scramble again."
+            ? "One turn from solved: nothing to do here. Scramble again."
             : stage.from;
 
   return (

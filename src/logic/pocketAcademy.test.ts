@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { applyMoves, solvedState } from "@wodzik/cubecore/core";
+import { applyMoves, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
 import { pocketScramble, seededRandom } from "@wodzik/cubecore/solve";
 import { invertSequence } from "./moveParser";
 import { SUNE, SWAP } from "../data/pocketAcademy";
@@ -93,18 +93,19 @@ describe("an attempt at a stage, turn by turn", () => {
 
   it("Sune from its case is the top done, timed from its first turn", () => {
     const { at } = run("top", `z2 ${undone(SUNE)}`, SUNE);
-    // (Seen a turn early: before Sune's last R' the left layer is whole and the right side one colour.)
-    expect(at.end).toBe(6 * 300);
+    // (Not a turn early, where the left layer is whole and the right side one colour: the top is the first layer's.)
+    expect(at.end).toBe(7 * 300);
     expect(at.start).toBe(300);
     expect(at.turns).toBeGreaterThanOrEqual(MIN_TURNS.top);
   });
 
   it("the first layer: the clock waits for a stop in the turning, then starts", () => {
-    // Scrambled without a stop, then solved straight on: done, with no time to show.
+    // Scrambled without a stop, then solved straight on: all of it is the scramble's, and no step done.
     const scramble = "R U F R' U2 F' R U'";
     const straight = run("layer", "", `${scramble} ${undone(scramble)}`);
-    expect(straight.at.end).not.toBeNull();
-    expect(straight.at.start).toBeNull();
+    expect(straight.at).toEqual(NOT_THERE);
+    // A layer that comes up in the scramble is no first layer either.
+    expect(run("layer", "", "R U R U' F' U'").at.end).toBeNull();
     // With a stop after the scramble: timed from the turn after it.
     const scrambled = run("layer", "", scramble);
     expect(scrambled.at).toMatchObject({ ready: true, start: null, end: null });
@@ -130,5 +131,33 @@ describe("an attempt at a stage, turn by turn", () => {
     // The cube marked solved, or resynced, in the middle of one: no step done.
     const mid = run("top", `z2 ${undone(SUNE)}`, "R U R'");
     expect(attemptAfter(mid.at, "top", solvedState(), false, 5000, 100)).toEqual(NOT_THERE);
+  });
+
+  it("a side layer made by chance, across from a side of one colour, is no top done", () => {
+    // Every way of two Sunes with turns of the top around them: where the attempt ends, the top is one colour.
+    const tops = ["", "U", "U2", "U'"];
+    let ended = 0;
+    for (const a of tops) for (const b of tops) for (const c of tops) {
+      const turns = [a, SUNE, b, SUNE, c].filter(Boolean).join(" ").split(" ");
+      for (const setup of [`z2 ${undone(SUNE)}`, `z2 ${undone(SUNE)} U ${undone(SUNE)}`, `z2 ${undone(SUNE)} U2 ${undone(SUNE)}`]) {
+        let state = applyMoves(solvedState(), setup);
+        let at = attemptAfter(NOT_THERE, "top", state, false, 0, Infinity);
+        for (const t of turns) {
+          state = applyMoves(state, t);
+          const was = at;
+          at = attemptAfter(at, "top", state, true, 0, 300);
+          const top = pocketFacelets(state).slice(0, 4);
+          if (at.end !== null && was.end === null) (ended++, expect(new Set(top).size).toBe(1));
+        }
+      }
+    }
+    expect(ended).toBeGreaterThan(20);
+  });
+
+  it("the stage's start found without a turn (Again pressed on a cube made ready) is the attempt's start", () => {
+    const from = applyMoves(solvedState(), `z2 ${undone(SUNE)}`);
+    const at = attemptAfter(NOT_THERE, "top", from, false, 0, Infinity);
+    expect(at.ready).toBe(true);
+    expect(run("top", `z2 ${undone(SUNE)}`, SUNE, 300, at).at.end).not.toBeNull();
   });
 });

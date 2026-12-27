@@ -48,41 +48,58 @@ export function pocketStageReady(stage: PocketStageId, state: State): boolean {
 
 // ─── an attempt at a stage, turn by turn ───
 
-/** Not there yet (`ready` false); at the stage's start, `turns` made since; done at `end`. `start`: when the clock began. */
+/**
+ * Not there yet (`ready` false); at the stage's start, `turns` made since;
+ * done at `end`. `start`: when the clock began. `layers`: the faces whose
+ * layer was made when the stage began — the top is theirs to finish.
+ */
 export interface Attempt {
   ready: boolean;
   turns: number;
   start: number | null;
   end: number | null;
+  layers: readonly number[];
 }
-export const NOT_THERE: Attempt = { ready: false, turns: 0, start: null, end: null };
+export const NOT_THERE: Attempt = { ready: false, turns: 0, start: null, end: null, layers: [] };
 
 /**
- * Fewer turns than this from a stage's start to its end is no doing of it: a
- * turn and its undo, or a case that fell out nearly done. (Sune is seven
- * turns, A + B fourteen; a layer of two turns is a lucky scramble.)
+ * Fewer quarter turns than this from a stage's start to its end is no doing
+ * of it: a turn and its undo, or a case that fell out nearly done. (Sune is
+ * eight, A + B fifteen; a layer of two turns is a lucky scramble.)
  */
 export const MIN_TURNS: Record<PocketStageId, number> = { layer: 4, top: 6, corners: 6 };
-/** The first layer's clock starts with the first turn after a stop this long: the scramble has no end the cube could tell. */
+/**
+ * The first layer begins with the first turn after a stop this long: the
+ * scramble has no end the cube could tell, and what is turned before the
+ * stop is the scramble's.
+ */
 export const SCRAMBLE_STOP_MS = 1500;
 
+/** Is the stage done, for an attempt that began with these layers made? (A layer made on the way by chance, across from a side of one colour, is no top done.) */
+function doneFor(stage: PocketStageId, state: State, began: readonly number[]): boolean {
+  if (stage !== "top") return DONE[stage](state);
+  return began.some((f) => layerMade(state, f) && oneColour(state, FACE_STICKERS[(f + 3) % 6]));
+}
+
 /**
- * The attempt after the cube became `state`. `turned`: by a turn of the
- * user's (not a resync, nor the cube marked solved — those do no step);
+ * The attempt after the cube became `state`. `turned`: by a quarter turn of
+ * the user's (not a resync, nor the cube marked solved — those do no step);
  * `sinceTurn`: ms since the turn before it.
  */
 export function attemptAfter(was: Attempt, stage: PocketStageId, state: State, turned: boolean, now: number, sinceTurn: number): Attempt {
   if (was.end !== null) return was;
   if (pocketStageReady(stage, state)) {
-    if (!was.ready) return { ready: true, turns: 0, start: null, end: null };
+    if (!was.ready) return { ...NOT_THERE, ready: true, layers: layers(state) };
     if (!turned) return was;
-    const starts = was.start === null && (stage !== "layer" || sinceTurn >= SCRAMBLE_STOP_MS);
-    return { ...was, turns: was.turns + 1, start: starts ? now : was.start };
+    // The first layer: nothing counts before the stop that ends the scramble.
+    if (stage === "layer" && was.start === null) return sinceTurn >= SCRAMBLE_STOP_MS ? { ...was, turns: 1, start: now } : was;
+    return { ...was, turns: was.turns + 1, start: was.start ?? now };
   }
   if (!was.ready) return was;
   if (!turned) return NOT_THERE;
-  if (!pocketStageDone(stage, state)) return { ...was, turns: was.turns + 1, start: was.start ?? (stage === "layer" ? null : now) }; // in the middle of it: an algorithm opens the layer under it
-  return was.turns + 1 >= MIN_TURNS[stage] ? { ...was, turns: was.turns + 1, end: now } : NOT_THERE;
+  // The middle of an algorithm (the first layer has none: its every state is its start or its end).
+  if (!doneFor(stage, state, was.layers)) return { ...was, turns: was.turns + 1, start: was.start ?? now };
+  return was.start !== null && was.turns + 1 >= MIN_TURNS[stage] ? { ...was, turns: was.turns + 1, end: now } : NOT_THERE;
 }
 
 // ─── progress (the 3x3's shape, its own stages) ───
