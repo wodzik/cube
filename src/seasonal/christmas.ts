@@ -118,13 +118,15 @@ export function christmas(): Scene {
     c.globalAlpha = 1;
   };
 
-  // In the corner the tree isn't in, standing on the snow: beside a list that has that corner (a phone has no room to choose).
+  // In the corner the tree isn't in, standing on the snow: beside a list that has that corner (a phone has no room
+  // to choose) — and away while a list takes the whole foot of the window, where he'd stand on it.
+  const snowmanAway = (s: Stage) => !s.small && s.taken >= s.w;
   const snowmanAt = (s: Stage) => {
     const x = s.small ? 6 : s.taken ? s.taken + 8 : 34;
     return { x, y: top(x + frosty.w / 2) - frosty.h + 7 };
   };
   const drawSnowman = (c: CanvasRenderingContext2D, s: Stage, dt: number) => {
-    if (!frosty.image.complete) return;
+    if (!frosty.image.complete || snowmanAway(s)) return;
     hopped += dt;
     const at = snowmanAt(s);
     const hop = hopped < 0.9 && !s.still ? Math.abs(Math.sin(hopped * 10.5)) * 12 * (1 - hopped / 0.9) : 0;
@@ -224,7 +226,7 @@ export function christmas(): Scene {
       const at = treeAt(stage);
       if (x > at.x && x < at.x + pine.w && y > at.y && y < at.y + pine.h) pattern = (pattern + 1) % PATTERNS.length;
       const man = snowmanAt(stage);
-      if (x > man.x && x < man.x + frosty.w && y > man.y && y < man.y + frosty.h) hopped = 0;
+      if (!snowmanAway(stage) && x > man.x && x < man.x + frosty.w && y > man.y && y < man.y + frosty.h) hopped = 0;
     },
     move(x, y) {
       if (!stage || stage.ground < 0.5 || y < top(x) - 16) return;

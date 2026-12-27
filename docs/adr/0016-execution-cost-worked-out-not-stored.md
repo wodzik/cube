@@ -16,7 +16,7 @@ Considered: costs written into the set JSON at build time and into each user alg
 - F2L pairs solved together (Steps) pick among the shortest lines by this cost, in place of the hand-made "effort".
 
 - **Tags by moves, advice by cost** (2026-12-27). A solve's step is still judged against the shortest way (Step tag, Detour, To learn): a count is a fact, a cost is one model's opinion. What the analysis offers to do instead is the set's **easiest** algorithm for the step, shown with both its moves and its cost; the shortest stays beside it when it's another one. The cross and the pairs that are none of the sets' cases keep the solver's shortest, without a cost.
-- **The user's own weights** (2026-12-27; Settings → Algorithms → Advanced, `nact_cost_weights`): eight of the model's ten (the other two are never read from storage), the changed ones only. They go into `logic/algCost`, which forgets what it remembered; nothing is recounted, because nothing was stored.
+- **The user's own weights** (2026-12-27; Settings → Algorithms → Advanced, `nact_cost_weights`): thirteen of the model's fifteen (the other two are never read from storage; since cubecore 0.2.4 the model has five more than Trangium's, and parts from it where its choices parted from what cubers use — see cubecore's docs/core.md), the changed ones only. They go into `logic/algCost`, which forgets what it remembered; nothing is recounted, because nothing was stored.
 
 ## Consequences
 - A cubecore change to the model changes every cost shown, with no migration.

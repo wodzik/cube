@@ -23,7 +23,7 @@ export interface Stage {
   timing: boolean;
   /** 0–1: how clearly the ground may show; low on a page long enough for its content to lie over it. */
   ground: number;
-  /** Px from the left that a list of the page takes at the foot of the window (a column of recent times); 0: none. */
+  /** Px from the left that a list of the page takes at the foot of the window (a column of recent times); 0: none; the window's width: all of it (a list as wide as the window — nothing stands beside it). */
   taken: number;
   /** Not moving (the device asks for less motion). */
   still: boolean;
@@ -72,10 +72,11 @@ export function play(scene: Scene): () => void {
   const takenAtTheFoot = (): number => {
     for (const column of document.querySelectorAll<HTMLElement>("[data-left-aside]")) {
       const r = column.getBoundingClientRect();
-      // Only one at the left edge, narrow enough to stand beside, and at the foot of the window now (a column of
-      // the wide layout, or the list under a page once it's scrolled to). As wide as the window (a tablet's
-      // width) there's no beside.
-      if (r.width > 0 && r.left < 80 && r.right < stage.w * 0.45 && r.bottom > stage.h - 160 && r.top < stage.h - 30) return Math.round(r.right);
+      // Only one at the left edge and at the foot of the window now (a column of the wide layout, or the list
+      // under a page once it's scrolled to). Narrow enough, there's a place beside it; as wide as the window
+      // (a tablet's width) there's none. A phone has no room to choose, and nothing is looked for.
+      if (stage.small || !(r.width > 0 && r.left < 80 && r.bottom > stage.h - 160 && r.top < stage.h - 30)) continue;
+      return r.right < stage.w * 0.45 ? Math.round(r.right) : stage.w;
     }
     return 0;
   };

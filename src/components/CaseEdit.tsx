@@ -132,6 +132,14 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
   const hand = useTurningHand();
   useCostWeights(); // costs anew when the weights change
   const costRule = useMemo(() => costRuleOf(group), [group]);
+  // The order the editor opened with (the default on top, then easiest first): a row stays where it is while the
+  // default is changed or an algorithm edited — it'd jump from under the pointer. What's added goes last.
+  const [order] = useState(() => byCost(variants, costRule, hand).map((v) => v.id));
+  const place = (v: AlgorithmVariant) => {
+    const at = order.indexOf(v.id);
+    return at < 0 ? Infinity : at;
+  };
+  const listed = variants.map((v, i) => ({ v, i })).sort((a, b) => place(a.v) - place(b.v) || a.i - b.i).map((x) => x.v);
   const previewAlg = editingId === defaultVariant?.id ? (editBuf.alg ?? defaultVariant.alg) : (defaultVariant?.alg ?? "");
   const cleanPreviewAlg = previewAlg.replace(/[()]/g, "").replace(/\s+/g, " ").trim();
 
@@ -269,7 +277,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            {byCost(variants, costRule, hand).map((v) => (
+            {listed.map((v) => (
               <VariantRow
                 key={v.id}
                 variant={v}

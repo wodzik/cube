@@ -647,13 +647,18 @@ function AlgorithmsSection() {
 /** The execution cost's weights the user can set (hooks/useCostWeights: OWN_COST_WEIGHTS), as they're named here. */
 const COST_WEIGHTS: readonly { key: (typeof OWN_COST_WEIGHTS)[number]; label: string; hint: string }[] = [
   { key: "wrist", label: "Wrist turn", hint: "A turn of the wrist (R, L). A flick of a finger is 1." },
+  { key: "offHand", label: "Other hand's wrist", hint: "A wrist turn by the hand that isn't your turning hand (L, for the right), times the turning hand's." },
   { key: "push", label: "Push", hint: "A finger pushing a layer, the other way than a flick." },
   { key: "ring", label: "Ring finger", hint: "A turn made by the ring finger." },
   { key: "double", label: "Half turn", hint: "A half turn, times a quarter turn's cost." },
   { key: "slice", label: "S and E", hint: "An S or E turn, times a face turn's cost." },
+  { key: "wide", label: "Wide u and d", hint: "What a wide u or d turn costs over a U or a D." },
+  { key: "back", label: "B turn", hint: "What a B turn costs over the finger that makes it." },
   { key: "overwork", label: "Finger again", hint: "How long a finger needs before it can turn again: the higher, the more a repeated finger costs." },
   { key: "regrip", label: "Regrip", hint: "Changing the grip when no finger can make the next turn." },
   { key: "rotation", label: "Rotation", hint: "A y or z rotation of the whole cube." },
+  { key: "trigger", label: "Trigger (off)", hint: "Taken off for each well-known trigger in an algorithm (R U R' U', R' F R F', their inverses and mirrors). 0: nothing off." },
+  { key: "twoGen", label: "Two kinds of turn (×)", hint: "An algorithm of two kinds of turn only (R and U, M and U) costs this many times its cost. 1: no different; 0.9: a tenth less." },
 ];
 
 /** Advanced: the user's own weights for the execution cost — a change shows in every cost at once (nothing is stored with the algorithms). */

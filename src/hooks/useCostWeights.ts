@@ -12,7 +12,7 @@ const KEY = "nact_cost_weights";
 const EVENT = "nact-cost-weights";
 
 /** The weights the user can set: the model has two more (how a grip is unsettled, a turn in another's way) that say little to anyone and stay its own. */
-export const OWN_COST_WEIGHTS = ["wrist", "push", "ring", "double", "slice", "overwork", "regrip", "rotation"] as const satisfies readonly (keyof CostWeights)[];
+export const OWN_COST_WEIGHTS = ["wrist", "offHand", "push", "ring", "double", "slice", "wide", "back", "overwork", "regrip", "rotation", "trigger", "twoGen"] as const satisfies readonly (keyof CostWeights)[];
 /** No weight is worth more: a slip of the finger (150 for 1.5) would bury every other number. */
 export const MAX_COST_WEIGHT = 20;
 
