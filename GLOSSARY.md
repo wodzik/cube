@@ -48,6 +48,13 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   and permuted in one algorithm (40 cases).
 - **EG-1**, **EG-2** — as CLL, with the bottom face made but its layer not
   solved: two neighbouring corners swapped (EG-1), or two opposite (EG-2).
+- **Step of a 2x2 solve** — what a 2x2 solve is divided into, told from its
+  moves with no method asked for: the **first side** (a face, or a whole
+  layer), then **the rest** in one go — or **top one colour** and **corners
+  home**. A step that begins from a position one of the 2x2's sets has an
+  algorithm for has that **case** (the rest: CLL, EG-1, EG-2; top one colour:
+  Ortega OLL; corners home: PBL). A last turn of the top is no step. A 3x3's
+  are **stages**, of its method. _Avoid_: 2x2 stage.
 
 ## Scrambles and targets
 

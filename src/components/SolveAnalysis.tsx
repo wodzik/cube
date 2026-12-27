@@ -61,6 +61,7 @@ import { useStageSolutions } from "../hooks/useStageSolutions";
 import { AlgPlaybackModal } from "./AlgPlaybackModal";
 import { applyMoves, formatAlg, solvedState } from "@wodzik/cubecore/core";
 import { solvePocket } from "@wodzik/cubecore/solve";
+import { PocketSolveSteps } from "./PocketSolveSteps";
 import { puzzleOf } from "../logic/puzzle";
 import { PuzzleScope } from "../hooks/usePuzzle";
 import { drillCase } from "../logic/caseStats";
@@ -219,7 +220,7 @@ export function SolveAnalysis(props: SolveAnalysisProps) {
 /**
  * A 2x2 solve: the replay, its numbers, the scramble and the moves — and the
  * shortest solution there was (cubecore's 2x2 solver; at most 11 turns), to
- * compare with. No method and no steps.
+ * compare with. No method; its steps are told from its moves (PocketSolveSteps).
  */
 function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMoveToSession, onMoveToNewSession, onDelete, moveCountOnly = false, readOnly = false, notice }: SolveAnalysisProps) {
   const [copied, setCopied] = useState(false);
@@ -318,6 +319,8 @@ function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMo
               </button>
             )}
           </div>
+
+          <PocketSolveSteps record={record} moveCountOnly={moveCountOnly} canOpenCase={!readOnly} />
 
           <section className="px-3">
             <h3 className="mb-2 text-sm font-semibold text-gray-400">Moves</h3>
