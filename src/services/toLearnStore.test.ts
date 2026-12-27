@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it } from "bun:test";
+import "../testSetup";
+import type { CaseUse } from "../logic/solveDetours";
+import { clearToLearn, deleteLearnCase, earlierSolves, isToLearn, noteEarlierUses, noteLearnAttempt, noteUses, setToLearn, toLearn } from "./toLearnStore";
+
+const use = (name: string, detour: boolean, group = "oll", subgroup?: string): CaseUse => ({ kind: "oll", group, ...(subgroup ? { subgroup } : {}), name, detour });
+
+beforeEach(() => localStorage.clear());
+
+describe("toLearnStore", () => {
+  it("a detour is worth a word until the case is on the list; the third puts it there", () => {
+    expect(noteUses([use("OLL 1", true), use("T", false, "pll")])).toEqual([{ kind: "oll", group: "oll", name: "OLL 1", added: false, detours: 1 }]);
+    expect(noteUses([use("OLL 1", true)])[0]).toMatchObject({ added: false, detours: 2 });
+    expect(noteUses([use("OLL 1", true)])[0]).toMatchObject({ added: true, detours: 3 });
+    expect(toLearn("oll")).toEqual({ "OLL 1": 0 });
+    // On the list: nothing more to say.
+    expect(noteUses([use("OLL 1", true)])).toEqual([]);
+  });
+
+  it("by hand, on and off; off forgets what was counted", () => {
+    noteUses([use("OLL 2", true), use("OLL 2", true)]);
+    setToLearn("oll", null, "OLL 2", true);
+    expect(isToLearn("oll", null, "OLL 2")).toBe(true);
+    setToLearn("oll", null, "OLL 2", false);
+    expect(isToLearn("oll", null, "OLL 2")).toBe(false);
+    expect(noteUses([use("OLL 2", true)])[0]).toMatchObject({ added: false, detours: 1 });
+  });
+
+  it("three drill attempts from memory in a row take a case off; not one that isn't on", () => {
+    setToLearn("f2l", "front-right", "F2L 5", true);
+    expect(noteLearnAttempt("f2l", "front-right", "F2L 5", true)).toEqual({ streak: 1, finished: false });
+    expect(toLearn("f2l", "front-right")).toEqual({ "F2L 5": 1 });
+    noteLearnAttempt("f2l", "front-right", "F2L 5", true);
+    expect(noteLearnAttempt("f2l", "front-right", "F2L 5", true)).toEqual({ streak: 3, finished: true });
+    expect(toLearn("f2l", "front-right")).toEqual({});
+    expect(noteLearnAttempt("f2l", "front-right", "F2L 5", true)).toBeNull();
+    expect(toLearn("f2l", "front-left")).toEqual({});
+  });
+
+  it("a deleted case and a cleared list or group go", () => {
+    setToLearn("f2l", "front-right", "F2L 5", true);
+    setToLearn("f2l", "front-left", "F2L 5", true);
+    setToLearn("f2", null, "X", true);
+    deleteLearnCase("f2l", "front-right", "F2L 5");
+    expect(toLearn("f2l", "front-right")).toEqual({});
+    clearToLearn("f2l");
+    expect(toLearn("f2l", "front-left")).toEqual({});
+    expect(toLearn("f2")).toEqual({ X: 0 });
+  });
+
+  it("the earlier solves: a boundary set once, progress kept, done once", () => {
+    expect(earlierSolves(1000)).toEqual({ before: 1000, done: 0 });
+    expect(earlierSolves(2000)).toEqual({ before: 1000, done: 0 });
+    noteEarlierUses([[use("OLL 3", true)], [use("OLL 3", true)]], { before: 1000, done: 2 }, false);
+    expect(earlierSolves(3000)).toEqual({ before: 1000, done: 2 });
+    noteEarlierUses([[use("OLL 3", true)]], { before: 1000, done: 3 }, true);
+    expect(earlierSolves(3000)).toBeNull();
+    expect(toLearn("oll")).toEqual({ "OLL 3": 0 });
+  });
+});

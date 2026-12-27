@@ -29,6 +29,7 @@
 
 import type { AlgGroupMeta, AlgSubgroup, AlgorithmCase, AlgorithmAttempt, DisplayConfig, LearningStatus, StickeringConfig, AlgCategory } from "../types/algorithm";
 import { clearCaseReviews } from "./caseReviewStore";
+import { clearToLearn } from "./toLearnStore";
 import { forgetDefaultChoices } from "./defaultChoices";
 import type { StickeringMaskOrbits, VisualizationMode } from "../types/cube";
 import type { CaseSource } from "./caseList";
@@ -704,6 +705,7 @@ export function resetBuiltInGroup(id: string): void {
   const meta = getGroupMeta(id);
   if (!meta?.isBuiltIn) return;
   clearCaseReviews(id);
+  clearToLearn(id);
   forgetDefaultChoices(id);
   noteCaseListEdit();
   if (!meta.hasSubgroups) {
@@ -789,6 +791,7 @@ export function deleteGroup(id: string): boolean {
   if (!meta || meta.isBuiltIn) return false;
   writeRegistry(groups.filter((g) => g.id !== id));
   clearCaseReviews(id);
+  clearToLearn(id);
   forgetDefaultChoices(id); // a new group of the same name gets the same id
   noteCaseListEdit();
   if (meta.hasSubgroups) {
@@ -827,6 +830,7 @@ export function deleteSubgroup(groupId: string, subgroupId: string): void {
   writeRegistry(groups);
   localStorage.removeItem(subgroupKey(groupId, subgroupId));
   clearCaseReviews(groupId, subgroupId);
+  clearToLearn(groupId, subgroupId);
   forgetDefaultChoices(groupId, subgroupId);
   noteCaseListEdit();
 }

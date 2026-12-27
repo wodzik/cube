@@ -42,6 +42,9 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_alg_orphans", backup: true },
   // Weak cases: when each comes back (caseReviewStore).
   { key: "nact_case_reviews", backup: true },
+  // To learn: the cases on it and the detours counted towards it (toLearnStore); the note after a solve.
+  { key: "nact_to_learn", backup: true },
+  { key: "nact_detour_note", backup: true },
   { key: "nact_drill_order", backup: true },
   { key: "nact_case_setup", backup: true },
   { key: "nact_default_choices", backup: true },

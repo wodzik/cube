@@ -42,16 +42,19 @@ export function WeakCasesList({
   reviews,
   groupDisplayConfig,
   onPick,
+  toLearn = false,
 }: {
   cases: AlgorithmCase[];
   ratings: ReadonlyMap<string, CaseRating>;
-  reviews: Readonly<Record<string, CaseReview>>;
+  reviews: Readonly<Record<string, Pick<CaseReview, "streak">>>;
+  /** The To learn cases instead: no ratings to them. */
+  toLearn?: boolean;
   groupDisplayConfig: DisplayConfig;
   onPick: (caseName: string) => void;
 }) {
   return (
     <div className="hidden lg:flex flex-col w-52 gap-2">
-      <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Left today · {cases.length}</h3>
+      <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">{toLearn ? "To learn" : "Left today"} · {cases.length}</h3>
       <ul className="flex flex-col gap-0.5 max-h-[60dvh] overflow-y-auto">
         {cases.map((c) => {
           const display = { ...groupDisplayConfig, ...c.displayConfigOverride };
@@ -60,7 +63,7 @@ export function WeakCasesList({
             <li key={c.name}>
               <button
                 onClick={() => onPick(c.name)}
-                title={`Practise it now · ${ratingTitle(rating)}`}
+                title={toLearn ? "Practise it now" : `Practise it now · ${ratingTitle(rating)}`}
                 className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl text-left hover:bg-white/[0.04] transition-colors"
               >
                 <span className="size-9 shrink-0">
@@ -75,7 +78,7 @@ export function WeakCasesList({
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-medium text-gray-300 truncate">{c.name}</span>
-                  <span className="block text-[10px] text-gray-500 tabular-nums">{rating?.score == null ? "not rated" : percent(rating.score)}</span>
+                  {!toLearn && <span className="block text-[10px] text-gray-500 tabular-nums">{rating?.score == null ? "not rated" : percent(rating.score)}</span>}
                 </span>
                 <Streak n={reviews[c.name]?.streak ?? 0} />
               </button>
@@ -112,7 +115,8 @@ function daysUntil(day: string): string {
   return n <= 1 ? "tomorrow" : `in ${n} days`;
 }
 
-function finishedText({ caseName, algorithm, result }: WeakOutcome): string {
+function finishedText({ caseName, algorithm, result, learnt }: WeakOutcome): string {
+  if (learnt) return `${caseName} is off To learn`;
   // The list shows the default algorithm's status: another one is named.
   const what = algorithm ?? caseName;
   if (result === "mixed") return `${caseName} done, with more than one algorithm`;
@@ -139,7 +143,7 @@ export function WeakFinishedNotice({ last }: { last: WeakOutcome | null }) {
           <div>
             <p className="text-sm font-bold text-white">{finishedText(shown)}</p>
             <p className="text-xs text-gray-400">
-              {PASSES} in a row · back {daysUntil(shown.due)}
+              {PASSES} in a row{shown.learnt ? " from memory" : ` · back ${daysUntil(shown.due)}`}
             </p>
           </div>
         </div>

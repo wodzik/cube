@@ -20,7 +20,7 @@
 
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useModalLayer } from "../hooks/useModalLayer";
-import { X, Star, Trash2, Plus, Check, ChevronLeft, ChevronRight, RotateCcw, ExternalLink, Play, Video, ChevronDown, Eye, EyeOff } from "lucide-react";
+import { X, Star, Trash2, Plus, Check, ChevronLeft, ChevronRight, RotateCcw, ExternalLink, Play, Video, ChevronDown, Eye, EyeOff, GraduationCap } from "lucide-react";
 import type { AlgorithmCase, AlgorithmVariant, AlgGroup, DisplayConfig } from "../types/algorithm";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
 import { AlgPlaybackModal } from "./AlgPlaybackModal";
@@ -58,6 +58,8 @@ interface CaseEditProps {
   onNext?: () => void;
   /** Shown between the chevrons as "index+1/total". */
   position?: { index: number; total: number };
+  /** To learn (GLOSSARY): whether the case is on the list, and putting it on or taking it off by hand. Omit to hide it. */
+  toLearn?: { on: boolean; set: (on: boolean) => void };
 }
 
 interface NewVariantForm {
@@ -71,7 +73,7 @@ const EMPTY_FORM: NewVariantForm = { name: "", alg: "", youtubeUrl: "" };
 const inputClass =
   "w-full bg-gray-950/60 border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-[var(--accent)] transition-colors";
 
-export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, onAutoSave, onDelete, onShow, onPrev, onNext, position }: CaseEditProps) {
+export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, onAutoSave, onDelete, onShow, onPrev, onNext, position, toLearn }: CaseEditProps) {
   const [variants, setVariants] = useState<AlgorithmVariant[]>(() => structuredClone(case_.algList));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBuf, setEditBuf] = useState<Partial<AlgorithmVariant>>({});
@@ -205,6 +207,18 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
             <p className="text-gray-500 text-xs mt-0.5">{case_.category}</p>
           </div>
           <div className="flex items-center gap-0.5">
+            {toLearn && (
+              <button
+                onClick={() => toLearn.set(!toLearn.on)}
+                aria-pressed={toLearn.on}
+                title={toLearn.on ? "On your To learn list — take it off" : "Put it on your To learn list"}
+                className={`mr-1.5 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                  toLearn.on ? "bg-sky-600 text-white" : "bg-white/[0.04] text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                <GraduationCap size={12} /> To learn
+              </button>
+            )}
             {(onPrev || onNext) && (
               <>
                 <button

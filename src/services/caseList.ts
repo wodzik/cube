@@ -14,6 +14,7 @@ import { loadOverlayed, noteCaseListEdit, saveOverlay, saveOverlayStructural } f
 import { groupCaseSource } from "./algorithmStore";
 import { subgroupCaseSource } from "./algGroupRegistry";
 import { deleteCaseReview } from "./caseReviewStore";
+import { deleteLearnCase } from "./toLearnStore";
 import { forgetDefaultChoices, noteDefaultChosen } from "./defaultChoices";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { algorithmStatus, sameAlgorithm } from "../logic/algorithmTurns";
@@ -129,6 +130,7 @@ export function caseList(group: AlgGroup, subgroup?: string | null): CaseList {
       if (src.isBuiltIn()) return setHidden(caseName, true);
       saveStructural(applyDeleteCase(load(), caseName));
       deleteCaseReview(group, subgroup, caseName);
+      deleteLearnCase(group, subgroup, caseName);
       forgetDefaultChoices(group, subgroup, caseName);
     },
   };

@@ -35,6 +35,8 @@ export interface WeakOutcome {
   result: "learned" | "known" | "mixed";
   /** The algorithm done, when it isn't the case's default one. */
   algorithm: string | null;
+  /** Finished as a To learn case (useToLearn): it left that list; `due` and `result` say nothing. */
+  learnt?: true;
 }
 
 /** Results in solves per case name; read once per start (hundreds of solves). */
@@ -50,7 +52,8 @@ export interface WeakCases {
   /** Still to practise today, weakest first; null: the filter is off. */
   names: string[] | null;
   ratings: ReadonlyMap<string, CaseRating>;
-  reviews: Readonly<Record<string, CaseReview>>;
+  /** Each practised case's passes in a row so far. */
+  reviews: Readonly<Record<string, Pick<CaseReview, "streak">>>;
   /** The last attempt's outcome. */
   last: WeakOutcome | null;
   /** More cases to go on with once today's are done. */

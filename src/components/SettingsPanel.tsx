@@ -8,6 +8,7 @@
  * (services/storageKeys).
  */
 
+import { detourNoteOn, setDetourNote } from "../services/toLearnStore";
 import { OverlayModal } from "./OverlayModal";
 import { useSeasonPreference } from "../hooks/useSeason";
 import type { ThemePreference, UseThemeReturn } from "../hooks/useTheme";
@@ -591,12 +592,12 @@ function SettingsRow({
 
 function AlgorithmsSection() {
   const hand = useTurningHand();
+  const [note, setNote] = useState(detourNoteOn);
   return (
     <Section title="Algorithms">
       <SettingsRow
         title="Turning hand"
         description="The hand you turn with. It changes what an algorithm costs to turn — the number beside it, lower is easier — and the order a case's algorithms are listed in. Your algorithms stay as they are."
-        last
         action={
           <div role="radiogroup" aria-label="Turning hand" className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06]">
             {(["left", "right"] as const).map((h) => (
@@ -608,6 +609,29 @@ function AlgorithmsSection() {
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${hand === h ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
               >
                 {h === "left" ? "Left" : "Right"}
+              </button>
+            ))}
+          </div>
+        }
+      />
+      <SettingsRow
+        title="Detour note after a solve"
+        description="A line under a solve's result when a case was done the long way round, with a button to put it on your To learn list. Off: no line — the list still fills by itself after three detours on a case."
+        last
+        action={
+          <div role="radiogroup" aria-label="Detour note after a solve" className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06]">
+            {([true, false] as const).map((on) => (
+              <button
+                key={String(on)}
+                role="radio"
+                aria-checked={note === on}
+                onClick={() => {
+                  setDetourNote(on);
+                  setNote(on);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${note === on ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
+              >
+                {on ? "On" : "Off"}
               </button>
             ))}
           </div>

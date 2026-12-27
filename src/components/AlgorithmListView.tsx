@@ -15,7 +15,7 @@
  */
 
 import { useState, useMemo } from "react";
-import { Eye, EyeOff, CheckSquare, Square, LayoutGrid, List, Minus, Bookmark, CheckCircle2, Plus, TrendingDown } from "lucide-react";
+import { Eye, EyeOff, CheckSquare, Square, LayoutGrid, List, Minus, Bookmark, CheckCircle2, Plus, TrendingDown, GraduationCap } from "lucide-react";
 import type { AlgGroup, AlgorithmCase, DisplayConfig, LearningStatus } from "../types/algorithm";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import type { DrillOrder } from "../logic/drillOrder";
@@ -52,6 +52,10 @@ export interface AlgorithmListViewProps {
   /** The Weakest filter: the cases to practise today (null: off) — they're also what the drill goes through. */
   weakest: readonly string[] | null;
   onWeakest: (on: boolean) => void;
+  /** The To learn filter (GLOSSARY): the list's cases on it, and whether `weakest` is them now. */
+  toLearn: Readonly<Record<string, number>>;
+  learning: boolean;
+  onToLearn: (on: boolean) => void;
   order: DrillOrder;
   onOrder: (order: DrillOrder) => void;
 }
@@ -105,6 +109,9 @@ export function AlgorithmListView({
   displayConfigOverride,
   weakest,
   onWeakest,
+  toLearn,
+  learning,
+  onToLearn,
   order,
   onOrder,
 }: AlgorithmListViewProps) {
@@ -129,6 +136,8 @@ export function AlgorithmListView({
       return true;
     });
   }, [cases, hiddenCategories, statusFilter, weakest]);
+
+  const toLearnCount = useMemo(() => cases.filter((c) => c.name in toLearn).length, [cases, toLearn]);
 
   const filteredNames = useMemo(() => filteredCases.map((c) => c.name), [filteredCases]);
 
@@ -220,15 +229,27 @@ export function AlgorithmListView({
               </button>
             ))}
             <button
-              onClick={() => onWeakest(!weakest)}
-              aria-pressed={!!weakest}
+              onClick={() => onWeakest(!(weakest && !learning))}
+              aria-pressed={!!weakest && !learning}
               title="Practise the cases you're slowest at (from your solves and drills) and the ones due again today — your selection stays as it is"
               className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors ${
-                weakest ? "bg-rose-600 text-white" : "bg-white/[0.04] text-gray-500 hover:text-gray-300"
+                weakest && !learning ? "bg-rose-600 text-white" : "bg-white/[0.04] text-gray-500 hover:text-gray-300"
               }`}
             >
               <TrendingDown size={11} /> Weakest
             </button>
+            {(toLearnCount > 0 || learning) && (
+              <button
+                onClick={() => onToLearn(!learning)}
+                aria-pressed={learning}
+                title="Practise the cases you took a detour on in your solves (or put here yourself) — from memory, until each is done three times in a row"
+                className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors ${
+                  learning ? "bg-sky-600 text-white" : "bg-white/[0.04] text-gray-500 hover:text-gray-300"
+                }`}
+              >
+                <GraduationCap size={11} /> To learn <span className="tabular-nums">{toLearnCount}</span>
+              </button>
+            )}
             <span className="ml-3 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Order</span>
             {(["list", "random"] as DrillOrder[]).map((o) => (
               <button
@@ -246,7 +267,9 @@ export function AlgorithmListView({
 
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-gray-500">
-              {weakest ? (
+              {learning ? (
+                `${filteredCases.length} to learn`
+              ) : weakest ? (
                 `${filteredCases.length} to practise`
               ) : selectedCount > 0 ? (
                 <span className="font-medium" style={{ color: "var(--accent-bright)" }}>

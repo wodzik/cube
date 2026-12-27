@@ -159,6 +159,18 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   the case's).
 - **Review** — a finished case coming back (after 1, 3, 7, 16, 35 days);
   **forgotten** at one, it starts over.
+- **To learn** — the cases of a list the user doesn't do by an algorithm yet
+  (its _To learn_ filter): gathered by themselves from solves — three detours
+  (see Step tag) in a case's last five uses — or put there by hand. Drilled
+  from memory like the weak cases, but against no goal: an attempt counts when
+  the moves weren't asked for and nothing slipped. A case leaves after three
+  such attempts in a row, after three uses in solves in a row without a
+  detour, or by hand; only later detours bring it back. Not the Learning
+  status, which is an algorithm's and the user's to set. CFOP solves on a
+  3×3×3 only.
+- **Detour note** — the line under a solve's result for a detour on a case not
+  on To learn yet, with the button that puts it there at once. Can be turned
+  off; the list fills all the same.
 - **Attack** — timing a run through a whole group in one go (Time Attack).
 
 ## Trainers

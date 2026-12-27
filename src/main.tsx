@@ -4,6 +4,7 @@ import "./style.css";
 import App from "./App";
 import { prepareScrambles } from "./services/scrambleQueue";
 import { healStageBoundaries } from "./services/stageHeal";
+import { countEarlierSolves } from "./services/toLearnSolves";
 import { migrateAlgorithmStorage } from "./services/algGroupRegistry";
 import { initSolveStore } from "./services/solveStore";
 
@@ -13,7 +14,15 @@ migrateAlgorithmStorage();
 // Start the solver worker right away (its tables take a moment) and keep a scramble ready.
 prepareScrambles();
 // Older solves' CFOP / LBL stages with the current detection — once, in the background.
-setTimeout(() => void healStageBoundaries().catch(() => undefined), 4000);
+// Then To learn: the detours of the solves from before it was built — once too.
+setTimeout(
+  () =>
+    void healStageBoundaries()
+      .catch(() => undefined)
+      .then(countEarlierSolves)
+      .catch(() => undefined),
+  4000,
+);
 
 // Solves from IndexedDB into memory (moved there from localStorage the first time) before anything reads them — ADR 8.
 // Moved, but IndexedDB won't open now: say so instead of running without them (or on the stale localStorage copy).

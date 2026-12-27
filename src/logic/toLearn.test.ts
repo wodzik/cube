@@ -1,0 +1,92 @@
+import { describe, expect, it } from "bun:test";
+import { F2L_CASES } from "@wodzik/cubecore/cfop";
+import { type Move, formatAlg, invert, toFaceTurns } from "@wodzik/cubecore/core";
+import "../testSetup";
+import type { MoveRecord } from "../types/session";
+import type { SolveRecord } from "../types/solve";
+import { caseUsesOf } from "./solveDetours";
+import { type LearnEntry, noteAttempt, noteUse, putOn } from "./toLearn";
+
+const uses = (flags: string, from?: LearnEntry) => {
+  let entry = from;
+  const steps = [...flags].map((f) => {
+    const step = noteUse(entry, f === "D");
+    entry = step.entry;
+    return step;
+  });
+  return { entry, steps, last: steps[steps.length - 1] };
+};
+
+describe("noteUse", () => {
+  it("three detours in the last five uses put a case on the list", () => {
+    expect(uses("DD").entry).toEqual({ recent: [true, true] });
+    expect(uses("DcDcD").last).toMatchObject({ added: true, entry: { on: true } });
+    // The first detour is six uses back by now.
+    expect(uses("DcccDD").last.added).toBe(false);
+  });
+
+  it("uses without a detour keep nothing", () => {
+    expect(uses("ccc").entry).toBeUndefined();
+  });
+
+  it("on the list: three uses in a row without a detour take it off, and what was counted is forgotten", () => {
+    const on = uses("DDD").entry;
+    expect(uses("cc", on).last).toMatchObject({ left: false, entry: { on: true } });
+    expect(uses("cDcc", on).last.left).toBe(false);
+    expect(uses("ccc", on).last).toEqual({ entry: undefined, added: false, left: true });
+  });
+
+  it("put on by hand, it stays through a use without a detour", () => {
+    const on = putOn(uses("D").entry);
+    expect(on).toEqual({ recent: [true], on: true });
+    expect(uses("c", on).last).toMatchObject({ left: false, added: false });
+    expect(uses("ccc", on).last.left).toBe(true);
+  });
+});
+
+describe("noteAttempt", () => {
+  it("three attempts from memory in a row finish it; a miss starts the row over", () => {
+    const on: LearnEntry = { recent: [true, true, true], on: true };
+    const one = noteAttempt(on, true);
+    expect(one).toMatchObject({ streak: 1, finished: false });
+    expect(noteAttempt(one.entry!, false)).toMatchObject({ streak: 0, finished: false });
+    const two = noteAttempt(one.entry!, true);
+    expect(noteAttempt(two.entry!, true)).toEqual({ entry: undefined, streak: 3, finished: true });
+  });
+});
+
+describe("caseUsesOf", () => {
+  const SUNE = "R U R' U R U2 R'";
+  const T_PERM = "R U R' U' R' F R2 U' R' U' R U R' F'";
+  const PAIR = F2L_CASES[0].algs.FR;
+  /** A solve of `segments` as a smart cube reports it, from the scramble that undoes them. */
+  function solveOf(segments: string[]): SolveRecord {
+    let t = 0;
+    const all: Move[] = [];
+    const moves: MoveRecord[] = [];
+    for (const s of segments)
+      for (const m of toFaceTurns(s).moves) {
+        all.push(m);
+        const quarter = { ...m, amount: m.amount === 2 ? 1 : m.amount } as Move;
+        for (let k = 0; k < (m.amount === 2 ? 2 : 1); k++) moves.push({ move: formatAlg([quarter]), relativeMs: (t += 100) } as MoveRecord);
+      }
+    return { id: `t-${Math.random()}`, scramble: formatAlg(invert(all)), moves, method: "CFOP", tps: (all.length * 1000) / t } as unknown as SolveRecord;
+  }
+
+  it("a solve's cases, where they're kept, and whether each was a detour", () => {
+    const clean = caseUsesOf(solveOf([PAIR, SUNE, T_PERM]));
+    expect(clean.map((u) => [u.group, u.detour])).toEqual([["f2l", false], ["oll", false], ["pll", false]]);
+    expect(clean[0].subgroup).toBe("front-right");
+    // Sune in three goes: the OLL by a much longer way of its own.
+    const long = caseUsesOf(solveOf([PAIR, `${SUNE} U ${SUNE} U' ${SUNE}`, T_PERM]));
+    expect(long.find((u) => u.group === "oll")).toMatchObject({ kind: "oll", detour: true });
+    expect(long.find((u) => u.group === "pll")?.detour).toBe(false);
+  });
+
+  it("nothing from a DNF, another method or a 2x2", () => {
+    const s = solveOf([PAIR, SUNE, T_PERM]);
+    expect(caseUsesOf({ ...s, isDNF: true })).toEqual([]);
+    expect(caseUsesOf({ ...s, method: "Roux" } as SolveRecord)).toEqual([]);
+    expect(caseUsesOf({ ...s, puzzle: "2x2" } as SolveRecord)).toEqual([]);
+  });
+});

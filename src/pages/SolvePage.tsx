@@ -60,6 +60,9 @@ import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
 import { ao5, formatShortDate, formatTimeMs, formatRelativeTime, seriesMoves, seriesTimeMs } from "../logic/statistics";
 import { useIsPhone, usePhoneSolve } from "../hooks/usePhoneSolve";
 import { SolveSheet } from "../components/SolveSheet";
+import { DetourNotes } from "../components/DetourNotes";
+import { type DetourNote, detourNoteOn } from "../services/toLearnStore";
+import { noteSolve } from "../services/toLearnSolves";
 import { ChoiceRow, PageOptions, SwitchRow } from "../components/OptionRows";
 import {
   CUSTOM_SCRAMBLES_SESSION_NAME,
@@ -344,6 +347,8 @@ function SolvePageInner({
   const solvesRef = useRef(solves);
   solvesRef.current = solves;
   const [summaryRecord, setSummaryRecord] = useState<SolveRecord | null>(null);
+  /** The solve just done: its detours on cases not on To learn yet (shown with its summary). */
+  const [detours, setDetours] = useState<{ id: string; notes: DetourNote[] } | null>(null);
   // Said in the hint line until the next attempt gets going: the last solve wasn't saved (its
   // cube times couldn't be trusted — see the save effect), or storage is (nearly) full.
   const [notice, setNotice] = useState<string | null>(null);
@@ -603,6 +608,7 @@ function SolvePageInner({
   // is still non-null for the render where phase first flips to "active");
   // matches the dismiss effect below exactly.
   const holdingLastResult = summaryRecord !== null && state.phase !== "active";
+  const detourNotes = summaryRecord && detours?.id === summaryRecord.id && detours.notes.length ? <DetourNotes key={detours.id} notes={detours.notes} /> : null;
   // While no summary is up, an invisible one (the session's last solve) holds its place under the
   // scramble — so the first solve's summary doesn't push the timer and cube down.
   const reserveRecord = summaryRecord ? null : (solves.at(-1) ?? null);
@@ -701,6 +707,9 @@ function SolvePageInner({
       // by switching to that session instead.
       if (record.sessionId === session.id) setSolves((prev) => [...prev, record]);
       setSummaryRecord(record);
+      // Counted towards To learn whatever the setting: that only keeps the word about it back.
+      const notes = noteSolve(record);
+      setDetours({ id: record.id, notes: detourNoteOn() ? notes : [] });
       const moves = session.moveCountOnly;
       const bests = record.sessionId === session.id ? newBests([...solvesRef.current, record].map(moves ? seriesMoves : seriesTimeMs), !moves) : [];
       setFinish({
@@ -969,7 +978,10 @@ function SolvePageInner({
       hintText={hintText}
       summary={
         holdingLastResult && summaryRecord ? (
-          <SolveSummary record={summaryRecord} moveCountOnly={session.moveCountOnly} />
+          <>
+            <SolveSummary record={summaryRecord} moveCountOnly={session.moveCountOnly} />
+            {detourNotes}
+          </>
         ) : reserveRecord ? (
           <ReservedSolveSummary record={reserveRecord} moveCountOnly={session.moveCountOnly} />
         ) : undefined
@@ -1252,7 +1264,12 @@ function SolvePageInner({
         key={sheetRecord.id}
         record={sheetRecord}
         moveCountOnly={session.moveCountOnly}
-        note={finish?.best ? <span className="new-best">New best {finish.best.what}</span> : undefined}
+        note={
+          <>
+            {finish?.best && <span className="new-best">New best {finish.best.what}</span>}
+            {detourNotes}
+          </>
+        }
         byHand={sheet === "open"}
         onClose={() => setSheet("closed")}
         onAnalysis={() => setAnalysisRecord(sheetRecord)}

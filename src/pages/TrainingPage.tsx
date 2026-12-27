@@ -75,6 +75,8 @@ import { type CaseMatch, type Followed, doneAfter, matchCase, setupListOf, wayFo
 import { BOTTOM_COLOURS, frameForBottom, trainerById } from "../logic/trainerCatalog";
 import { defaultBottom, readCaseSetupPrefs, saveCaseSetupPrefs } from "../services/caseSetupPrefs";
 import { type Face, buildMask } from "@wodzik/cubecore/core";
+import { useToLearn, useToLearnCases } from "../hooks/useToLearn";
+import { setToLearn } from "../services/toLearnStore";
 import { useWeakCases } from "../hooks/useWeakCases";
 import { useDrillOrder } from "../hooks/useDrillOrder";
 import { WeakCasesList, WeakFinishedNotice, WeakLastAttempt } from "../components/WeakCasesPanel";
@@ -276,7 +278,12 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // stays as it is, and is back as soon as you leave focus.
   const [focusCase, setFocusCase] = useState<string | null>(null);
   // The Weakest filter: the weak cases of today instead of your selection (which stays as it is, too).
-  const weak = useWeakCases(group, activeSubgroupId, cases);
+  // The To learn filter: the same drill through the cases gathered from your detours (one filter at a time).
+  const weakest = useWeakCases(group, activeSubgroupId, cases);
+  const learn = useToLearn(group, activeSubgroupId, cases);
+  const learnOn = learn.names !== null;
+  const toLearnCases = useToLearnCases(group, activeSubgroupId);
+  const weak = learnOn ? learn : weakest;
   const weakOn = weak.names !== null && !focusCase;
   const [orders, setOrder] = useDrillOrder();
   const orderKind = weakOn ? "weak" : "selection";
@@ -685,9 +692,18 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     setDrillRound((r) => r + 1);
   };
   const toggleWeakest = (on: boolean) => {
-    if (on) drillWeak(weak.start());
+    learn.stop();
+    if (on) drillWeak(weakest.start());
     else {
-      weak.stop();
+      weakest.stop();
+      drillWeak(null);
+    }
+  };
+  const toggleLearn = (on: boolean) => {
+    weakest.stop();
+    if (on) drillWeak(learn.start());
+    else {
+      learn.stop();
       drillWeak(null);
     }
   };
@@ -743,7 +759,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           : `${cubeResultText ? `${cubeResultText} — next: hold` : "Hold"} ${colourName(setupFrame.face.D)} down, ${colourName(setupFrame.face.F)} in front, and do the moves above`;
 
   const hintText = weakOn && !currentCase
-    ? "That's it for today"
+    ? learnOn ? "Nothing left to learn here" : "That's it for today"
     : !currentCase
     ? "Select cases below to begin practicing"
     : onCube
@@ -834,7 +850,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         loadingText={
           !currentCase
             ? weakOn
-              ? "No weak cases left for today"
+              ? learnOn ? "Nothing left to learn here" : "No weak cases left for today"
               : "No case selected"
             : onCube
               ? (caseSetup.error ?? (settingUp ? "Working out the moves…" : asking ? "The case is on your cube" : ways.length ? "Your own way — it ends when the step is done" : "This algorithm doesn't solve the case"))
@@ -882,8 +898,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               {weakOn ? (
                 <>
                   <p className="text-xs text-gray-500 tabular-nums">
-                    {goal ? `Goal ${fmtMs(goalMs(goal, true))}` : "No goal yet: from memory, without a slip"}
-                    <span className="lg:hidden"> · {selectedCases.length} left today</span>
+                    {learnOn ? "From memory, without a slip: three in a row and it's off the list" : goal ? `Goal ${fmtMs(goalMs(goal, true))}` : "No goal yet: from memory, without a slip"}
+                    <span className="lg:hidden"> · {selectedCases.length} left{learnOn ? "" : " today"}</span>
                   </p>
                   <WeakLastAttempt last={weak.last} />
                 </>
@@ -940,13 +956,13 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           weakOn && !currentCase ? (
             <div className="flex flex-col items-center gap-3 px-6 text-center">
               <CheckCircle2 size={28} className="text-emerald-400" />
-              <span className="text-sm font-medium text-gray-300">That's it for today</span>
+              <span className="text-sm font-medium text-gray-300">{learnOn ? "Nothing left to learn here" : "That's it for today"}</span>
               {weak.hasMore && (
                 <button onClick={() => drillWeak(weak.more())} className="btn-secondary text-xs">
                   Keep practising the weakest
                 </button>
               )}
-              <button onClick={() => toggleWeakest(false)} className="text-[11px] font-semibold text-gray-400 hover:text-white transition-colors">
+              <button onClick={() => (learnOn ? toggleLearn(false) : toggleWeakest(false))} className="text-[11px] font-semibold text-gray-400 hover:text-white transition-colors">
                 Back to my selection →
               </button>
             </div>
@@ -968,6 +984,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               cases={selectedCases}
               ratings={weak.ratings}
               reviews={weak.reviews}
+              toLearn={learnOn}
               groupDisplayConfig={resolveDisplayConfig(groupMeta, activeSubgroup?.displayConfig)}
               onPick={practiceNow}
             />
@@ -1008,6 +1025,9 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
             onAddCase={builtInList ? undefined : () => setShowCaseAdd(true)}
             weakest={weakOn ? weak.names : null}
             onWeakest={toggleWeakest}
+            learning={learnOn}
+            toLearn={toLearnCases}
+            onToLearn={toggleLearn}
             order={order}
             onOrder={(o) => {
               roundRef.current = [];
@@ -1074,13 +1094,14 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
                 reload();
               }}
               onClose={() => setEditingCase(null)}
+              toLearn={{ on: editingCase.name in toLearnCases, set: (on) => setToLearn(group, activeSubgroupId, editingCase.name, on) }}
               onAutoSave={(updated) => {
                 caseList(group, activeSubgroupId).update(updated);
                 reload();
               }}
               onDelete={() => {
                 caseList(group, activeSubgroupId).remove(editingCase.name);
-                if (!builtInList) weak.forget(editingCase.name); // a built-in one is only hidden
+                if (!builtInList) weakest.forget(editingCase.name); // a built-in one is only hidden
                 setEditingCase(null);
                 reload();
               }}
