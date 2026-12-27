@@ -146,7 +146,8 @@ export default function InsightsPage() {
     () => Object.fromEntries(methods.map((m) => [m, insightSolves(solves, sessions, m, sessionId)])) as Partial<Record<InsightMethod, InsightSolve[]>>,
     [methods, solves, sessions, sessionId]
   );
-  const method = chosen && methods.includes(chosen) ? chosen : mainMethod(found, methods);
+  // (A 2x2's way is the one with more solves: its latest solve may be one that a skip put with the other.)
+  const method = chosen && methods.includes(chosen) ? chosen : puzzle === "2x2" ? methods.reduce((a, b) => ((found[b]?.length ?? 0) > (found[a]?.length ?? 0) ? b : a)) : mainMethod(found, methods);
   const used = useMemo(() => found[method] ?? [], [found, method]);
   // A 2x2's first side: how far from the shortest way, how often a whole layer.
   const side = useMemo(() => (puzzle === "2x2" && used.length ? collectPocketCaseStats(used.map((s) => s.record)).side : null), [puzzle, used]);

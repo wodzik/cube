@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { type Frame, IDENTITY_FRAME, formatAlg, invert, parseAlg, toFaceTurns } from "@wodzik/cubecore/core";
+import { caseList } from "../services/caseList";
 import type { SolveRecord, StoredSession } from "../types/solve";
+import { getDefaultVariant } from "./algGroupConfig";
 import { MIN_INSIGHT_SOLVES, adviceFor, averageSplit, averageTempo, insightMethods, insightSolves, mainMethod, pocketRestSet } from "./insights";
 
 const SUNE = "R U R' U R U2 R'";
@@ -27,7 +29,16 @@ function solve(parts: string[], pause: number[], o: Partial<SolveRecord> = {}, t
 }
 const session = (id: string, o: Partial<StoredSession> = {}) => ({ id, name: id, puzzle: "2x2", startingStage: "scratch", moveCountOnly: false, ...o }) as StoredSession;
 const ortega = (pause = [0, 500, 500], o: Partial<SolveRecord> = {}) => solve([LAYER, SUNE, SWAP], pause, o);
-const oneLook = (pause = [0, 800], o: Partial<SolveRecord> = {}) => solve([LAYER, SUNE], pause, o);
+const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
+const algOf = (set: Parameters<typeof caseList>[0], name: string) => strip(getDefaultVariant(caseList(set).cases().find((c) => c.name === name)!)!.alg);
+/** A CLL that no OLL alone does (the corners are to be put home too). */
+const CLL = algOf("2x2-cll", caseList("2x2-cll").cases()[5]!.name);
+const EG1 = algOf("2x2-eg1", caseList("2x2-eg1").cases()[3]!.name);
+const oneLook = (pause = [0, 800], o: Partial<SolveRecord> = {}) => solve([LAYER, CLL], pause, o);
+/** Ortega with its PBL skipped — or one look at a Sune: the same moves. */
+const pblSkip = (pause = [0, 500]) => solve([LAYER, SUNE], pause);
+/** Ortega with its OLL skipped — or one look at a PBL. */
+const ollSkip = (pause = [0, 500]) => solve(["R U R' F2", SWAP], pause); // (another layer: after LAYER a side is whole a turn early)
 const many = (make: () => SolveRecord, count = MIN_INSIGHT_SOLVES) => Array.from({ length: count }, make);
 
 describe("a 2x2's insights", () => {
@@ -61,6 +72,7 @@ describe("a 2x2's insights", () => {
 
   it("the way opened is the one of the latest solve with enough of them", () => {
     const found = { Ortega: insightSolves(many(() => ortega()), [session("a")], "Ortega"), "One look": insightSolves(many(() => oneLook(), 3), [session("a")], "One look") };
+    expect(found["One look"].length).toBe(3);
     expect(mainMethod(found, insightMethods("2x2"))).toBe("Ortega");
     expect(mainMethod({ Ortega: [], "One look": found["One look"] }, insightMethods("2x2"))).toBe("One look");
   });
@@ -71,17 +83,42 @@ describe("a 2x2's insights", () => {
     const advice = adviceFor(slow, averageSplit(slow, "Ortega"), "Ortega", {})!;
     expect(advice.stage.id).toBe("permute");
     expect(advice.stage.train).toEqual({ weakest: "2x2-ortega-pbl" });
-    // One look, the rest slow: practised in the set its cases were of.
+    // One look, the rest slow: practised in the set most of its cases were of, the first side by what that set begins from.
+    const eg = insightSolves([...many(() => solve([EG1], [0]), 9).map((r, i) => ({ ...r, id: `eg${i}` })), ...many(() => oneLook([0, 6000]), 4)], [session("a")], "One look");
+    expect(eg.length).toBe(13);
+    expect(pocketRestSet(eg)).toBe("2x2-eg1");
     const rest = insightSolves(many(() => oneLook([0, 6000])), [session("a")], "One look");
-    const restAdvice = adviceFor(rest, averageSplit(rest, "One look"), "One look", {})!;
-    expect(restAdvice.stage.id).toBe("last");
     expect(pocketRestSet(rest)).toBe("2x2-cll");
-    expect(restAdvice.stage).toMatchObject({ train: { weakest: "2x2-cll" }, trainLabel: "CLL" });
-    // A slow first side is practised in the trainer of what the way makes: a layer for one look.
-    const side = insightSolves(many(() => solve([LAYER, SUNE], [0, 300], {}, 900)).slice(), [session("a")], "One look");
-    const fast = insightSolves(many(() => solve([`${LAYER}`, SUNE], [0, 100], {}, 100)), [session("a")], "One look");
-    expect(adviceFor(fast, averageSplit(fast, "One look"), "One look", { side: 100 })!.stage.train).toEqual({ trainer: "2x2-layer" });
-    expect(side.length).toBe(MIN_INSIGHT_SOLVES);
+    const slowRest = rest;
+    expect(adviceFor(slowRest, averageSplit(slowRest, "One look"), "One look", {})!.stage).toMatchObject({ id: "last", train: { weakest: "2x2-cll" }, trainLabel: "CLL" });
+    // A first side over a goal typed in: a layer's trainer for CLL.
+    expect(adviceFor(rest, averageSplit(rest, "One look"), "One look", { side: 1, last: 1e9 })!.stage).toMatchObject({ id: "side", train: { trainer: "2x2-layer" } });
+  });
+
+  it("a solve with a skip could be either way: it is taken as the way the other solves went", () => {
+    // An Ortega solver: PBL skips are Ortega solves with a PBL of 0 s, OLL skips with an OLL of 0 s.
+    const mostlyOrtega = [...many(() => ortega(), 10), pblSkip(), ollSkip()];
+    const asOrtega = insightSolves(mostlyOrtega, [session("a")], "Ortega");
+    expect(asOrtega.length).toBe(12);
+    expect(insightSolves(mostlyOrtega, [session("a")], "One look")).toEqual([]);
+    const skipped = asOrtega.find((s) => s.record.id === mostlyOrtega[10]!.id)!;
+    expect([...skipped.timings.keys()]).toEqual(["side", "orient"]);
+    expect([...asOrtega.find((s) => s.record.id === mostlyOrtega[11]!.id)!.timings.keys()]).toEqual(["side", "permute"]);
+    // A one-look solver: the same two solves are one look at a Sune and at a PBL.
+    const mostlyOneLook = [...many(() => oneLook(), 10), pblSkip(), ollSkip()];
+    const asOneLook = insightSolves(mostlyOneLook, [session("a")], "One look");
+    expect(asOneLook.length).toBe(12);
+    expect(insightSolves(mostlyOneLook, [session("a")], "Ortega")).toEqual([]);
+    expect([...asOneLook[0]!.timings.keys()]).toEqual(["side", "last"]);
+    // The steps add up to the solve either way.
+    for (const s of [...asOrtega, ...asOneLook]) expect([...s.timings.values()].reduce((sum, t) => sum + t.totalMs, 0)).toBe(s.record.timeMs);
+  });
+
+  it("the first side made already takes no time, and the solve is still split", () => {
+    const record = solve([SUNE, SWAP], [0, 600]);
+    const [found] = insightSolves([...many(() => ortega(), 3), record], [session("a")], "Ortega").filter((s) => s.record.id === record.id);
+    expect([...found!.timings.keys()]).toEqual(["orient", "permute"]);
+    expect(averageSplit([found!], "Ortega").stages[0]).toMatchObject({ totalMs: 0 });
   });
 
   it("the turning speed runs along the steps", () => {

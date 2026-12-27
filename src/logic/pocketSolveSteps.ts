@@ -70,6 +70,8 @@ export interface PocketSolveStep {
   shortest?: number;
   /** The case it began from; null: none of the sets'; unset: the first side has none. */
   case?: PocketStepCase | null;
+  /** The rest in one go, where Ortega's OLL alone does it too (its PBL skipped): that OLL case. The moves don't say which the solver did. */
+  alsoOrient?: PocketStepCase;
 }
 
 export interface PocketSolveSteps {
@@ -120,6 +122,8 @@ function casesOf(set: PocketStepSet): SetCase[] {
 interface Index {
   solved: Map<string, { c: SetCase; down: string | null }[]>;
   orient: SetCase[];
+  /** The positions an OLL algorithm alone solves. */
+  orientSolves: Map<string, SetCase>;
 }
 let index: Index | null = null;
 let indexAt = -1;
@@ -135,7 +139,10 @@ function indexNow(): Index {
       }
   known.clear();
   indexAt = caseListEdits();
-  return (index = { solved, orient: casesOf("2x2-ortega-oll") });
+  const orient = casesOf("2x2-ortega-oll");
+  const orientSolves = new Map<string, SetCase>();
+  for (const c of orient) for (const { key } of pocketSolvedPositions(c.alg)) if (!orientSolves.has(key)) orientSolves.set(key, c);
+  return (index = { solved, orient, orientSolves });
 }
 
 /** The cases of these sets that solve the position, each with the side that is down for its algorithm (for a line a solver could go: logic/pocketAnalysis). */
@@ -228,6 +235,10 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
           const found = caseOf(s.state, s.id, told.colours, counted);
           step.own = found.own;
           step.case = found.case;
+          if (s.id === "last") {
+            const oll = indexNow().orientSolves.get(pocketKey(s.state));
+            if (oll) step.alsoOrient = { set: oll.set, name: oll.name, length: oll.length };
+          }
           if (step.case) step.shortest = step.case.length;
         }
         return step;

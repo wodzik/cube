@@ -81,7 +81,6 @@ export interface InsightSolve {
 
 /** The solve with its stages (as stored: outdated ones are brought up to date in the background, services/stageHeal) timed; null: not a full solve of the method. */
 function fullSolve(record: SolveRecord, method: InsightMethod): InsightSolve | null {
-  if (isPocket(method)) return pocketSolve(record, method);
   if (record.isDNF || record.method !== method || record.moves.length === 0) return null;
   const boundaries = method === "CFOP" ? record.cfop : record.roux;
   const done = new Map((boundaries ?? []).map((b) => [b.stage, b]));
@@ -92,26 +91,60 @@ function fullSolve(record: SolveRecord, method: InsightMethod): InsightSolve | n
   return { record, timings: new Map(stageTimingsOf(record, stages, boundaries).map((t) => [t.stage, t])) };
 }
 
+/** The latest 2x2 solves looked through for a way of going: enough to find 50 of one, and no walk through years of them. */
+const POCKET_LOOKED_AT = 400;
+
 /**
- * A 2x2 solve with its steps timed as stages; null: not finished, or gone the
- * other way. As a 3x3's, from the first turn: the time before it is the
- * hand's, and a step that was there already takes none.
+ * The way a 2x2 solve went, by its steps: Ortega's (the top one colour,
+ * then the corners home), one look (the rest by one algorithm that Ortega's
+ * OLL alone wouldn't do) — or either, where a skip makes them the same
+ * moves: Ortega with its OLL or its PBL skipped is one look at a PBL or at
+ * an OLL's position, and one turn left is both. null: no solve to split.
  */
-function pocketSolve(record: SolveRecord, method: InsightMethod): InsightSolve | null {
+type PocketWay = "Ortega" | "One look" | "either" | null;
+function pocketWay(record: SolveRecord): PocketWay {
   if (record.isDNF || puzzleOf(record) !== "2x2" || record.moves.length === 0) return null;
   const told = pocketSolveSteps(record);
   if (!told?.solved) return null;
-  const oneLook = told.steps.some((s) => s.id === "last");
-  const ortega = !oneLook && told.steps.some((s) => s.id === "permute");
-  if (method === "Ortega" ? !ortega : !oneLook) return null;
+  const step = (id: string) => told.steps.find((s) => s.id === id && s.to > s.from);
+  const last = step("last");
+  if (last) return last.alsoOrient || (!last.case && last.moves <= 1) ? "either" : "One look";
+  if (!step("permute")) return null;
+  return step("orient") ? "Ortega" : "either";
+}
+
+/** The way most of these solves went, of those that say: where the ones that could be either belong. */
+function usualWay(records: readonly SolveRecord[]): InsightMethod {
+  let ortega = 0;
+  let oneLook = 0;
+  for (const r of records) {
+    const way = pocketWay(r);
+    if (way === "Ortega") ortega++;
+    else if (way === "One look") oneLook++;
+  }
+  return ortega > oneLook ? "Ortega" : "One look";
+}
+
+/**
+ * A 2x2 solve with its steps timed as stages; null: not finished, or gone the
+ * other way (`usual`: the way one that could be either is taken as). As a
+ * 3x3's, from the first turn: the time before it is the hand's, and a step
+ * that was there already takes none.
+ */
+function pocketSolve(record: SolveRecord, method: InsightMethod, usual: InsightMethod): InsightSolve | null {
+  const way = pocketWay(record);
+  if (way === null || (way === "either" ? usual : way) !== method) return null;
+  const told = pocketSolveSteps(record)!;
   const at = (i: number) => record.moves[i]!.relativeMs;
   const timings = new Map<string, StageTiming>();
   for (const s of told.steps) {
     if (s.to <= s.from) continue;
+    // A step read the other way: Ortega's OLL with the PBL skipped, its PBL with the OLL skipped — or one look's rest.
+    const stage = s.id === "side" ? "side" : method === "One look" ? "last" : s.id === "last" ? (s.alsoOrient ? "orient" : "permute") : s.id;
     const began = Math.max(at(0), s.from > 0 ? at(s.from - 1) : 0);
     const first = Math.max(began, at(s.from));
     const end = Math.max(first, at(s.to - 1));
-    timings.set(s.id, { stage: s.id, moveCount: s.moves, moves: [], recognitionMs: first - began, executionMs: end - first, totalMs: end - began, startMoveIndex: s.from, endMoveIndex: s.to - 1 });
+    timings.set(stage, { stage, moveCount: s.moves, moves: [], recognitionMs: first - began, executionMs: end - first, totalMs: end - began, startMoveIndex: s.from, endMoveIndex: s.to - 1 });
   }
   return { record, timings };
 }
@@ -121,7 +154,8 @@ export function pocketRestSet(solves: readonly InsightSolve[]): PocketStepSet {
   const seen = new Map<PocketStepSet, number>();
   for (const { record } of solves) {
     const set = pocketSolveSteps(record)?.steps.find((s) => s.id === "last")?.case?.set;
-    if (set) seen.set(set, (seen.get(set) ?? 0) + 1);
+    // (A PBL as the rest is no set to learn the rest in.)
+    if (set && set !== "2x2-ortega-pbl") seen.set(set, (seen.get(set) ?? 0) + 1);
   }
   return [...seen].reduce<[PocketStepSet, number]>((best, entry) => (entry[1] > best[1] ? entry : best), ["2x2-cll", 0])[0];
 }
@@ -141,9 +175,12 @@ export function insightSolves(solves: readonly SolveRecord[], sessions: readonly
     .filter((r) => (isPocket(method) ? puzzleOf(r) === "2x2" : r.method === method) && !r.isDNF && (sessionId === null || r.sessionId === sessionId))
     .reverse()
     .sort((a, b) => endedAt(b) - endedAt(a));
-  for (const record of newest) {
+  const pocket = isPocket(method);
+  const looked = pocket ? newest.filter((r) => !sessionOf.get(r.sessionId)?.moveCountOnly).slice(0, POCKET_LOOKED_AT) : newest;
+  const usual = pocket ? usualWay(looked) : method;
+  for (const record of looked) {
     if (sessionOf.get(record.sessionId)?.moveCountOnly) continue;
-    const solve = fullSolve(record, method);
+    const solve = pocket ? pocketSolve(record, method, usual) : fullSolve(record, method);
     if (solve) found.push(solve);
     if (found.length === INSIGHT_SOLVES) break;
   }
@@ -279,10 +316,15 @@ export function adviceFor(solves: readonly InsightSolve[], split: AverageSplit, 
   }
   if (!worst) return null;
   const { average } = worst;
-  // The rest is practised in the set its cases were of.
-  const rest = average.stage.id === "last" ? pocketRestSet(solves) : null;
+  // The rest is practised in the set its cases were of; one look's first side by what that set starts from (EG: a face).
+  const rest = method === "One look" ? pocketRestSet(solves) : null;
+  const stage: SplitStage = !rest
+    ? average.stage
+    : average.stage.id === "last"
+      ? { ...average.stage, train: { weakest: rest }, trainLabel: pocketSetLabel(rest) }
+      : { ...average.stage, train: { trainer: rest === "2x2-cll" ? "2x2-layer" : "2x2-face" } };
   return {
-    stage: rest ? { ...average.stage, train: { weakest: rest }, trainLabel: pocketSetLabel(rest) } : average.stage,
+    stage,
     meanMs: average.totalMs,
     goalMs: goal[average.stage.id],
     typed: average.stage.id in typed,
