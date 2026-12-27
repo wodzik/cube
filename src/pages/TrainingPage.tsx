@@ -941,7 +941,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
             </div>
           ) : undefined
         }
-        caseOnScreen={!onCube}
+        // (Not while the screen follows the cube's turns as a whole: its R is then no longer the cube's own.)
+        caseOnScreen={!onCube && !trackingEnabled}
         cubeRef={cubeRef}
         visualization={onCube ? "3D" : displayConfig.cubeVisualization}
         cubeMask={onCube ? setupMask : undefined}
