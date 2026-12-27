@@ -12,9 +12,19 @@ import { detectorForMethod } from "./stageDetection/methodRegistry";
 import type { StageTiming } from "./stageDetection/stageTiming";
 import { handTimes, stageTimingsOf } from "./handTimes";
 import { solveEndedAt } from "../services/solveStore";
+import { type PocketStepSet, pocketSetLabel, pocketSolveSteps } from "./pocketSolveSteps";
+import { type Puzzle, puzzleOf } from "./puzzle";
 
-export type InsightMethod = "CFOP" | "Roux";
+/**
+ * A 3x3's method; a 2x2's way of going, told from the solve's steps (no
+ * method is kept with a 2x2 solve): Ortega — a side, the top one colour,
+ * the corners home — or One look — a side, the rest by one algorithm.
+ */
+export type InsightMethod = "CFOP" | "Roux" | "Ortega" | "One look";
 export const INSIGHT_METHODS: readonly InsightMethod[] = ["CFOP", "Roux"];
+export const POCKET_INSIGHT_METHODS: readonly InsightMethod[] = ["Ortega", "One look"];
+export const insightMethods = (puzzle: Puzzle): readonly InsightMethod[] => (puzzle === "2x2" ? POCKET_INSIGHT_METHODS : INSIGHT_METHODS);
+const isPocket = (method: InsightMethod): boolean => POCKET_INSIGHT_METHODS.includes(method);
 
 /** The latest solves looked at, and how many it takes to say anything. */
 export const INSIGHT_SOLVES = 50;
@@ -32,7 +42,9 @@ export interface SplitStage {
   /** Its usual share of a solve (examples given by solvers, not a rule). */
   share: number;
   /** Where to practise it: a trainer, or the weakest cases of an algorithm set. */
-  train: { trainer: TrainerType } | { weakest: "oll" | "pll" | "cmll" };
+  train: { trainer: TrainerType } | { weakest: "oll" | "pll" | "cmll" | PocketStepSet };
+  /** The set's name, where it isn't the stage's ("Weakest CLL cases" for The rest). */
+  trainLabel?: string;
 }
 
 export const SPLIT_STAGES: Record<InsightMethod, readonly SplitStage[]> = {
@@ -48,6 +60,16 @@ export const SPLIT_STAGES: Record<InsightMethod, readonly SplitStage[]> = {
     { id: "cmll", label: "CMLL", parts: [["cmll"]], share: 0.2, train: { weakest: "cmll" } },
     { id: "lse", label: "LSE", parts: [["lse"]], share: 0.3, train: { trainer: "lse" } },
   ],
+  // (A 2x2's shares are a first guess, not solvers' figures: the goal can be typed over.)
+  Ortega: [
+    { id: "side", label: "First side", parts: [["side"]], share: 0.3, train: { trainer: "2x2-face" } },
+    { id: "orient", label: "OLL", parts: [["orient"]], share: 0.3, train: { weakest: "2x2-ortega-oll" } },
+    { id: "permute", label: "PBL", parts: [["permute"]], share: 0.4, train: { weakest: "2x2-ortega-pbl" } },
+  ],
+  "One look": [
+    { id: "side", label: "First side", parts: [["side"]], share: 0.4, train: { trainer: "2x2-layer" } },
+    { id: "last", label: "The rest", parts: [["last"]], share: 0.6, train: { weakest: "2x2-cll" }, trainLabel: "CLL" },
+  ],
 };
 
 // ─── the solves ───
@@ -59,6 +81,7 @@ export interface InsightSolve {
 
 /** The solve with its stages (as stored: outdated ones are brought up to date in the background, services/stageHeal) timed; null: not a full solve of the method. */
 function fullSolve(record: SolveRecord, method: InsightMethod): InsightSolve | null {
+  if (isPocket(method)) return pocketSolve(record, method);
   if (record.isDNF || record.method !== method || record.moves.length === 0) return null;
   const boundaries = method === "CFOP" ? record.cfop : record.roux;
   const done = new Map((boundaries ?? []).map((b) => [b.stage, b]));
@@ -67,6 +90,40 @@ function fullSolve(record: SolveRecord, method: InsightMethod): InsightSolve | n
   if ((done.get(stages[0])?.moveIndex ?? -1) < 0) return null;
   if (stages.some((s) => s !== "auf" && !done.has(s))) return null;
   return { record, timings: new Map(stageTimingsOf(record, stages, boundaries).map((t) => [t.stage, t])) };
+}
+
+/**
+ * A 2x2 solve with its steps timed as stages; null: not finished, or gone the
+ * other way. As a 3x3's, from the first turn: the time before it is the
+ * hand's, and a step that was there already takes none.
+ */
+function pocketSolve(record: SolveRecord, method: InsightMethod): InsightSolve | null {
+  if (record.isDNF || puzzleOf(record) !== "2x2" || record.moves.length === 0) return null;
+  const told = pocketSolveSteps(record);
+  if (!told?.solved) return null;
+  const oneLook = told.steps.some((s) => s.id === "last");
+  const ortega = !oneLook && told.steps.some((s) => s.id === "permute");
+  if (method === "Ortega" ? !ortega : !oneLook) return null;
+  const at = (i: number) => record.moves[i]!.relativeMs;
+  const timings = new Map<string, StageTiming>();
+  for (const s of told.steps) {
+    if (s.to <= s.from) continue;
+    const began = Math.max(at(0), s.from > 0 ? at(s.from - 1) : 0);
+    const first = Math.max(began, at(s.from));
+    const end = Math.max(first, at(s.to - 1));
+    timings.set(s.id, { stage: s.id, moveCount: s.moves, moves: [], recognitionMs: first - began, executionMs: end - first, totalMs: end - began, startMoveIndex: s.from, endMoveIndex: s.to - 1 });
+  }
+  return { record, timings };
+}
+
+/** The set whose cases The rest was, most often, in these solves: where to practise it. */
+export function pocketRestSet(solves: readonly InsightSolve[]): PocketStepSet {
+  const seen = new Map<PocketStepSet, number>();
+  for (const { record } of solves) {
+    const set = pocketSolveSteps(record)?.steps.find((s) => s.id === "last")?.case?.set;
+    if (set) seen.set(set, (seen.get(set) ?? 0) + 1);
+  }
+  return [...seen].reduce<[PocketStepSet, number]>((best, entry) => (entry[1] > best[1] ? entry : best), ["2x2-cll", 0])[0];
 }
 
 /** When it ended; 0 for solves of older builds, which kept no date. */
@@ -81,7 +138,7 @@ export function insightSolves(solves: readonly SolveRecord[], sessions: readonly
   const sessionOf = new Map(sessions.map((s) => [s.id, s]));
   const found: InsightSolve[] = [];
   const newest = solves
-    .filter((r) => r.method === method && !r.isDNF && (sessionId === null || r.sessionId === sessionId))
+    .filter((r) => (isPocket(method) ? puzzleOf(r) === "2x2" : r.method === method) && !r.isDNF && (sessionId === null || r.sessionId === sessionId))
     .reverse()
     .sort((a, b) => endedAt(b) - endedAt(a));
   for (const record of newest) {
@@ -94,10 +151,11 @@ export function insightSolves(solves: readonly SolveRecord[], sessions: readonly
 }
 
 /** The method to open on: that of your latest solve, among those with enough of them (else the one closest to it). */
-export function mainMethod(found: Record<InsightMethod, readonly InsightSolve[]>): InsightMethod {
-  const enough = INSIGHT_METHODS.filter((m) => found[m].length >= MIN_INSIGHT_SOLVES);
-  const by = (m: InsightMethod) => (enough.length ? endedAt(found[m][0].record) : found[m].length);
-  return (enough.length ? enough : INSIGHT_METHODS).reduce((a, b) => (by(b) > by(a) ? b : a));
+export function mainMethod(found: Partial<Record<InsightMethod, readonly InsightSolve[]>>, methods: readonly InsightMethod[] = INSIGHT_METHODS): InsightMethod {
+  const of = (m: InsightMethod) => found[m] ?? [];
+  const enough = methods.filter((m) => of(m).length >= MIN_INSIGHT_SOLVES);
+  const by = (m: InsightMethod) => (enough.length ? endedAt(of(m)[0].record) : of(m).length);
+  return (enough.length ? enough : methods).reduce((a, b) => (by(b) > by(a) ? b : a));
 }
 
 // ─── the split ───
@@ -221,8 +279,10 @@ export function adviceFor(solves: readonly InsightSolve[], split: AverageSplit, 
   }
   if (!worst) return null;
   const { average } = worst;
+  // The rest is practised in the set its cases were of.
+  const rest = average.stage.id === "last" ? pocketRestSet(solves) : null;
   return {
-    stage: average.stage,
+    stage: rest ? { ...average.stage, train: { weakest: rest }, trainLabel: pocketSetLabel(rest) } : average.stage,
     meanMs: average.totalMs,
     goalMs: goal[average.stage.id],
     typed: average.stage.id in typed,

@@ -4,6 +4,8 @@
  */
 
 import { puzzleOf } from "../logic/puzzle";
+import { collectPocketCaseStats } from "../logic/pocketSolveSteps";
+import { usePuzzle } from "../hooks/usePuzzle";
 import { Fragment, useMemo, useState } from "react";
 import { ChevronRight, Lightbulb } from "lucide-react";
 import { PageBar } from "../components/PageBar";
@@ -20,8 +22,11 @@ import {
   type Advice,
   type GoalSplit,
   type InsightMethod,
+  type InsightSolve,
   INSIGHT_METHODS,
   INSIGHT_SOLVES,
+  POCKET_INSIGHT_METHODS,
+  insightMethods,
   MIN_INSIGHT_SOLVES,
   type PartTime,
   type SplitStage,
@@ -36,6 +41,7 @@ import {
   scaleGoal,
 } from "../logic/insights";
 
+const ALL_METHODS: readonly InsightMethod[] = [...INSIGHT_METHODS, ...POCKET_INSIGHT_METHODS];
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 
 /** A goal, typed over: Enter or leaving the field sets it, Escape puts it back. */
@@ -117,27 +123,33 @@ function AdviceCard({ advice, anyTyped }: { advice: Advice | null; anyTyped: boo
         </p>
       </div>
       <button onClick={() => train(stage)} className="btn-secondary shrink-0 text-xs">
-        {"trainer" in stage.train ? `Practise ${stage.label}` : `Weakest ${stage.label} cases`}
+        {"trainer" in stage.train ? `Practise ${stage.label}` : `Weakest ${stage.trainLabel ?? stage.label} cases`}
       </button>
     </section>
   );
 }
 
 export default function InsightsPage() {
-  // (The 3x3's: a 2x2 solve has none of these steps.)
-  const solves = useMemo(() => getSolves().filter((s) => puzzleOf(s) === "3x3"), []);
-  const sessions = useMemo(() => getSessions().filter((s) => puzzleOf(s) === "3x3"), []);
+  // The puzzle's own: a 3x3's by its method's stages, a 2x2's by the steps told from its moves.
+  const puzzle = usePuzzle();
+  const methods = insightMethods(puzzle);
+  const solves = useMemo(() => getSolves().filter((s) => puzzleOf(s) === puzzle), [puzzle]);
+  const sessions = useMemo(() => getSessions().filter((s) => puzzleOf(s) === puzzle), [puzzle]);
   const [chosen, setChosen] = useState<InsightMethod | null>(null);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [goals, setGoals] = useState(() => ({ CFOP: typedGoals("CFOP"), Roux: typedGoals("Roux") }));
+  const [pickedSession, setSessionId] = useState<string | null>(null);
+  const [goals, setGoals] = useState(() => Object.fromEntries(ALL_METHODS.map((m) => [m, typedGoals(m)])) as Record<InsightMethod, GoalSplit>);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 
+  // (A session of the other puzzle, picked before the switch, is none here.)
+  const sessionId = pickedSession !== null && sessions.some((s) => s.id === pickedSession) ? pickedSession : null;
   const found = useMemo(
-    () => ({ CFOP: insightSolves(solves, sessions, "CFOP", sessionId), Roux: insightSolves(solves, sessions, "Roux", sessionId) }),
-    [solves, sessions, sessionId]
+    () => Object.fromEntries(methods.map((m) => [m, insightSolves(solves, sessions, m, sessionId)])) as Partial<Record<InsightMethod, InsightSolve[]>>,
+    [methods, solves, sessions, sessionId]
   );
-  const method = chosen ?? mainMethod(found);
-  const used = found[method];
+  const method = chosen && methods.includes(chosen) ? chosen : mainMethod(found, methods);
+  const used = useMemo(() => found[method] ?? [], [found, method]);
+  // A 2x2's first side: how far from the shortest way, how often a whole layer.
+  const side = useMemo(() => (puzzle === "2x2" && used.length ? collectPocketCaseStats(used.map((s) => s.record)).side : null), [puzzle, used]);
   const split = useMemo(() => averageSplit(used, method), [used, method]);
   const tempo = useMemo(() => averageTempo(used, split), [used, split]);
 
@@ -157,7 +169,7 @@ export default function InsightsPage() {
     <>
       <PageBar
         title="Insights"
-        tabs={<Tabs label="Method" items={INSIGHT_METHODS.map((m) => ({ id: m, label: m }))} value={method} onChange={setChosen} />}
+        tabs={<Tabs label="Method" items={methods.map((m) => ({ id: m, label: m }))} value={method} onChange={setChosen} />}
         right={
           <>
         {enough && (
@@ -189,7 +201,13 @@ export default function InsightsPage() {
           <p className="text-sm">
             {used.length} of {MIN_INSIGHT_SOLVES} {method} solves
           </p>
-          <p className="max-w-sm text-xs">Insights need {MIN_INSIGHT_SOLVES} full solves on a connected cube, in a {method} session that starts from a scramble.</p>
+          <p className="max-w-sm text-xs">
+            {puzzle === "2x2"
+              ? method === "Ortega"
+                ? `Insights need ${MIN_INSIGHT_SOLVES} solves on a connected 2x2 done in Ortega's steps: a side, the top one colour, the corners home.`
+                : `Insights need ${MIN_INSIGHT_SOLVES} solves on a connected 2x2 done in one look: a side, then the rest by one algorithm (CLL, EG).`
+              : `Insights need ${MIN_INSIGHT_SOLVES} full solves on a connected cube, in a ${method} session that starts from a scramble.`}
+          </p>
           <button onClick={() => openTab("solve")} className="text-xs font-semibold text-[var(--accent-bright)] hover:underline">
             Solve →
           </button>
@@ -278,6 +296,11 @@ export default function InsightsPage() {
                 </>
               ) : (
                 <span title="The usual shares are examples given by solvers, not a rule. Type a time to set your own goal.">Goal: 10% under your average, in the usual shares.</span>
+              )}
+              {side && side.count > 0 && (
+                <span title="The first side: turns over the fewest there were from the scramble, on average; how often it was a whole layer (else a face, its sides not agreeing).">
+                  First side: +{side.meanOver.toFixed(1)} turns over the fewest · a layer {percent(side.layers / side.count)}
+                </span>
               )}
               {hands && (
                 <span className="ml-auto" title="Timer started → first turn, last turn → timer stopped. Not in the split.">

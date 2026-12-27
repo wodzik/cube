@@ -67,6 +67,10 @@ const GROUP_SHADES_BY_LABEL: Record<string, [base: string, alt: string]> = {
   PLL: ["#14b8a6", "#2dd4bf"], // teal-500 / teal-400
   LSE: ["#14b8a6", "#2dd4bf"],
   AUF: ["#10b981", "#34d399"], // emerald-500 / emerald-400
+  // A 2x2's steps (Insights).
+  "First side": ["#8b5cf6", "#a78bfa"],
+  PBL: ["#14b8a6", "#2dd4bf"],
+  "The rest": ["#0ea5e9", "#38bdf8"],
 };
 const FALLBACK_SHADES: [string, string] = ["#6b7280", "#9ca3af"]; // gray-500 / gray-400
 

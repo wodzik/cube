@@ -55,6 +55,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   algorithm for has that **case** (the rest: CLL, EG-1, EG-2; top one colour:
   Ortega OLL; corners home: PBL). A last turn of the top is no step. A 3x3's
   are **stages**, of its method. _Avoid_: 2x2 stage.
+- **Ortega solve**, **One-look solve** — the two ways a 2x2 solve can have
+  gone, by its steps: a side, the top one colour, the corners home; or a
+  side and the rest in one go. Insights splits a 2x2's solves by them, as a
+  3x3's by method.
 
 ## Scrambles and targets
 

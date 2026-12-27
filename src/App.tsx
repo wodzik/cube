@@ -53,7 +53,7 @@ const SharedSolveView = lazy(() => import("./components/SharedSolveView"));
 type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" | "versus" | "analyze" | "stats" | "insights" | "academy" | "debug";
 
 /** The pages a 2x2 has (GLOSSARY: Puzzle); the rest are about the 3x3 and its methods. */
-const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "trainer", "bld", "recognition", "versus", "academy", "debug", "stats", "analyze"]);
+const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "trainer", "bld", "recognition", "versus", "academy", "debug", "stats", "analyze", "insights"]);
 
 /** A page's line in the menu where a 2x2's is another. */
 const POCKET_HINT: Partial<Record<Tab, string>> = { analyze: "Short Ortega, CLL and EG solutions" };
