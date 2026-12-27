@@ -9,7 +9,7 @@
  * picture of the cube. The seven other corners are what there is to solve.
  */
 
-import { type State, isPocketSolved, pocketState } from "@wodzik/cubecore/core";
+import { type State, isPocketSolved } from "@wodzik/cubecore/core";
 import { CORNER_BUFFER, type LetterScheme, SCHEMES, formatMemo, letterAt, memo, swapToTarget } from "@wodzik/cubecore/bld";
 
 export type PocketScheme = keyof typeof SCHEMES;
@@ -25,8 +25,7 @@ export interface PocketMemo {
 }
 
 export function pocketMemo(state: State, scheme: PocketScheme = "speffz"): PocketMemo {
-  // (As the picture shows it: a state's centres mean nothing on a 2x2, and the letters must not follow them.)
-  const m = memo(pocketState(state), { scheme: SCHEMES[scheme] as LetterScheme });
+  const m = memo(state, { scheme: SCHEMES[scheme] as LetterScheme });
   return { letters: m.corners, text: formatMemo(m.corners), targets: m.cornerTargets, buffer: letterAt(SCHEMES[scheme] as LetterScheme, CORNER_BUFFER) };
 }
 

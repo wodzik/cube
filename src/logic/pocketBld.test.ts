@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { CORNER_FACELETS, applyMoves, pocketState, solvedState } from "@wodzik/cubecore/core";
+import { CORNER_FACELETS, applyMoves, solvedState } from "@wodzik/cubecore/core";
 import { swapToTarget } from "@wodzik/cubecore/bld";
 import { pocketScramble, seededRandom } from "@wodzik/cubecore/solve";
 import { pocketMemo, pocketMemoSolves } from "./pocketBld";
@@ -33,12 +33,8 @@ describe("pocketMemo", () => {
     expect(pocketMemo(state, "ruwix").targets).toEqual(pocketMemo(state, "speffz").targets);
   });
 
-  it("the letters are the picture's: a state's centres don't turn them", () => {
-    // A whole-cube turn changes the picture, so the letters; they still solve what is shown.
-    const turned = applyMoves(solvedState(), "R U x");
-    const m = pocketMemo(turned);
-    expect(m.targets).toEqual(pocketMemo(pocketState(turned)).targets);
-    expect(pocketMemoSolves(pocketState(turned), m.targets)).toBe(true);
+  it("a solved cube turned as a whole has nothing to shoot", () => {
+    expect(pocketMemo(applyMoves(solvedState(), "x")).letters).toEqual([]);
   });
 });
 

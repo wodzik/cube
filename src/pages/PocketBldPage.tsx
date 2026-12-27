@@ -246,7 +246,7 @@ function Inner() {
       }
       summary={
         last ? (
-          <p className="text-sm text-gray-400 font-mono tabular-nums">
+          <p className="text-sm text-center text-gray-400 font-mono tabular-nums">
             memo {formatTimeMs(last.memoMs)} · execution {formatTimeMs(last.execMs)} ·{" "}
             <span className={last.solved ? "text-emerald-300" : "text-red-400"}>{last.solved ? formatTimeMs(last.memoMs + last.execMs) : "DNF"}</span>
             {last.letters && <span className="block mt-0.5 text-gray-500">its letters: {last.letters}</span>}
