@@ -130,6 +130,8 @@ export interface TrainerPanelProps {
 
   /** A line right above the timer, over the page (a new best) — nothing moves for it. */
   timerNote?: ReactNode;
+  /** Under the summary, not part of its button (the solve's detour notes). */
+  summaryNote?: ReactNode;
 
   // ── Cube ──
   /** Drawn in the cube's cell, around and over the cube (SolveFinish). */
@@ -247,6 +249,7 @@ export function TrainerPanel({
   sequenceSpaceKey,
   onCenterClick,
   timerNote,
+  summaryNote,
   cubeEffect,
   cubeRef,
   visualization = "3D",
@@ -341,6 +344,12 @@ export function TrainerPanel({
             <Tap onClick={onCenterClick} className="tp-summary w-full flex justify-center mt-4">
               {summary}
             </Tap>
+          )}
+          {/* Under it, with buttons of its own (so not inside the one above); it takes no room, and nothing moves when it comes. */}
+          {summaryNote && (
+            <div className="tp-summary relative h-0 w-full">
+              <div className="absolute inset-x-0 top-1.5 z-10 flex justify-center">{summaryNote}</div>
+            </div>
           )}
         </div>
       }

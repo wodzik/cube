@@ -37,9 +37,11 @@ describe("noteUse", () => {
   });
 
   it("put on by hand, it stays through a use without a detour", () => {
-    const on = putOn(uses("D").entry);
-    expect(on).toEqual({ recent: [true], on: true });
+    // The uses from before aren't counted: two of them without a detour don't make the next one the third.
+    const on = putOn(uses("Dcc").entry);
+    expect(on).toEqual({ recent: [], on: true });
     expect(uses("c", on).last).toMatchObject({ left: false, added: false });
+    expect(uses("cc", on).last.left).toBe(false);
     expect(uses("ccc", on).last.left).toBe(true);
   });
 });
@@ -76,7 +78,10 @@ describe("caseUsesOf", () => {
   it("a solve's cases, where they're kept, and whether each was a detour", () => {
     const clean = caseUsesOf(solveOf([PAIR, SUNE, T_PERM]));
     expect(clean.map((u) => [u.group, u.detour])).toEqual([["f2l", false], ["oll", false], ["pll", false]]);
+    // The hold isn't known: a pair is filed under the front-right slot, wherever on the cube it went.
     expect(clean[0].subgroup).toBe("front-right");
+    const left = caseUsesOf(solveOf([F2L_CASES[0].algs.FL, SUNE, T_PERM]));
+    expect(left[0]).toMatchObject({ group: "f2l", subgroup: "front-right" });
     // Sune in three goes: the OLL by a much longer way of its own.
     const long = caseUsesOf(solveOf([PAIR, `${SUNE} U ${SUNE} U' ${SUNE}`, T_PERM]));
     expect(long.find((u) => u.group === "oll")).toMatchObject({ kind: "oll", detour: true });

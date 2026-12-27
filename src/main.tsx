@@ -19,7 +19,8 @@ setTimeout(
   () =>
     void healStageBoundaries()
       .catch(() => undefined)
-      .then(countEarlierSolves)
+      // (Not handed the heal's count: its own argument is a time.)
+      .then(() => countEarlierSolves())
       .catch(() => undefined),
   4000,
 );

@@ -29,24 +29,49 @@ interface Stored {
 
 const listKey = (group: string, subgroup?: string | null) => (subgroup ? `${group}/${subgroup}` : group);
 
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** What is stored, with anything that isn't an entry left out (a file edited by hand, an older shape). */
 function read(): Stored {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Stored | null;
-    if (v && typeof v === "object" && v.lists && typeof v.lists === "object") return v;
+    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (isRecord(v) && isRecord(v.lists)) {
+      const lists: Stored["lists"] = {};
+      for (const [key, list] of Object.entries(v.lists)) {
+        if (!isRecord(list)) continue;
+        const entries: Entries = {};
+        for (const [name, e] of Object.entries(list)) {
+          if (!isRecord(e) || !Array.isArray(e.recent)) continue;
+          entries[name] = { recent: e.recent.map(Boolean), ...(e.on ? { on: true } : {}), ...(typeof e.streak === "number" ? { streak: e.streak } : {}) };
+        }
+        if (Object.keys(entries).length) lists[key] = entries;
+      }
+      const earlier = isRecord(v.earlier) && typeof v.earlier.before === "number" && typeof v.earlier.done === "number" ? { before: v.earlier.before, done: v.earlier.done } : undefined;
+      return { lists, ...(v.counted ? { counted: true } : {}), ...(earlier ? { earlier } : {}) };
+    }
   } catch {
     // unreadable: as none
   }
   return { lists: {} };
 }
 
+/** Kept; the listeners hear of it only when what's on a list (or a row on it) changed. */
 function write(all: Stored): void {
+  let heard = true;
   try {
-    localStorage.setItem(KEY, JSON.stringify(all));
+    const next = JSON.stringify(all);
+    const before = localStorage.getItem(KEY);
+    if (next === before) return;
+    heard = shown(all) !== shown(read());
+    localStorage.setItem(KEY, next);
   } catch (err) {
     console.error("To learn not saved", err); // storage full: the app goes on
   }
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENT));
+  if (heard && typeof window !== "undefined") window.dispatchEvent(new Event(EVENT));
 }
+
+/** What a page shows of it: the cases on each list and their rows. */
+const shown = (all: Stored) => JSON.stringify(Object.entries(all.lists).map(([key, list]) => [key, Object.entries(list).flatMap(([name, e]) => (e.on ? [[name, e.streak ?? 0]] : []))]));
 
 function set(all: Stored, key: string, name: string, entry: LearnEntry | undefined): Stored {
   const { [name]: _before, ...rest } = all.lists[key] ?? {};
@@ -58,7 +83,8 @@ function set(all: Stored, key: string, name: string, entry: LearnEntry | undefin
 /** The cases of a list that are on To learn → drill attempts from memory in a row. */
 export function toLearn(group: string, subgroup?: string | null): Record<string, number> {
   const list = read().lists[listKey(group, subgroup)] ?? {};
-  return Object.fromEntries(Object.entries(list).flatMap(([name, e]) => (e.on ? [[name, e.streak ?? 0]] : [])));
+  // (No prototype: a case may be named "constructor".)
+  return Object.assign(Object.create(null) as Record<string, number>, Object.fromEntries(Object.entries(list).flatMap(([name, e]) => (e.on ? [[name, e.streak ?? 0]] : []))));
 }
 
 export function isToLearn(group: string, subgroup: string | null | undefined, name: string): boolean {
@@ -119,6 +145,9 @@ function count(all: Stored, uses: readonly CaseUse[]): { all: Stored; notes: Det
     const before = all.lists[key]?.[use.name];
     const step = noteUse(before, use.detour);
     all = set(all, key, use.name, step.entry);
+    // (The same case twice in one solve — two pairs — is one note: the later one's.)
+    const again = notes.findIndex((n) => n.group === use.group && n.subgroup === use.subgroup && n.name === use.name);
+    if (again >= 0 && use.detour && !before?.on) notes.splice(again, 1);
     if (use.detour && !before?.on) notes.push({ kind: use.kind, group: use.group, ...(use.subgroup ? { subgroup: use.subgroup } : {}), name: use.name, added: step.added, detours: detourCount(step.entry) });
   }
   return { all, notes };
@@ -126,9 +155,8 @@ function count(all: Stored, uses: readonly CaseUse[]): { all: Stored; notes: Det
 
 /** A solve's uses counted; returns its detours on cases not on the list before. */
 export function noteUses(uses: readonly CaseUse[]): DetourNote[] {
-  const before = read();
-  const { all, notes } = count(before, uses);
-  if (all !== before) write(all);
+  const { all, notes } = count(read(), uses);
+  write(all);
   return notes;
 }
 
@@ -149,6 +177,8 @@ export function earlierSolves(now: number): { before: number; done: number } | n
 /** Some more of them counted (each one's uses), and where that got to; `last`: that was all. */
 export function noteEarlierUses(solves: readonly (readonly CaseUse[])[], progress: { before: number; done: number }, last: boolean): void {
   let all = read();
+  // Another tab got there first (or it's all done): these are counted.
+  if (all.counted || (all.earlier?.done ?? 0) + solves.length !== progress.done) return;
   for (const uses of solves) all = count(all, uses).all;
   const { earlier: _was, ...rest } = all;
   write(last ? { ...rest, counted: true } : { ...rest, earlier: progress });

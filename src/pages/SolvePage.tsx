@@ -708,7 +708,12 @@ function SolvePageInner({
       if (record.sessionId === session.id) setSolves((prev) => [...prev, record]);
       setSummaryRecord(record);
       // Counted towards To learn whatever the setting: that only keeps the word about it back.
-      const notes = noteSolve(record);
+      let notes: DetourNote[] = [];
+      try {
+        notes = noteSolve(record);
+      } catch (err) {
+        console.error("To learn: the solve wasn't counted", err); // the solve itself is kept, and the next one comes
+      }
       setDetours({ id: record.id, notes: detourNoteOn() ? notes : [] });
       const moves = session.moveCountOnly;
       const bests = record.sessionId === session.id ? newBests([...solvesRef.current, record].map(moves ? seriesMoves : seriesTimeMs), !moves) : [];
@@ -978,14 +983,12 @@ function SolvePageInner({
       hintText={hintText}
       summary={
         holdingLastResult && summaryRecord ? (
-          <>
-            <SolveSummary record={summaryRecord} moveCountOnly={session.moveCountOnly} />
-            {detourNotes}
-          </>
+          <SolveSummary record={summaryRecord} moveCountOnly={session.moveCountOnly} />
         ) : reserveRecord ? (
           <ReservedSolveSummary record={reserveRecord} moveCountOnly={session.moveCountOnly} />
         ) : undefined
       }
+      summaryNote={holdingLastResult ? detourNotes : undefined}
       onCenterClick={holdingLastResult && summaryRecord ? () => setAnalysisRecord(summaryRecord) : undefined}
       controls={
         <div className="flex items-center gap-2">

@@ -18,13 +18,22 @@ const NO_RATINGS: WeakCases["ratings"] = new Map();
 
 /** A list's To learn cases → drill attempts from memory in a row; kept up with the store. */
 export function useToLearnCases(group: AlgGroup, subgroup: string | null): Readonly<Record<string, number>> {
-  const [on, setOn] = useState(() => toLearn(group, subgroup));
+  const key = `${group}/${subgroup ?? ""}`;
+  const [kept, setKept] = useState(() => ({ key, on: toLearn(group, subgroup) }));
   useEffect(() => {
-    const sync = () => setOn(toLearn(group, subgroup));
+    const sync = () =>
+      setKept((was) => {
+        const on = toLearn(group, subgroup);
+        const names = Object.keys(on);
+        // The same as before: the same object, so nothing is drawn again.
+        return was.key === key && names.length === Object.keys(was.on).length && names.every((n) => was.on[n] === on[n]) ? was : { key, on };
+      });
     sync();
     return onToLearnChange(sync);
-  }, [group, subgroup]);
-  return on;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  // Another list was opened: its own at once, not the one before's for a render.
+  return useMemo(() => (kept.key === key ? kept.on : toLearn(group, subgroup)), [kept, key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export function useToLearn(group: AlgGroup, subgroup: string | null, cases: AlgorithmCase[]): WeakCases {

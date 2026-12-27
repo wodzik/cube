@@ -34,9 +34,11 @@ export function caseUsesOf(record: SolveRecord): CaseUse[] {
       const v = verdicts[stage];
       // No reference from the case's set: nothing to call a detour (or not) by.
       if (!isRealCase(c) || !v?.reference) return [];
-      // A pair: the set of the slot it was seen in, as its algorithms are kept (ADR 11).
+      // A pair: the set of the slot it was seen in, as its algorithms are kept (ADR 11). The hold not known:
+      // the front-right one, where the solve's analysis opens it too — not the pair's place on the cube,
+      // which would spread one case over four lists.
       const seen = c.kind === "f2l" && c.pair?.held ? c.pair.seen[0]?.slot : undefined;
-      const { group, subgroup } = caseLocation(c.kind, c.kind === "f2l" ? SLOT_SUBGROUP[seen ?? c.slot ?? "FR"] : c.subgroup);
+      const { group, subgroup } = caseLocation(c.kind, c.kind === "f2l" ? SLOT_SUBGROUP[seen ?? "FR"] : c.subgroup);
       return [{ kind: c.kind, group, ...(subgroup ? { subgroup } : {}), name: c.name, detour: v.moveTag === "detour" }];
     });
   } catch {

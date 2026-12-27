@@ -166,8 +166,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   the moves weren't asked for and nothing slipped. A case leaves after three
   such attempts in a row, after three uses in solves in a row without a
   detour, or by hand; only later detours bring it back. Not the Learning
-  status, which is an algorithm's and the user's to set. CFOP solves on a
-  3×3×3 only.
+  status, which is an algorithm's: a case drilled off the list makes its
+  algorithm Learning if it wasn't started. A pair is on the list of the slot
+  it was seen in (the front-right one when the hold isn't known). CFOP solves
+  on a 3×3×3 only.
 - **Detour note** — the line under a solve's result for a detour on a case not
   on To learn yet, with the button that puts it there at once. Can be turned
   off; the list fills all the same.

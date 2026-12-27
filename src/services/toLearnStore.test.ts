@@ -48,6 +48,33 @@ describe("toLearnStore", () => {
     expect(toLearn("f2")).toEqual({ X: 0 });
   });
 
+  it("the same case twice in one solve is one note", () => {
+    const notes = noteUses([use("F2L 5", true, "f2l", "front-right"), use("F2L 5", true, "f2l", "front-right")]);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ detours: 2, added: false });
+    const third = noteUses([use("F2L 5", true, "f2l", "front-right"), use("F2L 5", true, "f2l", "front-right")]);
+    expect(third).toHaveLength(1);
+    expect(third[0].added).toBe(true);
+  });
+
+  it("what isn't an entry is left out, and a case can have any name", () => {
+    localStorage.setItem("nact_to_learn", JSON.stringify({ lists: { oll: { "OLL 1": null, "OLL 2": { recent: "x", on: true }, constructor: { recent: [1, 0], on: true } }, pll: 5 }, earlier: "soon" }));
+    expect(Object.keys(toLearn("oll"))).toEqual(["constructor"]);
+    expect("toString" in toLearn("oll")).toBe(false);
+    expect(noteUses([use("OLL 1", true)])).toHaveLength(1);
+    localStorage.setItem("nact_to_learn", "{");
+    expect(toLearn("oll")).toEqual({});
+  });
+
+  it("the earlier solves counted in two tabs: once", () => {
+    earlierSolves(1000);
+    noteEarlierUses([[use("OLL 3", true)], [use("OLL 3", true)]], { before: 1000, done: 2 }, false);
+    // The other tab, with the same two.
+    noteEarlierUses([[use("OLL 3", true)], [use("OLL 3", true)]], { before: 1000, done: 2 }, false);
+    expect(earlierSolves(0)).toEqual({ before: 1000, done: 2 });
+    expect(toLearn("oll")).toEqual({});
+  });
+
   it("the earlier solves: a boundary set once, progress kept, done once", () => {
     expect(earlierSolves(1000)).toEqual({ before: 1000, done: 0 });
     expect(earlierSolves(2000)).toEqual({ before: 1000, done: 0 });

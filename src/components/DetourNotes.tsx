@@ -4,20 +4,22 @@
  * puts it on the list now, without waiting for the third detour.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GraduationCap } from "lucide-react";
 import { caseTitle } from "../logic/solveCases";
 import { openDrill } from "../services/drillNav";
-import { type DetourNote, setToLearn } from "../services/toLearnStore";
+import { type DetourNote, isToLearn, onToLearnChange, setToLearn } from "../services/toLearnStore";
 
 export function DetourNotes({ notes }: { notes: readonly DetourNote[] }) {
-  const [put, setPut] = useState<ReadonlySet<string>>(new Set());
+  // What the list says now: put on here, in Algorithms or in another tab — or not kept (storage full).
+  const [, redraw] = useState(0);
+  useEffect(() => onToLearnChange(() => redraw((n) => n + 1)), []);
   if (!notes.length) return null;
   return (
-    <ul className="flex flex-col items-center gap-0.5 text-xs text-gray-400">
+    <ul className="flex flex-col items-center gap-0.5 rounded-lg bg-gray-950/80 px-2 py-0.5 text-xs text-gray-400">
       {notes.map((n) => {
         const key = `${n.group}/${n.subgroup ?? ""}/${n.name}`;
-        const on = n.added || put.has(key);
+        const on = isToLearn(n.group, n.subgroup, n.name);
         return (
           <li key={key} className="flex items-center gap-1.5 whitespace-nowrap">
             <button
@@ -37,7 +39,6 @@ export function DetourNotes({ notes }: { notes: readonly DetourNote[] }) {
                 <button
                   onClick={() => {
                     setToLearn(n.group, n.subgroup, n.name, true);
-                    setPut((s) => new Set(s).add(key));
                   }}
                   title="Put it on your To learn list now — it goes there by itself after three detours"
                   className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.06] text-gray-300 hover:text-white hover:bg-white/10"

@@ -15,8 +15,9 @@ export function noteSolve(record: SolveRecord): DetourNote[] {
   return noteUses(caseUsesOf(record));
 }
 
-const pause = () => new Promise((r) => setTimeout(r, 0));
-const CHUNK = 4;
+/** A breather the page can use: a solve takes some 10 ms to read. */
+const pause = () => new Promise((r) => setTimeout(r, 40));
+const CHUNK = 2;
 
 /**
  * Once: the solves from before, oldest first, a few at a time. Where it got
@@ -32,6 +33,9 @@ export async function countEarlierSolves(now: number = Date.now()): Promise<void
     .sort((a, b) => (solveEndedAt(a) ?? 0) - (solveEndedAt(b) ?? 0));
   let done = progress.done;
   do {
+    // Another tab is at it too: one of them goes on.
+    const now_ = earlierSolves(now);
+    if (!now_ || now_.done !== done) return;
     const upTo = Math.min(solves.length, done + CHUNK);
     const uses = solves.slice(done, upTo).map(caseUsesOf);
     done = upTo;

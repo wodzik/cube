@@ -51,8 +51,8 @@ export function noteUse(before: LearnEntry | undefined, detour: boolean): UseSte
   return { entry: added ? { recent, on: true } : { recent }, added, left: false };
 }
 
-/** Put on the list by hand. */
-export const putOn = (before: LearnEntry | undefined): LearnEntry => (before?.on ? before : { recent: before?.recent ?? [], on: true });
+/** Put on the list by hand: the uses before say nothing of when it leaves (a use without a detour counts from here). */
+export const putOn = (before: LearnEntry | undefined): LearnEntry => (before?.on ? before : { recent: [], on: true });
 
 export interface PassStep {
   /** Undefined: it left the list. */
