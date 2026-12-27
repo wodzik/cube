@@ -16,3 +16,4 @@
 - An app version from before this refuses a 2x2 share link (unknown flag) and would show 2x2 sessions as 3x3 ones.
 - Not yet for the 2x2: steps of a solve and its cases (so no Case stats or Insights), cases set up on the cube, rotations from a gyroscope. They need 2x2 case recognition in cubecore first.
 - How real 2x2 cubes report turns (the Weipo reports only R, U and F) is untested on hardware: following an algorithm written with L, D or B turns may not match what the cube says.
+- Blindfolded came to the 2x2 later, as a page of its own: whole solves, corners only, the letters read in the hold the cube has when the memo starts (it has no centres to name one). Letter pairs, setups and following the letters turn by turn stay 3x3's.

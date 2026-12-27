@@ -230,7 +230,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Frame / bottom colour** — the cube orientation used for colour neutrality.
 - **Mask** — which stickers a view hides or dims (stickering).
 - **Versus** — 2–4 smart cubes racing.
-- **BLD** — blindfolded: letter pairs, setups, the swaps drill.
+- **BLD** — blindfolded: letter pairs, setups, the swaps drill. On a 2x2:
+  whole solves only, corners, the letters read in the hold the cube has when
+  the memo starts.
 
 ## The app's screen
 

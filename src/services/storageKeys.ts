@@ -78,6 +78,8 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_bld_letter_times", backup: true },
   { key: "nact_bld_setups", backup: true },
   { key: "nact_bld_setup_times", backup: true },
+  { key: "nact_bld_2x2", backup: true },
+  { key: "nact_bld_times_2x2", backup: true },
 
   // ─── Versus ───
   { key: "nact_versus_names", backup: true },
