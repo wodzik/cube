@@ -31,11 +31,13 @@ export async function countEarlierSolves(now: number = Date.now()): Promise<void
   const solves = getSolves()
     .filter((s) => (solveEndedAt(s) ?? 0) < before)
     .sort((a, b) => (solveEndedAt(a) ?? 0) - (solveEndedAt(b) ?? 0));
-  let done = progress.done;
+  // (Fewer than were counted — solves deleted since: none are left to count.)
+  let done = Math.min(progress.done, solves.length);
+  if (done >= solves.length) return noteEarlierUses([], { before, done }, true);
   do {
     // Another tab is at it too: one of them goes on.
-    const now_ = earlierSolves(now);
-    if (!now_ || now_.done !== done) return;
+    const stored = earlierSolves(now);
+    if (!stored || Math.min(stored.done, solves.length) !== done) return;
     const upTo = Math.min(solves.length, done + CHUNK);
     const uses = solves.slice(done, upTo).map(caseUsesOf);
     done = upTo;

@@ -71,7 +71,13 @@ function write(all: Stored): void {
 }
 
 /** What a page shows of it: the cases on each list and their rows. */
-const shown = (all: Stored) => JSON.stringify(Object.entries(all.lists).map(([key, list]) => [key, Object.entries(list).flatMap(([name, e]) => (e.on ? [[name, e.streak ?? 0]] : []))]));
+const shown = (all: Stored) =>
+  JSON.stringify(
+    Object.entries(all.lists)
+      .flatMap(([key, list]) => Object.entries(list).flatMap(([name, e]) => (e.on ? [`${key}\n${name}\n${e.streak ?? 0}`] : [])))
+      // (Whatever order they're stored in: a list written to moves to the end.)
+      .sort(),
+  );
 
 function set(all: Stored, key: string, name: string, entry: LearnEntry | undefined): Stored {
   const { [name]: _before, ...rest } = all.lists[key] ?? {};
@@ -178,7 +184,7 @@ export function earlierSolves(now: number): { before: number; done: number } | n
 export function noteEarlierUses(solves: readonly (readonly CaseUse[])[], progress: { before: number; done: number }, last: boolean): void {
   let all = read();
   // Another tab got there first (or it's all done): these are counted.
-  if (all.counted || (all.earlier?.done ?? 0) + solves.length !== progress.done) return;
+  if (all.counted || (solves.length > 0 && (all.earlier?.done ?? 0) + solves.length !== progress.done)) return;
   for (const uses of solves) all = count(all, uses).all;
   const { earlier: _was, ...rest } = all;
   write(last ? { ...rest, counted: true } : { ...rest, earlier: progress });

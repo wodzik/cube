@@ -75,6 +75,32 @@ describe("toLearnStore", () => {
     expect(toLearn("oll")).toEqual({});
   });
 
+  it("listeners hear only of what a page shows: a case on or off a list, its row", () => {
+    let heard = 0;
+    const g = globalThis as { window?: unknown };
+    const had = g.window;
+    g.window = { dispatchEvent: () => (heard++, true) };
+    try {
+      noteUses([use("OLL 1", true), use("T", false, "pll")]);
+      noteUses([use("T", true, "pll"), use("OLL 1", false)]);
+      expect(heard).toBe(0);
+      noteUses([use("OLL 1", true)]);
+      noteUses([use("OLL 1", true)]);
+      expect(heard).toBe(1);
+      noteLearnAttempt("oll", null, "OLL 1", true);
+      expect(heard).toBe(2);
+    } finally {
+      g.window = had;
+    }
+  });
+
+  it("the earlier solves: fewer left than were counted (deleted since) is the end of it", () => {
+    earlierSolves(1000);
+    noteEarlierUses([[use("OLL 3", true)], [use("OLL 3", true)]], { before: 1000, done: 2 }, false);
+    noteEarlierUses([], { before: 1000, done: 1 }, true);
+    expect(earlierSolves(0)).toBeNull();
+  });
+
   it("the earlier solves: a boundary set once, progress kept, done once", () => {
     expect(earlierSolves(1000)).toEqual({ before: 1000, done: 0 });
     expect(earlierSolves(2000)).toEqual({ before: 1000, done: 0 });

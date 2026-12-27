@@ -348,7 +348,8 @@ export function TrainerPanel({
           {/* Under it, with buttons of its own (so not inside the one above); it takes no room, and nothing moves when it comes. */}
           {summaryNote && (
             <div className="tp-summary relative h-0 w-full">
-              <div className="absolute inset-x-0 top-1.5 z-10 flex justify-center">{summaryNote}</div>
+              {/* Only the note itself takes clicks: beside it, what's underneath (the cube, the timer) still does. */}
+              <div className="absolute inset-x-0 top-1.5 z-10 flex justify-center pointer-events-none [&>*]:pointer-events-auto">{summaryNote}</div>
             </div>
           )}
         </div>
