@@ -460,8 +460,9 @@ export function stepVerdicts(
     const body = count - preAufTurns;
 
     // The next pair(s) went in with this stage: more was done than the reference does.
-    const next = timings[i + 1];
-    const tookNext = !!next && PAIR_STAGES.includes(next.stage) && next.moveCount === 0 && next.endMoveIndex !== null && next.endMoveIndex === t.endMoveIndex;
+    let taken = 0;
+    for (let n = timings[i + 1 + taken]; n && PAIR_STAGES.includes(n.stage) && n.moveCount === 0 && n.endMoveIndex !== null && n.endMoveIndex === t.endMoveIndex; n = timings[i + 1 + taken]) taken++;
+    const tookNext = taken > 0;
 
     let moveTag: MoveTag | null = null;
     let over = 0;
@@ -469,6 +470,15 @@ export function stepVerdicts(
       const length = preAufTurns ? bodyLength(reference) : reference.length;
       if (tookNext) {
         if (body <= length) moveTag = "brilliant";
+        else {
+          // Still a detour where it's far more than the reference once for each pair that went in
+          // (what the others would have taken isn't known: no shorter than this one's, at a guess).
+          const allowed = length * (taken + 1);
+          if (!done?.straight && body >= allowed * DETOUR_RATIO && body - allowed >= DETOUR_MIN_OVER) {
+            moveTag = "detour";
+            over = body - allowed;
+          }
+        }
       } else if (body <= length) {
         // Shorter only by its slices: the set has it, nothing brilliant about it.
         moveTag = body < length && !done?.slices ? "brilliant" : "clean";
