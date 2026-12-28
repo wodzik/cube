@@ -3,10 +3,10 @@
  * from before this was built once, in the background after start.
  */
 
-import { caseUsesOf } from "../logic/solveDetours";
+import { type CaseUse, caseUsesOf } from "../logic/solveDetours";
 import type { SolveRecord } from "../types/solve";
 import { getSolves, solveEndedAt } from "./solveStore";
-import { type DetourNote, earlierSolves, noteEarlierUses, noteUses } from "./toLearnStore";
+import { type DetourNote, earlierSolves, noteEarlierUses, notePocketUses, noteUses, pocketSolvesToCount } from "./toLearnStore";
 
 /** A solve just kept: returns its detours on cases not on the list before. */
 export function noteSolve(record: SolveRecord): DetourNote[] {
@@ -19,6 +19,29 @@ export function noteSolve(record: SolveRecord): DetourNote[] {
 const pause = () => new Promise((r) => setTimeout(r, 40));
 const CHUNK = 2;
 
+/** As many of a 2x2's latest solves as its Insights look at. */
+export const POCKET_COUNTED = 400;
+
+/**
+ * Once, where the solves from before were counted when a 2x2's weren't yet
+ * read: its latest ones, oldest first. Kept at the end only — a page closed
+ * meanwhile starts over.
+ */
+async function countPocketSolves(now: number): Promise<void> {
+  if (!pocketSolvesToCount()) return;
+  const solves = getSolves()
+    .filter((s) => s.puzzle === "2x2" && (solveEndedAt(s) ?? 0) < now)
+    .sort((a, b) => (solveEndedAt(a) ?? 0) - (solveEndedAt(b) ?? 0))
+    .slice(-POCKET_COUNTED);
+  const uses: CaseUse[][] = [];
+  for (let i = 0; i < solves.length; i += POCKET_CHUNK) {
+    for (const s of solves.slice(i, i + POCKET_CHUNK)) uses.push(caseUsesOf(s));
+    await pause();
+  }
+  notePocketUses(uses);
+}
+const POCKET_CHUNK = 20;
+
 /**
  * Once: the solves from before, oldest first, a few at a time. Where it got
  * to is kept, so a page closed meanwhile goes on from there; the solves kept
@@ -26,7 +49,7 @@ const CHUNK = 2;
  */
 export async function countEarlierSolves(now: number = Date.now()): Promise<void> {
   const progress = earlierSolves(now);
-  if (!progress) return;
+  if (!progress) return countPocketSolves(now);
   const { before } = progress;
   const solves = getSolves()
     .filter((s) => (solveEndedAt(s) ?? 0) < before)

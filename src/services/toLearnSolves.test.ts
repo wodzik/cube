@@ -54,4 +54,51 @@ describe("countEarlierSolves", () => {
     await Promise.resolve(7).then(() => countEarlierSolves());
     expect(JSON.parse(localStorage.getItem("nact_to_learn")!).lists.oll).toBeDefined();
   });
+
+  /** A 2x2 solve: a layer, then its Sune the long way round (or straight). */
+  function pocketSolve(endedAt: number, detour = true): SolveRecord {
+    const alg = `F' U F R2 ${detour ? `${Array(6).fill("R U R' U'").join(" ")} ` : ""}${SUNE}`;
+    const all = toFaceTurns(alg).moves;
+    let t = 0;
+    const moves = all.flatMap((m) => Array.from({ length: m.amount === 2 ? 2 : 1 }, () => ({ move: formatAlg([{ ...m, amount: m.amount === 2 ? 1 : m.amount } as Move]), relativeMs: (t += 100) }) as MoveRecord));
+    return { id: `p-${endedAt}`, puzzle: "2x2", endedAt, scramble: formatAlg(invert(all)), moves, timeMs: t, moveCount: moves.length, sessionId: "a" } as unknown as SolveRecord;
+  }
+  const cll = () => JSON.parse(localStorage.getItem("nact_to_learn")!).lists["2x2-cll"] as Record<string, { recent: boolean[]; on?: boolean }> | undefined;
+
+  it("a 2x2's solves are counted as they're kept: its case, a detour by the turns of its algorithm", () => {
+    expect(noteSolve(pocketSolve(T + 1000, false))).toEqual([]);
+    // (A use without a detour says nothing until there is one.)
+    expect(cll()).toBeUndefined();
+    expect(noteSolve(pocketSolve(T + 2000))).toMatchObject([{ group: "2x2-cll", name: "Sune 6", title: "CLL · Sune 6", added: false, detours: 1 }]);
+    noteSolve(pocketSolve(T + 3000));
+    expect(noteSolve(pocketSolve(T + 4000))).toMatchObject([{ added: true, detours: 3 }]);
+    expect(toLearn("2x2-cll")).toHaveProperty("Sune 6");
+    // A DNF says nothing.
+    noteSolve({ ...pocketSolve(T + 5000), isDNF: true });
+    expect(cll()!["Sune 6"]!.recent).toEqual([true, true, true]);
+    // Three uses by the algorithm take it off again.
+    for (const at of [6000, 7000, 8000]) noteSolve(pocketSolve(T + at, false));
+    expect(toLearn("2x2-cll")).toEqual({});
+  });
+
+  it("a 2x2's solves from before: with the others where none were counted yet", async () => {
+    for (const at of [T + 1000, T + 2000, T + 3000]) saveSolve(pocketSolve(at));
+    await countEarlierSolves(T + 5000);
+    expect(cll()!["Sune 6"]).toEqual({ recent: [true, true, true], on: true });
+    expect(JSON.parse(localStorage.getItem("nact_to_learn")!)).toMatchObject({ counted: true, pocketCounted: true });
+    await countEarlierSolves(T + 9000);
+    expect(cll()!["Sune 6"]!.recent).toHaveLength(3);
+  });
+
+  it("a 2x2's solves from before: once by themselves where the others were counted before a 2x2 was read", async () => {
+    localStorage.setItem("nact_to_learn", JSON.stringify({ counted: true, lists: { oll: { Sune: { recent: [true] } } } }));
+    saveSolve(detourSolve(T + 500)); // a 3x3's: not counted again
+    for (const at of [T + 3000, T + 1000, T + 2000]) saveSolve(pocketSolve(at, at !== T + 3000));
+    saveSolve(pocketSolve(T + 8000)); // later than the count: not its own
+    await countEarlierSolves(T + 5000);
+    expect(cll()!["Sune 6"]!.recent).toEqual([true, true, false]); // oldest first
+    expect(JSON.parse(localStorage.getItem("nact_to_learn")!).lists.oll.Sune.recent).toEqual([true]);
+    await countEarlierSolves(T + 9000);
+    expect(cll()!["Sune 6"]!.recent).toHaveLength(3);
+  });
 });

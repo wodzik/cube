@@ -10,7 +10,7 @@ import { getDefaultVariant } from "../logic/algGroupConfig";
 import { useCostWeights } from "../hooks/useCostWeights";
 import { useTurningHand } from "../hooks/useTurningHand";
 import { type TurningHand, formatCost } from "../logic/algCost";
-import { type PocketCaseWay, type PocketSolveStep, type PocketStepSet, POCKET_STEP_LABEL, pocketCaseWays, pocketSetLabel, pocketSolveSteps } from "../logic/pocketSolveSteps";
+import { type PocketCaseWay, type PocketSolveStep, type PocketStepSet, POCKET_STEP_LABEL, isPocketDetour, pocketCaseWays, pocketSetLabel, pocketSolveSteps } from "../logic/pocketSolveSteps";
 import { getGroupMeta, resolveDisplayConfig, resolveStickeringProps } from "../services/algGroupRegistry";
 import { caseList } from "../services/caseList";
 import { openDrill } from "../services/drillNav";
@@ -85,6 +85,11 @@ function MovesCell({ step }: { step: PocketSolveStep }) {
     <span title={step.shortest === undefined ? undefined : step.id === "side" ? `The fewest turns to it from the scramble: ${step.shortest}` : `Its algorithm has ${step.shortest} turns; yours had ${step.own} (turns of the top before and after aside)`}>
       {step.moves}
       {over !== null && over !== 0 && <span className={`ml-1 text-xs ${over > 0 ? "text-amber-300" : "text-emerald-300"}`}>({over > 0 ? "+" : "−"}{Math.abs(over)})</span>}
+      {isPocketDetour(step) && (
+        <span className="ml-1.5 rounded bg-red-500/15 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-300" title="Far more turns than the case's algorithm has: not done by an algorithm. Three of these in a case's last five uses put it on To learn.">
+          Detour
+        </span>
+      )}
     </span>
   );
 }

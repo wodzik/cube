@@ -88,10 +88,10 @@ describe("caseUsesOf", () => {
     expect(long.find((u) => u.group === "pll")?.detour).toBe(false);
   });
 
-  it("nothing from a DNF, another method or a 2x2", () => {
+  it("nothing from a DNF (a 2x2's too) or another method", () => {
     const s = solveOf([PAIR, SUNE, T_PERM]);
     expect(caseUsesOf({ ...s, isDNF: true })).toEqual([]);
     expect(caseUsesOf({ ...s, method: "Roux" } as SolveRecord)).toEqual([]);
-    expect(caseUsesOf({ ...s, puzzle: "2x2" } as SolveRecord)).toEqual([]);
+    expect(caseUsesOf({ ...s, puzzle: "2x2", isDNF: true } as SolveRecord)).toEqual([]);
   });
 });

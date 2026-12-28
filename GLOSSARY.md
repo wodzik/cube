@@ -192,8 +192,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   detour, or by hand; only later detours bring it back. Not the Learning
   status, which is an algorithm's: a case drilled off the list makes its
   algorithm Learning if it wasn't started. A pair is on the list of the slot
-  it was seen in (the front-right one when the hold isn't known). CFOP solves
-  on a 3×3×3 only.
+  it was seen in (the front-right one when the hold isn't known). From CFOP
+  solves on a 3×3×3, and from a 2×2×2's: there a detour is a case's step
+  (one case a step, the one its analysis shows) of that many more turns than
+  the case's default algorithm has.
 - **Detour note** — the line under a solve's result for a detour on a case not
   on To learn yet, with the button that puts it there at once. Can be turned
   off; the list fills all the same.

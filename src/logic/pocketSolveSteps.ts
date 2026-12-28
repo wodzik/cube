@@ -25,6 +25,7 @@ import type { SolveRecord } from "../types/solve";
 import { costRuleOf } from "../services/algCostRule";
 import { type TurningHand, algCost } from "./algCost";
 import { getDefaultVariant } from "./algGroupConfig";
+import { DETOUR_MIN_OVER, DETOUR_RATIO } from "./detour";
 import { collapseIdenticalMoves } from "./moveReduction";
 
 export const POCKET_STEP_SETS = [
@@ -252,6 +253,12 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
   known.set(id, out);
   return out;
 }
+
+// ─── a detour ───
+
+/** A case's step that took far more turns than its algorithm has (GLOSSARY: Step tag) — a 3x3's measure. */
+export const isPocketDetour = (step: Pick<PocketSolveStep, "case" | "own">): boolean =>
+  !!step.case && step.own >= step.case.length * DETOUR_RATIO && step.own - step.case.length >= DETOUR_MIN_OVER;
 
 // ─── another way to do a case ───
 

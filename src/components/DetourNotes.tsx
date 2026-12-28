@@ -27,7 +27,7 @@ export function DetourNotes({ notes }: { notes: readonly DetourNote[] }) {
               title="Open the case in Algorithms"
               className="font-semibold text-gray-300 hover:text-white underline-offset-2 hover:underline"
             >
-              {caseTitle(n)}
+              {n.title ?? (n.kind ? caseTitle({ kind: n.kind, name: n.name }) : n.name)}
             </button>
             {on ? (
               <span className="flex items-center gap-1 text-sky-300">

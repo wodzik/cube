@@ -21,6 +21,8 @@ type Entries = Record<string, LearnEntry>;
 interface Stored {
   /** The solves from before are counted. */
   counted?: true;
+  /** A 2x2's solves from before are counted (or were with the others). */
+  pocketCounted?: true;
   /** Counting them: the solves ended before `before`, `done` of them so far. */
   earlier?: { before: number; done: number };
   /** List key (`oll`, `f2l/front-right`) → case name → entry. */
@@ -47,7 +49,7 @@ function read(): Stored {
         if (Object.keys(entries).length) lists[key] = entries;
       }
       const earlier = isRecord(v.earlier) && typeof v.earlier.before === "number" && typeof v.earlier.done === "number" ? { before: v.earlier.before, done: v.earlier.done } : undefined;
-      return { lists, ...(v.counted ? { counted: true } : {}), ...(earlier ? { earlier } : {}) };
+      return { lists, ...(v.counted ? { counted: true } : {}), ...(v.pocketCounted ? { pocketCounted: true } : {}), ...(earlier ? { earlier } : {}) };
     }
   } catch {
     // unreadable: as none
@@ -135,7 +137,9 @@ export function clearToLearn(group: string, subgroup?: string): void {
 
 /** A detour worth a word after a solve: the case isn't on the list yet (`added`: it went on by this one). */
 export interface DetourNote {
-  kind: CaseKind;
+  kind?: CaseKind;
+  /** A 2x2's case as it's called. */
+  title?: string;
   group: string;
   subgroup?: string;
   name: string;
@@ -154,7 +158,7 @@ function count(all: Stored, uses: readonly CaseUse[]): { all: Stored; notes: Det
     // (The same case twice in one solve — two pairs — is one note: the later one's.)
     const again = notes.findIndex((n) => n.group === use.group && n.subgroup === use.subgroup && n.name === use.name);
     if (again >= 0 && use.detour && !before?.on) notes.splice(again, 1);
-    if (use.detour && !before?.on) notes.push({ kind: use.kind, group: use.group, ...(use.subgroup ? { subgroup: use.subgroup } : {}), name: use.name, added: step.added, detours: detourCount(step.entry) });
+    if (use.detour && !before?.on) notes.push({ ...(use.kind ? { kind: use.kind } : {}), ...(use.title ? { title: use.title } : {}), group: use.group, ...(use.subgroup ? { subgroup: use.subgroup } : {}), name: use.name, added: step.added, detours: detourCount(step.entry) });
   }
   return { all, notes };
 }
@@ -176,7 +180,8 @@ export function earlierSolves(now: number): { before: number; done: number } | n
   if (all.counted) return null;
   if (all.earlier) return all.earlier;
   const earlier = { before: now, done: 0 };
-  write({ ...all, earlier });
+  // (Begun now: a 2x2's solves are among them.)
+  write({ ...all, earlier, pocketCounted: true });
   return earlier;
 }
 
@@ -188,6 +193,20 @@ export function noteEarlierUses(solves: readonly (readonly CaseUse[])[], progres
   for (const uses of solves) all = count(all, uses).all;
   const { earlier: _was, ...rest } = all;
   write(last ? { ...rest, counted: true } : { ...rest, earlier: progress });
+}
+
+/** A 2x2's solves from before it had a To learn are still to be counted: the others were, before that. */
+export const pocketSolvesToCount = (): boolean => {
+  const all = read();
+  return !!all.counted && !all.pocketCounted;
+};
+
+/** Those counted (each one's uses, oldest first), once. */
+export function notePocketUses(solves: readonly (readonly CaseUse[])[]): void {
+  let all = read();
+  if (!all.counted || all.pocketCounted) return; // another tab got there first
+  for (const uses of solves) all = count(all, uses).all;
+  write({ ...all, pocketCounted: true });
 }
 
 // ─── the note after a solve ───

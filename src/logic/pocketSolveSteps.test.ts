@@ -5,7 +5,7 @@ import { caseList } from "../services/caseList";
 import type { SolveRecord } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
 import { algCost } from "./algCost";
-import { EASIER_BY, collectPocketCaseStats, pocketCaseKey, pocketCaseWays, pocketSolveSteps } from "./pocketSolveSteps";
+import { EASIER_BY, isPocketDetour, collectPocketCaseStats, pocketCaseKey, pocketCaseWays, pocketSolveSteps } from "./pocketSolveSteps";
 
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 const algOf = (set: Parameters<typeof caseList>[0], name: string) => strip(getDefaultVariant(caseList(set).cases().find((c) => c.name === name)!)!.alg);
@@ -229,5 +229,16 @@ describe("another way to do a 2x2 case", () => {
     }
     expect(lefts).toBeGreaterThan(0);
     expect(other).toBeGreaterThan(0);
+  });
+});
+
+describe("a 2x2 detour", () => {
+  it("a case's step of 1.6 times its algorithm's turns and four over", () => {
+    const step = (own: number, length = 7) => ({ own, case: { set: "2x2-cll" as const, name: "Sune 6", length } });
+    expect([10, 11, 12].map((own) => isPocketDetour(step(own)))).toEqual([false, false, true]);
+    expect([9, 10].map((own) => isPocketDetour(step(own, 6)))).toEqual([false, true]);
+    expect([15, 16].map((own) => isPocketDetour(step(own, 10)))).toEqual([false, true]);
+    expect(isPocketDetour({ own: 30, case: null })).toBe(false);
+    expect(isPocketDetour({ own: 30 })).toBe(false);
   });
 });

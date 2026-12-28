@@ -33,6 +33,7 @@
 import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, effectKey, formatAlg, moveCount, moveKind, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
 import { CFOP_TRAINERS, type F2LSlot } from "@wodzik/cubecore/cfop";
 import { type CostRule, type TurningHand, algCost } from "./algCost";
+import { DETOUR_MIN_OVER, DETOUR_RATIO } from "./detour";
 import type { SolveRecord } from "../types/solve";
 import { SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
 import type { StageTiming } from "./stageDetection/stageTiming";
@@ -90,8 +91,7 @@ export interface StepVerdict {
 /** A solution's turns without its pre-AUF. */
 export const bodyLength = (s: StepSolution): number => s.length - (s.preAufTurns ?? 0);
 
-export const DETOUR_RATIO = 1.6;
-export const DETOUR_MIN_OVER = 4;
+export { DETOUR_MIN_OVER, DETOUR_RATIO };
 export const NO_PAUSE_MS = 200;
 export const STUMBLE_TPS_RATIO = 0.5;
 const MIN_TIMED_MOVES = 2;

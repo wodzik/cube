@@ -1,6 +1,6 @@
 /**
  * A solve's cases as uses for To learn (logic/toLearn): each case of a CFOP
- * solve that has an algorithm in its set, where it's kept, and whether the
+ * solve (or of a 2x2's) that has an algorithm in its set, where it's kept, and whether the
  * step was a detour (logic/stepTags). PURE FUNCTIONS.
  *
  * The same judgement as the solve's analysis, with the cube taken as held
@@ -9,21 +9,41 @@
 
 import type { SolveRecord } from "../types/solve";
 import { stageTimingsOf } from "./handTimes";
+import { isPocketDetour, pocketSetLabel, pocketSolveSteps } from "./pocketSolveSteps";
 import { type CaseKind, SLOT_SUBGROUP, caseLocation, isRealCase, solveCases } from "./solveCases";
 import { healedStages, isStale } from "./solveStages";
 import { METHOD_DETECTORS } from "./stageDetection/methodRegistry";
 import { stepVerdicts } from "./stepTags";
 
 export interface CaseUse {
-  kind: CaseKind;
+  /** A 3x3's case; unset: a 2x2's, told by its `title`. */
+  kind?: CaseKind;
+  /** A 2x2's case as it's called ("CLL · Sune 6"). */
+  title?: string;
   group: string;
   subgroup?: string;
   name: string;
   detour: boolean;
 }
 
+/** A 2x2 solve's cases: each step done from a case of the sets (one a step: the one its analysis shows). */
+function pocketCaseUses(record: SolveRecord): CaseUse[] {
+  if (record.isDNF) return [];
+  try {
+    const told = pocketSolveSteps(record);
+    if (!told?.solved) return [];
+    return told.steps.flatMap((step): CaseUse[] =>
+      // (Nothing turned: the case wasn't done.)
+      step.case && step.moves > 0 ? [{ group: step.case.set, name: step.case.name, title: `${pocketSetLabel(step.case.set)} · ${step.case.name}`, detour: isPocketDetour(step) }] : [],
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function caseUsesOf(record: SolveRecord): CaseUse[] {
-  if (record.isDNF || record.method !== "CFOP" || record.puzzle === "2x2") return [];
+  if (record.puzzle === "2x2") return pocketCaseUses(record);
+  if (record.isDNF || record.method !== "CFOP") return [];
   try {
     const boundaries = (isStale(record) ? healedStages(record).cfop : record.cfop) ?? [];
     if (!boundaries.length) return [];
