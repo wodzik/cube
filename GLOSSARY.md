@@ -91,7 +91,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   a detour. A step the next pair went in with (an XCross; two pairs at once) is
   brilliant up to 7 moves more than its reference for each such pair, and a
   detour only against its reference and what those pairs are worth (each 7, or
-  the reference where that is more). The count is of the
+  the reference where that is more). A brilliant step is never a stumble: the
+  time went into finding it. The count is of the
   moves as shown: an M is one. A last-layer
   step's pre-AUF is shown apart ("1 + 7 moves") and left out of the comparison;
   the moves that freed a pair's piece from another slot are shown apart too

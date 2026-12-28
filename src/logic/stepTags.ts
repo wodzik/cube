@@ -11,7 +11,8 @@
  *              what those pairs are worth (each at least 7, and no less than
  *              the reference)
  *   no-pause   recognised within 200 ms of the previous stage (not the cross, nor a first stage)
- *   stumble    at most half the turning speed of the whole solve
+ *   stumble    at most half the turning speed of the whole solve — never a
+ *              brilliant step: the time went into finding it
  *
  * The reference: the shortest algorithm the case has in its set (yours
  * included, with the AUF this cube needs) that uses no M / S / E; a shorter
@@ -544,7 +545,8 @@ export function stepVerdicts(
     const timeTags: TimeTag[] = [];
     if (t.moveCount >= MIN_TIMED_MOVES && t.totalMs > 0) {
       if (t.stage !== "cross" && t.startMoveIndex !== 0 && t.recognitionMs <= NO_PAUSE_MS) timeTags.push("no-pause");
-      if (record.tps > 0 && t.moveCount / (t.totalMs / 1000) <= STUMBLE_TPS_RATIO * record.tps) timeTags.push("stumble");
+      // (Not a brilliant step: turned slowly, it found something — an XCross takes looking for.)
+      if (moveTag !== "brilliant" && record.tps > 0 && t.moveCount / (t.totalMs / 1000) <= STUMBLE_TPS_RATIO * record.tps) timeTags.push("stumble");
     }
 
     const sliceAlg = set.slice && reference && set.slice.length < reference.length && set.slice.length < count ? set.slice : null;

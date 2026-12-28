@@ -135,3 +135,27 @@ describe("the shortest way through a step and the pairs that went in with it", (
     expect(v.withTaken!.length).toBeLessThan(14);
   });
 });
+
+// A shared solve: the cross and the first pair in 7 turns (the shortest there is), over 5.7 s — slow turning for the solve.
+const SLOW_XCROSS =
+  "AgKSjwEV7CkGhXvsBBdFAbGgogA9U6mBYHhpeWg2JzcmaJZmeEmGl2U2t2JzoyI3JzYmBwAZOGp1LeEBWhkQFQYPDgyrAQciGhAUFgQUQg8ICxIHDxgUcxYSCw4aNgcTDh0dDhMIEQQLBQgODAQMGgoFHAEBAAsDXAEAADABAAGKAQEBAtsBAQQBggEBAwjzAQEBAEEBABL-AgEBACkBAANUAQYDTQEHAA";
+
+describe("a brilliant step turned slowly", () => {
+  const record = decodeSolve(SLOW_XCROSS)!.record;
+  const boundaries = (isStale(record) ? healedStages(record).cfop : record.cfop) ?? [];
+  const timings = stageTimingsOf(record, METHOD_DETECTORS.CFOP.stages, boundaries);
+  const cases = solveCases(record, "CFOP", boundaries);
+  const cross = timings.find((t) => t.stage === "cross")!;
+  const withCross = (length: number) => stepVerdicts(record, boundaries, timings, cases, { cross: parseAlg(Array(length).fill("R").join(" ")) }).cross!;
+
+  it("is no stumble", () => {
+    // Under half the solve's turning speed.
+    expect(cross.moveCount / (cross.totalMs / 1000)).toBeLessThan(0.5 * record.tps);
+    expect([withCross(6).moveTag, withCross(6).timeTags]).toEqual(["brilliant", []]);
+  });
+  it("the same turning on a step that isn't brilliant still is one", () => {
+    // (No reference yet: no move tag.)
+    const waiting = stepVerdicts(record, boundaries, timings, cases).cross!;
+    expect([waiting.moveTag, waiting.timeTags]).toEqual([null, ["stumble"]]);
+  });
+});
