@@ -24,6 +24,7 @@ import { solveEndedAt } from "../services/solveStore";
 import type { SolveRecord } from "../types/solve";
 import { costRuleOf } from "../services/algCostRule";
 import { type TurningHand, algCost } from "./algCost";
+import type { AlgorithmVariant } from "../types/algorithm";
 import { getDefaultVariant } from "./algGroupConfig";
 import { DETOUR_MIN_OVER, DETOUR_RATIO } from "./detour";
 import { collapseIdenticalMoves } from "./moveReduction";
@@ -256,9 +257,33 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
 
 // ─── a detour ───
 
-/** A case's step that took far more turns than its algorithm has (GLOSSARY: Step tag) — a 3x3's measure. */
-export const isPocketDetour = (step: Pick<PocketSolveStep, "case" | "own">): boolean =>
-  !!step.case && step.own >= step.case.length * DETOUR_RATIO && step.own - step.case.length >= DETOUR_MIN_OVER;
+/** The turns of each of a case's algorithms, counted as a case's `length` is. */
+function variantTurns(c: Pick<PocketStepCase, "set" | "name">): { variant: AlgorithmVariant; turns: number }[] {
+  const kase = caseList(c.set)
+    .cases()
+    .find((k) => k.name === c.name);
+  return (kase?.algList ?? []).flatMap((variant) => {
+    try {
+      const turns = withoutEnds(toFaceTurns(parseAlg(strip(variant.alg))).moves.map((m) => m.family), AXES[0]);
+      // (No turns but of the top: not a way to do a case.)
+      return turns > 0 ? [{ variant, turns }] : [];
+    } catch {
+      return []; // not an algorithm
+    }
+  });
+}
+
+/**
+ * A case's step that took far more turns than its algorithm has (GLOSSARY:
+ * Step tag) — a 3x3's measure. Not one of as many turns as another of the
+ * case's algorithms has: that one was done, a long one (which of them the
+ * moves were isn't read on a 2x2).
+ */
+export function isPocketDetour(step: Pick<PocketSolveStep, "case" | "own">): boolean {
+  const c = step.case;
+  if (!c || step.own < c.length * DETOUR_RATIO || step.own - c.length < DETOUR_MIN_OVER) return false;
+  return !variantTurns(c).some((v) => v.turns === step.own);
+}
 
 // ─── another way to do a case ───
 
@@ -287,16 +312,7 @@ export function pocketCaseWays(c: Pick<PocketStepCase, "set" | "name">, own: num
   const chosen = kase && getDefaultVariant(kase);
   if (!kase || !chosen) return { easiest: null, shorter: null };
   const rule = costRuleOf(c.set);
-  const ways: (PocketCaseWay & { chosen: boolean })[] = [];
-  for (const v of kase.algList) {
-    try {
-      const turns = withoutEnds(toFaceTurns(parseAlg(strip(v.alg))).moves.map((m) => m.family), AXES[0]);
-      // (No turns but of the top: not a way to do a case.)
-      if (turns > 0) ways.push({ variantId: v.id, alg: v.alg, turns, cost: algCost(strip(v.alg), rule, hand), chosen: v === chosen });
-    } catch {
-      // not an algorithm
-    }
-  }
+  const ways = variantTurns(c).map(({ variant: v, turns }) => ({ variantId: v.id, alg: v.alg, turns, cost: algCost(strip(v.alg), rule, hand), chosen: v.id === chosen.id }));
   const plain = ({ chosen: _chosen, ...way }: (typeof ways)[number]): PocketCaseWay => way;
   const costed = ways.filter((w) => w.cost !== null);
   const cheapest = costed.reduce<(typeof ways)[number] | null>((best, w) => (!best || w.cost! < best.cost! ? w : best), null);

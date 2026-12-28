@@ -24,14 +24,18 @@ export const POCKET_COUNTED = 400;
 
 /**
  * Once, where the solves from before were counted when a 2x2's weren't yet
- * read: its latest ones, oldest first. Kept at the end only — a page closed
- * meanwhile starts over.
+ * read: its latest ones, oldest first — those the store says are left (ended
+ * before this version first ran, and not counted with the others). Kept at
+ * the end only — a page closed meanwhile starts over.
  */
-async function countPocketSolves(now: number): Promise<void> {
-  if (!pocketSolvesToCount()) return;
+async function countPocketSolves(): Promise<void> {
+  const left = pocketSolvesToCount();
+  if (!left) return;
   const solves = getSolves()
-    .filter((s) => s.puzzle === "2x2" && (solveEndedAt(s) ?? 0) < now)
+    .filter((s) => (solveEndedAt(s) ?? 0) < left.before)
     .sort((a, b) => (solveEndedAt(a) ?? 0) - (solveEndedAt(b) ?? 0))
+    .slice(0, left.upTo)
+    .filter((s) => s.puzzle === "2x2")
     .slice(-POCKET_COUNTED);
   const uses: CaseUse[][] = [];
   for (let i = 0; i < solves.length; i += POCKET_CHUNK) {
@@ -49,7 +53,7 @@ const POCKET_CHUNK = 20;
  */
 export async function countEarlierSolves(now: number = Date.now()): Promise<void> {
   const progress = earlierSolves(now);
-  if (!progress) return countPocketSolves(now);
+  if (!progress) return countPocketSolves();
   const { before } = progress;
   const solves = getSolves()
     .filter((s) => (solveEndedAt(s) ?? 0) < before)

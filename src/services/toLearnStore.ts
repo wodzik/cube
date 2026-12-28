@@ -23,6 +23,8 @@ interface Stored {
   counted?: true;
   /** A 2x2's solves from before are counted (or were with the others). */
   pocketCounted?: true;
+  /** Those still to count: ended before `before`; `upTo`: among the first so many of all the solves ended before it, oldest first (the rest were counted with the others). */
+  pocket?: { before: number; upTo?: number };
   /** Counting them: the solves ended before `before`, `done` of them so far. */
   earlier?: { before: number; done: number };
   /** List key (`oll`, `f2l/front-right`) → case name → entry. */
@@ -49,7 +51,8 @@ function read(): Stored {
         if (Object.keys(entries).length) lists[key] = entries;
       }
       const earlier = isRecord(v.earlier) && typeof v.earlier.before === "number" && typeof v.earlier.done === "number" ? { before: v.earlier.before, done: v.earlier.done } : undefined;
-      return { lists, ...(v.counted ? { counted: true } : {}), ...(v.pocketCounted ? { pocketCounted: true } : {}), ...(earlier ? { earlier } : {}) };
+      const pocket = isRecord(v.pocket) && typeof v.pocket.before === "number" ? { before: v.pocket.before, ...(typeof v.pocket.upTo === "number" ? { upTo: v.pocket.upTo } : {}) } : undefined;
+      return { lists, ...(v.counted ? { counted: true } : {}), ...(v.pocketCounted ? { pocketCounted: true } : {}), ...(pocket ? { pocket } : {}), ...(earlier ? { earlier } : {}) };
     }
   } catch {
     // unreadable: as none
@@ -177,6 +180,8 @@ export function noteUses(uses: readonly CaseUse[]): DetourNote[] {
  */
 export function earlierSolves(now: number): { before: number; done: number } | null {
   const all = read();
+  // Counted (or begun) before a 2x2's solves were read: which of its solves that leaves — said once, here, before any is counted.
+  if ((all.counted || all.earlier) && !all.pocketCounted && !all.pocket) write({ ...all, pocket: all.earlier ? { before: all.earlier.before, upTo: all.earlier.done } : { before: now } });
   if (all.counted) return null;
   if (all.earlier) return all.earlier;
   const earlier = { before: now, done: 0 };
@@ -195,10 +200,10 @@ export function noteEarlierUses(solves: readonly (readonly CaseUse[])[], progres
   write(last ? { ...rest, counted: true } : { ...rest, earlier: progress });
 }
 
-/** A 2x2's solves from before it had a To learn are still to be counted: the others were, before that. */
-export const pocketSolvesToCount = (): boolean => {
+/** A 2x2's solves from before it had a To learn that are still to be counted (`earlierSolves` says which), once the others are; null: none. */
+export const pocketSolvesToCount = (): { before: number; upTo?: number } | null => {
   const all = read();
-  return !!all.counted && !all.pocketCounted;
+  return all.counted && !all.pocketCounted ? (all.pocket ?? null) : null;
 };
 
 /** Those counted (each one's uses, oldest first), once. */
@@ -206,7 +211,8 @@ export function notePocketUses(solves: readonly (readonly CaseUse[])[]): void {
   let all = read();
   if (!all.counted || all.pocketCounted) return; // another tab got there first
   for (const uses of solves) all = count(all, uses).all;
-  write({ ...all, pocketCounted: true });
+  const { pocket: _was, ...rest } = all;
+  write({ ...rest, pocketCounted: true });
 }
 
 // ─── the note after a solve ───

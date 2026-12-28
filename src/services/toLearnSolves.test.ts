@@ -97,8 +97,33 @@ describe("countEarlierSolves", () => {
     saveSolve(pocketSolve(T + 8000)); // later than the count: not its own
     await countEarlierSolves(T + 5000);
     expect(cll()!["Sune 6"]!.recent).toEqual([true, true, false]); // oldest first
-    expect(JSON.parse(localStorage.getItem("nact_to_learn")!).lists.oll.Sune.recent).toEqual([true]);
+    expect(JSON.parse(localStorage.getItem("nact_to_learn")!).lists.oll).toEqual({ Sune: { recent: [true] } });
     await countEarlierSolves(T + 9000);
     expect(cll()!["Sune 6"]!.recent).toHaveLength(3);
+  });
+
+  it("a 2x2's solve kept before its earlier ones are counted isn't counted with them", async () => {
+    localStorage.setItem("nact_to_learn", JSON.stringify({ counted: true, lists: {} }));
+    saveSolve(pocketSolve(T + 1000));
+    const kept = pocketSolve(T + 2000);
+    saveSolve(kept);
+    noteSolve(kept);
+    await countEarlierSolves(T + 5000);
+    // (The earlier one after it: said in the glossary's five uses all the same.)
+    expect(cll()!["Sune 6"]!.recent).toEqual([true, true]);
+  });
+
+  it("a 2x2's solves where the count of the others was under way: those it had passed, once", async () => {
+    // Two solves were done with (a 2x2's said nothing then); the other two are the count's own.
+    localStorage.setItem("nact_to_learn", JSON.stringify({ earlier: { before: T + 5000, done: 2 }, lists: {} }));
+    for (const at of [T + 1000, T + 2000, T + 3000, T + 4000]) saveSolve(pocketSolve(at));
+    await countEarlierSolves(T + 6000);
+    expect(cll()!["Sune 6"]!.recent).toEqual([true, true]);
+    await countEarlierSolves(T + 9000);
+    expect(cll()!["Sune 6"]!.recent).toEqual([true, true, true, true]);
+    expect(JSON.parse(localStorage.getItem("nact_to_learn")!)).toMatchObject({ counted: true, pocketCounted: true });
+    expect(JSON.parse(localStorage.getItem("nact_to_learn")!).pocket).toBeUndefined();
+    await countEarlierSolves(T + 12000);
+    expect(cll()!["Sune 6"]!.recent).toHaveLength(4);
   });
 });

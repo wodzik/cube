@@ -238,6 +238,11 @@ describe("a 2x2 detour", () => {
     expect([10, 11, 12].map((own) => isPocketDetour(step(own)))).toEqual([false, false, true]);
     expect([9, 10].map((own) => isPocketDetour(step(own, 6)))).toEqual([false, true]);
     expect([15, 16].map((own) => isPocketDetour(step(own, 10)))).toEqual([false, true]);
+    // Four over at the least, whatever the ratio.
+    expect([8, 9].map((own) => isPocketDetour({ own, case: { set: "2x2-cll", name: "none such", length: 5 } }))).toEqual([false, true]);
+    // As many turns as another of the case's algorithms has: that one, done straight (an H by its 11 or its 14, against the default's 5).
+    const h = (own: number) => isPocketDetour({ own, case: { set: "2x2-ortega-oll", name: "H", length: 5 } });
+    expect([9, 10, 11, 12, 13, 14, 15].map(h)).toEqual([true, true, false, true, true, false, true]);
     expect(isPocketDetour({ own: 30, case: null })).toBe(false);
     expect(isPocketDetour({ own: 30 })).toBe(false);
   });
