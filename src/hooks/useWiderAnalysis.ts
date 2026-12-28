@@ -46,8 +46,8 @@ export function useWiderAnalysis(base: Analysis | null, question: string | null,
         }
         setRunning({ question, left: faces.length - i - 1 });
       }
-      // (None answered: not done — nothing was compared.)
-      if (answered) all.current = withDone(all.current, question, width);
+      // (A colour that didn't answer: not done — it wasn't compared.)
+      if (answered === faces.length) all.current = withDone(all.current, question, width);
       stopped = true;
       stopWideAnalyzer();
       setRunning(null);

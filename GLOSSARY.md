@@ -115,14 +115,14 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   one a cross colour (Roux: a block side), the shortest first. For CFOP the
   F2L goes by the _fewest moves_ (each pair the shortest way), by
   _algorithms_ (each pair its case's), or by _multislotting_ (the pairs two at
-  a time, each two the shortest way together).
+  a time, each two the shortest way together). By the fewest moves and by
+  multislotting the last layer goes by the shortest algorithm of its case; by
+  algorithms, by the one the analysis always uses.
 - **Wider search** — after the first lines of a scramble analysis are shown:
   the shortest crosses (a few of them) and several ways through the pairs
   compared, the line as a whole the shortest — a shorter one takes the place
   of the one shown. _Search further_ (asked for): more of each, and from a
-  plain cross crosses a move longer too. By the fewest moves and by
-  multislotting the last layer goes by the shortest algorithm of its case; by
-  algorithms, by the one the analysis always uses.
+  plain cross crosses a move longer too.
 
 ## Algorithms
 

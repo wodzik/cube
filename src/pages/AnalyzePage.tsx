@@ -198,6 +198,8 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   );
   // Shorter lines, looked for after the first ones are shown: every shortest cross — and further when asked to.
   const [further, setFurther] = useState<string | null>(null);
+  // (Asked for the question shown then: another one, and it's to be asked for again.)
+  useEffect(() => setFurther((f) => (f && f !== wanted.cfop ? null : f)), [wanted.cfop]);
   // (On another method's tab too: the CFOP tab's number stays the one found.)
   const cfopShown = asked.cfop === wanted.cfop && !busy.includes("cfop") ? results.cfop : null;
   const wider = useWiderAnalysis(cfopShown, cfopShown ? wanted.cfop : null, valid, cfopOptions, further === wanted.cfop ? 2 : 1);
@@ -366,7 +368,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
                           <button onClick={() => setFurther(wanted.cfop)} className="min-h-6 px-2 rounded-lg font-semibold text-gray-300 bg-white/[0.06] hover:bg-white/[0.1]">
                             Search further
                           </button>
-                          <span className="text-gray-600">{options.f2l === "multislot" ? "takes minutes" : options.f2l === "optimal" ? "takes a minute or two" : "a few seconds"}</span>
+                          <span className="text-gray-600">{options.f2l === "multislot" ? "takes minutes" : options.f2l === "optimal" ? "takes a minute or two" : "takes a few seconds"}</span>
                         </>
                       ) : null}
                     </p>

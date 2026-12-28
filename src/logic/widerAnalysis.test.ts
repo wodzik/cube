@@ -43,6 +43,11 @@ describe("what a wider search found, by question", () => {
     expect([needsSearch(all, "q1", 1), needsSearch(all, "q1", 2)]).toEqual([false, true]);
     all = withLine(withDone(all, "q1", 2), "q1", line("U", 40));
     expect([needsSearch(all, "q1", 1), needsSearch(all, "q1", 2), widerOf(all, "q1").found.U!.length]).toEqual([false, false, 40]);
+    // Nothing new: the same, and what was found stays the same object (the lines shown aren't worked out again).
+    expect(withLine(all, "q1", line("U", 40, "again"))).toBe(all);
+    expect(withDone(all, "q1", 2)).toBe(all);
+    const some = withLine({}, "q9", line("U", 1));
+    expect(widerOf(withDone(some, "q9", 1), "q9").found).toBe(widerOf(some, "q9").found);
     // A narrower one done after a wider: still the wider.
     expect(widerOf(withDone(all, "q1", 1), "q1").done).toBe(2);
   });
@@ -57,8 +62,9 @@ describe("what a wider search found, by question", () => {
   });
   it("only the last few questions are kept", () => {
     let all = {};
-    for (let i = 0; i < 12; i++) all = withDone(all, `q${i}`, 1);
-    expect(Object.keys(all)).toEqual(["q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11"]);
+    for (let i = 0; i < 44; i++) all = i % 2 ? withDone(all, `q${i}`, 1) : withLine(all, `q${i}`, line("U", 40));
+    expect(Object.keys(all)).toHaveLength(40);
+    expect([Object.keys(all)[0], Object.keys(all).at(-1)]).toEqual(["q4", "q43"]);
     // Asked again: the newest.
     expect(Object.keys(withDone(all, "q4", 2)).at(-1)).toBe("q4");
   });

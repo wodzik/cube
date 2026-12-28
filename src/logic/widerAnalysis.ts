@@ -24,7 +24,8 @@ export interface Wider {
 }
 /** By question — the last few asked, so coming back to one doesn't search again. */
 export type WiderByQuestion = Readonly<Record<string, Wider>>;
-const KEPT = 8;
+// (A scramble has a few dozen: every start, way through the F2L and choice of colours.)
+const KEPT = 40;
 const NOTHING: Wider = { found: {}, done: 0 };
 
 export const widerOf = (all: WiderByQuestion, question: string | null): Wider => (question && all[question]) || NOTHING;
