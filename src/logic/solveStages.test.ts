@@ -1,8 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { formatMove, toFaceTurns } from "@wodzik/cubecore/core";
-import { healedStages, isStale, stagesOf } from "./solveStages";
+import { healedStages, isStale, solveStagesOf, stagesOf, upToDate } from "./solveStages";
+import { cfopStageDetector } from "./stageDetection/cfopStages";
+import { lblStageDetector } from "./stageDetection/lblStages";
+import { rouxStageDetector } from "./stageDetection/rouxStages";
 import { STAGES_VERSION } from "./stageDetection/lastLayerShared";
 import { ROUX_DETAIL_VERSION } from "./stageDetection/rouxStages";
+import { stageTimingsOf } from "./handTimes";
 import type { SolveRecord } from "../types/solve";
 
 // A real solve (a red cross; its OLL starts at move 75, PLL at 92).
@@ -99,5 +103,55 @@ describe("healing a stored solve", () => {
     const patch = healedStages(typed);
     expect(patch).toEqual({ stagesVersion: STAGES_VERSION });
     expect(isStale({ ...typed, ...patch })).toBe(false);
+  });
+});
+
+describe("reading a solve's stages", () => {
+  const saved = record({ ...stagesOf(SCRAMBLE, MOVES) });
+
+  it("its own method's: the stage ids, the boundaries as stored, and their timings", () => {
+    const s = solveStagesOf(saved);
+    expect(s.stages).toEqual(cfopStageDetector.stages);
+    expect(s.boundaries).toBe(saved.cfop);
+    expect(s.timings.map((t) => t.stage)).toEqual(cfopStageDetector.stages.filter((id) => saved.cfop.some((b) => b.stage === id)));
+    expect(s.timings).toEqual(stageTimingsOf(saved, cfopStageDetector.stages, saved.cfop));
+    expect(s.timings.find((t) => t.stage === "oll")!.moveCount).toBeGreaterThan(0);
+    // Timed once, however often asked.
+    expect(s.timings).toBe(s.timings);
+  });
+
+  it("another method's, when asked: a solve is tracked under each", () => {
+    expect(solveStagesOf(saved, "Roux").boundaries).toBe(saved.roux);
+    expect(solveStagesOf(saved, "Roux").stages).toEqual(rouxStageDetector.stages);
+    expect(solveStagesOf(saved, "LBL").boundaries).toBe(saved.lbl);
+    expect(solveStagesOf(saved, "LBL").stages).toEqual(lblStageDetector.stages);
+  });
+
+  it("a method without stages of its own reads as CFOP", () => {
+    const s = solveStagesOf(record({ ...stagesOf(SCRAMBLE, MOVES), method: "unknown" }));
+    expect(s.stages).toEqual(cfopStageDetector.stages);
+    expect(s.boundaries.length).toBeGreaterThan(0);
+  });
+
+  it("a record from before a method was tracked: no boundaries, no timed stage", () => {
+    const old = { ...saved, lbl: undefined } as unknown as SolveRecord;
+    const s = solveStagesOf(old, "LBL");
+    expect(s.boundaries).toEqual([]);
+    expect(s.timings.every((t) => t.moveCount === 0 || t.stage === lblStageDetector.stages[0])).toBe(true);
+  });
+
+  it("as stored: a stale record's stages are read as they are, until it is brought up to date", () => {
+    const stale = record({ cfop: [], stagesVersion: STAGES_VERSION - 1 });
+    expect(solveStagesOf(stale).boundaries).toEqual([]);
+    const now = upToDate(stale);
+    expect(now).not.toBe(stale);
+    expect(isStale(now)).toBe(false);
+    expect(solveStagesOf(now).boundaries).toEqual(saved.cfop);
+    // The stored record is left as it was.
+    expect(stale.cfop).toEqual([]);
+  });
+
+  it("a current record is itself, up to date", () => {
+    expect(upToDate(saved)).toBe(saved);
   });
 });

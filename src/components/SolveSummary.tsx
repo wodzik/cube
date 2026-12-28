@@ -11,8 +11,8 @@
 
 import { memo } from "react";
 import type { SolveRecord } from "../types/solve";
-import { detectorForMethod } from "../logic/stageDetection/methodRegistry";
-import { handTimes, stageTimingsOf, turningMs } from "../logic/handTimes";
+import { handTimes, turningMs } from "../logic/handTimes";
+import { solveStagesOf } from "../logic/solveStages";
 import { fluencyPercent, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
 import { puzzleOf } from "../logic/puzzle";
 import { SolveTimingBar } from "./SolveTimingBar";
@@ -26,10 +26,7 @@ interface SolveSummaryProps {
 }
 
 export function SolveSummary({ record, moveCountOnly = false }: SolveSummaryProps) {
-  const detector = detectorForMethod(record.method);
-  const boundaries =
-    record.method === "Roux" ? record.roux : record.method === "LBL" ? record.lbl : record.cfop;
-  const timings = stageTimingsOf(record, detector.stages, boundaries ?? []);
+  const { timings } = solveStagesOf(record);
   // A 2x2 has no method: no stages to pause between, nothing to name.
   const whole = puzzleOf(record) === "3x3";
   const methodPart = whole ? { text: record.method } : null;

@@ -8,11 +8,9 @@
  */
 
 import type { SolveRecord } from "../types/solve";
-import { stageTimingsOf } from "./handTimes";
 import { isPocketDetour, pocketSetLabel, pocketSolveSteps } from "./pocketSolveSteps";
 import { type CaseKind, SLOT_SUBGROUP, caseLocation, isRealCase, solveCases } from "./solveCases";
-import { healedStages, isStale } from "./solveStages";
-import { METHOD_DETECTORS } from "./stageDetection/methodRegistry";
+import { solveStagesOf, upToDate } from "./solveStages";
 import { stepVerdicts } from "./stepTags";
 
 export interface CaseUse {
@@ -45,9 +43,8 @@ export function caseUsesOf(record: SolveRecord): CaseUse[] {
   if (record.puzzle === "2x2") return pocketCaseUses(record);
   if (record.isDNF || record.method !== "CFOP") return [];
   try {
-    const boundaries = (isStale(record) ? healedStages(record).cfop : record.cfop) ?? [];
+    const { boundaries, timings } = solveStagesOf(upToDate(record), "CFOP");
     if (!boundaries.length) return [];
-    const timings = stageTimingsOf(record, METHOD_DETECTORS.CFOP.stages, boundaries);
     const cases = solveCases(record, "CFOP", boundaries);
     const verdicts = stepVerdicts(record, boundaries, timings, cases);
     return Object.entries(cases).flatMap(([stage, c]): CaseUse[] => {

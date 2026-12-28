@@ -8,8 +8,8 @@
  */
 
 import type { SolveRecord } from "../../types/solve";
-import { detectorForMethod } from "./methodRegistry";
-import { stageTimingsOf, turningMs } from "../handTimes";
+import { solveStagesOf } from "../solveStages";
+import { turningMs } from "../handTimes";
 import type { StageTiming } from "./stageTiming";
 
 /** Shared wording for the "Fluency" tooltip/help text — every UI spot showing this stat uses the same explanation. */
@@ -28,8 +28,7 @@ export function fluencyPercent(timings: readonly StageTiming[], totalMs: number)
 /** Null for solves with no usable stage data (unknown method, no boundaries). */
 export function recordFluency(record: SolveRecord): number | null {
   if (record.method === "unknown") return null;
-  const boundaries = record.method === "Roux" ? record.roux : record.method === "LBL" ? record.lbl : record.cfop;
-  if (!boundaries || boundaries.length === 0) return null;
-  const detector = detectorForMethod(record.method);
-  return fluencyPercent(stageTimingsOf(record, detector.stages, boundaries), turningMs(record));
+  const staged = solveStagesOf(record);
+  if (staged.boundaries.length === 0) return null;
+  return fluencyPercent(staged.timings, turningMs(record));
 }

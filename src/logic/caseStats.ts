@@ -7,8 +7,7 @@
 import type { SolveRecord } from "../types/solve";
 import type { TrainerAttempt } from "../types/trainer";
 import type { AlgorithmCase, AlgorithmVariant } from "../types/algorithm";
-import { METHOD_DETECTORS } from "./stageDetection/methodRegistry";
-import { stageTimingsOf } from "./handTimes";
+import { solveStagesOf } from "./solveStages";
 import { type CaseKind, type PairDone, type StageCase, caseLocation, isRealCase, solveCases } from "./solveCases";
 import { computeVariantStatsForSource, formatTime } from "./statistics";
 import { caseList } from "../services/caseList";
@@ -63,13 +62,13 @@ export function collectCaseStats(solves: readonly SolveRecord[]): { cases: Map<s
   for (const record of solves) {
     // A solve given up (DNF) isn't a timed run through its cases.
     if (record.isDNF || (record.method !== "CFOP" && record.method !== "Roux")) continue;
-    const boundaries = record.method === "CFOP" ? record.cfop : record.roux;
-    if (!boundaries?.length) continue;
+    const staged = solveStagesOf(record);
+    if (!staged.boundaries.length) continue;
     const cases = solveCases(record, record.method);
     const entries = Object.entries(cases);
     if (!entries.length) continue;
     counted++;
-    const timings = stageTimingsOf(record, METHOD_DETECTORS[record.method].stages, boundaries);
+    const { timings } = staged;
     for (const [stage, c] of entries) {
       if (c.name === "skip") skips[c.kind]++;
       if (!isRealCase(c)) continue;

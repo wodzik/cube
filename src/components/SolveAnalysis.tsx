@@ -36,16 +36,14 @@ import { useModalLayer } from "../hooks/useModalLayer";
 import { Check, ChevronDown, Ellipsis, Link2, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
 import { openAnalyze } from "../services/analyzeNav";
 import type { SolveMethod, SolveRecord } from "../types/solve";
-import type { StageBoundary } from "../logic/stageDetection/types";
 import { SolveReplay, type SolveReplayRef } from "./SolveReplay";
 import { MoveText, RotationMark, SolveSteps, stepMoves } from "./SolveSteps";
 import { Popover } from "./Popover";
 import { groupStageTimings } from "./stageGroups";
 import { SolveTimingBar } from "./SolveTimingBar";
-import { METHOD_DETECTORS } from "../logic/stageDetection/methodRegistry";
-import { healedStages, isStale } from "../logic/solveStages";
+import { healedStages, isStale, solveStagesOf } from "../logic/solveStages";
 import { fluencyPercent, FLUENCY_TOOLTIP } from "../logic/stageDetection/fluency";
-import { handTimes, stageTimingsOf, turningMs } from "../logic/handTimes";
+import { handTimes, turningMs } from "../logic/handTimes";
 import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import { formatTimeMs, seriesTimeMs } from "../logic/statistics";
 import { patchSolve } from "../services/solveStore";
@@ -91,15 +89,6 @@ interface SolveAnalysisProps {
 
 type DisplayMethod = Exclude<SolveMethod, "unknown">;
 const METHODS: DisplayMethod[] = ["CFOP", "LBL", "Roux"];
-// Return type is `| undefined` deliberately: solves recorded by a build
-// older than a method's tracking lack that field in localStorage, whatever
-// the (present-tense) SolveRecord type claims — currently only `lbl`, which
-// shipped later than cfop/roux. Healed on open (logic/solveStages).
-const BOUNDARIES_BY_METHOD: Record<DisplayMethod, (record: SolveRecord) => StageBoundary[] | undefined> = {
-  CFOP: (record) => record.cfop,
-  Roux: (record) => record.roux,
-  LBL: (record) => record.lbl,
-};
 
 function Stat({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
   return (
@@ -403,9 +392,7 @@ function CubeSolveAnalysis({
     if (healed && !readOnly) patchSolve(record.id, healed);
   }, [healed, record.id, readOnly]);
 
-  const detector = METHOD_DETECTORS[method];
-  const boundaries = useMemo(() => BOUNDARIES_BY_METHOD[method]({ ...record, ...healed }) ?? [], [method, record, healed]);
-  const timings = useMemo(() => stageTimingsOf(record, detector.stages, boundaries), [detector, boundaries, record]);
+  const { boundaries, timings } = useMemo(() => solveStagesOf({ ...record, ...healed }, method), [method, record, healed]);
   // Which algorithm case each stage started from (CFOP: F2L / OLL / PLL; Roux: CMLL).
   const cases = useMemo(() => solveCases(record, method, boundaries), [record, method, boundaries]);
   // CFOP: each step against the shortest known way through it (logic/stepTags) — from the algorithm

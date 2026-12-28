@@ -7,6 +7,13 @@
  * ones in the background (services/stageHeal) all go through here, so a saved
  * record and its analysis can't disagree. The detection itself is cubecore's
  * MethodTracker (ADR 1).
+ *
+ * Reading a solve's stages goes through here too (`solveStagesOf`): which of
+ * the record's fields a method's boundaries are in, and how they are timed,
+ * is known in this one place. They are read as stored; a reader that can't
+ * wait for the background heal brings the record up to date first
+ * (`upToDate`) — one solve at a time, never a whole history (it recomputes
+ * every method's stages).
  */
 
 import type { SolveRecord } from "../types/solve";
@@ -15,6 +22,10 @@ import { computeStageBoundaries, startStateOf, type TimedMove } from "./stageDet
 import { cfopStageDetector } from "./stageDetection/cfopStages";
 import { lblStageDetector } from "./stageDetection/lblStages";
 import { ROUX_DETAIL_VERSION, rouxStageDetector } from "./stageDetection/rouxStages";
+import { detectorForMethod } from "./stageDetection/methodRegistry";
+import type { StageBoundary } from "./stageDetection/types";
+import type { StageTiming } from "./stageDetection/stageTiming";
+import { stageTimingsOf } from "./handTimes";
 
 export type SolveStages = Required<Pick<SolveRecord, "cfop" | "lbl" | "roux" | "rouxDetailVersion" | "stagesVersion">>;
 
@@ -50,4 +61,36 @@ export function isStale(record: SolveRecord): boolean {
 export function healedStages(record: SolveRecord): Partial<SolveStages> & Pick<SolveStages, "stagesVersion"> {
   if (record.moves.length === 0) return { stagesVersion: STAGES_VERSION };
   return stagesOf(record.scramble, record.moves);
+}
+
+/** The record with its stages as the current detection finds them (itself, when they already are). */
+export function upToDate(record: SolveRecord): SolveRecord {
+  return isStale(record) ? { ...record, ...healedStages(record) } : record;
+}
+
+export interface StagedSolve {
+  /** The method's stage ids, in order. */
+  stages: readonly string[];
+  /** Where each stage ended, as the record has them (none: a record from before the method was tracked). */
+  boundaries: readonly StageBoundary[];
+  /** The stages timed, the pickup left out of the first one. */
+  readonly timings: StageTiming[];
+}
+
+/**
+ * A solve's stages for a method — its own unless another is asked for (a solve is tracked under
+ * every method); a method without stages of its own ("unknown") reads as CFOP. As stored: see
+ * `upToDate`.
+ */
+export function solveStagesOf(record: SolveRecord, method: string = record.method): StagedSolve {
+  const { stages } = detectorForMethod(method);
+  const boundaries = (method === "Roux" ? record.roux : method === "LBL" ? record.lbl : record.cfop) ?? [];
+  let timings: StageTiming[] | undefined;
+  return {
+    stages,
+    boundaries,
+    get timings() {
+      return (timings ??= stageTimingsOf(record, stages, boundaries));
+    },
+  };
 }

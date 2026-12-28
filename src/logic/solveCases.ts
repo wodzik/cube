@@ -24,6 +24,7 @@
  * Results are cached per solve id (a solve never changes its moves).
  */
 
+import { solveStagesOf } from "./solveStages";
 import { type Face, FRAMES, type Frame, type Move, type State, applyMove, applyMoves, checks, invert, parseAlg, solvedState, view } from "@wodzik/cubecore/core";
 import { AlgMatcher } from "@wodzik/cubecore/core";
 import { F2LCaseTable, type F2LSlot, isTrappedF2L, recognizeF2L, recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
@@ -439,7 +440,7 @@ const cache = new Map<string, Record<string, StageCase>>();
  */
 export function solveCases(record: SolveRecord, method: string, boundaries?: readonly StageBoundary[]): Record<string, StageCase> {
   if (method !== "CFOP" && method !== "Roux") return {};
-  const bs = boundaries ?? (method === "CFOP" ? record.cfop : record.roux) ?? [];
+  const bs = boundaries ?? solveStagesOf(record, method).boundaries;
   // Keyed by the boundaries actually used: a stored solve recomputed (healed) gets new ones.
   const key = `${record.id}|${method}|${bs.map((b) => b.moveIndex).join(",")}`;
   let hit = cache.get(key);

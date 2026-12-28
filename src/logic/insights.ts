@@ -8,9 +8,9 @@
 
 import type { SolveRecord, StoredSession } from "../types/solve";
 import type { TrainerType } from "../types/trainer";
-import { detectorForMethod } from "./stageDetection/methodRegistry";
 import type { StageTiming } from "./stageDetection/stageTiming";
-import { handTimes, stageTimingsOf } from "./handTimes";
+import { handTimes } from "./handTimes";
+import { solveStagesOf } from "./solveStages";
 import { solveEndedAt } from "../services/solveStore";
 import { type PocketStepSet, pocketSetLabel, pocketSolveSteps } from "./pocketSolveSteps";
 import { type Puzzle, puzzleOf } from "./puzzle";
@@ -82,13 +82,13 @@ export interface InsightSolve {
 /** The solve with its stages (as stored: outdated ones are brought up to date in the background, services/stageHeal) timed; null: not a full solve of the method. */
 function fullSolve(record: SolveRecord, method: InsightMethod): InsightSolve | null {
   if (record.isDNF || record.method !== method || record.moves.length === 0) return null;
-  const boundaries = method === "CFOP" ? record.cfop : record.roux;
-  const done = new Map((boundaries ?? []).map((b) => [b.stage, b]));
-  const { stages } = detectorForMethod(method);
+  const staged = solveStagesOf(record, method);
+  const { stages } = staged;
+  const done = new Map(staged.boundaries.map((b) => [b.stage, b]));
   // Its first stage was there before a turn was made: it started partway.
   if ((done.get(stages[0])?.moveIndex ?? -1) < 0) return null;
   if (stages.some((s) => s !== "auf" && !done.has(s))) return null;
-  return { record, timings: new Map(stageTimingsOf(record, stages, boundaries).map((t) => [t.stage, t])) };
+  return { record, timings: new Map(staged.timings.map((t) => [t.stage, t])) };
 }
 
 /** The latest 2x2 solves looked through for a way of going: enough to find 50 of one, and no walk through years of them. */
