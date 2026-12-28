@@ -144,7 +144,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Execution cost** — how awkward an algorithm is to turn as it's written
   (its fingering, regrips, rotations), as a number: lower is easier. Says
   nothing of risk or practice. An AUF at either end of a last-layer algorithm
-  isn't part of it. 3×3×3 only. Shown beside an algorithm as "cost"; orders a
+  isn't part of it, nor of a 2×2×2 set's (the same measure, not tuned for
+  that cube). Shown beside an algorithm as "cost"; orders a
   case's algorithms under the default one, and never chooses the default.
   **Cost weights**: what each kind of turn adds to it, a flick being 1; the
   model's, or the user's own.

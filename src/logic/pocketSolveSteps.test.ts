@@ -207,5 +207,24 @@ describe("another way to do a 2x2 case", () => {
     expect(easier).toBeGreaterThan(5);
     expect(shorter).toBeGreaterThan(0);
     expect(pocketCaseWays({ set: "2x2-cll", name: "no such case" }, 9, "right")).toEqual({ easiest: null, shorter: null });
+    expect(EASIER_BY).toBe(0.1);
+    // Easier, though a turn longer than the default (9): both are told.
+    expect(pocketCaseWays({ set: "2x2-cll", name: "Pi 3" }, 9, "right").easiest).toMatchObject({ alg: "y' R U' R U' R' U R' F R2 F'", turns: 10 });
+    // Shorter than the turns made, not as short as them; the turning hand's cost.
+    const adj = (own: number, hand: "right" | "left" = "right") => pocketCaseWays({ set: "2x2-ortega-pbl", name: "Adj" }, own, hand);
+    expect(adj(10).shorter).toMatchObject({ alg: "y2 R' F R' F2 R U' R' F2 R2", turns: 9 });
+    expect(adj(9).shorter).toBeNull();
+    // The turning hand's cost: what is easier for one isn't for the other.
+    let lefts = 0;
+    let other = 0;
+    for (const c of caseList("2x2-cll").cases()) {
+      const way = pocketCaseWays({ set: "2x2-cll", name: c.name }, 99, "left").easiest;
+      if (way?.variantId !== pocketCaseWays({ set: "2x2-cll", name: c.name }, 99, "right").easiest?.variantId) other++;
+      if (!way) continue;
+      lefts++;
+      expect(way.cost).toBe(algCost(strip(way.alg), "last-layer", "left"));
+    }
+    expect(lefts).toBeGreaterThan(0);
+    expect(other).toBeGreaterThan(0);
   });
 });

@@ -284,7 +284,8 @@ export function pocketCaseWays(c: Pick<PocketStepCase, "set" | "name">, own: num
   for (const v of kase.algList) {
     try {
       const turns = withoutEnds(toFaceTurns(parseAlg(strip(v.alg))).moves.map((m) => m.family), AXES[0]);
-      ways.push({ variantId: v.id, alg: v.alg, turns, cost: algCost(strip(v.alg), rule, hand), chosen: v === chosen });
+      // (No turns but of the top: not a way to do a case.)
+      if (turns > 0) ways.push({ variantId: v.id, alg: v.alg, turns, cost: algCost(strip(v.alg), rule, hand), chosen: v === chosen });
     } catch {
       // not an algorithm
     }

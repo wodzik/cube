@@ -60,7 +60,7 @@ function CaseWays({ step, hand, onOpen }: { step: PocketSolveStep; hand: Turning
     <span className="mt-0.5 block text-xs text-gray-400" title={title}>
       <span className="text-gray-500">{label}</span>{" "}
       {onOpen ? (
-        <button onClick={() => onOpen(way.variantId)} className="font-mono text-gray-300 hover:text-white hover:underline underline-offset-2 text-left">
+        <button type="button" onClick={() => onOpen(way.variantId)} aria-label={`${label}: ${way.alg} — open in Algorithms`} className="font-mono text-gray-300 hover:text-white hover:underline underline-offset-2 text-left">
           {way.alg}
         </button>
       ) : (
