@@ -214,6 +214,9 @@ describe("another way to do a 2x2 case", () => {
     const adj = (own: number, hand: "right" | "left" = "right") => pocketCaseWays({ set: "2x2-ortega-pbl", name: "Adj" }, own, hand);
     expect(adj(10).shorter).toMatchObject({ alg: "y2 R' F R' F2 R U' R' F2 R2", turns: 9 });
     expect(adj(9).shorter).toBeNull();
+    // A turn of the top at an end is no turn of the algorithm's.
+    expect(pocketCaseWays({ set: "2x2-eg1", name: "H 1" }, 99, "right").shorter).toMatchObject({ alg: "U' R' F R2 U' R2 U' F U R", turns: 9 });
+    expect(pocketCaseWays({ set: "2x2-ortega-oll", name: "T" }, 99, "right").easiest).toMatchObject({ alg: "U R U R' U' F' U' F", turns: 7 });
     // The turning hand's cost: what is easier for one isn't for the other.
     let lefts = 0;
     let other = 0;
