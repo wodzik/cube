@@ -3,7 +3,8 @@
  * reference solution —
  *
  *   clean      as many moves as the reference
- *   brilliant  fewer — or the next pair(s) done along with it for the same price
+ *   brilliant  fewer — or the next pair(s) done along with it for no more than
+ *              they'd take by themselves (7 turns each: a pair's usual algorithm)
  *   detour     a lot more (×1.6 and at least 4 over); never for an algorithm
  *              of the case's set done straight — that's just "+N"
  *   no-pause   recognised within 200 ms of the previous stage (not the cross, nor a first stage)
@@ -92,6 +93,8 @@ export interface StepVerdict {
 export const bodyLength = (s: StepSolution): number => s.length - (s.preAufTurns ?? 0);
 
 export { DETOUR_MIN_OVER, DETOUR_RATIO };
+/** What a pair takes by itself, about: a step the next pair went in with is brilliant up to this many turns more for each. */
+export const PAIR_WORTH = 7;
 export const NO_PAUSE_MS = 200;
 export const STUMBLE_TPS_RATIO = 0.5;
 const MIN_TIMED_MOVES = 2;
@@ -469,7 +472,7 @@ export function stepVerdicts(
     if (reference) {
       const length = preAufTurns ? bodyLength(reference) : reference.length;
       if (tookNext) {
-        if (body <= length) moveTag = "brilliant";
+        if (body <= length + PAIR_WORTH * taken) moveTag = "brilliant";
         else {
           // Still a detour where it's far more than the reference once for each pair that went in
           // (what the others would have taken isn't known: no shorter than this one's, at a guess).
