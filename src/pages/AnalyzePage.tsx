@@ -23,6 +23,9 @@ import { RefreshCw, Sparkles } from "lucide-react";
 import type { Analysis, AnalysisStep, CrossAnalysis, RouxAnalysis, RouxAnalysisResult, RouxStep, ZZAnalysis, ZZAnalysisResult } from "@wodzik/cubecore/analyze";
 import { type Face, type Move, formatAlg, parseAlg } from "@wodzik/cubecore/core";
 import { cubecoreAnalyzer } from "../services/cubecoreAnalyzer";
+import { loadAlgGroup } from "../services/algorithmStore";
+import { useWiderAnalysis } from "../hooks/useWiderAnalysis";
+import { lastLayerAlgs, withShorter } from "../logic/widerAnalysis";
 import { cubecoreSolver } from "../services/cubecoreSolver";
 import type { AnalyzeRequest } from "../services/analyzeNav";
 import { CubeVisualisation } from "../components/CubeVisualisation";
@@ -42,7 +45,7 @@ type Start = "cross" | "xcross" | "xxcross" | "xxxcross";
 
 interface Options {
   start: Start;
-  f2l: "optimal" | "algorithms";
+  f2l: "optimal" | "algorithms" | "multislot";
   colours: "all" | "white" | "whiteYellow";
   zz: "eocross" | "eoline";
 }
@@ -74,6 +77,8 @@ function cfopLine(a: CrossAnalysis | ZZAnalysis, method: "cfop" | "zz"): Line {
         return { label: method === "zz" ? "EOCross" : s.slots?.length ? `XCross ${s.slots.map((x) => SLOT_NAMES[x]).join("+")}` : "Cross", moves: s.moves };
       case "pair":
         return { label: `${SLOT_NAMES[s.slot]} pair`, detail: s.case, moves: s.moves };
+      case "pairs":
+        return { label: `${s.slots.map((x) => SLOT_NAMES[x]).join(" + ")} pairs`, detail: "together", moves: s.moves };
       case "oll":
         return { label: "OLL", detail: s.case, moves: s.moves };
       case "pll":
@@ -186,10 +191,19 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
     zz: [valid, options.zz, options.colours].join("|"),
   };
   const key = wanted[method];
+  // CFOP: by the fewest moves the last layer goes by the shortest algorithm of its case; by algorithms, by the case's own.
+  const cfopOptions = useMemo(
+    () => ({ start: options.start, f2l: options.f2l, ...(options.f2l === "algorithms" ? {} : { lastLayerAlgs: lastLayerAlgs(loadAlgGroup("oll"), loadAlgGroup("pll")) }) }),
+    [options.start, options.f2l],
+  );
+  // Shorter lines, looked for after the first ones are shown: every shortest cross — and further when asked to.
+  const [further, setFurther] = useState<string | null>(null);
+  const cfopShown = method === "cfop" && asked.cfop === wanted.cfop && !busy.includes("cfop") ? results.cfop : null;
+  const wider = useWiderAnalysis(cfopShown, cfopShown ? wanted.cfop : null, valid, cfopOptions, further === wanted.cfop ? 2 : 1);
   useEffect(() => {
     if (!valid) return;
     const analyzer = cubecoreAnalyzer();
-    if (method === "cfop") run("cfop", key, () => analyzer.analyze(valid, { start: options.start, f2l: options.f2l, crosses }), (v) => ({ cfop: v }));
+    if (method === "cfop") run("cfop", key, () => analyzer.analyze(valid, { ...cfopOptions, crosses }), (v) => ({ cfop: v }));
     else if (method === "roux") run("roux", key, () => analyzer.analyzeRoux(valid, { bottoms: crosses }), (v) => ({ roux: v }));
     else run("zz", key, () => analyzer.analyzeZZ(valid, { start: options.zz, crosses }), (v) => ({ zz: v }));
     // `key` stands for the options.
@@ -208,12 +222,12 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   const lines = useMemo(() => {
     const out: Record<Method, Line[]> = { cfop: [], roux: [], zz: [] };
     const fresh = (m: Method) => asked[m] === wanted[m];
-    if (fresh("cfop") && results.cfop) out.cfop = results.cfop.byCross.map((a) => cfopLine(a, "cfop")).sort((x, y) => x.length - y.length);
+    if (fresh("cfop") && results.cfop) out.cfop = withShorter(results.cfop, wider.found).byCross.map((a) => cfopLine(a, "cfop")).sort((x, y) => x.length - y.length);
     if (fresh("roux") && results.roux) out.roux = results.roux.bySide.map(rouxLine).sort((x, y) => x.length - y.length);
     if (fresh("zz") && results.zz) out.zz = results.zz.byCross.map((a) => cfopLine(a, "zz")).sort((x, y) => x.length - y.length);
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results, asked, wanted.cfop, wanted.roux, wanted.zz]);
+  }, [results, asked, wanted.cfop, wanted.roux, wanted.zz, wider.found]);
   const lineOf = (m: Method): Line | undefined => lines[m].find((l) => l.id === picked[m]) ?? lines[m][0];
   const line = lineOf(method);
   const playAlg = line ? `${line.rotation} ${line.rows.map((r) => formatAlg(r.moves)).join(" ")}`.trim() : "";
@@ -309,7 +323,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {group(method === "roux" ? "Block bottom" : "Cross colour", "colours", [["all", "All"], ["whiteYellow", "White + yellow"], ["white", "White"]])}
                 {method === "cfop" && group("Start", "start", [["cross", "Cross"], ["xcross", "XCross"], ["xxcross", "XXCross"], ["xxxcross", "XXXCross"]])}
-                {method === "cfop" && group("F2L", "f2l", [["optimal", "Fewest moves"], ["algorithms", "Algorithms"]])}
+                {method === "cfop" && group("F2L", "f2l", [["optimal", "Fewest moves"], ["algorithms", "Algorithms"], ["multislot", "Multislot"]])}
                 {method === "zz" && group("Start", "zz", [["eocross", "EOCross"], ["eoline", "EOLine"]])}
               </div>
             </div>
@@ -331,6 +345,25 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
                       {line.rotation && <span className="font-mono"> · hold {line.rotation}</span>}
                     </span>
                   </div>
+                  {method === "cfop" && cfopShown && (
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-gray-500" aria-live="polite">
+                      {wider.left > 0 ? (
+                        <>
+                          <RefreshCw size={11} className="animate-spin" />
+                          {further === wanted.cfop ? "Searching further" : "Looking for shorter"}… {wider.left} cross {wider.left === 1 ? "colour" : "colours"} left
+                        </>
+                      ) : wider.done === 2 ? (
+                        "Searched further: crosses a move longer too."
+                      ) : wider.done === 1 ? (
+                        <>
+                          Every shortest cross compared.
+                          <button onClick={() => setFurther(wanted.cfop)} className="px-2 py-0.5 rounded-lg font-semibold text-gray-300 bg-white/[0.06] hover:bg-white/[0.1]" title="Crosses a move longer too, and more ways through the pairs — can take a minute">
+                            Search further
+                          </button>
+                        </>
+                      ) : null}
+                    </p>
+                  )}
                   {/* Every alternative (also when there's just one — it says which colour this is) */}
                   <div className="flex flex-wrap items-center gap-1 mt-2">
                     <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">{colourWord}</span>

@@ -111,6 +111,15 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   stage's goal in proportion.
 - **Balanced** — no stage takes much more than its share (over a manual goal:
   than its goal).
+- **Scramble analysis** — the lines a scramble can be solved by with a method,
+  one a cross colour (Roux: a block side), the shortest first. For CFOP the
+  F2L goes by the _fewest moves_ (each pair the shortest way), by
+  _algorithms_ (each pair its case's), or by _multislotting_ (the pairs two at
+  a time, each two the shortest way together).
+- **Wider search** — after the first lines of a scramble analysis are shown:
+  every shortest cross and several ways through the pairs compared, the line
+  as a whole the shortest — a shorter one takes the place of the one shown.
+  _Search further_ (asked for): crosses a move longer too.
 
 ## Algorithms
 
