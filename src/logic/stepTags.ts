@@ -85,6 +85,8 @@ export interface StepVerdict {
   over: number;
   /** The pairs after it that went in with it (an XCross: 1) — none: left out. */
   taken?: number;
+  /** With those pairs: the solver's shortest way through the step and them together (an XCross's shortest) — when it has answered. */
+  withTaken?: StepSolution;
   timeTags: TimeTag[];
   /** An algorithm with M / S / E shorter than the reference and than what was done. */
   sliceAlg: StepSolution | null;
@@ -404,15 +406,51 @@ function startOf(record: SolveRecord, t: StageTiming, boundaries: readonly Stage
 /** Stage → the grip it was started in (gripAt); none: shown cross down. */
 export type Grips = Readonly<Record<string, Frame | null | undefined>>;
 
-/** What the solver has to find for this solve: its cross, and the pairs done from none of the sets' cases. */
+/** The pairs after step `i` that went in with it: none of their own turns, done on its last one. */
+function takenWith(timings: readonly StageTiming[], i: number): number {
+  const t = timings[i]!;
+  let taken = 0;
+  for (let n = timings[i + 1]; n && PAIR_STAGES.includes(n.stage) && n.moveCount === 0 && n.endMoveIndex !== null && n.endMoveIndex === t.endMoveIndex; n = timings[i + 1 + taken]) taken++;
+  return taken;
+}
+
+/** The solver's question for a step with the pairs that went in with it (solverRequests: `withTakenKey`). */
+export const withTakenKey = (stage: string): string => `${stage}+taken`;
+/** From a cross, more pairs than this take the solver too long with one pair's tables. */
+const MOST_TAKEN_WITH_CROSS = 2;
+
+/**
+ * The step and the pairs that went in with it as one stage: the cube turned so
+ * one of the pairs it put in is at FR (the tables are that pair's; a pair
+ * that only stayed in, where it put none), every other pair in at its end
+ * kept or put in too.
+ */
+function withTakenRequest(state: State, frame: Frame, moves: readonly string[]): SolverRequest | null {
+  const end = applyMoves(state, parseAlg(moves.join(" ")));
+  const before = new Set(checks.solvedPairs(view(state, frame)));
+  const after = checks.solvedPairs(view(end, frame)) as F2LSlot[];
+  // (None put in: a pair that was in from the scramble and stayed through the cross — kept, then.)
+  const put = after.find((p) => !before.has(p)) ?? after[0];
+  if (!put || !checks.crossSolved(view(end, frame))) return null;
+  const turned = frameWithSlotAtFR(frame, put);
+  const keep = (checks.solvedPairs(view(end, turned)) as F2LSlot[]).filter((p) => p !== "FR");
+  return { stage: pairStage(keep), state, frame: turned };
+}
+
+/** What the solver has to find for this solve: its cross, the pairs done from none of the sets' cases, and each step that took the next pair(s) with them. */
 export function solverRequests(record: SolveRecord, boundaries: readonly StageBoundary[], timings: readonly StageTiming[], cases: Readonly<Record<string, StageCase>>): Record<string, SolverRequest> {
   const out: Record<string, SolverRequest> = {};
-  for (const t of timings) {
+  for (const [i, t] of timings.entries()) {
     if (t.moveCount === 0) continue;
     if (t.stage !== "cross" && !PAIR_STAGES.includes(t.stage)) continue;
     const at = startOf(record, t, boundaries, {});
     if (!at) continue;
     const { state, frame } = at;
+    const taken = takenWith(timings, i);
+    if (taken && (t.stage !== "cross" || taken <= MOST_TAKEN_WITH_CROSS)) {
+      const request = withTakenRequest(state, frame, t.moves);
+      if (request) out[withTakenKey(t.stage)] = request;
+    }
     if (t.stage === "cross") {
       out.cross = { stage: CFOP_TRAINERS.cross() as StageDef, state, frame };
       continue;
@@ -468,9 +506,10 @@ export function stepVerdicts(
     const body = count - preAufTurns;
 
     // The next pair(s) went in with this stage: more was done than the reference does.
-    let taken = 0;
-    for (let n = timings[i + 1 + taken]; n && PAIR_STAGES.includes(n.stage) && n.moveCount === 0 && n.endMoveIndex !== null && n.endMoveIndex === t.endMoveIndex; n = timings[i + 1 + taken]) taken++;
+    const taken = takenWith(timings, i);
     const tookNext = taken > 0;
+    const both = tookNext ? solved[withTakenKey(t.stage)] : undefined;
+    const withTaken: StepSolution | undefined = both ? { moves: transformMoves(both, inverse(hold)), length: both.length, hold } : undefined;
 
     let moveTag: MoveTag | null = null;
     let over = 0;
@@ -511,7 +550,7 @@ export function stepVerdicts(
     // (The solver's way has no cost: it's the shortest, not one to turn fast.)
     const fromSet = reference !== null && (reference === set.plain || reference === set.slice);
     const easiest = hand && isRealCase(c) ? easiestOfSet(c, algs, at.state, at.frame, hold, hand) : null;
-    out[t.stage] = { count, preAufTurns, reference: fromSet ? costed(reference, rule, hand) : reference, moveTag, over, ...(taken ? { taken } : {}), timeTags, sliceAlg: costed(sliceAlg, rule, hand), direct: costed(direct, rule, hand), easiest };
+    out[t.stage] = { count, preAufTurns, reference: fromSet ? costed(reference, rule, hand) : reference, moveTag, over, ...(taken ? { taken } : {}), ...(withTaken ? { withTaken } : {}), timeTags, sliceAlg: costed(sliceAlg, rule, hand), direct: costed(direct, rule, hand), easiest };
   });
   return out;
 }

@@ -204,6 +204,13 @@ function MoveCount({ count, verdict, freeing = 0 }: { count: number; verdict?: S
     <span className={`whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={`${preAuf ? `${PRE_AUF_TITLE} ` : freeing ? `${FREEING_TITLE} ` : ""}${gradeTitle(grade, verdict)}`}>
       {countText(count, apart)} {count === 1 ? "move" : "moves"}
       {grade === "longer" || grade === "detour" ? <span className="opacity-80"> (+{verdict!.over})</span> : null}
+      {/* The next pair came with it and it's no detour: nothing over to show — what the step takes alone instead. */}
+      {verdict?.taken && verdict.reference && grade !== "detour" ? (
+        <span className="opacity-70 font-normal">
+          {" "}
+          ({compared(verdict).ref} alone{verdict.withTaken ? `, ${verdict.withTaken.length} with the ${verdict.taken > 1 ? "pairs" : "pair"}` : ""})
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -457,13 +464,21 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                     title={`The algorithm of this case's set that is easiest to turn here${bodyLength(easiest) > count - preAufOf(verdict, count) ? " — more moves than you made, but easier ones" : ""}. ${lastLayer ? COST_TITLE : "Its cost is of the whole line: the U turns and the rotation that lead to the algorithm are part of it."}`}
                   />
                 )}
-                {verdict?.reference && verdict.over > 0 && !sameWay(verdict.reference, easiest) && (
+                {verdict?.withTaken && (
+                  <BetterWay
+                    label={`With the ${verdict.taken! > 1 ? "pairs" : "pair"} (${sizeText(verdict.withTaken)})`}
+                    solution={verdict.withTaken}
+                    onShow={(s) => onShow(timing, s)}
+                    title="The shortest way through this step and the next pair that came with yours, together"
+                  />
+                )}
+                {verdict?.reference && (verdict.over > 0 || !!verdict.taken) && !sameWay(verdict.reference, easiest) && (
                   <BetterWay
                     muted={!!easiest}
-                    label={`Shorter (${sizeText(verdict.reference)})`}
+                    label={`${verdict.taken ? "Alone" : "Shorter"} (${sizeText(verdict.reference)})`}
                     solution={verdict.reference}
                     onShow={(s) => onShow(timing, s)}
-                    title={`The shortest known for this step${held ? " — in the grip you started it in" : " — cross down, as the algorithm set writes it"}`}
+                    title={`The shortest known for this step${verdict.taken ? " by itself (the next pair came with yours)" : ""}${held ? " — in the grip you started it in" : " — cross down, as the algorithm set writes it"}`}
                   />
                 )}
                 {verdict?.direct && !sameWay(verdict.direct, easiest) && (

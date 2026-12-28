@@ -5,8 +5,9 @@ import { solveCases } from "./solveCases";
 import { caseUsesOf } from "./solveDetours";
 import { healedStages, isStale } from "./solveStages";
 import { METHOD_DETECTORS } from "./stageDetection/methodRegistry";
-import { parseAlg } from "@wodzik/cubecore/core";
-import { PAIR_WORTH, stepVerdicts } from "./stepTags";
+import { applyMoves, checks, parseAlg, view } from "@wodzik/cubecore/core";
+import { stageSolver } from "@wodzik/cubecore/solve";
+import { PAIR_WORTH, solverRequests, stepVerdicts, withTakenKey } from "./stepTags";
 
 // A shared solve: the third pair (F2L 7, 8 turns by its algorithm) took 32 turns, and the fourth went in with it.
 const SOLVE =
@@ -68,5 +69,64 @@ describe("an XCross", () => {
     expect([tagWith(4).moveTag, tagWith(4).over]).toEqual([null, 0]);
     // A short reference doesn't make a detour of it: the pair is worth its usual 7 whatever the cross took.
     expect([tagWith(1).moveTag, tagWith(1).over]).toEqual([null, 0]);
+  });
+});
+
+describe("the shortest way through a step and the pairs that went in with it", () => {
+  const read = (payload: string) => {
+    const record = decodeSolve(payload)!.record;
+    const boundaries = (isStale(record) ? healedStages(record).cfop : record.cfop) ?? [];
+    const timings = stageTimingsOf(record, METHOD_DETECTORS.CFOP.stages, boundaries);
+    const cases = solveCases(record, "CFOP", boundaries);
+    const requests = solverRequests(record, boundaries, timings, cases);
+    const solved = Object.fromEntries(Object.entries(requests).map(([k, r]) => [k, stageSolver(r.stage).solve(r.state, { frame: r.frame })[0]]));
+    return { record, requests, solved, verdicts: stepVerdicts(record, boundaries, timings, cases, solved) };
+  };
+
+  it("an XCross: asked of the solver, it does the cross and that pair, and is on the verdict beside the cross alone", () => {
+    const { requests, solved, verdicts } = read(XCROSS);
+    const r = requests[withTakenKey("cross")]!;
+    expect(Object.keys(requests).sort()).toEqual(["cross", "cross+taken"]);
+    const both = solved[withTakenKey("cross")]!;
+    const end = view(applyMoves(r.state, both), r.frame);
+    expect(checks.crossSolved(end)).toBe(true);
+    expect(checks.solvedPairs(end)).toContain("FR");
+    const v = verdicts.cross!;
+    expect(v.withTaken!.length).toBe(both.length);
+    // No shorter than the cross alone, no longer than what was done.
+    expect(both.length).toBeGreaterThanOrEqual(v.reference!.length);
+    expect(both.length).toBeLessThanOrEqual(v.count);
+    expect([v.reference!.length, both.length, v.count]).toEqual([solved.cross!.length, 8, 12]);
+  });
+
+  it("a pair the next went in with: both pairs, the ones in before kept", () => {
+    const { requests, solved, verdicts } = read(SOLVE);
+    const r = requests[withTakenKey("f2l-3")]!;
+    const both = solved[withTakenKey("f2l-3")]!;
+    const end = view(applyMoves(r.state, both), r.frame);
+    expect(checks.crossSolved(end)).toBe(true);
+    expect(checks.solvedPairs(end)).toHaveLength(4);
+    expect(verdicts["f2l-3"]!.withTaken!.length).toBe(both.length);
+    expect(both.length).toBeLessThan(32);
+    // Steps nothing went in with ask nothing more.
+    expect(Object.keys(requests).filter((k) => k.endsWith("+taken"))).toEqual(["f2l-3+taken"]);
+    expect(verdicts["f2l-1"]!.withTaken).toBeUndefined();
+  });
+
+  // A shared solve: the pair was in from the scramble and stayed through a 14-turn cross.
+  const KEPT =
+    "AgKIxwEVKpJmmCJxhCicQiAWlABKhoZ3ZYaXY6YzJ3eRhnB5eHl4R3d1ZGVWIiordERWVkdHdFBGcQAsJEyjARlINyIRDxHbASgHLy5kIw8-RTQfEjUahgEbEgwYDgwNXRUtDQ0PDAkNEXoHIQoIEQ0RCBJ4KwwTGAMKDg0NEQcLCBYKCQ8uAQEICAyUBQEEAXgBBANeAQAClQEBARSEBgEDC4gCAQAGkwEBAgAwAQAA";
+  it("a pair that was in already and stayed: the cross that keeps it", () => {
+    const { requests, solved, verdicts } = read(KEPT);
+    const r = requests[withTakenKey("cross")]!;
+    const start = view(r.state, r.frame);
+    expect(checks.solvedPairs(start)).toEqual(["FR"]);
+    const both = solved[withTakenKey("cross")]!;
+    const end = view(applyMoves(r.state, both), r.frame);
+    expect([checks.crossSolved(end), checks.solvedPairs(end).includes("FR")]).toEqual([true, true]);
+    const v = verdicts.cross!;
+    expect([v.count, v.taken, v.moveTag]).toEqual([14, 1, null]);
+    expect(v.withTaken!.length).toBeGreaterThanOrEqual(v.reference!.length);
+    expect(v.withTaken!.length).toBeLessThan(14);
   });
 });
