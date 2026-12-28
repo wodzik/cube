@@ -461,7 +461,7 @@ export function solveCases(record: SolveRecord, method: string, boundaries?: rea
  * trainer. Null when there's no cross stage (or it was done before the
  * first move).
  */
-export function crossCaseOf(record: SolveRecord, boundaries: readonly StageBoundary[] = record.cfop ?? []): { start: State; face: Face } | null {
+export function crossCaseOf(record: SolveRecord, boundaries: readonly StageBoundary[] = solveStagesOf(record, "CFOP").boundaries): { start: State; face: Face } | null {
   const cross = boundaries.find((b) => b.stage === "cross");
   if (!cross || cross.moveIndex < 0) return null;
   const states = statesAt(record, [0, doneAt(cross)]);
@@ -475,7 +475,7 @@ export function crossCaseOf(record: SolveRecord, boundaries: readonly StageBound
  * The cube as a stage of a CFOP solve began (the state its case is in) and
  * the cross face — to practise that case in Steps.
  */
-export function stageStartOf(record: SolveRecord, stage: string, boundaries: readonly StageBoundary[] = record.cfop ?? []): { start: State; face: Face } | null {
+export function stageStartOf(record: SolveRecord, stage: string, boundaries: readonly StageBoundary[] = solveStagesOf(record, "CFOP").boundaries): { start: State; face: Face } | null {
   const order = ["cross", "f2l-1", "f2l-2", "f2l-3", "f2l-4", "oll", "pll", "auf"];
   const i = order.indexOf(stage);
   const cross = boundaries.find((b) => b.stage === "cross");

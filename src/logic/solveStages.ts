@@ -9,8 +9,7 @@
  * MethodTracker (ADR 1).
  *
  * Reading a solve's stages goes through here too (`solveStagesOf`): which of
- * the record's fields a method's boundaries are in, and how they are timed,
- * is known in this one place. They are read as stored; a reader that can't
+ * the record's fields a method's boundaries are in, and how they are timed. They are read as stored; a reader that can't
  * wait for the background heal brings the record up to date first
  * (`upToDate`) — one solve at a time, never a whole history (it recomputes
  * every method's stages).

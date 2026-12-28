@@ -5,6 +5,7 @@ import type { DisplayItem } from "./solveRotations";
 import "../testSetup";
 import { parseAlg } from "@wodzik/cubecore/core";
 import type { StepSolution, StepVerdict } from "./stepTags";
+import { algCost } from "./algCost";
 import { compared, countedVerdict, easiestToOffer, freeingMoves, shownSteps, stepMoves } from "./shownSteps";
 
 const timing = { stage: "f2l-2", startMoveIndex: 10 } as StageTiming;
@@ -43,6 +44,9 @@ describe("a step's moves as counted", () => {
   it("not shown as made: the verdict's count, which knows an algorithm's slices — else the face turns", () => {
     expect(stepMoves(t, [], verdict({ count: 5 }), false)).toBe(5);
     expect(stepMoves(t, [], undefined, false)).toBe(6);
+    // (Whatever is under it: the moves shown aren't what is counted then.)
+    expect(stepMoves(t, [item(0), item(1, 2)], undefined, false)).toBe(6);
+    expect(stepMoves(t, [item(0), item(1, 2)], verdict({ count: 5 }), false)).toBe(5);
   });
 
   it("shown as made: the moves under it, rotations out — or the verdict's, when that is lower still", () => {
@@ -92,6 +96,8 @@ describe("what is compared", () => {
     expect(compared(verdict({ count: 9, reference: way("R U R' U'") }))).toEqual({ moves: 9, ref: 4 });
     expect(compared(verdict({ count: 9, preAufTurns: 1, reference: way("U R U R' U'", { preAufTurns: 1 }) }))).toEqual({ moves: 8, ref: 4 });
     expect(compared(verdict({ count: 9 }))).toEqual({ moves: 9, ref: undefined });
+    // The step had no pre-AUF of its own: the reference's whole length is what it's held against.
+    expect(compared(verdict({ count: 9, reference: way("U R U R' U'", { preAufTurns: 1 }) }))).toEqual({ moves: 9, ref: 5 });
   });
 });
 
@@ -100,7 +106,7 @@ describe("the easiest way, when it is worth a word", () => {
   const oll = (done?: string) => ({ kind: "oll", name: "OLL 27", ...(done ? { done: { alg: done } } : {}) }) as StageCase;
   const easy = way("R U R' U'", { cost: 1, of: "x" });
 
-  it("no case, or no easiest: nothing, and no cost of what was done", () => {
+  it("no case: no cost of what was done, the easiest by the moves alone; no easiest: nothing", () => {
     expect(easiestToOffer(verdict({ easiest: easy, over: 3 }), undefined, "right")).toEqual({ doneCost: null, easiest: easy });
     expect(easiestToOffer(verdict({ over: 3 }), oll(SUNE), "right").easiest).toBeNull();
     expect(easiestToOffer(undefined, oll(), "right")).toEqual({ doneCost: null, easiest: null });
@@ -113,6 +119,24 @@ describe("the easiest way, when it is worth a word", () => {
     const aboutTheSame = way("R U R' U'", { cost: doneCost! - 0.04, of: "x" });
     expect(easiestToOffer(verdict({ easiest: cheaper }), oll(SUNE), "right").easiest).toBe(cheaper);
     expect(easiestToOffer(verdict({ easiest: aboutTheSame, over: 5 }), oll(SUNE), "right").easiest).toBeNull();
+  });
+
+  it("a PLL as an OLL; the cost of what was done is the last layer's — without its AUF", () => {
+    const T = "R U R' U' R' F R2 U' R' U' R U R' F'";
+    const pll = (done: string) => ({ kind: "pll", name: "T", done: { alg: done } }) as StageCase;
+    const { doneCost } = easiestToOffer(verdict({}), pll(T), "right");
+    expect(doneCost).toBe(algCost(T, "last-layer", "right"));
+    expect(easiestToOffer(verdict({}), pll(`U ${T}`), "right").doneCost).toBe(doneCost);
+    const cheaper = way("R U R' U'", { cost: doneCost! - 1, of: "x" });
+    expect(easiestToOffer(verdict({ easiest: cheaper }), pll(T), "right").easiest).toBe(cheaper);
+    // A pair's is of the whole of it.
+    const pairCase = { kind: "f2l", name: "F2L 1", done: { alg: "U R U' R'" } } as StageCase;
+    expect(easiestToOffer(verdict({}), pairCase, "right").doneCost).toBe(algCost("U R U' R'", "whole", "right"));
+  });
+
+  it("a skip is no case: what it was 'done' with has no cost", () => {
+    const skip = { kind: "oll", name: "skip", done: { alg: SUNE } } as StageCase;
+    expect(easiestToOffer(verdict({}), skip, "right").doneCost).toBeNull();
   });
 
   it("the algorithm done not known (or a pair): offered when the step took more moves than the shortest", () => {
@@ -156,6 +180,22 @@ describe("a solve's steps as shown", () => {
     const timings = [step("cross", 0, 5), step("oll", 6, 15)];
     const verdicts = { oll: verdict({ count: 9 }) };
     expect(shownSteps({ moves: moves(20), moveCount: 19 }, timings, itemsOf, verdicts, {}, false).totalMoves).toBe(18);
+  });
+
+  it("the steps are the whole solve, a run split by a step's end: counted in both, as the rows show it — not the solve's own count", () => {
+    // Twelve face turns, the solve counted at 11 (an R2 across the two steps' edge is one move to it, one to each row).
+    const timings = [step("cross", 0, 5), step("oll", 6, 11)];
+    expect(shownSteps({ moves: moves(12), moveCount: 11 }, timings, itemsOf, {}, {}, false).totalMoves).toBe(12);
+    // One step short of the whole solve: the solve's count again.
+    expect(shownSteps({ moves: moves(13), moveCount: 11 }, timings, itemsOf, {}, {}, false).totalMoves).toBe(11);
+  });
+
+  it("a pair's freeing moves are told from the row's count, not the face turns", () => {
+    // Six face turns, a double among them: five moves on the row, two of them freeing.
+    const timings = [step("f2l-2", 10, 15, 6)];
+    const items = () => [item(10), item(11), item(12, 13), item(14), item(15)];
+    const { steps } = shownSteps({ moves: moves(16), moveCount: 16 }, timings, items, {}, { "f2l-2": pair(2) }, true);
+    expect(steps[0]).toMatchObject({ count: 5, freeing: 2 });
   });
 
   it("a pair's freeing moves are apart on its row", () => {

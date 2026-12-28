@@ -25,7 +25,7 @@ export async function backupOfEverything(): Promise<BackupFile> {
 /**
  * A backup file's content (parsed) replaces what's kept. Rejects, with the solves and settings as
  * they were, if it isn't a backup or doesn't fit. Its gyro tracks are the one part that can be
- * left out: when they can't be read (logged), and always with the solves in localStorage, which
+ * left out: when they can't be read or stored (logged), those of solves it doesn't carry, and always with the solves in localStorage, which
  * keeps none. The algorithm migration comes last, once nothing can be undone any more.
  */
 export async function restoreBackup(data: unknown): Promise<void> {

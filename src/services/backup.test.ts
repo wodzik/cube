@@ -217,7 +217,9 @@ describe("restoring a backup", () => {
     expect(ids()).toEqual([theirs.id]);
   });
 
-  it("the algorithm migration runs again, on what came in (a backup from before built-in sets were read-only)", async () => {
+  for (const where of ["localStorage", "IndexedDB"] as const)
+    it(`the algorithm migration runs again, on what came in (a backup from before built-in sets were read-only) — solves in ${where}`, async () => {
+    if (where === "IndexedDB") await inIndexedDb();
     localStorage.setItem("nact_alg_storage_v2", "old-mark"); // this browser had migrated already
     // Progress as old builds kept it: on the flat F2L group, which the migration moves into the slot's own key.
     const old = JSON.stringify({ variants: { "f2l-front-left-0-0": { times: [{ time: 7, hadErrors: false }], learningStatus: "learning" } } });

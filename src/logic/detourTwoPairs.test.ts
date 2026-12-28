@@ -1,10 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { stageTimingsOf } from "./handTimes";
 import { decodeSolve } from "./shareLink";
 import { solveCases } from "./solveCases";
 import { caseUsesOf } from "./solveDetours";
-import { healedStages, isStale } from "./solveStages";
-import { METHOD_DETECTORS } from "./stageDetection/methodRegistry";
+import { solveStagesOf, upToDate } from "./solveStages";
 import { applyMoves, checks, parseAlg, view } from "@wodzik/cubecore/core";
 import { stageSolver } from "@wodzik/cubecore/solve";
 import { PAIR_WORTH, solverRequests, stepVerdicts, withTakenKey } from "./stepTags";
@@ -16,8 +14,7 @@ const SOLVE =
 describe("a step the next pair went in with", () => {
   const record = decodeSolve(SOLVE)!.record;
   // (As the solve's analysis reads it: a link carries no stages.)
-  const boundaries = (isStale(record) ? healedStages(record).cfop : record.cfop) ?? [];
-  const timings = stageTimingsOf(record, METHOD_DETECTORS.CFOP.stages, boundaries);
+  const { boundaries, timings } = solveStagesOf(upToDate(record), "CFOP");
   const cases = solveCases(record, "CFOP", boundaries);
   const verdicts = stepVerdicts(record, boundaries, timings, cases);
 
@@ -50,8 +47,7 @@ const XCROSS =
 
 describe("an XCross", () => {
   const record = decodeSolve(XCROSS)!.record;
-  const boundaries = (isStale(record) ? healedStages(record).cfop : record.cfop) ?? [];
-  const timings = stageTimingsOf(record, METHOD_DETECTORS.CFOP.stages, boundaries);
+  const { boundaries, timings } = solveStagesOf(upToDate(record), "CFOP");
   const cases = solveCases(record, "CFOP", boundaries);
   const cross = timings.find((t) => t.stage === "cross")!;
   // The solver's cross, as long as asked for (what it is doesn't matter to the tag).
@@ -75,8 +71,7 @@ describe("an XCross", () => {
 describe("the shortest way through a step and the pairs that went in with it", () => {
   const read = (payload: string) => {
     const record = decodeSolve(payload)!.record;
-    const boundaries = (isStale(record) ? healedStages(record).cfop : record.cfop) ?? [];
-    const timings = stageTimingsOf(record, METHOD_DETECTORS.CFOP.stages, boundaries);
+    const { boundaries, timings } = solveStagesOf(upToDate(record), "CFOP");
     const cases = solveCases(record, "CFOP", boundaries);
     const requests = solverRequests(record, boundaries, timings, cases);
     const solved = Object.fromEntries(Object.entries(requests).map(([k, r]) => [k, stageSolver(r.stage).solve(r.state, { frame: r.frame })[0]]));
@@ -142,8 +137,7 @@ const SLOW_XCROSS =
 
 describe("a brilliant step turned slowly", () => {
   const record = decodeSolve(SLOW_XCROSS)!.record;
-  const boundaries = (isStale(record) ? healedStages(record).cfop : record.cfop) ?? [];
-  const timings = stageTimingsOf(record, METHOD_DETECTORS.CFOP.stages, boundaries);
+  const { boundaries, timings } = solveStagesOf(upToDate(record), "CFOP");
   const cases = solveCases(record, "CFOP", boundaries);
   const cross = timings.find((t) => t.stage === "cross")!;
   const withCross = (length: number) => stepVerdicts(record, boundaries, timings, cases, { cross: parseAlg(Array(length).fill("R").join(" ")) }).cross!;

@@ -6,7 +6,11 @@ import { lblStageDetector } from "./stageDetection/lblStages";
 import { rouxStageDetector } from "./stageDetection/rouxStages";
 import { STAGES_VERSION } from "./stageDetection/lastLayerShared";
 import { ROUX_DETAIL_VERSION } from "./stageDetection/rouxStages";
-import { stageTimingsOf } from "./handTimes";
+import "../testSetup";
+import { stageTimingsOf, turningMs } from "./handTimes";
+import { fluencyPercent, recordFluency } from "./stageDetection/fluency";
+import { solveCases } from "./solveCases";
+import { insightSolves } from "./insights";
 import type { SolveRecord } from "../types/solve";
 
 // A real solve (a red cross; its OLL starts at move 75, PLL at 92).
@@ -128,16 +132,16 @@ describe("reading a solve's stages", () => {
   });
 
   it("a method without stages of its own reads as CFOP", () => {
-    const s = solveStagesOf(record({ ...stagesOf(SCRAMBLE, MOVES), method: "unknown" }));
+    const s = solveStagesOf({ ...saved, method: "unknown" });
     expect(s.stages).toEqual(cfopStageDetector.stages);
-    expect(s.boundaries.length).toBeGreaterThan(0);
+    expect(s.boundaries).toBe(saved.cfop);
   });
 
   it("a record from before a method was tracked: no boundaries, no timed stage", () => {
     const old = { ...saved, lbl: undefined } as unknown as SolveRecord;
     const s = solveStagesOf(old, "LBL");
     expect(s.boundaries).toEqual([]);
-    expect(s.timings.every((t) => t.moveCount === 0 || t.stage === lblStageDetector.stages[0])).toBe(true);
+    expect(s.timings.map((t) => t.moveCount)).toEqual(lblStageDetector.stages.map(() => 0));
   });
 
   it("as stored: a stale record's stages are read as they are, until it is brought up to date", () => {
@@ -153,5 +157,37 @@ describe("reading a solve's stages", () => {
 
   it("a current record is itself, up to date", () => {
     expect(upToDate(saved)).toBe(saved);
+  });
+});
+
+describe("readers of a solve's stages, for a method other than CFOP", () => {
+  const stages = stagesOf(SCRAMBLE, MOVES);
+
+  it("fluency is of the solve's own method's stages", () => {
+    const seen = new Set<string>();
+    for (const [method, detector, field] of [["CFOP", cfopStageDetector, "cfop"], ["Roux", rouxStageDetector, "roux"], ["LBL", lblStageDetector, "lbl"]] as const) {
+      const r = record({ ...stages, method });
+      const timings = stageTimingsOf(r, detector.stages, stages[field]);
+      expect(recordFluency(r)).toBe(fluencyPercent(timings, turningMs(r)));
+      seen.add(JSON.stringify(timings.map((t) => t.recognitionMs)));
+    }
+    // (The three methods' stages aren't timed alike here: read at the wrong one, the numbers would differ.)
+    expect(seen.size).toBe(3);
+  });
+
+  it("a Roux solve's cases are read at its Roux stages when none are given", () => {
+    const given = solveCases(record({ ...stages, id: "given", method: "Roux" }), "Roux", stages.roux);
+    expect(solveCases(record({ ...stages, id: "own", method: "Roux" }), "Roux")).toEqual(given);
+    expect(solveCases(record({ ...stages, id: "at-cfop", method: "Roux" }), "Roux", stages.cfop)).not.toEqual(given);
+  });
+
+  it("Insights times a Roux solve by its Roux stages", () => {
+    // (Where each stage ended is made up: only that they are the Roux ones matters here.)
+    const roux = [["fb", 20], ["sb", 45], ["cmll", 70], ["lse", MOVES.length - 1]].map(([stage, moveIndex]) => ({ stage, moveIndex, timestampMs: (moveIndex as number) * 100 })) as SolveRecord["roux"];
+    const r = record({ ...stages, cfop: [], roux, method: "Roux" });
+    const found = insightSolves([r], [], "Roux");
+    expect(found).toHaveLength(1);
+    expect([...found[0].timings.values()]).toEqual(stageTimingsOf(r, rouxStageDetector.stages, roux));
+    expect(insightSolves([record({ ...stages })], [], "CFOP")).toHaveLength(1);
   });
 });
