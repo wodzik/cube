@@ -498,7 +498,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     const moves = log.slice(0, doneAfter(caseSetup.setup, log) ?? log.length);
     const match: CaseMatch = matchCase(caseSetup.setup, currentCase.algList.map((v) => v.alg), moves, currentCase.algList.indexOf(variant));
     // A 2x2's moves aren't told from one algorithm to another where they aren't written in its cube's own turns: the drilled one's, then — slipped where there were far more of them, another way where far fewer.
-    const assumed = match.variantIndex === null && pocketSetup ? pocketAttempt(variant.alg, moves) : null;
+    const assumed = match.variantIndex === null && pocketSetup ? pocketAttempt(variant.alg, moves, currentCase.algList.map((v) => v.alg)) : null;
     const used = assumed ? (assumed === "other" ? null : variant) : match.variantIndex === null ? null : currentCase.algList[match.variantIndex];
     const hadErrors = assumed ? assumed === "slipped" : match.hadErrors;
     // Up to the algorithm's first move: the AUF is part of recognising the case.

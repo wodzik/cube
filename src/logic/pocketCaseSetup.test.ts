@@ -1,10 +1,10 @@
 import "../testSetup";
 import { describe, expect, it } from "bun:test";
-import { IDENTITY_FRAME, type Move, applyMoves, formatAlg, isPocketSolved, solvedState, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
+import { IDENTITY_FRAME, type Move, applyMoves, formatAlg, isPocketSolved, pocketFacelets, solvedState, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
 import { pocketOriented, pocketOrientedBy, pocketScramble, pocketSolvedBy, solvePocket } from "@wodzik/cubecore/solve";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
-import { caseStates, doneAfter, isPocketList, planCaseSetup, pocketAttempt, pocketSetupSolver, setupListOf, stepDone, waysToDo } from "./caseSetup";
+import { caseStates, doneAfter, isPocketList, matchCase, planCaseSetup, pocketAttempt, pocketSetupSolver, setupListOf, stepDone, waysToDo } from "./caseSetup";
 
 const SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const;
 const AUFS = ["", "U", "U2", "U'"];
@@ -102,6 +102,42 @@ describe("a 2x2 case set up on the cube", () => {
     }
   });
 
+  it("on the cube as led to: every case has its algorithm to follow, to the last turn of the top that leaves it solved — told as that algorithm when done", async () => {
+    let told = 0;
+    for (const set of SETS.filter((x) => x !== "2x2-ortega-oll")) {
+      const list = setupListOf(set, null)!;
+      for (const c of caseList(set).cases()) {
+        const algs = c.algList.map((v) => v.alg);
+        const drilled = c.algList.indexOf(getDefaultVariant(c)!);
+        const setup = (await planCaseSetup(list, c, IDENTITY_FRAME, solvedState(), pocketSetupSolver, seeded(19)))!;
+        // (One whose algorithm turns the cube over has the side made on top: any hold is tried.)
+        const ways = waysToDo(setup, algs[drilled]!);
+        expect(ways.length).toBeGreaterThan(0);
+        for (const way of ways) {
+          const turns = toFaceTurns(way.notation, way.target.frame).moves;
+          expect(isPocketSolved(applyMoves(setup.caseState, turns))).toBe(true);
+          // In the turns the cube reports: followed to the end, and the drilled algorithm's.
+          if (!turns.every((m) => "RUF".includes(m.family))) continue;
+          const made = quarters(turns);
+          expect(doneAfter(setup, made)).toBe(made.length);
+          expect(matchCase(setup, algs, made, drilled)).toMatchObject({ variantIndex: drilled, hadErrors: false });
+          told++;
+        }
+      }
+    }
+    expect(told).toBeGreaterThan(60);
+  });
+
+  it("Ortega's OLL comes up with no side whole but the one it is over", () => {
+    const list = setupListOf("2x2-ortega-oll", null)!;
+    for (const c of caseList("2x2-ortega-oll").cases())
+      for (const s of caseStates(list, c, seeded(23))) {
+        const f = pocketFacelets(s);
+        expect([0, 1, 2, 3, 4, 5].filter((side) => /^(.)\1{3}$/.test(f.slice(side * 4, side * 4 + 4)))).toEqual([3]);
+        expect(f.slice(12, 16)).toBe("DDDD");
+      }
+  });
+
   it("an algorithm edited into one that isn't the case's can't be set up", () => {
     const cll = caseList("2x2-cll").cases()[0]!;
     const edited = (alg: string) => ({ ...cll, algList: [{ ...getDefaultVariant(cll)!, alg, isDefault: true }] });
@@ -120,5 +156,9 @@ describe("a 2x2 case set up on the cube", () => {
     expect(pocketAttempt(sune, ["U", "U", ...turns(11), "U'"])).toBe("clean");
     expect(pocketAttempt(sune, ["R", "R'", "F", "F'", ...turns(11)])).toBe("clean");
     expect(pocketAttempt("not an algorithm", ["R"])).toBe("other");
+    // As many turns as another of the case's algorithms has: that one, done straight.
+    expect(pocketAttempt(sune, turns(4), [sune, "R U R' F"])).toBe("clean");
+    expect(pocketAttempt(sune, turns(12), ["R U R' U R U R' U R U R' F", "nothing"])).toBe("clean");
+    expect(pocketAttempt(sune, turns(13), ["R U R' U R U R' U R U R' F"])).toBe("slipped");
   });
 });
