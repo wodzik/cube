@@ -15,7 +15,7 @@
  */
 
 import { AUFS } from "./turns";
-import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
+import { FRAMES, type Face, type Frame, frameFor, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
 import { type F2LSlot, recognizeF2L } from "@wodzik/cubecore/cfop";
 import type { SolverClient } from "@wodzik/cubecore/solve";
 import { heldAlg } from "./frameView";
@@ -102,7 +102,7 @@ export async function solveTogether({ from, frame, slots, free, hand = "right" }
   if (out.length > 3) return [];
   const best = async (moves: Face[], quarters: number) => {
     const front = frame.face[FRONT_AFTER[quarters]];
-    const grip = FRAMES.find((f) => f.face.D === frame.face.D && f.face.F === front)!;
+    const grip = frameFor(frame.face.D, front);
     const stage = pairsStage(SLOTS.filter((s) => counted.some((c) => slotAfter(c, quarters) === s)), moves);
     const found = await solver.stageSolve(stage, from, { frame: grip, all: true, limit: COMPARED });
     return found

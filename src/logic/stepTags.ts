@@ -44,7 +44,9 @@ import type { SolveRecord } from "../types/solve";
 import { F2L_SLOTS, SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
 import type { StageTiming } from "./stageDetection/stageTiming";
 import type { StageBoundary } from "./stageDetection/types";
-import { frameForBottom } from "./trainerCatalog";
+import { CROSS, SLOT_PIECES, frameForBottom } from "./trainerCatalog";
+import { inverseFrame } from "./frameView";
+import { rotationFor } from "@wodzik/cubecore/analyze";
 
 export type MoveTag = "clean" | "brilliant" | "detour";
 export type TimeTag = "no-pause" | "stumble";
@@ -368,9 +370,6 @@ export interface SolverRequest {
   frame: Frame;
 }
 
-const ids = (kind: "edge" | "corner", list: number[]) => list.map((id) => ({ kind, id }));
-const SLOT_IDS: Record<F2LSlot, [edge: number, corner: number]> = { FR: [8, 4], FL: [9, 5], BL: [10, 6], BR: [11, 7] };
-
 /**
  * The FR pair with the cross and `keep`'s pairs solved. Always FR (the cube
  * is turned to it), and bounded by its own two tables only: one set of
@@ -380,7 +379,7 @@ function pairStage(keep: readonly F2LSlot[]): StageDef {
   const slots: F2LSlot[] = ["FR", ...keep];
   return {
     name: `pair-${slots.join("+")}`,
-    pieces: [...ids("edge", [4, 5, 6, 7]), ...slots.flatMap((s) => [...ids("edge", [SLOT_IDS[s][0]]), ...ids("corner", [SLOT_IDS[s][1]])])],
+    pieces: [...CROSS, ...slots.flatMap((s) => SLOT_PIECES[s])],
     groups: [[0, 1, 2, 3, 4], [0, 1, 2, 3, 5]],
   };
 }
@@ -472,7 +471,7 @@ export function solverRequests(record: SolveRecord, boundaries: readonly StageBo
   return { ...out, ...withTaken };
 }
 
-const inverse = (frame: Frame): Frame => FRAMES.find((f) => (Object.keys(frame.face) as Face[]).every((x) => f.face[frame.face[x]] === x))!;
+const inverse = inverseFrame;
 
 // ─── verdicts ───
 
@@ -563,12 +562,5 @@ export function stepVerdicts(
 
 // ─── the grip ───
 
-/** The rotation that takes a cube held white up, green front into `hold` ("x2 y"). */
-export function rotationTo(hold: Frame): string {
-  for (const tilt of ["", "x", "x2", "x'", "z", "z'"])
-    for (const turn of ["", "y", "y2", "y'"]) {
-      const text = `${tilt} ${turn}`.trim();
-      if (toFaceTurns(text).frame.id === hold.id) return text;
-    }
-  return "";
-}
+/** The rotation that takes a cube held white up, green front into `hold` ("x2 y"): cubecore has it. */
+export const rotationTo = rotationFor;

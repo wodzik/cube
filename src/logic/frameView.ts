@@ -6,7 +6,10 @@
  * for the holder.
  */
 
-import { FACES, type Face, type Frame, type Move, type MoveFamily, formatMove } from "@wodzik/cubecore/core";
+import { FACES, FRAMES, type Face, type Frame, type Move, type MoveFamily, formatMove } from "@wodzik/cubecore/core";
+
+/** The frame that undoes `frame`: what it calls a face, this one calls back. */
+export const inverseFrame = (frame: Frame): Frame => FRAMES.find((f) => FACES.every((x) => f.face[frame.face[x]] === x))!;
 
 /** The quaternion that turns the drawn cube so `frame`'s faces sit where the holder sees them. */
 export function frameQuaternion(frame: Frame): { x: number; y: number; z: number; w: number } {

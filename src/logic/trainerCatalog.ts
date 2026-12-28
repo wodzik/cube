@@ -99,8 +99,9 @@ const SIDES: Variants = { label: "Square", options: [["front", "front"], ["back"
 const groupsOf = (cases: readonly { group: string }[]) => ["all", ...new Set(cases.map((c) => c.group))];
 const CMLL_GROUPS = ["all", ...new Set(CMLL_CASES.map((c) => c.group).filter((g) => g !== "Solved"))];
 
-const CROSS: readonly Piece[] = [PIECE.DR, PIECE.DF, PIECE.DL, PIECE.DB];
-const SLOT_PIECES: Record<F2LSlot, readonly [Piece, Piece]> = {
+/** The four edges of the cross, and the edge and corner of each slot: what a stage over them is made of. */
+export const CROSS: readonly Piece[] = [PIECE.DR, PIECE.DF, PIECE.DL, PIECE.DB];
+export const SLOT_PIECES: Record<F2LSlot, readonly [Piece, Piece]> = {
   FR: [PIECE.FR, PIECE.DFR],
   FL: [PIECE.FL, PIECE.DLF],
   BL: [PIECE.BL, PIECE.DBL],
