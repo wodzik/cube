@@ -20,7 +20,7 @@ export interface WiderAnalysis {
  * narrower `width`) stops it. The worker is let go when the search ends: its
  * tables are a lot to hold on to.
  */
-export function useWiderAnalysis(base: Analysis | null, question: string | null, scramble: string | null, options: Omit<AnalyzeOptions, "crosses" | "search">, width: 1 | 2): WiderAnalysis {
+export function useWiderAnalysis(base: Analysis | null, question: string | null, scramble: string | null, options: Omit<AnalyzeOptions, "crosses" | "search">, width: 1 | 2, /** Asked for again (a search that didn't go through): another number. */ attempt = 0): WiderAnalysis {
   const all = useRef<WiderByQuestion>({});
   const [running, setRunning] = useState<{ question: string; left: number } | null>(null);
   const [, shown] = useState(0);
@@ -61,6 +61,6 @@ export function useWiderAnalysis(base: Analysis | null, question: string | null,
     };
     // `question` stands for the scramble and the options; `base` changes with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, question, width]);
+  }, [base, question, width, attempt]);
   return { ...widerOf(all.current, question), left: running && running.question === question ? running.left : 0 };
 }

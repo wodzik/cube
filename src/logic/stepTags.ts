@@ -6,7 +6,10 @@
  *   brilliant  fewer — or the next pair(s) done along with it for no more than
  *              they'd take by themselves (7 turns each: a pair's usual algorithm)
  *   detour     a lot more (×1.6 and at least 4 over); never for an algorithm
- *              of the case's set done straight — that's just "+N"
+ *              of the case's set done straight — that's just "+N". With the
+ *              next pair(s) gone in too: a lot more than the reference and
+ *              what those pairs are worth (each at least 7, and no less than
+ *              the reference)
  *   no-pause   recognised within 200 ms of the previous stage (not the cross, nor a first stage)
  *   stumble    at most half the turning speed of the whole solve
  *
@@ -78,8 +81,10 @@ export interface StepVerdict {
   /** Null: none known (or the solver is still at it). */
   reference: StepSolution | null;
   moveTag: MoveTag | null;
-  /** Moves over the reference (0 when not, or when the next pair came along with it). */
+  /** Moves over the reference (0 when not — or when the next pair came along with it and it's no detour). */
   over: number;
+  /** The pairs after it that went in with it (an XCross: 1) — none: left out. */
+  taken?: number;
   timeTags: TimeTag[];
   /** An algorithm with M / S / E shorter than the reference and than what was done. */
   sliceAlg: StepSolution | null;
@@ -474,12 +479,14 @@ export function stepVerdicts(
       if (tookNext) {
         if (body <= length + PAIR_WORTH * taken) moveTag = "brilliant";
         else {
-          // Still a detour where it's far more than the reference once for each pair that went in
-          // (what the others would have taken isn't known: no shorter than this one's, at a guess).
-          const allowed = length * (taken + 1);
+          // Still a detour where it's far more than the reference and what the pairs that went in are worth
+          // (what they'd have taken isn't known: a pair's usual, and no less than this step's — a short
+          // reference mustn't make two pairs in ten turns one).
+          const allowed = length + taken * Math.max(length, PAIR_WORTH);
           if (!done?.straight && body >= allowed * DETOUR_RATIO && body - allowed >= DETOUR_MIN_OVER) {
             moveTag = "detour";
-            over = body - allowed;
+            // (Over the reference shown, as everywhere: "32 moves (+24) — 8 would do".)
+            over = body - length;
           }
         }
       } else if (body <= length) {
@@ -504,7 +511,7 @@ export function stepVerdicts(
     // (The solver's way has no cost: it's the shortest, not one to turn fast.)
     const fromSet = reference !== null && (reference === set.plain || reference === set.slice);
     const easiest = hand && isRealCase(c) ? easiestOfSet(c, algs, at.state, at.frame, hold, hand) : null;
-    out[t.stage] = { count, preAufTurns, reference: fromSet ? costed(reference, rule, hand) : reference, moveTag, over, timeTags, sliceAlg: costed(sliceAlg, rule, hand), direct: costed(direct, rule, hand), easiest };
+    out[t.stage] = { count, preAufTurns, reference: fromSet ? costed(reference, rule, hand) : reference, moveTag, over, ...(taken ? { taken } : {}), timeTags, sliceAlg: costed(sliceAlg, rule, hand), direct: costed(direct, rule, hand), easiest };
   });
   return out;
 }

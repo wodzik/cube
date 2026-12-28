@@ -27,8 +27,10 @@ describe("a step the next pair went in with", () => {
     const v = verdicts["f2l-3"]!;
     expect(v.reference!.length).toBe(8);
     expect(v.moveTag).toBe("detour");
-    // Over two pairs' worth of the reference, not one.
-    expect(v.over).toBe(16);
+    // Over the reference shown beside it.
+    expect(v.over).toBe(24);
+    expect(v.taken).toBe(1);
+    expect(verdicts["f2l-1"]!.taken).toBeUndefined();
   });
 
   it("the other steps as before: the first pair a detour, the second not", () => {
@@ -64,7 +66,7 @@ describe("an XCross", () => {
     expect(tagWith(6).moveTag).toBe("brilliant");
     expect(tagWith(5).moveTag).toBe("brilliant");
     expect([tagWith(4).moveTag, tagWith(4).over]).toEqual([null, 0]);
-    // 12 against two times 3: twice as many, 6 over.
-    expect([tagWith(3).moveTag, tagWith(3).over]).toEqual(["detour", 6]);
+    // A short reference doesn't make a detour of it: the pair is worth its usual 7 whatever the cross took.
+    expect([tagWith(1).moveTag, tagWith(1).over]).toEqual([null, 0]);
   });
 });

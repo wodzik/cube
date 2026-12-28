@@ -103,9 +103,9 @@ function tagTitle(tag: StepTag, v: StepVerdict): string {
     case "clean":
       return `${moves} moves — as short as the shortest known here`;
     case "brilliant":
-      return moves < (ref ?? 0) ? `${moves} moves — the shortest known here is ${ref}` : `${moves} moves, and the next pair came with it`;
+      return moves < (ref ?? 0) ? `${moves} moves — the shortest known here is ${ref}` : `${moves} moves, and the next pair came with it (${ref} without)`;
     case "detour":
-      return `${moves} moves — ${ref} would do`;
+      return v.taken ? `${moves} moves with the next pair — ${ref} would do without it` : `${moves} moves — ${ref} would do`;
     case "no-pause":
       return "Recognised before the previous step was over";
     case "stumble":
@@ -134,14 +134,15 @@ export function countedVerdict(v: StepVerdict | undefined, count: number): StepV
   const over = Math.max(0, v.over - (v.count - count));
   if (over === v.over) return { ...v, count };
   const moveTag = v.moveTag === "detour" && over < DETOUR_MIN_OVER ? null : v.moveTag;
-  return { ...v, count, over, moveTag: over === 0 && v.reference && (moveTag === null || moveTag === "detour") ? "clean" : moveTag };
+  // (With the next pair gone in, "over" is no measure of clean: what that pair is worth isn't in it.)
+  return { ...v, count, over, moveTag: over === 0 && v.reference && !v.taken && (moveTag === null || moveTag === "detour") ? "clean" : moveTag };
 }
 
 /** How a step's move count stands against its reference (GLOSSARY: Step tag), as a colour. */
 type MoveGrade = "shortest" | "brilliant" | "longer" | "detour";
 const GRADE_LOOK: Record<MoveGrade, { look: string; dot: string; legend: string }> = {
   shortest: { look: "bg-emerald-500/10 text-emerald-300", dot: "bg-emerald-400", legend: "the shortest known" },
-  brilliant: { look: "bg-sky-500/15 text-sky-300", dot: "bg-sky-400", legend: "brilliant: shorter still" },
+  brilliant: { look: "bg-sky-500/15 text-sky-300", dot: "bg-sky-400", legend: "brilliant: shorter still, or the next pair with it" },
   longer: { look: "bg-amber-500/10 text-amber-300", dot: "bg-amber-400", legend: "longer" },
   detour: { look: "bg-red-500/10 text-red-300", dot: "bg-red-400", legend: "a long way round" },
 };
@@ -184,13 +185,13 @@ function gradeTitle(grade: MoveGrade | null, v: StepVerdict | undefined): string
     case "shortest":
       return "As short as the shortest known here";
     case "brilliant":
-      return v && ref !== undefined && moves < ref ? `Shorter than the shortest known here (${ref})` : "The next pair came with it";
+      return v && ref !== undefined && moves < ref ? `Shorter than the shortest known here (${ref})` : `The next pair came with it (${ref} without)`;
     case "longer":
       return `${v?.over} more than the shortest known here (${ref})`;
     case "detour":
-      return `A long way round — ${ref} would do`;
+      return v?.taken ? `A long way round, even with the next pair — ${ref} would do without it` : `A long way round — ${ref} would do`;
     default:
-      return "Nothing known to compare it with";
+      return v?.taken && ref !== undefined ? `The next pair came with it (${ref} without)` : "Nothing known to compare it with";
   }
 }
 
