@@ -136,7 +136,7 @@ describe("an attempt on a 2x2, its moves not told to be an algorithm", () => {
   });
 
   it("an algorithm that was followed is itself, slips and all — not judged by its turns", () => {
-    // The Sune in the cube's own turns, three stray F F' in the middle: fourteen turns, which by their number alone would pass as clean.
+    // The Sune in the cube's own turns, three stray F F' in the middle: they cancel out, so counted by its turns alone it would pass as clean.
     const followed = log("R U R' F F' F F' F F' U R U U R'".split(" "));
     const out = attemptOnCube({ setup: setup(), algs: [SUNE], drilled: 0, pocket: true, moveLog: followed, endTime: 9000, readyTime: 500 }, plain);
     expect(out).toMatchObject({ used: 0, hadErrors: true });

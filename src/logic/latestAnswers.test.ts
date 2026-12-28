@@ -108,7 +108,6 @@ describe("the latest question wins", () => {
     const { answers } = store();
     const a = job<number>();
     const r = job<string>();
-    // (The same words asked of both: each is its own question.)
     answers.ask("cfop", "q", a.run, "CFOP");
     answers.ask("roux", "q", r.run, "Roux");
     a.resolve(1);
@@ -129,6 +128,18 @@ describe("the latest question wins", () => {
     await settled();
     expect(answers.now.results).toEqual({ cfop: 2, roux: null });
     expect(answers.now.busy).toEqual([]);
+  });
+
+  it("an older answer is dropped though another subject is still asked the same words", async () => {
+    const { answers } = store();
+    const old = job<number>();
+    answers.ask("cfop", "q", old.run, "CFOP");
+    answers.ask("roux", "q", job<string>().run, "Roux");
+    answers.ask("cfop", "q2", job<number>().run, "CFOP");
+    old.resolve(1);
+    await settled();
+    expect(answers.now.results.cfop).toBeNull();
+    expect(answers.now.busy).toEqual(["roux", "cfop"]);
   });
 
   it("an older question failing says nothing; what fails needn't be an Error", async () => {
