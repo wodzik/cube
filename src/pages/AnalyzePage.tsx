@@ -198,7 +198,8 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   );
   // Shorter lines, looked for after the first ones are shown: every shortest cross — and further when asked to.
   const [further, setFurther] = useState<string | null>(null);
-  const cfopShown = method === "cfop" && asked.cfop === wanted.cfop && !busy.includes("cfop") ? results.cfop : null;
+  // (On another method's tab too: the CFOP tab's number stays the one found.)
+  const cfopShown = asked.cfop === wanted.cfop && !busy.includes("cfop") ? results.cfop : null;
   const wider = useWiderAnalysis(cfopShown, cfopShown ? wanted.cfop : null, valid, cfopOptions, further === wanted.cfop ? 2 : 1);
   useEffect(() => {
     if (!valid) return;
@@ -345,21 +346,27 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
                       {line.rotation && <span className="font-mono"> · hold {line.rotation}</span>}
                     </span>
                   </div>
-                  {method === "cfop" && cfopShown && (
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-gray-500" aria-live="polite">
+                  {method === "cfop" && (
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 min-h-6 text-[11px] text-gray-500">
                       {wider.left > 0 ? (
                         <>
                           <RefreshCw size={11} className="animate-spin" />
                           {further === wanted.cfop ? "Searching further" : "Looking for shorter"}… {wider.left} cross {wider.left === 1 ? "colour" : "colours"} left
+                          {further === wanted.cfop && (
+                            <button onClick={() => setFurther(null)} className="min-h-6 px-2 rounded-lg font-semibold text-gray-300 bg-white/[0.06] hover:bg-white/[0.1]">
+                              Stop
+                            </button>
+                          )}
                         </>
                       ) : wider.done === 2 ? (
-                        "Searched further: crosses a move longer too."
+                        "Searched further."
                       ) : wider.done === 1 ? (
                         <>
-                          Every shortest cross compared.
-                          <button onClick={() => setFurther(wanted.cfop)} className="px-2 py-0.5 rounded-lg font-semibold text-gray-300 bg-white/[0.06] hover:bg-white/[0.1]" title="Crosses a move longer too, and more ways through the pairs — can take a minute">
+                          The shortest crosses compared.
+                          <button onClick={() => setFurther(wanted.cfop)} className="min-h-6 px-2 rounded-lg font-semibold text-gray-300 bg-white/[0.06] hover:bg-white/[0.1]">
                             Search further
                           </button>
+                          <span className="text-gray-600">{options.f2l === "multislot" ? "takes minutes" : options.f2l === "optimal" ? "takes a minute or two" : "a few seconds"}</span>
                         </>
                       ) : null}
                     </p>

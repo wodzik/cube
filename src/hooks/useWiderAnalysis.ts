@@ -2,63 +2,65 @@ import { useEffect, useRef, useState } from "react";
 import type { Analysis, AnalyzeOptions, CrossAnalysis } from "@wodzik/cubecore/analyze";
 import type { Face } from "@wodzik/cubecore/core";
 import { cubecoreWideAnalyzer, stopWideAnalyzer } from "../services/cubecoreAnalyzer";
+import { type WiderByQuestion, needsSearch, widerOf, withDone, withLine } from "../logic/widerAnalysis";
 
 export interface WiderAnalysis {
-  /** The shorter lines found so far, by cross colour — of the question they were found for. */
+  /** The shorter lines found so far for the question, by cross colour. */
   found: Partial<Record<Face, CrossAnalysis>>;
   /** Cross colours still to look at (0: done, or not looking). */
   left: number;
-  /** How wide the search that finished was (0: none yet). */
+  /** How wide the search that went through to the end was (0: none yet). */
   done: 0 | 1 | 2;
 }
-
-const NONE: WiderAnalysis = { found: {}, left: 0, done: 0 };
 
 /**
  * A wider search for shorter CFOP lines than the analysis shown (`base`, of
  * `question`): one cross colour at a time, the shortest shown first, in a
- * worker of its own — so the page stays free, and a new question stops it.
+ * worker of its own — so the page stays free, and a new question (or a
+ * narrower `width`) stops it. The worker is let go when the search ends: its
+ * tables are a lot to hold on to.
  */
 export function useWiderAnalysis(base: Analysis | null, question: string | null, scramble: string | null, options: Omit<AnalyzeOptions, "crosses" | "search">, width: 1 | 2): WiderAnalysis {
-  const [state, setState] = useState<{ question: string | null } & WiderAnalysis>({ question: null, ...NONE });
-  /** What was searched through to the end: not again when the page comes back to it. */
-  const searched = useRef<{ question: string; width: 1 | 2 } | null>(null);
+  const all = useRef<WiderByQuestion>({});
+  const [running, setRunning] = useState<{ question: string; left: number } | null>(null);
+  const [, shown] = useState(0);
   useEffect(() => {
-    if (!base || !question || !scramble) return;
-    if (searched.current?.question === question && searched.current.width >= width) return;
+    if (!base || !question || !scramble || !needsSearch(all.current, question, width)) return;
     let stopped = false;
-    let finished = false;
     const faces = base.byCross.map((a) => a.face);
-    // (Wider on top of what the narrower one found: those lines stay.)
-    setState((s) => (s.question === question ? { ...s, left: faces.length } : { question, found: {}, left: faces.length, done: 0 }));
+    setRunning({ question, left: faces.length });
     void (async () => {
       const analyzer = cubecoreWideAnalyzer();
+      let answered = 0;
       for (const [i, face] of faces.entries()) {
         let line: CrossAnalysis | undefined;
         try {
           line = (await analyzer.analyze(scramble, { ...options, crosses: [face], search: width })).best;
         } catch {
-          // Stopped (a new question), or this colour failed: the line shown stays.
+          // Stopped, or this colour failed: the line shown stays.
         }
         if (stopped) return;
-        setState((s) => {
-          if (s.question !== question) return s;
-          const shown = s.found[face];
-          const found = line && (!shown || line.length < shown.length) ? { ...s.found, [face]: line } : s.found;
-          return { ...s, found, left: faces.length - i - 1 };
-        });
+        if (line) {
+          answered++;
+          all.current = withLine(all.current, question, line);
+        }
+        setRunning({ question, left: faces.length - i - 1 });
       }
-      finished = true;
-      if (!stopped) searched.current = { question, width };
-      if (!stopped) setState((s) => (s.question === question ? { ...s, done: width } : s));
+      // (None answered: not done — nothing was compared.)
+      if (answered) all.current = withDone(all.current, question, width);
+      stopped = true;
+      stopWideAnalyzer();
+      setRunning(null);
+      shown((n) => n + 1);
     })();
     return () => {
+      if (stopped) return;
       stopped = true;
-      // (Done: the worker and its tables are kept for the next question.)
-      if (!finished) stopWideAnalyzer();
+      stopWideAnalyzer();
+      setRunning(null);
     };
     // `question` stands for the scramble and the options; `base` changes with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, question, width]);
-  return state.question === question && question ? state : NONE;
+  return { ...widerOf(all.current, question), left: running && running.question === question ? running.left : 0 };
 }

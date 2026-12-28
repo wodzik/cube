@@ -17,13 +17,49 @@ export function withShorter(base: Analysis, found: Partial<Record<Face, CrossAna
   return { byCross: sorted, best: sorted[0] ?? base.best };
 }
 
+/** What a wider search found for one question (a scramble with its options): the shorter lines by cross colour, and how wide a search went through to the end. */
+export interface Wider {
+  found: Partial<Record<Face, CrossAnalysis>>;
+  done: 0 | 1 | 2;
+}
+/** By question — the last few asked, so coming back to one doesn't search again. */
+export type WiderByQuestion = Readonly<Record<string, Wider>>;
+const KEPT = 8;
+const NOTHING: Wider = { found: {}, done: 0 };
+
+export const widerOf = (all: WiderByQuestion, question: string | null): Wider => (question && all[question]) || NOTHING;
+
+/** Is there a search of this width still to do for the question? */
+export const needsSearch = (all: WiderByQuestion, question: string, width: 1 | 2): boolean => widerOf(all, question).done < width;
+
+function put(all: WiderByQuestion, question: string, wider: Wider): WiderByQuestion {
+  const { [question]: _, ...rest } = all;
+  // (The newest last: the oldest go when there are too many.)
+  const kept = Object.entries(rest).slice(-(KEPT - 1));
+  return Object.fromEntries([...kept, [question, wider]]);
+}
+
+/** A line found for a cross colour: kept where it is shorter than the one found before. */
+export function withLine(all: WiderByQuestion, question: string, line: CrossAnalysis): WiderByQuestion {
+  const now = widerOf(all, question);
+  const before = now.found[line.face];
+  if (before && before.length <= line.length) return all;
+  return put(all, question, { ...now, found: { ...now.found, [line.face]: line } });
+}
+
+/** A search of this width went through to the end. */
+export function withDone(all: WiderByQuestion, question: string, width: 1 | 2): WiderByQuestion {
+  const now = widerOf(all, question);
+  return now.done >= width ? all : put(all, question, { ...now, done: width });
+}
+
 /** Every algorithm of the last-layer cases (hidden ones left out), by case name — what the analyser takes the shortest of. */
 export function lastLayerAlgs(...lists: AlgorithmCase[][]): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const c of lists.flat()) {
     if (c.hidden) continue;
     const algs = c.algList.map((v) => v.alg.trim()).filter(Boolean);
-    if (algs.length) out[c.name] = algs;
+    if (algs.length) out[c.name] = [...new Set([...(out[c.name] ?? []), ...algs])];
   }
   return out;
 }

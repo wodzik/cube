@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { Analysis, CrossAnalysis } from "@wodzik/cubecore/analyze";
 import type { AlgorithmCase } from "../types/algorithm";
-import { lastLayerAlgs, withShorter } from "./widerAnalysis";
+import { lastLayerAlgs, needsSearch, widerOf, withDone, withLine, withShorter } from "./widerAnalysis";
 
 const line = (face: CrossAnalysis["face"], length: number, tag = ""): CrossAnalysis => ({ face, rotation: tag, frame: {} as never, steps: [], length, pairOrder: [] });
 const analysis = (...lines: CrossAnalysis[]): Analysis => ({ byCross: lines, best: lines[0]! });
@@ -28,5 +28,45 @@ describe("lastLayerAlgs", () => {
   const kase = (name: string, algs: string[], hidden = false) => ({ name, category: "", algList: algs.map((alg) => ({ alg })), hidden }) as unknown as AlgorithmCase;
   it("every algorithm by case name, hidden cases and empty ones left out", () => {
     expect(lastLayerAlgs([kase("OLL 1", ["R U", " F R' "]), kase("OLL 2", ["R"], true)], [kase("T", ["", "  "]), kase("Aa", ["x R"])])).toEqual({ "OLL 1": ["R U", "F R'"], Aa: ["x R"] });
+  });
+});
+
+describe("what a wider search found, by question", () => {
+  it("a line is kept where shorter than the one found before; a search is needed until one that wide is done", () => {
+    let all = withLine({}, "q1", line("U", 44));
+    all = withLine(all, "q1", line("U", 46));
+    all = withLine(all, "q1", line("U", 44, "later"));
+    all = withLine(all, "q1", line("D", 40));
+    expect(widerOf(all, "q1").found).toEqual({ U: line("U", 44), D: line("D", 40) });
+    expect(needsSearch(all, "q1", 1)).toBe(true);
+    all = withDone(all, "q1", 1);
+    expect([needsSearch(all, "q1", 1), needsSearch(all, "q1", 2)]).toEqual([false, true]);
+    all = withLine(withDone(all, "q1", 2), "q1", line("U", 40));
+    expect([needsSearch(all, "q1", 1), needsSearch(all, "q1", 2), widerOf(all, "q1").found.U!.length]).toEqual([false, false, 40]);
+    // A narrower one done after a wider: still the wider.
+    expect(widerOf(withDone(all, "q1", 1), "q1").done).toBe(2);
+  });
+  it("another question in between changes nothing of the first: done stays done, an unfinished one is still to do", () => {
+    let all = withDone(withLine({}, "q1", line("U", 44)), "q1", 1);
+    all = withLine(all, "q2", line("U", 30));
+    expect(needsSearch(all, "q1", 1)).toBe(false);
+    expect(widerOf(all, "q1").found.U!.length).toBe(44);
+    expect(needsSearch(all, "q2", 1)).toBe(true);
+    expect(widerOf(all, null)).toEqual({ found: {}, done: 0 });
+    expect(widerOf(all, "q3")).toEqual({ found: {}, done: 0 });
+  });
+  it("only the last few questions are kept", () => {
+    let all = {};
+    for (let i = 0; i < 12; i++) all = withDone(all, `q${i}`, 1);
+    expect(Object.keys(all)).toEqual(["q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11"]);
+    // Asked again: the newest.
+    expect(Object.keys(withDone(all, "q4", 2)).at(-1)).toBe("q4");
+  });
+});
+
+describe("lastLayerAlgs: one case in two lists", () => {
+  it("their algorithms together, each once", () => {
+    const kase = (name: string, algs: string[]) => ({ name, category: "", algList: algs.map((alg) => ({ alg })) }) as unknown as AlgorithmCase;
+    expect(lastLayerAlgs([kase("T", ["R U", "F"])], [kase("T", ["F", "L"])])).toEqual({ T: ["R U", "F", "L"] });
   });
 });
