@@ -1,12 +1,13 @@
 import "../testSetup";
 import { describe, expect, it } from "bun:test";
-import { IDENTITY_FRAME, type Move, applyMoves, formatAlg, isPocketSolved, solvedState, statesEqual } from "@wodzik/cubecore/core";
+import { IDENTITY_FRAME, type Move, applyMoves, formatAlg, isPocketSolved, solvedState, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
 import { pocketOriented, pocketOrientedBy, pocketScramble, pocketSolvedBy, solvePocket } from "@wodzik/cubecore/solve";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
-import { caseStates, doneAfter, isPocketList, planCaseSetup, pocketSetupSolver, pocketSlipped, setupListOf, stepDone } from "./caseSetup";
+import { caseStates, doneAfter, isPocketList, planCaseSetup, pocketAttempt, pocketSetupSolver, setupListOf, stepDone, waysToDo } from "./caseSetup";
 
 const SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const;
+const AUFS = ["", "U", "U2", "U'"];
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 /** A seeded random: the same cases each run. */
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -73,12 +74,51 @@ describe("a 2x2 case set up on the cube", () => {
     }
   });
 
-  it("an attempt of far more turns than the algorithm has is a slip", () => {
-    const sune = "R U R' U R U2 R'";
-    expect(pocketSlipped(sune, quarters([]).concat("U", ...sune.replace("U2", "U U").split(" "), "U'"))).toBe(false);
-    expect(pocketSlipped(sune, [..."R U R' U' R U R' U'".split(" "), ...sune.replace("U2", "U U").split(" ")])).toBe(true);
-    // Turns taken back aren't turns of it.
-    expect(pocketSlipped(sune, ["R", "R'", "F", "F'", "R", "R'", ...sune.replace("U2", "U U").split(" ")])).toBe(false);
-    expect(pocketSlipped("not an algorithm", ["R"])).toBe(true);
+  it("Ortega's OLL is done at its algorithm's last turn — not on the way, nor by a turn of the top alone", () => {
+    const list = setupListOf("2x2-ortega-oll", null)!;
+    let runs = 0;
+    for (const c of caseList("2x2-ortega-oll").cases())
+      for (const state of caseStates(list, c, seeded(13))) {
+        const setup = { list, frame: IDENTITY_FRAME, caseState: state };
+        // No turn of the top does it.
+        for (const top of [["U"], ["U", "U"], ["U'"]]) expect(doneAfter(setup, top)).toBeNull();
+        for (const v of c.algList) {
+          const turns = AUFS.map((auf) => quarters(toFaceTurns(`${auf} ${strip(v.alg)}`).moves)).find((ms) => stepDone(setup, applyMoves(state, ms.join(" "))));
+          if (!turns) continue; // one for another hold of the cube
+          runs++;
+          expect(doneAfter(setup, turns)).toBe(turns.length);
+        }
+      }
+    expect(runs).toBeGreaterThan(200);
+  });
+
+  it("the drilled algorithm is a way to follow from the case as set up, a last turn of the top aside", async () => {
+    for (const set of SETS) {
+      const list = setupListOf(set, null)!;
+      for (const c of caseList(set).cases()) {
+        const alg = getDefaultVariant(c)!.alg;
+        for (const state of caseStates(list, c, seeded(17)).slice(0, 16)) expect(waysToDo({ list, frame: IDENTITY_FRAME, caseState: state }, alg).length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("an algorithm edited into one that isn't the case's can't be set up", () => {
+    const cll = caseList("2x2-cll").cases()[0]!;
+    const edited = (alg: string) => ({ ...cll, algList: [{ ...getDefaultVariant(cll)!, alg, isDefault: true }] });
+    expect(caseStates(setupListOf("2x2-cll", null)!, edited("R U R' U'"), seeded(1))).toEqual([]);
+    expect(caseStates(setupListOf("2x2-ortega-oll", null)!, edited("R U R' U' R U2 R'"), seeded(1))).toEqual([]);
+    expect(caseStates(setupListOf("2x2-cll", null)!, edited("not moves"), seeded(1))).toEqual([]);
+  });
+
+  it("an attempt not told to be an algorithm: the drilled one's by its turns — a slip with far more, another way with far fewer", () => {
+    const sune = "R U R' U R U2 R'"; // 7 turns
+    const turns = (n: number) => Array.from({ length: n }, (_, i) => "RF"[i % 2]!);
+    expect([4, 5, 7, 10, 11, 12].map((n) => pocketAttempt(sune, turns(n)))).toEqual(["other", "clean", "clean", "clean", "clean", "slipped"]);
+    // Four over at the least: a five-turn algorithm.
+    expect([8, 9].map((n) => pocketAttempt("R2 U2 R' U2 R2", turns(n)))).toEqual(["clean", "slipped"]);
+    // Turns of the top at the ends are the position's; turns taken back aren't turns of it.
+    expect(pocketAttempt(sune, ["U", "U", ...turns(11), "U'"])).toBe("clean");
+    expect(pocketAttempt(sune, ["R", "R'", "F", "F'", ...turns(11)])).toBe("clean");
+    expect(pocketAttempt("not an algorithm", ["R"])).toBe("other");
   });
 });

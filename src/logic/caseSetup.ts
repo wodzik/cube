@@ -11,10 +11,10 @@
  * it's held. Pure but for the solver, which comes in as a port.
  */
 
-import { type Frame, FRAMES, IDENTITY_FRAME, type Move, type MoveFamily, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, isPocketSolved, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
+import { type Frame, FRAMES, IDENTITY_FRAME, type Move, type MoveFamily, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, isPocketSolved, pocketFacelets, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, OLL_CASES, PLL_CASES } from "@wodzik/cubecore/cfop";
 import { cmll, cmllCaseState } from "@wodzik/cubecore/roux";
-import { type SolverClient, pocketOriented, pocketWay } from "@wodzik/cubecore/solve";
+import { type SolverClient, pocketWay } from "@wodzik/cubecore/solve";
 import { caseList } from "../services/caseList";
 import type { AlgorithmCase } from "../types/algorithm";
 import type { SolveRecord } from "../types/solve";
@@ -62,8 +62,8 @@ export const SETUP_CANDIDATES = 40;
 
 /** Is the step done (a last layer: up to its final U turn)? */
 export function stepDone({ list, frame }: Pick<CaseSetup, "list" | "frame">, state: State): boolean {
-  // A 2x2: Ortega's OLL — the top one colour over a side of one; the others — solved.
-  if (isPocketList(list)) return list.set === "2x2-ortega-oll" ? pocketOriented(state) : isPocketSolved(state);
+  // A 2x2: Ortega's OLL — the top one colour over the side made; the others — solved.
+  if (isPocketList(list)) return list.set === "2x2-ortega-oll" ? topAndBottomWhole(state) : isPocketSolved(state);
   const s = view(state, frame);
   if (list.set === "cmll") return cmll(s);
   if (list.set === "pll") return checks.solvedUpToAuf(s);
@@ -125,19 +125,34 @@ export function caseStates(list: SetupList, case_: AlgorithmCase, random: () => 
   return [];
 }
 
+const whole = (facelets: string, side: number) => /^(.)\1{3}$/.test(facelets.slice(side * 4, side * 4 + 4));
+/** A 2x2's bottom of one colour (facelets U R F D L B). */
+const bottomWhole = (state: State) => whole(pocketFacelets(state), 3);
+/**
+ * A 2x2's top and bottom each of one colour — as its cube reports itself: a
+ * corner of the bottom never leaves its place in that, so the side a case is
+ * set up over stays the bottom however the cube is turned in the hands. (Not
+ * any two sides across: an algorithm passes through those on its way.)
+ */
+const topAndBottomWhole = (state: State) => {
+  const f = pocketFacelets(state);
+  return whole(f, 0) && whole(f, 3);
+};
+
 /** A 2x2 case's states, the side made first down: the position its default algorithm does, at any turn of the top. */
 function pocketCaseStates(list: { set: PocketSetupSet }, case_: AlgorithmCase, random: () => number): State[] {
   const alg = getDefaultVariant(case_)?.alg.replace(/[()[\]]/g, " ").trim();
   if (!alg) return [];
   try {
-    if (list.set !== "2x2-ortega-oll") return AUFS.flatMap((angle) => AUFS.map((after) => before(`${angle} ${alg} ${after}`))).filter((s) => !isPocketSolved(s));
+    // (The side made not whole: the algorithm isn't this case's — one edited into another.)
+    if (list.set !== "2x2-ortega-oll") return AUFS.flatMap((angle) => AUFS.map((after) => before(`${angle} ${alg} ${after}`))).filter((s) => !isPocketSolved(s) && bottomWhole(s));
     // Ortega's OLL: what it leaves — any of the PBL's cases (or none), at any turn — under it.
     const rests = ["", ...pocketRestAlgs()];
     return Array.from({ length: SETUP_CANDIDATES }, () => {
       const rest = before(`${pick(AUFS, random)} ${pick(rests, random)} ${pick(AUFS, random)}`);
       // (The algorithm by itself: a whole-cube turn it ends with isn't the rest's.)
       return before(`${pick(AUFS, random)} ${alg}`, rest);
-    }).filter((s) => !pocketOriented(s));
+    }).filter((s) => bottomWhole(s) && !topAndBottomWhole(s));
   } catch {
     return [];
   }
@@ -196,7 +211,10 @@ function parsed(alg: string): Move[] | null {
 /** Does `alg`, held in `hold`, do the step from `state`? */
 function solves(setup: CaseSetup, alg: string, hold: Frame, state: State): boolean {
   const moves = parsed(alg);
-  return !!moves?.length && stepDone(setup, applyMoves(state, toFaceTurns(moves, hold).moves));
+  if (!moves?.length) return false;
+  const after = applyMoves(state, toFaceTurns(moves, hold).moves);
+  // (A 2x2 solved but for a turn of the top: the algorithm did the case — the turn is the attempt's, not its.)
+  return isPocketList(setup.list) && setup.list.set !== "2x2-ortega-oll" ? AUFS.some((auf) => isPocketSolved(applyMoves(after, auf))) : stepDone(setup, after);
 }
 
 /** `alg` with the AUF it needs from the case as set up, as the cube is held in `hold`; null when it doesn't solve it. */
@@ -378,12 +396,16 @@ export function matchCase(setup: CaseSetup, algs: readonly string[], moves: read
   return { variantIndex: slipped.index, hadErrors: true, auf };
 }
 
+/** A way this many turns shorter than the algorithm isn't the algorithm. */
+export const POCKET_SHORTER = 3;
+
 /**
- * A 2x2's attempt that wasn't told to be one of the case's algorithms: were
- * there far more turns than the drilled one has (a detour's measure, turns
- * of the top at the ends aside)?
+ * A 2x2's attempt that wasn't told to be one of the case's algorithms, taken
+ * for the drilled one by its turns (those of the top at the ends aside):
+ * "other" — far fewer than it has, another way; "slipped" — far more (a
+ * detour's measure); else "clean".
  */
-export function pocketSlipped(alg: string, moves: readonly string[]): boolean {
+export function pocketAttempt(alg: string, moves: readonly string[]): "clean" | "slipped" | "other" {
   const top = (m: Move) => m.family === "U" || m.family === "D";
   const own = (ms: Move[]) => {
     let from = 0;
@@ -395,9 +417,10 @@ export function pocketSlipped(alg: string, moves: readonly string[]): boolean {
   try {
     const length = own(toFaceTurns(parseAlg(alg.replace(/[()[\]]/g, " "))).moves);
     const made = own(canonical(moves.flatMap((m) => parseAlg(m))));
-    return made >= length * DETOUR_RATIO && made - length >= DETOUR_MIN_OVER;
+    if (made <= length - POCKET_SHORTER) return "other";
+    return made >= length * DETOUR_RATIO && made - length >= DETOUR_MIN_OVER ? "slipped" : "clean";
   } catch {
-    return true;
+    return "other";
   }
 }
 

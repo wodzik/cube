@@ -71,7 +71,7 @@ import { usePuzzle } from "../hooks/usePuzzle";
 import { setupFor } from "../logic/puzzle";
 import type { DrillRequest } from "../services/drillNav";
 import { useCaseSetup } from "../hooks/useCaseSetup";
-import { type CaseMatch, type Followed, doneAfter, isPocketList, matchCase, pocketSlipped, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
+import { type CaseMatch, type Followed, doneAfter, isPocketList, matchCase, pocketAttempt, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
 import { BOTTOM_COLOURS, frameForBottom, trainerById } from "../logic/trainerCatalog";
 import { defaultBottom, readCaseSetupPrefs, saveCaseSetupPrefs } from "../services/caseSetupPrefs";
 import { type Face, IDENTITY_FRAME, buildMask } from "@wodzik/cubecore/core";
@@ -497,10 +497,10 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     const log = done.moveLog.map((m) => m.move);
     const moves = log.slice(0, doneAfter(caseSetup.setup, log) ?? log.length);
     const match: CaseMatch = matchCase(caseSetup.setup, currentCase.algList.map((v) => v.alg), moves, currentCase.algList.indexOf(variant));
-    // A 2x2's moves aren't told from one algorithm to another where they aren't written in its cube's own turns: the drilled one's, then — slipped where there were far more of them.
-    const assumed = match.variantIndex === null && pocketSetup;
-    const used = assumed ? variant : match.variantIndex === null ? null : currentCase.algList[match.variantIndex];
-    const hadErrors = assumed ? pocketSlipped(variant.alg, moves) : match.hadErrors;
+    // A 2x2's moves aren't told from one algorithm to another where they aren't written in its cube's own turns: the drilled one's, then — slipped where there were far more of them, another way where far fewer.
+    const assumed = match.variantIndex === null && pocketSetup ? pocketAttempt(variant.alg, moves) : null;
+    const used = assumed ? (assumed === "other" ? null : variant) : match.variantIndex === null ? null : currentCase.algList[match.variantIndex];
+    const hadErrors = assumed ? assumed === "slipped" : match.hadErrors;
     // Up to the algorithm's first move: the AUF is part of recognising the case.
     const startedAt = done.moveLog[Math.min(match.auf, moves.length - 1)].timestamp;
     const executionMs = done.endTime! - startedAt;
