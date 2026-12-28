@@ -10,7 +10,7 @@ import { SLOT_SUBGROUP, solveCases } from "./solveCases";
 import { cfopStageDetector, computeStageBoundaries, startStateOf } from "./stageDetection/methodTracker";
 import { computeStageTimings } from "./stageDetection/stageTiming";
 import { gripAt } from "./solveRotations";
-import { algorithmKey, isAlgorithm, solverRequests, stepVerdicts } from "./stepTags";
+import { setAlgorithmKey, isAlgorithm, solverRequests, stepVerdicts } from "./stepTags";
 import { algCost } from "./algCost";
 
 const SUNE = "R U R' U R U2 R'";
@@ -103,7 +103,7 @@ describe("stepVerdicts", () => {
     expect(v.easiest!.of).toBeDefined();
     expect(v.easiest!.cost === v.reference!.cost ? v.easiest!.of === v.reference!.of : v.easiest!.of !== v.reference!.of).toBe(true);
     expect(isAlgorithm(v.reference!, formatAlg(v.reference!.moves))).toBe(true);
-    expect(algorithmKey(`(U) ${SUNE} U2`)).toBe(algorithmKey(SUNE));
+    expect(setAlgorithmKey(`(U) ${SUNE} U2`)).toBe(setAlgorithmKey(SUNE));
     // The left hand has an easiest of its own to find.
     const left = stepVerdicts(s.record, s.boundaries, s.timings, s.cases, {}, {}, "left").oll;
     expect(left.easiest!.cost).toBe(algCost(formatAlg(left.easiest!.moves), "last-layer", "left")!);

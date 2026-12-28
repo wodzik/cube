@@ -91,6 +91,7 @@ const allInColour = (): MaskRule => () => "regular";
 /** The colour a 2x2 step is made in (null: any): the trainer's colour is carried as the frame's bottom. */
 export const pocketColour = (variant: string, frame: Frame): PocketColour => (variant === "any" ? null : frame.face.D);
 
+/** The slots as a trainer offers them: the front two, then the back two (round the cube: solveCases F2L_SLOTS). */
 export const SLOTS: readonly F2LSlot[] = ["FR", "FL", "BR", "BL"];
 const SLOT_VARIANTS: Variants = { label: "Slot", options: SLOTS.map((s) => [s, s] as const), default: "FR" };
 const PAIRS = [["FR+FL", "FR+FL"], ["FR+BR", "FR+BR"], ["FL+BL", "FL+BL"], ["BR+BL", "BR+BL"], ["FR+BL", "FR+BL"], ["FL+BR", "FL+BR"]] as const;

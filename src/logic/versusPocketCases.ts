@@ -7,6 +7,7 @@
  * needs 2x2 case recognition — ADR 15.)
  */
 
+import { AUFS } from "./turns";
 import { type State, applyMoves, isPocketSolved, solvedState } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
@@ -36,7 +37,6 @@ export function sanitizePocketPool(raw: Partial<PocketPool> | null | undefined):
   return sets.length ? { sets } : DEFAULT_POCKET_POOL;
 }
 
-const AUFS = ["", "U", "U2", "U'"] as const;
 
 /**
  * The case an algorithm solves, as it is recognised — bottom colour down, the

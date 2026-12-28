@@ -15,6 +15,7 @@
  * (top patterns, pre-AUFs) is cubecore's (ADR 1).
  */
 
+import { AUFS } from "./turns";
 import { FACELET_COUNT, FRAMES, MASK_STATES, type Face, type Frame, type Mask, type State, applyMoves, invert, solvedState, toFaceTurns, unreframe } from "@wodzik/cubecore/core";
 import { OLL_CASES, PLL_CASES, pllFeatures, preAufs } from "@wodzik/cubecore/cfop";
 
@@ -22,7 +23,7 @@ export type RecogMode = "pll" | "auf" | "oll";
 export const RECOG_MODES: readonly RecogMode[] = ["pll", "auf", "oll"];
 
 /** AUF answers, in the arrow layout's terms: none, U (←), U2 (↑), U' (→). */
-export const AUFS = ["", "U", "U2", "U'"] as const;
+export { AUFS };
 
 export interface RecogCase {
   mode: RecogMode;

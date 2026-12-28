@@ -37,7 +37,7 @@ import type { SolveRecord } from "../types/solve";
 import { frameForBottom } from "./trainerCatalog";
 import type { StageBoundary } from "./stageDetection/types";
 import { HOLDS, isLastLayerSet, rotatedKey, turnsKey, writtenAs } from "./algorithmTurns";
-import { canonical } from "./caseSetup";
+import { canonical } from "./turns";
 import { heldTokens, trueGripAt, trueGripsAt } from "./solveRotations";
 
 export type CaseKind = "f2l" | "af2l" | "oll" | "pll" | "cmll";
@@ -340,7 +340,9 @@ function howDone(record: SolveRecord, frame: Frame, c: StageCase, from: number, 
   }, caseListEdits);
 }
 
-const SLOTS: readonly F2LSlot[] = ["FR", "FL", "BL", "BR"];
+/** The four slots, round the cube from the front right. */
+export const F2L_SLOTS: readonly F2LSlot[] = ["FR", "FL", "BL", "BR"];
+const SLOTS = F2L_SLOTS;
 
 /**
  * How the cube was held before each pair's own rotation; `froms`: where the

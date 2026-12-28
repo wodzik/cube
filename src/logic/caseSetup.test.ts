@@ -5,7 +5,8 @@ import { recognizeOll, recognizePll } from "@wodzik/cubecore/cfop";
 import { recognizeCmll } from "@wodzik/cubecore/roux";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
-import { type CaseSetup, type SetupList, canonical, caseStates, doneAfter, matchCase, planCaseSetup, setupListOf, stepDone, usualBottom, wayFollowed, waysOf, waysToDo } from "./caseSetup";
+import { canonical } from "./turns";
+import { type CaseSetup, type SetupList, caseStates, doneAfter, matchCase, planCaseSetup, setupListOf, stepDone, usualBottom, wayFollowed, waysOf, waysToDo } from "./caseSetup";
 import { sequenceProgress } from "./cubecoreSequence";
 import { frameForBottom } from "./trainerCatalog";
 

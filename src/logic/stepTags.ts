@@ -38,9 +38,10 @@
 import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, effectKey, formatAlg, moveCount, moveKind, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
 import { CFOP_TRAINERS, type F2LSlot } from "@wodzik/cubecore/cfop";
 import { type CostRule, type TurningHand, algCost } from "./algCost";
+import { AUFS as AUF_TEXTS, AXIS } from "./turns";
 import { DETOUR_MIN_OVER, DETOUR_RATIO, isDetour } from "./detour";
 import type { SolveRecord } from "../types/solve";
-import { SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
+import { F2L_SLOTS, SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
 import type { StageTiming } from "./stageDetection/stageTiming";
 import type { StageBoundary } from "./stageDetection/types";
 import { frameForBottom } from "./trainerCatalog";
@@ -61,7 +62,7 @@ export interface StepSolution {
   preAufTurns?: number;
   /** Its execution cost for the turning hand; unset: not asked for, or none to give. */
   cost?: number;
-  /** The set's algorithm it is (algorithmKey), whatever U turn or rotation leads to it here; unset: the solver's. */
+  /** The set's algorithm it is (setAlgorithmKey), whatever U turn or rotation leads to it here; unset: the solver's. */
   of?: string;
 }
 
@@ -108,9 +109,9 @@ export const STUMBLE_TPS_RATIO = 0.5;
 const MIN_TIMED_MOVES = 2;
 
 const PAIR_STAGES = ["f2l-1", "f2l-2", "f2l-3", "f2l-4"];
-const SLOTS: F2LSlot[] = ["FR", "FL", "BL", "BR"];
+const SLOTS = F2L_SLOTS;
 const NONE: Move[][] = [[]];
-const AUFS: Move[][] = ["", "U", "U2", "U'"].map((a) => parseAlg(a));
+const AUFS: Move[][] = AUF_TEXTS.map((a) => parseAlg(a));
 const YS: Move[][] = ["", "y", "y'", "y2"].map((a) => parseAlg(a));
 
 const isSlice = (m: Move) => moveKind(m) === "slice";
@@ -177,7 +178,7 @@ function setAlg(text: string): SetAlg | null {
 }
 
 /** A set's algorithm as StepSolution.of names it (null: not one that reads). */
-export const algorithmKey = (text: string): string | null => setAlg(text)?.key ?? null;
+export const setAlgorithmKey = (text: string): string | null => setAlg(text)?.key ?? null;
 
 /**
  * Is this way the algorithm `text` (as a set writes it)? By the set's
@@ -186,8 +187,8 @@ export const algorithmKey = (text: string): string | null => setAlg(text)?.key ?
  * through the one is the other's.
  */
 export function isAlgorithm(way: StepSolution, text: string): boolean {
-  const key = algorithmKey(text);
-  return key !== null && (key === way.of || key === algorithmKey(formatAlg(way.moves)));
+  const key = setAlgorithmKey(text);
+  return key !== null && (key === way.of || key === setAlgorithmKey(formatAlg(way.moves)));
 }
 
 /** The algorithms of a case, shortest first; a pair's from every slot's set (the same case, from another side). */
@@ -268,7 +269,6 @@ function easiestOfSet(c: StageCase, algs: readonly SetAlg[], physical: State, fr
 
 // ─── which of the set's algorithms was done ───
 
-const AXIS: Record<string, number> = { R: 0, L: 0, U: 1, D: 1, F: 2, B: 2 };
 const quarters = (m: Move) => (m.amount + 4) % 4;
 
 /** Turns in a row on one axis — their order doesn't matter, a slice is two of them. */
@@ -285,7 +285,7 @@ function axisRuns(turns: readonly Move[]): AxisRun[] {
   let slipped: Move[] = [];
   for (const m of turns) {
     let run = runs[runs.length - 1];
-    if (run?.axis !== AXIS[m.family]) runs.push((run = { axis: AXIS[m.family], net: {}, turns: [] }));
+    if (run?.axis !== AXIS[m.family]) runs.push((run = { axis: AXIS[m.family]!, net: {}, turns: [] }));
     run.turns.push(...slipped, m);
     slipped = [];
     run.net[m.family] = ((run.net[m.family] ?? 0) + quarters(m)) % 4;

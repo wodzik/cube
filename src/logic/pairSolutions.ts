@@ -14,6 +14,7 @@
  * Outside React; the solver comes in as a port (logic/trainerSession).
  */
 
+import { AUFS } from "./turns";
 import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, formatAlg, parseAlg, reframe, simplify, statesEqual, toFaceTurns } from "@wodzik/cubecore/core";
 import { type F2LSlot, recognizeF2L } from "@wodzik/cubecore/cfop";
 import type { SolverClient } from "@wodzik/cubecore/solve";
@@ -157,7 +158,6 @@ function wayBack(state: State, kept: readonly F2LSlot[]): Move[] | null {
   return null;
 }
 
-const AUFS = ["", "U", "U2", "U'"];
 const Y_TURNS = ["", "y", "y'", "y2"];
 /** Back to the hold from any of the 24 ways an algorithm can leave the cube, the shortest first. */
 const TURN_BACK = [...Y_TURNS, ...["x", "x'", "z", "z'", "x2"].flatMap((r) => Y_TURNS.map((y) => `${r} ${y}`.trim())).sort((a, b) => a.length - b.length)];

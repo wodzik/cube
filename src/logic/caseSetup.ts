@@ -11,7 +11,7 @@
  * it's held. Pure but for the solver, which comes in as a port.
  */
 
-import { type Frame, FRAMES, IDENTITY_FRAME, type Move, type MoveFamily, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, isPocketSolved, pocketFacelets, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
+import { type Frame, FRAMES, IDENTITY_FRAME, type Move, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, isPocketSolved, pocketFacelets, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, OLL_CASES, PLL_CASES } from "@wodzik/cubecore/cfop";
 import { cmll, cmllCaseState } from "@wodzik/cubecore/roux";
 import { type SolverClient, pocketWay } from "@wodzik/cubecore/solve";
@@ -22,6 +22,7 @@ import { getDefaultVariant } from "./algGroupConfig";
 import { isDetour } from "./detour";
 import { type SequenceTarget, sequenceProgress } from "./cubecoreSequence";
 import { algorithmKey, startsRotated } from "./algorithmTurns";
+import { AUFS, canonical } from "./turns";
 import { SLOT_SUBGROUP } from "./solveCases";
 import { BOTTOM_COLOURS } from "./trainerCatalog";
 
@@ -53,7 +54,6 @@ export interface CaseSetup {
   caseState: State;
 }
 
-const AUFS = ["", "U", "U2", "U'"] as const;
 const pick = <T,>(xs: readonly T[], random: () => number): T => xs[Math.floor(random() * xs.length)];
 /** How many of the states a case can come up in are tried for the shortest way there. */
 export const SETUP_CANDIDATES = 40;
@@ -307,23 +307,6 @@ export function wayFollowed(ways: readonly Followed[], moves: readonly string[],
   if (on) return on;
   const near = best as { way: Followed; undo: number } | null;
   return near && near.undo <= SLIP ? near.way : null;
-}
-
-const AXIS: Partial<Record<MoveFamily, number>> = { R: 0, L: 0, U: 1, D: 1, F: 2, B: 2 };
-
-/** Face turns with everything taken back cancelled — across turns of the opposite face too (R L R' = L). */
-export function canonical(moves: readonly Move[]): Move[] {
-  const groups: { axis: number | undefined; quarters: Map<MoveFamily, number> }[] = [];
-  for (const m of moves) {
-    const axis = AXIS[m.family];
-    let g = groups.at(-1);
-    if (!g || g.axis !== axis) groups.push((g = { axis, quarters: new Map() }));
-    const q = (((g.quarters.get(m.family) ?? 0) + m.amount) % 4 + 4) % 4;
-    if (q) g.quarters.set(m.family, q);
-    else g.quarters.delete(m.family);
-    if (!g.quarters.size) groups.pop();
-  }
-  return groups.flatMap((g) => [...g.quarters].map(([family, q]): Move => ({ family, amount: q === 3 ? -1 : (q as 1 | 2) })));
 }
 
 export interface CaseMatch {

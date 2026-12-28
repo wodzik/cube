@@ -12,7 +12,8 @@
 import { FRAMES, IDENTITY_FRAME, type Face, type Move, applyMoves, checks, formatAlg, invert, parseAlg, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import type { AlgorithmCase, AlgorithmVariant, LearningStatus } from "../types/algorithm";
 import { getDefaultVariant } from "./algGroupConfig";
-import { canonical, doneAfter } from "./caseSetup";
+import { doneAfter } from "./caseSetup";
+import { AXIS, canonical } from "./turns";
 
 export type LastLayerSet = "oll" | "pll" | "cmll";
 /** The sets compared this way. */
@@ -42,7 +43,6 @@ export function turnsKey(turns: readonly Move[], from: "any-side" | "as-held" = 
   const texts = (from === "as-held" ? AS_HELD : HOLDS).map((face) => runs.map((run) => run.map((m) => formatAlg([{ ...m, family: face[m.family as Face] }])).sort().join(" ")).join(" "));
   return texts.sort()[0] ?? "";
 }
-const AXIS: Record<Face, number> = { R: 0, L: 0, U: 1, D: 1, F: 2, B: 2 };
 
 /** What a CMLL leaves: the last six edges, mixed. With them solved the blocks can be read from other sides too, and the CMLL seems done a turn early. */
 const EDGES_LEFT = applyMoves(solvedState(), toFaceTurns(parseAlg("M' U M U M' U2 M U' M' U M"), IDENTITY_FRAME).moves);
