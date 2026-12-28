@@ -13,7 +13,7 @@ export type TurningHand = "right" | "left";
  * How a set's algorithms are costed: "last-layer" — a set of the whole last
  * layer, where a U at either end is an AUF and not the algorithm's;
  * "whole" — every turn counts (an F2L pair, a last slot, a set of the
- * user's); "none" — no cost to give (another puzzle's, the blind ones).
+ * user's); "none" — no cost to give (the blind ones).
  */
 export type CostRule = "last-layer" | "whole" | "none";
 

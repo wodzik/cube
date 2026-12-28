@@ -1,9 +1,11 @@
+import "../testSetup";
 import { describe, expect, it } from "bun:test";
 import { type Frame, IDENTITY_FRAME, applyMoves, formatAlg, invert, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
 import type { SolveRecord } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
-import { collectPocketCaseStats, pocketCaseKey, pocketSolveSteps } from "./pocketSolveSteps";
+import { algCost } from "./algCost";
+import { EASIER_BY, collectPocketCaseStats, pocketCaseKey, pocketCaseWays, pocketSolveSteps } from "./pocketSolveSteps";
 
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 const algOf = (set: Parameters<typeof caseList>[0], name: string) => strip(getDefaultVariant(caseList(set).cases().find((c) => c.name === name)!)!.alg);
@@ -175,5 +177,35 @@ describe("the cases of many 2x2 solves", () => {
     const around = solveOf([LAYER, `U ${algOf("2x2-cll", cll)} U`]);
     expect(collectPocketCaseStats([around]).cases.get(pocketCaseKey({ set: "2x2-cll", name: cll }))!.meanMoves).toBe(got.meanMoves);
     expect(side).toMatchObject({ count: 2, layers: 2, meanMoves: 4 });
+  });
+});
+
+describe("another way to do a 2x2 case", () => {
+  it("the easiest of its algorithms where that isn't the default, a shorter one than the turns made", () => {
+    let easier = 0;
+    let shorter = 0;
+    for (const set of ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const)
+      for (const c of caseList(set).cases()) {
+        const chosen = getDefaultVariant(c)!;
+        const costs = c.algList.map((v) => algCost(strip(v.alg), "last-layer", "right")!);
+        const mine = costs[c.algList.indexOf(chosen)]!;
+        const ways = pocketCaseWays({ set, name: c.name }, 99, "right");
+        if (ways.easiest) {
+          easier++;
+          expect(ways.easiest.variantId).not.toBe(chosen.id);
+          expect(ways.easiest.cost).toBe(Math.min(...costs));
+          expect(ways.easiest.cost!).toBeLessThanOrEqual(mine * (1 - EASIER_BY));
+        } else expect(Math.min(...costs)).toBeGreaterThan(mine * (1 - EASIER_BY));
+        if (ways.shorter) {
+          shorter++;
+          expect(ways.shorter.variantId).not.toBe(chosen.id);
+          expect(ways.shorter.variantId).not.toBe(ways.easiest?.variantId);
+        }
+        // Nothing is shorter than no turns made.
+        expect(pocketCaseWays({ set, name: c.name }, 0, "right").shorter).toBeNull();
+      }
+    expect(easier).toBeGreaterThan(5);
+    expect(shorter).toBeGreaterThan(0);
+    expect(pocketCaseWays({ set: "2x2-cll", name: "no such case" }, 9, "right")).toEqual({ easiest: null, shorter: null });
   });
 });

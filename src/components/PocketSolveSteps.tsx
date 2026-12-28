@@ -7,7 +7,10 @@
 
 import { useMemo } from "react";
 import { getDefaultVariant } from "../logic/algGroupConfig";
-import { type PocketSolveStep, type PocketStepSet, POCKET_STEP_LABEL, pocketSetLabel, pocketSolveSteps } from "../logic/pocketSolveSteps";
+import { useCostWeights } from "../hooks/useCostWeights";
+import { useTurningHand } from "../hooks/useTurningHand";
+import { type TurningHand, formatCost } from "../logic/algCost";
+import { type PocketCaseWay, type PocketSolveStep, type PocketStepSet, POCKET_STEP_LABEL, pocketCaseWays, pocketSetLabel, pocketSolveSteps } from "../logic/pocketSolveSteps";
 import { getGroupMeta, resolveDisplayConfig, resolveStickeringProps } from "../services/algGroupRegistry";
 import { caseList } from "../services/caseList";
 import { openDrill } from "../services/drillNav";
@@ -44,6 +47,36 @@ function what(step: PocketSolveStep): string {
   return "";
 }
 
+const WAY_TITLE = {
+  easiest: "The algorithm of this case that is easiest to turn: its execution cost (fingering, regrips, turns of the cube; lower is easier — the 3x3's measure, not yet tuned for a 2x2) and its turns. A turn of the top before and after isn't part of either.",
+  shorter: "An algorithm of this case with fewer turns than you made.",
+};
+
+/** What the case could be done with instead: the easiest of its algorithms, a shorter one (advice by cost: ADR 16). */
+function CaseWays({ step, hand, onOpen }: { step: PocketSolveStep; hand: TurningHand; onOpen?: (variantId: string) => void }) {
+  if (!step.case || step.moves === 0) return null;
+  const { easiest, shorter } = pocketCaseWays(step.case, step.own, hand);
+  const row = (label: string, title: string, way: PocketCaseWay, size: string) => (
+    <span className="mt-0.5 block text-xs text-gray-400" title={title}>
+      <span className="text-gray-500">{label}</span>{" "}
+      {onOpen ? (
+        <button onClick={() => onOpen(way.variantId)} className="font-mono text-gray-300 hover:text-white hover:underline underline-offset-2 text-left">
+          {way.alg}
+        </button>
+      ) : (
+        <span className="font-mono text-gray-300">{way.alg}</span>
+      )}{" "}
+      <span className="text-gray-500">({size})</span>
+    </span>
+  );
+  return (
+    <>
+      {easiest && row("Easiest", WAY_TITLE.easiest, easiest, `cost ${formatCost(easiest.cost)} · ${easiest.turns}`)}
+      {shorter && row("Shorter", WAY_TITLE.shorter, shorter, `${shorter.turns}`)}
+    </>
+  );
+}
+
 /** The moves against the fewest: "9 (+2)". */
 function MovesCell({ step }: { step: PocketSolveStep }) {
   if (step.moves === 0) return <span className="text-gray-500">—</span>;
@@ -58,6 +91,12 @@ function MovesCell({ step }: { step: PocketSolveStep }) {
 
 export function PocketSolveSteps({ record, moveCountOnly = false, onOpenCase }: { record: SolveRecord; moveCountOnly?: boolean; /** Called before a case is opened in Algorithms; unset: cases aren't links. */ onOpenCase?: () => void }) {
   const told = useMemo(() => pocketSolveSteps(record), [record]);
+  const hand = useTurningHand();
+  useCostWeights(); // costs anew when the weights change
+  const open = (c: { set: PocketStepSet; name: string }, variantId?: string) => {
+    onOpenCase?.();
+    openDrill({ group: c.set, caseName: c.name, variantId });
+  };
   if (!told || !told.steps.length) return null;
   return (
     <section className="px-3">
@@ -87,22 +126,18 @@ export function PocketSolveSteps({ record, moveCountOnly = false, onOpenCase }: 
                   {step.case ? (
                     <span className="flex items-center gap-2">
                       <PocketCasePicture set={step.case.set} name={step.case.name} className="size-9" />
-                      {onOpenCase ? (
-                        <button
-                          onClick={() => {
-                            onOpenCase();
-                            openDrill({ group: step.case!.set, caseName: step.case!.name });
-                          }}
-                          title="Open the case in Algorithms"
-                          className="text-left text-gray-100 hover:text-white underline-offset-2 hover:underline"
-                        >
-                          {pocketSetLabel(step.case.set)} · {step.case.name}
-                        </button>
-                      ) : (
-                        <span>
-                          {pocketSetLabel(step.case.set)} · {step.case.name}
-                        </span>
-                      )}
+                      <span className="min-w-0">
+                        {onOpenCase ? (
+                          <button onClick={() => open(step.case!)} title="Open the case in Algorithms" className="text-left text-gray-100 hover:text-white underline-offset-2 hover:underline">
+                            {pocketSetLabel(step.case.set)} · {step.case.name}
+                          </button>
+                        ) : (
+                          <span>
+                            {pocketSetLabel(step.case.set)} · {step.case.name}
+                          </span>
+                        )}
+                        <CaseWays step={step} hand={hand} onOpen={onOpenCase ? (variantId) => open(step.case!, variantId) : undefined} />
+                      </span>
                     </span>
                   ) : step.moves === 0 ? (
                     <span className="text-gray-400">Already there</span>

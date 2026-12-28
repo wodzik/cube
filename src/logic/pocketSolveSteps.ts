@@ -22,6 +22,8 @@ import { caseListEdits } from "../services/algOverlayStore";
 import { caseList } from "../services/caseList";
 import { solveEndedAt } from "../services/solveStore";
 import type { SolveRecord } from "../types/solve";
+import { costRuleOf } from "../services/algCostRule";
+import { type TurningHand, algCost } from "./algCost";
 import { getDefaultVariant } from "./algGroupConfig";
 import { collapseIdenticalMoves } from "./moveReduction";
 
@@ -249,6 +251,53 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
   }
   known.set(id, out);
   return out;
+}
+
+// ─── another way to do a case ───
+
+/** An algorithm is offered as easier than the default from this much less cost. */
+export const EASIER_BY = 0.1;
+
+export interface PocketCaseWay {
+  variantId: string;
+  alg: string;
+  /** Its turns, counted as a case's `length` is. */
+  turns: number;
+  /** Its execution cost (logic/algCost); null: none to give. */
+  cost: number | null;
+}
+
+/**
+ * What a step's case could be done with instead (advice by cost, as a
+ * 3x3's: ADR 16): the **easiest** of the case's algorithms to turn, where
+ * that is a tenth easier than the default one or more, and a **shorter** one than the turns made
+ * (`own`), where there is one that is neither the default nor the easiest.
+ */
+export function pocketCaseWays(c: Pick<PocketStepCase, "set" | "name">, own: number, hand: TurningHand): { easiest: PocketCaseWay | null; shorter: PocketCaseWay | null } {
+  const kase = caseList(c.set)
+    .cases()
+    .find((k) => k.name === c.name);
+  const chosen = kase && getDefaultVariant(kase);
+  if (!kase || !chosen) return { easiest: null, shorter: null };
+  const rule = costRuleOf(c.set);
+  const ways: (PocketCaseWay & { chosen: boolean })[] = [];
+  for (const v of kase.algList) {
+    try {
+      const turns = withoutEnds(toFaceTurns(parseAlg(strip(v.alg))).moves.map((m) => m.family), AXES[0]);
+      ways.push({ variantId: v.id, alg: v.alg, turns, cost: algCost(strip(v.alg), rule, hand), chosen: v === chosen });
+    } catch {
+      // not an algorithm
+    }
+  }
+  const plain = ({ chosen: _chosen, ...way }: (typeof ways)[number]): PocketCaseWay => way;
+  const costed = ways.filter((w) => w.cost !== null);
+  const cheapest = costed.reduce<(typeof ways)[number] | null>((best, w) => (!best || w.cost! < best.cost! ? w : best), null);
+  const mine = ways.find((w) => w.chosen);
+  // (About as easy as the default is no advice to change: the cost is one model's opinion, and not tuned for a 2x2.)
+  const easiest = cheapest && mine && !cheapest.chosen && (mine.cost === null || cheapest.cost! <= mine.cost * (1 - EASIER_BY)) ? cheapest : null;
+  const fewest = ways.reduce<(typeof ways)[number] | null>((best, w) => (!best || w.turns < best.turns ? w : best), null);
+  const shorter = fewest && !fewest.chosen && fewest !== easiest && fewest.turns < own && (!mine || fewest.turns < mine.turns) ? fewest : null;
+  return { easiest: easiest && plain(easiest), shorter: shorter && plain(shorter) };
 }
 
 // ─── every solve's cases, for Stats ───
