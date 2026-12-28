@@ -433,6 +433,8 @@ function withTakenRequest(state: State, frame: Frame, moves: readonly string[]):
   const put = after.find((p) => !before.has(p)) ?? after[0];
   if (!put || !checks.crossSolved(view(end, frame))) return null;
   if (after.filter((p) => !before.has(p)).length > MOST_PAIRS_ASKED) return null;
+  // (From before the cross a pair that only stayed is one more to keep in: as slow as one to put in.)
+  if (!checks.crossSolved(view(state, frame)) && after.length > MOST_PAIRS_ASKED) return null;
   const turned = frameWithSlotAtFR(frame, put);
   const keep = (checks.solvedPairs(view(end, turned)) as F2LSlot[]).filter((p) => p !== "FR");
   return { stage: pairStage(keep), state, frame: turned };
