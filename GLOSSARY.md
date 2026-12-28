@@ -29,10 +29,11 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **New best** — a solve that beats its session's best single, ao5 or ao12 so
   far (counting moves: the single), from the session's fifth solve on.
 
-- **Backup** — everything the app keeps, as one file: solves and their gyro
-  tracks, sessions, algorithm and trainer progress, settings. Restoring one
-  replaces what it carries and leaves the rest; its solves and settings come
-  in together, or not at all.
+- **Backup** — your data and settings as one file: solves and their gyro
+  tracks, sessions, algorithm and trainer progress, settings (not what a fresh
+  browser rebuilds: the page you were on, list sizes). Restoring one replaces
+  what it carries and leaves the rest; its solves and settings come in
+  together, or not at all (gyro tracks that can't be read are left out).
 
 ## Puzzles
 

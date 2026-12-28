@@ -56,6 +56,7 @@ beforeEach(() => {
 afterEach(async () => {
   await whenSolvesSaved();
   resetSolveStoreForTests();
+  localStorage.clear();
 });
 
 describe("backup of everything", () => {
@@ -89,6 +90,25 @@ describe("backup of everything", () => {
 });
 
 describe("restoring a backup", () => {
+  it("on another browser: the backup's solves come with their gyro tracks", async () => {
+    await inIndexedDb();
+    const kept = makeSolve();
+    saveGyroTrack(kept.id, new Uint8Array([7]));
+    const backup = JSON.parse(JSON.stringify(await backupWith(kept)));
+
+    // A browser that has none of it.
+    await whenSolvesSaved();
+    localStorage.clear();
+    factory = new IDBFactory();
+    resetSolveStoreForTests();
+    await inIndexedDb();
+    expect(await loadGyroTrack(kept.id)).toBeNull();
+
+    await restoreBackup(backup);
+    expect(ids()).toEqual([kept.id]);
+    expect([...((await loadGyroTrack(kept.id)) ?? [])]).toEqual([7]);
+  });
+
   it("round trip in IndexedDB: the backup's solves, tracks and settings replace what's here; the replaced solves' tracks go", async () => {
     await inIndexedDb();
     const kept = makeSolve();
@@ -197,10 +217,12 @@ describe("restoring a backup", () => {
     expect(ids()).toEqual([theirs.id]);
   });
 
-  it("the algorithm migration runs again on what came in (a backup from before built-in sets were read-only)", async () => {
-    localStorage.setItem("nact_alg_storage_v2", "old-mark");
-    await restoreBackup({ format: "act-backup", version: 2, entries: { nact_split_goals: "{}" } });
-    // Reset, then run afresh: the mark is the migration's own again, not the one from before the import.
+  it("the algorithm migration runs again, on what came in (a backup from before built-in sets were read-only)", async () => {
+    localStorage.setItem("nact_alg_storage_v2", "old-mark"); // this browser had migrated already
+    // Progress as old builds kept it: on the flat F2L group, which the migration moves into the slot's own key.
+    const old = JSON.stringify({ variants: { "f2l-front-left-0-0": { times: [{ time: 7, hadErrors: false }], learningStatus: "learning" } } });
+    await restoreBackup({ format: "act-backup", version: 2, entries: { "alg_group_f2l-front-left": old } });
+    expect(localStorage.getItem("alg_group_f2l-front-left")).toBeNull();
     expect(localStorage.getItem("nact_alg_storage_v2")).not.toBeNull();
     expect(localStorage.getItem("nact_alg_storage_v2")).not.toBe("old-mark");
   });
