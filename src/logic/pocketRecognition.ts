@@ -11,20 +11,16 @@
  * needed for it (ADR 15): the page shows a case it knows.
  */
 
+import { POCKET_SETS, type PocketSet, isPocketSet, pocketSetLabel } from "./pocketSets";
 import { type State, applyMoves, isPocketSolved } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
 import { pocketCaseState } from "./versusPocketCases";
 
-export const POCKET_RECOG_MODES = [
-  { id: "2x2-ortega-oll", label: "OLL" },
-  { id: "2x2-ortega-pbl", label: "PBL" },
-  { id: "2x2-cll", label: "CLL" },
-  { id: "2x2-eg1", label: "EG-1" },
-  { id: "2x2-eg2", label: "EG-2" },
-] as const;
-export type PocketRecogMode = (typeof POCKET_RECOG_MODES)[number]["id"];
-export const isPocketRecogMode = (v: unknown): v is PocketRecogMode => POCKET_RECOG_MODES.some((m) => m.id === v);
-export const pocketRecogLabel = (mode: PocketRecogMode): string => POCKET_RECOG_MODES.find((m) => m.id === mode)!.label;
+/** What can be quizzed: every one of a 2x2's sets (logic/pocketSets). */
+export const POCKET_RECOG_MODES = POCKET_SETS;
+export type PocketRecogMode = PocketSet;
+export const isPocketRecogMode = isPocketSet;
+export const pocketRecogLabel = pocketSetLabel;
 
 /** A case that can be asked: its name, its shape and the algorithm that says what it is. */
 export interface PocketRecogEntry {

@@ -11,6 +11,7 @@
  * it's held. Pure but for the solver, which comes in as a port.
  */
 
+import { type PocketSet, isPocketSet } from "./pocketSets";
 import { type Frame, FRAMES, IDENTITY_FRAME, type Move, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, isPocketSolved, pocketFacelets, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, OLL_CASES, PLL_CASES } from "@wodzik/cubecore/cfop";
 import { cmll, cmllCaseState } from "@wodzik/cubecore/roux";
@@ -27,10 +28,9 @@ import { SLOT_SUBGROUP } from "./solveCases";
 import { BOTTOM_COLOURS } from "./trainerCatalog";
 
 /** A 2x2's sets: each can be set up on its cube. */
-const POCKET_SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const;
-export type PocketSetupSet = (typeof POCKET_SETS)[number];
+export type PocketSetupSet = PocketSet;
 /** A 2x2's list: its cube has no centres and isn't felt being turned as a whole — no hold is asked for, and a step is done however it is held. */
-export const isPocketList = (list: Pick<SetupList, "set">): list is { set: PocketSetupSet } => (POCKET_SETS as readonly string[]).includes(list.set);
+export const isPocketList = (list: Pick<SetupList, "set">): list is { set: PocketSetupSet } => isPocketSet(list.set);
 
 /** The case lists a cube can be set up for. */
 export interface SetupList {
@@ -41,7 +41,7 @@ export interface SetupList {
 
 export function setupListOf(group: string, subgroup: string | null): SetupList | null {
   if (group === "oll" || group === "pll" || group === "cmll") return { set: group };
-  if ((POCKET_SETS as readonly string[]).includes(group)) return subgroup ? null : { set: group as PocketSetupSet };
+  if (isPocketSet(group)) return subgroup ? null : { set: group };
   if (group !== "f2l") return null;
   const slot = (Object.keys(SLOT_SUBGROUP) as F2LSlot[]).find((s) => SLOT_SUBGROUP[s] === subgroup);
   return slot ? { set: "f2l", slot } : null;

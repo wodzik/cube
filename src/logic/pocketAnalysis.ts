@@ -17,7 +17,7 @@
 
 import { FACES, type Face, type Move, type State, applyMoves, isPocketSolved, parseAlg, solvedState } from "@wodzik/cubecore/core";
 import { type PocketAlgUse, pocketGoalSolutions, pocketOrientWith, pocketOriented, pocketSolveWith } from "@wodzik/cubecore/solve";
-import { type PocketStepCase, type PocketStepSet, pocketCasesAt, pocketOrientCases } from "./pocketSolveSteps";
+import { type PocketStepCase, type PocketStepSet, pocketCasesAt, pocketOrientCases, pocketSetLabel } from "./pocketSolveSteps";
 
 export type PocketMethod = "ortega" | "cll" | "eg";
 export const POCKET_METHODS: readonly PocketMethod[] = ["ortega", "cll", "eg"];
@@ -110,7 +110,6 @@ function lastTurn(state: State): PocketLineRow | null | undefined {
   return turn ? { label: "Last turn", moves: [...turn] } : undefined;
 }
 
-const SET_LABEL: Record<PocketStepSet, string> = { "2x2-ortega-oll": "OLL", "2x2-ortega-pbl": "PBL", "2x2-cll": "CLL", "2x2-eg1": "EG-1", "2x2-eg2": "EG-2" };
 
 function lineOf(start: State, method: PocketMethod, face: Face): PocketLine | null {
   const goal = method === "cll" ? "layer" : "face";
@@ -129,7 +128,7 @@ function lineOf(start: State, method: PocketMethod, face: Face): PocketLine | nu
       if (left) add(left);
       return true;
     }
-    const row = solvingRow(state, sets, face, (set) => SET_LABEL[set]);
+    const row = solvingRow(state, sets, face, (set) => pocketSetLabel(set));
     if (!row) return false;
     add(row);
     return true;

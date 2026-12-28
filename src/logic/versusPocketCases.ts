@@ -7,6 +7,7 @@
  * needs 2x2 case recognition — ADR 15.)
  */
 
+import { type PocketSet, pocketSetLabel } from "./pocketSets";
 import { AUFS } from "./turns";
 import { type State, applyMoves, isPocketSolved, solvedState } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
@@ -16,14 +17,9 @@ import { frameForBottom } from "./trainerCatalog";
 import type { VersusCase } from "./versusCases";
 
 /** The sets a 2x2 case can come from, in the picker's order. */
-export const POCKET_SETS = [
-  { id: "2x2-cll", label: "CLL" },
-  { id: "2x2-eg1", label: "EG-1" },
-  { id: "2x2-eg2", label: "EG-2" },
-  { id: "2x2-ortega-pbl", label: "PBL" },
-] as const;
-export type PocketSetId = (typeof POCKET_SETS)[number]["id"];
-const SET_IDS: readonly PocketSetId[] = POCKET_SETS.map((s) => s.id);
+const SET_IDS = ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-ortega-pbl"] as const satisfies readonly PocketSet[];
+export type PocketSetId = (typeof SET_IDS)[number];
+export const POCKET_SETS: readonly { id: PocketSetId; label: string }[] = SET_IDS.map((id) => ({ id, label: pocketSetLabel(id) }));
 
 /** Which sets a 2x2 case can come from (never empty). */
 export interface PocketPool {

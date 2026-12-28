@@ -16,6 +16,7 @@
  * default algorithm is found by that.
  */
 
+import { POCKET_SETS, type PocketSet, pocketSetLabel } from "./pocketSets";
 import { type Move, type State, applyMoves, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { type PocketStepId, pocketGoalDistance, pocketKey, pocketOrientedBy, pocketSolvedPositions, pocketSteps } from "@wodzik/cubecore/solve";
 import { caseListEdits } from "../services/algOverlayStore";
@@ -29,15 +30,10 @@ import { getDefaultVariant } from "./algGroupConfig";
 import { isDetour } from "./detour";
 import { collapseIdenticalMoves } from "./moveReduction";
 
-export const POCKET_STEP_SETS = [
-  { id: "2x2-ortega-oll", label: "OLL" },
-  { id: "2x2-ortega-pbl", label: "PBL" },
-  { id: "2x2-cll", label: "CLL" },
-  { id: "2x2-eg1", label: "EG-1" },
-  { id: "2x2-eg2", label: "EG-2" },
-] as const;
-export type PocketStepSet = (typeof POCKET_STEP_SETS)[number]["id"];
-export const pocketSetLabel = (set: PocketStepSet): string => POCKET_STEP_SETS.find((s) => s.id === set)!.label;
+/** The sets a step's case can be of: every one of a 2x2's (logic/pocketSets). */
+export const POCKET_STEP_SETS = POCKET_SETS;
+export type PocketStepSet = PocketSet;
+export { pocketSetLabel };
 
 /** The sets a step's case is looked for in, in order. */
 const SETS_OF: Record<Exclude<PocketStepId, "side">, readonly PocketStepSet[]> = {

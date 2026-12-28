@@ -7,12 +7,13 @@
  * set of the user's is of the whole last layer.
  */
 
+import { POCKET_SETS } from "../logic/pocketSets";
 import type { CostRule } from "../logic/algCost";
 import { listGroups } from "./algGroupRegistry";
 
 const LAST_LAYER = new Set(["oll", "pll", "coll", "zbll", "cmll", "anti-pll", "edges-of-the-last-layer"]);
 /** The 2x2's sets: each is done after a turn of the top that the position asks for, and but for a last one. */
-const POCKET_LAST = new Set(["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"]);
+const POCKET_LAST = new Set<string>(POCKET_SETS.map((s) => s.id));
 
 export function costRuleOf(groupId: string): CostRule {
   const group = listGroups().find((g) => g.id === groupId);
