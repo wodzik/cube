@@ -71,7 +71,7 @@ import { usePuzzle } from "../hooks/usePuzzle";
 import { setupFor } from "../logic/puzzle";
 import type { DrillRequest } from "../services/drillNav";
 import { useCaseSetup } from "../hooks/useCaseSetup";
-import { type CaseMatch, type Followed, doneAfter, isPocketList, matchCase, pocketAttempt, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
+import { type Followed, isPocketList, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
 import { BOTTOM_COLOURS, frameForBottom, trainerById } from "../logic/trainerCatalog";
 import { defaultBottom, readCaseSetupPrefs, saveCaseSetupPrefs } from "../services/caseSetupPrefs";
 import { type Face, IDENTITY_FRAME, buildMask } from "@wodzik/cubecore/core";
@@ -82,7 +82,7 @@ import { useDrillOrder } from "../hooks/useDrillOrder";
 import { WeakCasesList, WeakFinishedNotice, WeakLastAttempt } from "../components/WeakCasesPanel";
 import { caseKeys, nextCase } from "../logic/drillOrder";
 import { goalMs } from "../logic/caseRating";
-import { PAUSE_MS } from "../logic/caseReview";
+import { attemptOnCube, attemptOnScreen } from "../logic/drillAttempt";
 import { fmtMs } from "../logic/caseStats";
 
 const TRAINING_CONFIG: SessionConfig = {
@@ -494,35 +494,18 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   /** An attempt on the cube: whichever of the case's algorithms it was gets the time; none of them: not recorded, nor counted for the weak cases. */
   const completeOnCube = (done: typeof state) => {
     if (!currentCase || !variant || !caseSetup.setup) return;
-    const log = done.moveLog.map((m) => m.move);
-    const moves = log.slice(0, doneAfter(caseSetup.setup, log) ?? log.length);
-    const match: CaseMatch = matchCase(caseSetup.setup, currentCase.algList.map((v) => v.alg), moves, currentCase.algList.indexOf(variant));
-    // A 2x2's moves aren't told from one algorithm to another where they aren't written in its cube's own turns: the drilled one's, then — slipped where there were far more of them, another way where far fewer.
-    const assumed = match.variantIndex === null && pocketSetup ? pocketAttempt(variant.alg, moves) : null;
-    const used = assumed ? (assumed === "other" ? null : variant) : match.variantIndex === null ? null : currentCase.algList[match.variantIndex];
-    const hadErrors = assumed ? assumed === "slipped" : match.hadErrors;
-    // Up to the algorithm's first move: the AUF is part of recognising the case.
-    const startedAt = done.moveLog[Math.min(match.auf, moves.length - 1)].timestamp;
-    const executionMs = done.endTime! - startedAt;
-    const looked = Math.max(0, Math.round(startedAt - (done.readyTime ?? startedAt)));
-    const recognitionMs = weakOn && shownAtRef.current !== null ? looked : null;
-    if (used)
-      caseList(group, activeSubgroupId).recordAttempt(currentCase.name, used.id, {
-        time: executionMs / 1000,
-        hadErrors,
-        source: "training",
-        onCube: algorithmMark(group, used.alg),
-        cube: activeCubeId(),
-        at: Date.now(),
-        ...(recognitionMs !== null && recognitionMs <= PAUSE_MS ? { recognitionMs } : {}),
-        ...(weakOn && hinted ? { hinted: true } : {}),
-      });
+    const { used: usedIndex, executionMs, recognitionMs, lookedMs, hadErrors, kept } = attemptOnCube(
+      { setup: caseSetup.setup, algs: currentCase.algList.map((v) => v.alg), drilled: currentCase.algList.indexOf(variant), pocket: pocketSetup, moveLog: done.moveLog, endTime: done.endTime!, readyTime: done.readyTime },
+      { weakOn, shownAt: shownAtRef.current, hinted },
+    );
+    const used = usedIndex === null ? null : currentCase.algList[usedIndex];
+    if (used) caseList(group, activeSubgroupId).recordAttempt(currentCase.name, used.id, { ...kept, source: "training", onCube: algorithmMark(group, used.alg), cube: activeCubeId(), at: Date.now() });
     // Your own way says nothing about knowing the algorithm: neither a pass nor a miss.
     if (weakOn && used) {
       weak.record(currentCase, { executionMs, recognitionMs, hadErrors, hinted }, used.id);
       if (hinted) setHintedCases((names) => new Set([...names].filter((name) => name !== currentCase.name)));
     }
-    setCubeResult({ caseName: currentCase.name, executionMs, recognitionMs: looked, variantName: used?.name ?? null, other: !!used && used.id !== variant.id });
+    setCubeResult({ caseName: currentCase.name, executionMs, recognitionMs: lookedMs ?? 0, variantName: used?.name ?? null, other: !!used && used.id !== variant.id });
     reload();
   };
 
@@ -552,22 +535,10 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       if (onCube) return completeOnCube(done);
       if (!currentCase || !variant) return;
       const finalProgress = done.target ? sequenceProgress(done.targetNotation, done.target, done.moveLog.map((m) => m.move)) : null;
-      const hadErrors = finalProgress?.hadErrors ?? false;
-      // Turned before it was shown (moves held from the case before): known, not recognised.
-      const looked = shownAtRef.current === null ? null : done.startTime! - shownAtRef.current;
-      const recognitionMs = weakOn && looked !== null && looked >= 0 ? Math.round(looked) : null;
-      const attempt = {
-        time: (done.endTime! - done.startTime!) / 1000,
-        hadErrors,
-        source: "training" as const,
-        cube: activeCubeId(),
-        at: Date.now(),
-        ...(recognitionMs !== null && recognitionMs <= PAUSE_MS ? { recognitionMs } : {}),
-        ...(weakOn && hinted ? { hinted: true } : {}),
-      };
-      caseList(group, activeSubgroupId).recordAttempt(currentCase.name, variant.id, attempt);
+      const { executionMs, recognitionMs, hadErrors, kept } = attemptOnScreen(currentCase.algList.indexOf(variant), finalProgress?.hadErrors ?? false, done.startTime!, done.endTime!, { weakOn, shownAt: shownAtRef.current, hinted });
+      caseList(group, activeSubgroupId).recordAttempt(currentCase.name, variant.id, { ...kept, source: "training", cube: activeCubeId(), at: Date.now() });
       if (weakOn) {
-        weak.record(currentCase, { executionMs: done.endTime! - done.startTime!, recognitionMs, hadErrors, hinted });
+        weak.record(currentCase, { executionMs, recognitionMs, hadErrors, hinted });
         if (hinted) setHintedCases((names) => new Set([...names].filter((name) => name !== currentCase.name)));
       }
       reload();
