@@ -51,7 +51,7 @@ import { takeScramble } from "../services/scrambleQueue";
 import { BOTTOM_COLOURS, SLOTS } from "../logic/trainerCatalog";
 import { frameQuaternion } from "../logic/frameView";
 import { CROSS_LEVELS, type VersusCase, type VersusPool, generateVersusCase, poolKinds, sanitizePool } from "../logic/versusCases";
-import { POCKET_SETS, type PocketPool, type PocketSetId, generatePocketCase, sanitizePocketPool } from "../logic/versusPocketCases";
+import { VERSUS_POCKET_SETS, type PocketPool, type PocketSetId, generatePocketCase, sanitizePocketPool } from "../logic/versusPocketCases";
 import { type Puzzle, cubeSizeOf, puzzleSolved, samePosition } from "../logic/puzzle";
 import { PocketHold } from "../components/PocketHold";
 import { usePuzzle } from "../hooks/usePuzzle";
@@ -860,11 +860,11 @@ function PocketPoolPicker({
   onChange: (p: PocketPool) => void;
   toggleIn: <T>(xs: readonly T[], x: T, order: readonly T[]) => T[];
 }) {
-  const order: readonly PocketSetId[] = POCKET_SETS.map((s) => s.id);
+  const order: readonly PocketSetId[] = VERSUS_POCKET_SETS.map((s) => s.id);
   return (
     <div className="flex flex-wrap items-center justify-center gap-0.5 max-w-full" title="A case of one of these sets (any of them), seen from any side">
       <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">Sets</span>
-      {POCKET_SETS.map((s) => {
+      {VERSUS_POCKET_SETS.map((s) => {
         const active = pool.sets.includes(s.id);
         return (
           <button

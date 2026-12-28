@@ -110,7 +110,6 @@ function lastTurn(state: State): PocketLineRow | null | undefined {
   return turn ? { label: "Last turn", moves: [...turn] } : undefined;
 }
 
-
 function lineOf(start: State, method: PocketMethod, face: Face): PocketLine | null {
   const goal = method === "cll" ? "layer" : "face";
   const first = pocketGoalSolutions(start, goal, face, 1)[0];

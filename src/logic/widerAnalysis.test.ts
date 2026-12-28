@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { Analysis, CrossAnalysis } from "@wodzik/cubecore/analyze";
 import type { AlgorithmCase } from "../types/algorithm";
-import { lastLayerAlgs, needsSearch, widerOf, withDone, withLine, withShorter } from "./widerAnalysis";
+import { lastLayerAlgs, needsSearch, searchWider, widerOf, withDone, withLine, withShorter } from "./widerAnalysis";
 
 const line = (face: CrossAnalysis["face"], length: number, tag = ""): CrossAnalysis => ({ face, rotation: tag, frame: {} as never, steps: [], length, pairOrder: [] });
 const analysis = (...lines: CrossAnalysis[]): Analysis => ({ byCross: lines, best: lines[0]! });
@@ -74,5 +74,48 @@ describe("lastLayerAlgs: one case in two lists", () => {
   it("their algorithms together, each once", () => {
     const kase = (name: string, algs: string[]) => ({ name, category: "", algList: algs.map((alg) => ({ alg })) }) as unknown as AlgorithmCase;
     expect(lastLayerAlgs([kase("T", ["R U", "F"])], [kase("T", ["F", "L"])])).toEqual({ T: ["R U", "F", "L"] });
+  });
+});
+
+describe("a wider search, a cross colour at a time", () => {
+  const FACES = ["D", "R", "U"] as const;
+  /** What the search tells, in order. */
+  function told(stoppedAfter = Infinity) {
+    const log: string[] = [];
+    let lines = 0;
+    return { log, on: { stopped: () => lines >= stoppedAfter, line: (l: CrossAnalysis) => (lines++, log.push(`${l.face} ${l.length}`)), left: (n: number) => log.push(`left ${n}`) } };
+  }
+
+  it("each colour in the order given, its line told as it comes, then how many are left; through to the end: true", async () => {
+    const { log, on } = told();
+    const asked: string[] = [];
+    const through = await searchWider(FACES, async (face) => (asked.push(face), line(face, 40)), on);
+    expect(asked).toEqual(["D", "R", "U"]);
+    expect(log).toEqual(["D 40", "left 2", "R 40", "left 1", "U 40", "left 0"]);
+    expect(through).toBe(true);
+  });
+
+  it("a colour that fails, or finds nothing, is passed over — and the search didn't go through", async () => {
+    const failing = told();
+    expect(await searchWider(FACES, async (face) => (face === "R" ? Promise.reject(new Error("no")) : line(face, 40)), failing.on)).toBe(false);
+    expect(failing.log).toEqual(["D 40", "left 2", "left 1", "U 40", "left 0"]);
+    const empty = told();
+    expect(await searchWider(FACES, async (face) => (face === "U" ? undefined : line(face, 40)), empty.on)).toBe(false);
+    expect(empty.log).toEqual(["D 40", "left 2", "R 40", "left 1", "left 0"]);
+  });
+
+  it("stopped on the way: null, and nothing told after — not the answer that was out, nor the colours left", async () => {
+    const { log, on } = told(1);
+    const asked: string[] = [];
+    expect(await searchWider(FACES, async (face) => (asked.push(face), line(face, 40)), on)).toBeNull();
+    // (D's line was told, and its count; R was asked — its answer came after the stop.)
+    expect(log).toEqual(["D 40", "left 2"]);
+    expect(asked).toEqual(["D", "R"]);
+  });
+
+  it("no colours: through at once", async () => {
+    const { log, on } = told();
+    expect(await searchWider([], async () => undefined, on)).toBe(true);
+    expect(log).toEqual([]);
   });
 });

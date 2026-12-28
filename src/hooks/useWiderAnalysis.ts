@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Analysis, AnalyzeOptions, CrossAnalysis } from "@wodzik/cubecore/analyze";
 import type { Face } from "@wodzik/cubecore/core";
 import { cubecoreWideAnalyzer, stopWideAnalyzer } from "../services/cubecoreAnalyzer";
-import { type WiderByQuestion, needsSearch, widerOf, withDone, withLine } from "../logic/widerAnalysis";
+import { type WiderByQuestion, needsSearch, searchWider, widerOf, withDone, withLine } from "../logic/widerAnalysis";
 
 export interface WiderAnalysis {
   /** The shorter lines found so far for the question, by cross colour. */
@@ -29,30 +29,19 @@ export function useWiderAnalysis(base: Analysis | null, question: string | null,
     let stopped = false;
     const faces = base.byCross.map((a) => a.face);
     setRunning({ question, left: faces.length });
-    void (async () => {
-      const analyzer = cubecoreWideAnalyzer();
-      let answered = 0;
-      for (const [i, face] of faces.entries()) {
-        let line: CrossAnalysis | undefined;
-        try {
-          line = (await analyzer.analyze(scramble, { ...options, crosses: [face], search: width })).best;
-        } catch {
-          // Stopped, or this colour failed: the line shown stays.
-        }
-        if (stopped) return;
-        if (line) {
-          answered++;
-          all.current = withLine(all.current, question, line);
-        }
-        setRunning({ question, left: faces.length - i - 1 });
-      }
-      // (A colour that didn't answer: not done — it wasn't compared.)
-      if (answered === faces.length) all.current = withDone(all.current, question, width);
+    const analyzer = cubecoreWideAnalyzer();
+    void searchWider(faces, async (face) => (await analyzer.analyze(scramble, { ...options, crosses: [face], search: width })).best, {
+      stopped: () => stopped,
+      line: (line) => (all.current = withLine(all.current, question, line)),
+      left: (left) => setRunning({ question, left }),
+    }).then((through) => {
+      if (through === null) return;
+      if (through) all.current = withDone(all.current, question, width);
       stopped = true;
       stopWideAnalyzer();
       setRunning(null);
       shown((n) => n + 1);
-    })();
+    });
     return () => {
       if (stopped) return;
       stopped = true;

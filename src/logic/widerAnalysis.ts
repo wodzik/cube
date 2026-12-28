@@ -64,3 +64,33 @@ export function lastLayerAlgs(...lists: AlgorithmCase[][]): Record<string, strin
   }
   return out;
 }
+
+/**
+ * A wider search, one cross colour at a time in the order given: each line found is told as it
+ * comes (`line`), and how many colours are left (`left`). A colour that fails is passed over.
+ * Resolves to whether every colour answered — a search that went through to the end — or to null
+ * when it was stopped on the way (`stopped`): nothing more is told then.
+ */
+export async function searchWider(
+  faces: readonly Face[],
+  analyze: (face: Face) => Promise<CrossAnalysis | undefined>,
+  on: { stopped: () => boolean; line: (line: CrossAnalysis) => void; left: (left: number) => void },
+): Promise<boolean | null> {
+  let answered = 0;
+  for (const [i, face] of faces.entries()) {
+    let line: CrossAnalysis | undefined;
+    try {
+      line = await analyze(face);
+    } catch {
+      // Stopped, or this colour failed: the line shown stays.
+    }
+    if (on.stopped()) return null;
+    if (line) {
+      answered++;
+      on.line(line);
+    }
+    on.left(faces.length - i - 1);
+  }
+  // (A colour that didn't answer: not done — it wasn't compared.)
+  return answered === faces.length;
+}

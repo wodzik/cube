@@ -26,6 +26,7 @@ import { cubecoreAnalyzer } from "../services/cubecoreAnalyzer";
 import { loadAlgGroup } from "../services/algorithmStore";
 import { useWiderAnalysis } from "../hooks/useWiderAnalysis";
 import { lastLayerAlgs, withShorter } from "../logic/widerAnalysis";
+import { type Answers, type LatestAnswers, latestAnswers } from "../logic/latestAnswers";
 import { cubecoreSolver } from "../services/cubecoreSolver";
 import type { AnalyzeRequest } from "../services/analyzeNav";
 import { CubeVisualisation } from "../components/CubeVisualisation";
@@ -50,11 +51,13 @@ interface Options {
   zz: "eocross" | "eoline";
 }
 
-interface Results {
-  cfop: Analysis | null;
-  roux: RouxAnalysisResult | null;
-  zz: ZZAnalysisResult | null;
+/** Each method's analysis. */
+interface Found {
+  cfop: Analysis;
+  roux: RouxAnalysisResult;
+  zz: ZZAnalysisResult;
 }
+const NOTHING_FOUND = { cfop: null, roux: null, zz: null };
 
 /** One line to show / play: its steps as rows, the grip, the length. */
 interface Line {
@@ -122,11 +125,7 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   const [draft, setDraft] = useState(request?.scramble ?? "");
   const [solve, setSolve] = useState(request?.solve ?? null);
   const [options, setOptions] = useState<Options>({ start: "cross", f2l: "optimal", colours: "all", zz: "eocross" });
-  const [results, setResults] = useState<Results>({ cfop: null, roux: null, zz: null });
-  const [busy, setBusy] = useState<Method[]>([]);
   const [error, setError] = useState<string | null>(null);
-  /** Per method, why its last analysis failed. */
-  const [failed, setFailed] = useState<Partial<Record<Method, string>>>({});
   /** The method shown (a tab): its options, its line on the cube. */
   const [method, setMethod] = useState<Method>(() => (request?.solve?.method === "Roux" ? "roux" : "cfop"));
   /** Per method, the alternative picked (cross colour / block side) — else its best. */
@@ -144,30 +143,13 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
 
   const crosses = useMemo<Face[] | undefined>(() => (options.colours === "white" ? ["U"] : options.colours === "whiteYellow" ? ["U", "D"] : undefined), [options.colours]);
 
-  /** The question each method was last asked (`wanted`). */
-  const [asked, setAsked] = useState<Partial<Record<Method, string>>>({});
-  const askedRef = useRef<Partial<Record<Method, string>>>({});
-  /** One method's analysis, unless that's what it was last asked. An answer counts while nothing newer was. */
-  const run = useCallback(<T,>(m: Method, question: string, job: () => Promise<T>, result: (v: T) => Partial<Results>) => {
-    if (askedRef.current[m] === question) return;
-    askedRef.current[m] = question;
-    setAsked({ ...askedRef.current });
-    const current = () => askedRef.current[m] === question;
-    setResults((r) => ({ ...r, [m]: null }));
-    setPicked((p) => ({ ...p, [m]: null }));
-    setFailed((f) => ({ ...f, [m]: undefined }));
-    setBusy((b) => [...b.filter((x) => x !== m), m]);
-    job()
-      .then(
-        (v) => current() && setResults((r) => ({ ...r, ...result(v) })),
-        (e: unknown) => {
-          if (!current()) return;
-          askedRef.current[m] = undefined; // opening the tab again asks again
-          setFailed((f) => ({ ...f, [m]: `${METHOD_LABEL[m]}: ${e instanceof Error ? e.message : String(e)}` }));
-          setBusy((b) => b.filter((x) => x !== m));
-        },
-      )
-      .finally(() => current() && setBusy((b) => b.filter((x) => x !== m)));
+  // Each method's analysis: the latest question asked of it wins (logic/latestAnswers). `asked`: the question each was last asked (`wanted`).
+  const [{ results, asked, busy, failed }, setAnswers] = useState<Answers<Found>>({ results: NOTHING_FOUND, asked: {}, busy: [], failed: {} });
+  const answers = useRef<LatestAnswers<Found> | null>(null);
+  answers.current ??= latestAnswers<Found>(NOTHING_FOUND, setAnswers);
+  /** One method's analysis, unless that's what it was last asked. */
+  const run = useCallback(<M extends Method>(m: M, question: string, job: () => Promise<Found[M]>) => {
+    if (answers.current!.ask(m, question, job, METHOD_LABEL[m])) setPicked((p) => ({ ...p, [m]: null }));
   }, []);
   const valid = useMemo(() => {
     const text = scramble.trim();
@@ -207,9 +189,9 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   useEffect(() => {
     if (!valid) return;
     const analyzer = cubecoreAnalyzer();
-    if (method === "cfop") run("cfop", key, () => analyzer.analyze(valid, { ...cfopOptions, crosses }), (v) => ({ cfop: v }));
-    else if (method === "roux") run("roux", key, () => analyzer.analyzeRoux(valid, { bottoms: crosses }), (v) => ({ roux: v }));
-    else run("zz", key, () => analyzer.analyzeZZ(valid, { start: options.zz, crosses }), (v) => ({ zz: v }));
+    if (method === "cfop") run("cfop", key, () => analyzer.analyze(valid, { ...cfopOptions, crosses }));
+    else if (method === "roux") run("roux", key, () => analyzer.analyzeRoux(valid, { bottoms: crosses }));
+    else run("zz", key, () => analyzer.analyzeZZ(valid, { start: options.zz, crosses }));
     // `key` stands for the options.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valid, method, key, run]);

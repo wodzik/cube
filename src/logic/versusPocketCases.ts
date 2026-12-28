@@ -19,7 +19,7 @@ import type { VersusCase } from "./versusCases";
 /** The sets a 2x2 case can come from, in the picker's order. */
 const SET_IDS = ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-ortega-pbl"] as const satisfies readonly PocketSet[];
 export type PocketSetId = (typeof SET_IDS)[number];
-export const POCKET_SETS: readonly { id: PocketSetId; label: string }[] = SET_IDS.map((id) => ({ id, label: pocketSetLabel(id) }));
+export const VERSUS_POCKET_SETS: readonly { id: PocketSetId; label: string }[] = SET_IDS.map((id) => ({ id, label: pocketSetLabel(id) }));
 
 /** Which sets a 2x2 case can come from (never empty). */
 export interface PocketPool {
@@ -32,7 +32,6 @@ export function sanitizePocketPool(raw: Partial<PocketPool> | null | undefined):
   const sets = Array.isArray(raw?.sets) ? SET_IDS.filter((id) => (raw.sets as string[]).includes(id)) : [];
   return sets.length ? { sets } : DEFAULT_POCKET_POOL;
 }
-
 
 /**
  * The case an algorithm solves, as it is recognised — bottom colour down, the
@@ -48,7 +47,7 @@ const pick = <T,>(xs: readonly T[], random: () => number) => xs[Math.floor(rando
 /** A random case from the pool — one set at random, then one of its shown cases, from a random side. */
 export function generatePocketCase(pool: PocketPool, random: () => number = Math.random): VersusCase {
   // Among the pool's sets that have a case to show (a set may be all hidden).
-  const sets = POCKET_SETS.filter((s) => pool.sets.includes(s.id))
+  const sets = VERSUS_POCKET_SETS.filter((s) => pool.sets.includes(s.id))
     .map((set) => ({ set, cases: caseList(set.id).cases().filter((c) => !c.hidden && getDefaultVariant(c)?.alg.trim()) }))
     .filter((s) => s.cases.length);
   if (!sets.length) throw new Error("No cases to draw from: every case of the chosen sets is hidden");
