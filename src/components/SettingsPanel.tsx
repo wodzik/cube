@@ -20,8 +20,8 @@ import { RotateCcw, Trash2, Download, Upload, CheckCircle2, Bluetooth, ChevronDo
 import { SKINS } from "@wodzik/cubecore/render";
 import { skinForCube } from "@wodzik/cubecore/bluetooth";
 import { type KnownCube, cubeName, forgetCube, listCubes, onCubesChange, updateCube } from "../services/cubeRegistry";
-import { clearSolveHistory, getSolves, gyroTracksBackupEntry, importGyroTracks, pruneGyroTracks, importSolvesToIndexedDb, solveStorageMode, solvesBackupEntry } from "../services/solveStore";
-import { GYRO_TRACKS_ENTRY, exportBackup, gyroTracksOf, importBackup, splitSolves } from "../services/storageKeys";
+import { clearSolveHistory, getSolves } from "../services/solveStore";
+import { backupOfEverything, restoreBackup } from "../services/backup";
 import { APP_LOGO, type StoredLogo, addLogo, listLogos, onLogosChange, removeLogo } from "../services/logoStore";
 import { getTrainerAttempts } from "../services/trainerStore";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -31,7 +31,7 @@ import { GYRO_SMOOTHING_LEVELS, type GyroSmoothing, useGyro, useGyroSmoothing } 
 import { SLICE_MOVES, WIDE_MOVES, setMoveReading, useMoveReading } from "../hooks/useMoveReading";
 import { useShareRotations } from "../hooks/useShareRotations";
 import { setTurningHand, useTurningHand } from "../hooks/useTurningHand";
-import { listGroups, migrateAlgorithmStorage, resetAlgorithmStorageMigration, resetBuiltInGroup } from "../services/algGroupRegistry";
+import { listGroups, resetBuiltInGroup } from "../services/algGroupRegistry";
 import { lookForCube, resolveSkin, useCubeLook, type CubeLook, type SkinName } from "../hooks/useCubeLook";
 import { CubeVisualisation } from "./CubeVisualisation";
 
@@ -526,17 +526,7 @@ function KnownCubeCard({
 }
 
 async function exportData(): Promise<void> {
-  const backup = exportBackup();
-  // Solves in IndexedDB (ADR 8): the backup carries them under nact_solves_v2, as before — old builds import it too.
-  const solves = solvesBackupEntry();
-  if (solves !== null) {
-    backup.entries.nact_solves_v2 = solves;
-    delete backup.entries.nact_solves;
-  }
-  // Their gyro tracks (GLOSSARY), for the replays — an entry old builds leave out.
-  const tracks = await gyroTracksBackupEntry().catch(() => null);
-  if (tracks !== null) backup.entries[GYRO_TRACKS_ENTRY] = tracks;
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(await backupOfEverything(), null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -545,30 +535,7 @@ async function exportData(): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-async function importData(file: File): Promise<void> {
-  const text = await file.text();
-  const data: unknown = JSON.parse(text);
-  if (solveStorageMode() === "idb") {
-    // Solves in IndexedDB (ADR 8): its solves (if any) go straight there — bigger than localStorage would hold — the rest as before.
-    // All or nothing: if the rest fails (quota, a bad file), the solves go back as they were.
-    const { solves, rest } = splitSolves(data);
-    const undo = solves.v2 !== undefined || solves.old !== undefined ? await importSolvesToIndexedDb(solves.v2, solves.old) : null;
-    try {
-      importBackup(rest);
-    } catch (err) {
-      await undo?.();
-      throw err;
-    }
-    // Gyro tracks (not a localStorage key: importBackup leaves them out).
-    const tracks = gyroTracksOf(data);
-    if (tracks) await importGyroTracks(tracks).catch((err) => console.error("act: the backup's gyro tracks couldn't be imported", err));
-    // The replaced solves' tracks go (once the import can't be undone any more).
-    if (undo) await pruneGyroTracks().catch((err) => console.error("act: old gyro tracks couldn't be removed", err));
-  } else importBackup(data);
-  // A backup from before built-in sets became read-only: move it to the current storage.
-  resetAlgorithmStorageMigration();
-  migrateAlgorithmStorage();
-}
+const importData = async (file: File): Promise<void> => restoreBackup(JSON.parse(await file.text()));
 
 function SettingsRow({
   title,

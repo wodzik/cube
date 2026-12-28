@@ -26,7 +26,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_solves", backup: true },
   // Solves moved to IndexedDB (ADR 8): when; from then on the two keys above are a frozen copy.
   { key: "nact_solves_in_idb", backup: false },
-  // A backup entry, not a localStorage key: the gyro tracks in IndexedDB (written and read by SettingsPanel).
+  // A backup entry, not a localStorage key: the gyro tracks in IndexedDB (written and read by services/backup).
   { key: "nact_gyro_tracks", backup: false },
   { key: "nact_sessions", backup: true },
   { key: "nact_next_scramble", backup: false },
