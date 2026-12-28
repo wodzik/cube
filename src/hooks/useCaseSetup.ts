@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type State, formatAlg, statesEqual } from "@wodzik/cubecore/core";
-import { type CaseSetup, type SetupList, doneAfter, planCaseSetup } from "../logic/caseSetup";
+import { type CaseSetup, type SetupList, doneAfter, isPocketList, planCaseSetup, pocketSetupSolver } from "../logic/caseSetup";
 import { sequenceProgress } from "../logic/cubecoreSequence";
 import { heldMoves } from "../logic/frameView";
 import { cubecoreSolver } from "../services/cubecoreSolver";
@@ -27,6 +27,8 @@ const ON_CUBE_CONFIG: SessionConfig = {
   useInspection: false,
   inspectionSeconds: 15,
 };
+
+const solverOf = (list: SetupList) => (isPocketList(list) ? pocketSetupSolver : cubecoreSolver());
 
 /** Off the shown moves for this long: new ones, from where the cube is. */
 const REPLAN_MS = 700;
@@ -86,7 +88,7 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
     for (let i = 0; i < TRIES; i++) {
       const from = now();
       if (!from) return;
-      const path = await cubecoreSolver().solveBetween(from, to.caseState);
+      const path = await solverOf(to.list).solveBetween(from, to.caseState);
       if (planRef.current !== plan) return;
       if (unless !== Infinity && phaseRef.current !== "setup") return; // found the way meanwhile
       const current = now();
@@ -134,7 +136,7 @@ export function useCaseSetup(options: CaseSetupOptions): CaseSetupHandle {
     if (!c || !from) return;
     void (async () => {
       try {
-        const planned = await planCaseSetup(c.list, c.case_, c.frame, from, cubecoreSolver());
+        const planned = await planCaseSetup(c.list, c.case_, c.frame, from, solverOf(c.list));
         if (planRef.current !== plan) return;
         if (planned) await followRef.current(planned, plan);
         else setError("Can't set this case up — if the cube shown isn't yours, solve it and press Cube options → Mark as solved");

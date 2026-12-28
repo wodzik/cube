@@ -71,10 +71,10 @@ import { usePuzzle } from "../hooks/usePuzzle";
 import { setupFor } from "../logic/puzzle";
 import type { DrillRequest } from "../services/drillNav";
 import { useCaseSetup } from "../hooks/useCaseSetup";
-import { type CaseMatch, type Followed, doneAfter, matchCase, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
+import { type CaseMatch, type Followed, doneAfter, isPocketList, matchCase, pocketSlipped, setupListOf, wayFollowed, waysOf, waysToDo } from "../logic/caseSetup";
 import { BOTTOM_COLOURS, frameForBottom, trainerById } from "../logic/trainerCatalog";
 import { defaultBottom, readCaseSetupPrefs, saveCaseSetupPrefs } from "../services/caseSetupPrefs";
-import { type Face, buildMask } from "@wodzik/cubecore/core";
+import { type Face, IDENTITY_FRAME, buildMask } from "@wodzik/cubecore/core";
 import { useToLearn, useToLearnCases } from "../hooks/useToLearn";
 import { setToLearn } from "../services/toLearnStore";
 import { useWeakCases } from "../hooks/useWeakCases";
@@ -439,17 +439,18 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   /** The list, when its cases can be set up on a cube. */
   const setupList = useMemo(() => setupListOf(group, activeSubgroupId), [group, activeSubgroupId]);
   const { connected } = useSmartCube();
-  // (3x3 only: leading the cube into a case goes through the 3x3 solver.)
-  const onCube = puzzle === "3x3" && setupPrefs.on && !!setupList && connected;
+  const onCube = setupPrefs.on && !!setupList && connected;
+  /** A 2x2's list: no hold to ask for, no colour down to choose (logic/caseSetup). */
+  const pocketSetup = !!setupList && isPocketList(setupList);
   const setupMethod = group === "cmll" ? "Roux" : "CFOP";
   const bottomColour = useMemo(
     () => (setupList && setupPrefs.on ? (setupPrefs.bottom[setupMethod] ?? defaultBottom(setupMethod)) : "U"),
     [setupList, setupPrefs, setupMethod],
   );
-  const setupFrame = frameForBottom(bottomColour);
+  const setupFrame = pocketSetup ? IDENTITY_FRAME : frameForBottom(bottomColour);
   const setupMask = useMemo(
-    () => (setupList ? buildMask(trainerById(setupList.set)!.mask("solved", setupList.slot ? [setupList.slot] : []), setupFrame) : null),
-    [setupList, setupFrame],
+    () => (setupList && !pocketSetup ? buildMask(trainerById(setupList.set)!.mask("solved", setupList.slot ? [setupList.slot] : []), setupFrame) : null),
+    [setupList, pocketSetup, setupFrame],
   );
   /** The last attempt on the cube; kept while the next case is set up. */
   const [cubeResult, setCubeResult] = useState<{ caseName: string; executionMs: number; recognitionMs: number; variantName: string | null; other: boolean } | null>(null);
@@ -496,7 +497,10 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     const log = done.moveLog.map((m) => m.move);
     const moves = log.slice(0, doneAfter(caseSetup.setup, log) ?? log.length);
     const match: CaseMatch = matchCase(caseSetup.setup, currentCase.algList.map((v) => v.alg), moves, currentCase.algList.indexOf(variant));
-    const used = match.variantIndex === null ? null : currentCase.algList[match.variantIndex];
+    // A 2x2's moves aren't told from one algorithm to another where they aren't written in its cube's own turns: the drilled one's, then — slipped where there were far more of them.
+    const assumed = match.variantIndex === null && pocketSetup;
+    const used = assumed ? variant : match.variantIndex === null ? null : currentCase.algList[match.variantIndex];
+    const hadErrors = assumed ? pocketSlipped(variant.alg, moves) : match.hadErrors;
     // Up to the algorithm's first move: the AUF is part of recognising the case.
     const startedAt = done.moveLog[Math.min(match.auf, moves.length - 1)].timestamp;
     const executionMs = done.endTime! - startedAt;
@@ -505,7 +509,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     if (used)
       caseList(group, activeSubgroupId).recordAttempt(currentCase.name, used.id, {
         time: executionMs / 1000,
-        hadErrors: match.hadErrors,
+        hadErrors,
         source: "training",
         onCube: algorithmMark(group, used.alg),
         cube: activeCubeId(),
@@ -515,7 +519,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       });
     // Your own way says nothing about knowing the algorithm: neither a pass nor a miss.
     if (weakOn && used) {
-      weak.record(currentCase, { executionMs, recognitionMs, hadErrors: match.hadErrors, hinted }, used.id);
+      weak.record(currentCase, { executionMs, recognitionMs, hadErrors, hinted }, used.id);
       if (hinted) setHintedCases((names) => new Set([...names].filter((name) => name !== currentCase.name)));
     }
     setCubeResult({ caseName: currentCase.name, executionMs, recognitionMs: looked, variantName: used?.name ?? null, other: !!used && used.id !== variant.id });
@@ -756,7 +760,9 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         ? "Recognise the case and solve it"
         : state.phase === "active"
           ? null
-          : `${cubeResultText ? `${cubeResultText} — next: hold` : "Hold"} ${colourName(setupFrame.face.D)} down, ${colourName(setupFrame.face.F)} in front, and do the moves above`;
+          : pocketSetup
+            ? `${cubeResultText ? `${cubeResultText} — next: do` : "Do"} the moves above without turning the cube over, then turn it so the finished side is down`
+            : `${cubeResultText ? `${cubeResultText} — next: hold` : "Hold"} ${colourName(setupFrame.face.D)} down, ${colourName(setupFrame.face.F)} in front, and do the moves above`;
 
   const hintText = weakOn && !currentCase
     ? learnOn ? "Nothing left to learn here" : "That's it for today"
@@ -772,7 +778,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   const setupControls = (
     <>
-      {setupList && setupPrefs.on && (
+      {setupList && !pocketSetup && setupPrefs.on && (
         <div className="flex items-center gap-0.5" role="group" aria-label="Colour down">
           {BOTTOM_COLOURS.map(([face, name, colour]) => (
             <button
@@ -853,7 +859,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
               ? learnOn ? "Nothing left to learn here" : "No weak cases left for today"
               : "No case selected"
             : onCube
-              ? (caseSetup.error ?? (settingUp ? "Working out the moves…" : asking ? "The case is on your cube" : ways.length ? "Your own way — it ends when the step is done" : "This algorithm doesn't solve the case"))
+              ? (caseSetup.error ?? (settingUp ? "Working out the moves…" : asking ? "The case is on your cube" : ways.length || pocketSetup ? "Your own way — it ends when the step is done" : "This algorithm doesn't solve the case"))
               : undefined
         }
         loadingSpinner={onCube && currentCase ? settingUp && !caseSetup.error : !weakOn}

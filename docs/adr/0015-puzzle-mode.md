@@ -14,7 +14,8 @@
 ## Consequences
 - Nothing 3x3 is reachable in 2x2 mode and the other way round; switching is one click, or connecting the other cube.
 - An app version from before this refuses a 2x2 share link (unknown flag) and would show 2x2 sessions as 3x3 ones.
-- Not yet for the 2x2: a step's cost and easiest algorithm, detours and To learn, cases set up on the cube, rotations from a gyroscope.
+- Not yet for the 2x2: rotations from a gyroscope. (A step's cost and easiest algorithm, detours and To learn, cases set up on the cube came later: ADR 16, GLOSSARY.)
+- A 2x2 case set up on the cube (logic/caseSetup): led there by cubecore's `pocketWay` (R, U, F turns, a corner kept in place), not the 3x3 solver. Which of the case's algorithms an attempt was is told only where the algorithm is written in the turns the cube reports; otherwise the attempt goes to the drilled one — a slip where it took a detour's worth of turns more.
 - Analyze on a 2x2 (cubecore 0.2.6) is a page of its own: a scramble by Ortega, CLL and EG, the first side in each colour by cubecore's shortest way, the rest by the cases of the user's sets with their default algorithms, done as cubecore says (`pocketSolveWith`, `pocketOrientWith`). Lines are compared by turns of faces; no worker (a 2x2's tables take a second, once).
 - Steps of a 2x2 solve came later (cubecore 0.2.5, `pocketSteps`): told from the solve's moves, with no method asked for and nothing stored — a solve keeps `cfop`, `roux` and `lbl` empty, and its steps and cases are worked out when shown (`logic/pocketSolveSteps`), so solves made before have them too. A case is the one whose default algorithm does the step's start position, from any hold: no recogniser per set. Stats on a 2x2 is a page of its own over them.
 - How real 2x2 cubes report turns (the Weipo reports only R, U and F) is untested on hardware: following an algorithm written with L, D or B turns may not match what the cube says.

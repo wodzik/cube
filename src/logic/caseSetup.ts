@@ -11,27 +11,36 @@
  * it's held. Pure but for the solver, which comes in as a port.
  */
 
-import { type Frame, FRAMES, IDENTITY_FRAME, type Move, type MoveFamily, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
+import { type Frame, FRAMES, IDENTITY_FRAME, type Move, type MoveFamily, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, isPocketSolved, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, OLL_CASES, PLL_CASES } from "@wodzik/cubecore/cfop";
 import { cmll, cmllCaseState } from "@wodzik/cubecore/roux";
-import type { SolverClient } from "@wodzik/cubecore/solve";
+import { type SolverClient, pocketOriented, pocketWay } from "@wodzik/cubecore/solve";
+import { caseList } from "../services/caseList";
 import type { AlgorithmCase } from "../types/algorithm";
 import type { SolveRecord } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
+import { DETOUR_MIN_OVER, DETOUR_RATIO } from "./detour";
 import { type SequenceTarget, sequenceProgress } from "./cubecoreSequence";
 import { algorithmKey, startsRotated } from "./algorithmTurns";
 import { SLOT_SUBGROUP } from "./solveCases";
 import { BOTTOM_COLOURS } from "./trainerCatalog";
 
+/** A 2x2's sets: each can be set up on its cube. */
+const POCKET_SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const;
+export type PocketSetupSet = (typeof POCKET_SETS)[number];
+/** A 2x2's list: its cube has no centres and isn't felt being turned as a whole — no hold is asked for, and a step is done however it is held. */
+export const isPocketList = (list: Pick<SetupList, "set">): list is { set: PocketSetupSet } => (POCKET_SETS as readonly string[]).includes(list.set);
+
 /** The case lists a cube can be set up for. */
 export interface SetupList {
-  set: "oll" | "pll" | "cmll" | "f2l";
+  set: "oll" | "pll" | "cmll" | "f2l" | PocketSetupSet;
   /** F2L: the slot the pair goes into. */
   slot?: F2LSlot;
 }
 
 export function setupListOf(group: string, subgroup: string | null): SetupList | null {
   if (group === "oll" || group === "pll" || group === "cmll") return { set: group };
+  if ((POCKET_SETS as readonly string[]).includes(group)) return subgroup ? null : { set: group as PocketSetupSet };
   if (group !== "f2l") return null;
   const slot = (Object.keys(SLOT_SUBGROUP) as F2LSlot[]).find((s) => SLOT_SUBGROUP[s] === subgroup);
   return slot ? { set: "f2l", slot } : null;
@@ -53,6 +62,8 @@ export const SETUP_CANDIDATES = 40;
 
 /** Is the step done (a last layer: up to its final U turn)? */
 export function stepDone({ list, frame }: Pick<CaseSetup, "list" | "frame">, state: State): boolean {
+  // A 2x2: Ortega's OLL — the top one colour over a side of one; the others — solved.
+  if (isPocketList(list)) return list.set === "2x2-ortega-oll" ? pocketOriented(state) : isPocketSolved(state);
   const s = view(state, frame);
   if (list.set === "cmll") return cmll(s);
   if (list.set === "pll") return checks.solvedUpToAuf(s);
@@ -78,6 +89,7 @@ const before = (solution: string, rest: State = solvedState()) => applyMoves(res
 export function caseStates(list: SetupList, case_: AlgorithmCase, random: () => number = Math.random): State[] {
   const angle = pick(AUFS, random);
   const some = (make: () => State) => Array.from({ length: SETUP_CANDIDATES }, make);
+  if (isPocketList(list)) return pocketCaseStates(list, case_, random);
   if (list.set === "pll") {
     const alg = PLL_CASES.find((c) => c.id === case_.name)?.alg;
     return alg ? AUFS.map((after) => before(`${angle} ${alg} ${after}`)) : [];
@@ -113,7 +125,41 @@ export function caseStates(list: SetupList, case_: AlgorithmCase, random: () => 
   return [];
 }
 
+/** A 2x2 case's states, the side made first down: the position its default algorithm does, at any turn of the top. */
+function pocketCaseStates(list: { set: PocketSetupSet }, case_: AlgorithmCase, random: () => number): State[] {
+  const alg = getDefaultVariant(case_)?.alg.replace(/[()[\]]/g, " ").trim();
+  if (!alg) return [];
+  try {
+    if (list.set !== "2x2-ortega-oll") return AUFS.flatMap((angle) => AUFS.map((after) => before(`${angle} ${alg} ${after}`))).filter((s) => !isPocketSolved(s));
+    // Ortega's OLL: what it leaves — any of the PBL's cases (or none), at any turn — under it.
+    const rests = ["", ...pocketRestAlgs()];
+    return Array.from({ length: SETUP_CANDIDATES }, () => {
+      const rest = before(`${pick(AUFS, random)} ${pick(rests, random)} ${pick(AUFS, random)}`);
+      // (The algorithm by itself: a whole-cube turn it ends with isn't the rest's.)
+      return before(`${pick(AUFS, random)} ${alg}`, rest);
+    }).filter((s) => !pocketOriented(s));
+  } catch {
+    return [];
+  }
+}
+/** Ortega's PBL algorithms, as the user has them. */
+const pocketRestAlgs = (): string[] =>
+  caseList("2x2-ortega-pbl")
+    .cases()
+    .flatMap((c) => getDefaultVariant(c)?.alg.replace(/[()[\]]/g, " ").trim() || []);
+
 export type SetupSolver = Pick<SolverClient, "solveBetween">;
+
+/** A 2x2's way between two positions: the same cube however it is turned (cubecore `pocketWay`). */
+export const pocketSetupSolver: SetupSolver = {
+  solveBetween: async (from, to) => {
+    try {
+      return pocketWay(from, to);
+    } catch {
+      return null;
+    }
+  },
+};
 
 /** The case set up from `from` with the fewest moves; null when it can't be made out. */
 export async function planCaseSetup(list: SetupList, case_: AlgorithmCase, frame: Frame, from: State, solver: SetupSolver, random?: () => number): Promise<CaseSetup | null> {
@@ -123,7 +169,9 @@ export async function planCaseSetup(list: SetupList, case_: AlgorithmCase, frame
   paths.forEach((p, i) => {
     if (p && (best < 0 || p.length < paths[best]!.length)) best = i;
   });
-  return best < 0 ? null : { list, frame, caseState: states[best] };
+  if (best < 0) return null;
+  // A 2x2 is led to the case turned as its cube reports it (a corner kept in place): the state its moves are then made from.
+  return { list, frame, caseState: isPocketList(list) ? applyMoves(from, paths[best]!) : states[best] };
 }
 
 // ─── following an algorithm, and telling which one was done ───
@@ -328,6 +376,29 @@ export function matchCase(setup: CaseSetup, algs: readonly string[], moves: read
     if (i < most) for (const m of parseAlg(moves[i])) s = applyMove(s, m);
   }
   return { variantIndex: slipped.index, hadErrors: true, auf };
+}
+
+/**
+ * A 2x2's attempt that wasn't told to be one of the case's algorithms: were
+ * there far more turns than the drilled one has (a detour's measure, turns
+ * of the top at the ends aside)?
+ */
+export function pocketSlipped(alg: string, moves: readonly string[]): boolean {
+  const top = (m: Move) => m.family === "U" || m.family === "D";
+  const own = (ms: Move[]) => {
+    let from = 0;
+    let to = ms.length;
+    while (from < to && top(ms[from]!)) from++;
+    while (to > from && top(ms[to - 1]!)) to--;
+    return to - from;
+  };
+  try {
+    const length = own(toFaceTurns(parseAlg(alg.replace(/[()[\]]/g, " "))).moves);
+    const made = own(canonical(moves.flatMap((m) => parseAlg(m))));
+    return made >= length * DETOUR_RATIO && made - length >= DETOUR_MIN_OVER;
+  } catch {
+    return true;
+  }
 }
 
 // ─── how the cube is held ───
