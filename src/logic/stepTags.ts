@@ -416,8 +416,8 @@ function takenWith(timings: readonly StageTiming[], i: number): number {
 
 /** The solver's question for a step with the pairs that went in with it (solverRequests: `withTakenKey`). */
 export const withTakenKey = (stage: string): string => `${stage}+taken`;
-/** From a cross, more pairs than this take the solver too long with one pair's tables. */
-const MOST_TAKEN_WITH_CROSS = 2;
+/** More pairs to put in than this take the solver too long with one pair's tables (three: ten seconds and up, and it answers one question at a time). */
+const MOST_PAIRS_ASKED = 2;
 
 /**
  * The step and the pairs that went in with it as one stage: the cube turned so
@@ -432,6 +432,7 @@ function withTakenRequest(state: State, frame: Frame, moves: readonly string[]):
   // (None put in: a pair that was in from the scramble and stayed through the cross — kept, then.)
   const put = after.find((p) => !before.has(p)) ?? after[0];
   if (!put || !checks.crossSolved(view(end, frame))) return null;
+  if (after.filter((p) => !before.has(p)).length > MOST_PAIRS_ASKED) return null;
   const turned = frameWithSlotAtFR(frame, put);
   const keep = (checks.solvedPairs(view(end, turned)) as F2LSlot[]).filter((p) => p !== "FR");
   return { stage: pairStage(keep), state, frame: turned };
@@ -440,16 +441,17 @@ function withTakenRequest(state: State, frame: Frame, moves: readonly string[]):
 /** What the solver has to find for this solve: its cross, the pairs done from none of the sets' cases, and each step that took the next pair(s) with them. */
 export function solverRequests(record: SolveRecord, boundaries: readonly StageBoundary[], timings: readonly StageTiming[], cases: Readonly<Record<string, StageCase>>): Record<string, SolverRequest> {
   const out: Record<string, SolverRequest> = {};
+  // (Asked last: the steps' own references aren't to wait for them.)
+  const withTaken: Record<string, SolverRequest> = {};
   for (const [i, t] of timings.entries()) {
     if (t.moveCount === 0) continue;
     if (t.stage !== "cross" && !PAIR_STAGES.includes(t.stage)) continue;
     const at = startOf(record, t, boundaries, {});
     if (!at) continue;
     const { state, frame } = at;
-    const taken = takenWith(timings, i);
-    if (taken && (t.stage !== "cross" || taken <= MOST_TAKEN_WITH_CROSS)) {
+    if (takenWith(timings, i)) {
       const request = withTakenRequest(state, frame, t.moves);
-      if (request) out[withTakenKey(t.stage)] = request;
+      if (request) withTaken[withTakenKey(t.stage)] = request;
     }
     if (t.stage === "cross") {
       out.cross = { stage: CFOP_TRAINERS.cross() as StageDef, state, frame };
@@ -464,7 +466,7 @@ export function solverRequests(record: SolveRecord, boundaries: readonly StageBo
     const turned = frameWithSlotAtFR(frame, c.slot);
     out[t.stage] = { stage: pairStage(checks.solvedPairs(view(state, turned)) as F2LSlot[]), state, frame: turned };
   }
-  return out;
+  return { ...out, ...withTaken };
 }
 
 const inverse = (frame: Frame): Frame => FRAMES.find((f) => (Object.keys(frame.face) as Face[]).every((x) => f.face[frame.face[x]] === x))!;

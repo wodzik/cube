@@ -86,13 +86,18 @@ describe("the shortest way through a step and the pairs that went in with it", (
   it("an XCross: asked of the solver, it does the cross and that pair, and is on the verdict beside the cross alone", () => {
     const { requests, solved, verdicts } = read(XCROSS);
     const r = requests[withTakenKey("cross")]!;
-    expect(Object.keys(requests).sort()).toEqual(["cross", "cross+taken"]);
+    // After the steps' own references: those aren't to wait for it.
+    expect(Object.keys(requests).at(-1)).toBe("cross+taken");
+    expect(Object.keys(requests)).toContain("cross");
     const both = solved[withTakenKey("cross")]!;
     const end = view(applyMoves(r.state, both), r.frame);
     expect(checks.crossSolved(end)).toBe(true);
     expect(checks.solvedPairs(end)).toContain("FR");
     const v = verdicts.cross!;
     expect(v.withTaken!.length).toBe(both.length);
+    // As the verdict writes it (in the step's hold) it does the same.
+    const held = applyMoves(view(r.state, v.withTaken!.hold), v.withTaken!.moves);
+    expect([checks.crossSolved(held), checks.solvedPairs(held).length]).toEqual([true, 1]);
     // No shorter than the cross alone, no longer than what was done.
     expect(both.length).toBeGreaterThanOrEqual(v.reference!.length);
     expect(both.length).toBeLessThanOrEqual(v.count);

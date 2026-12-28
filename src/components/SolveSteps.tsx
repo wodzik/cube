@@ -201,14 +201,16 @@ function MoveCount({ count, verdict, freeing = 0 }: { count: number; verdict?: S
   const preAuf = preAufOf(verdict, count);
   const apart = preAuf || freeing;
   return (
-    <span className={`whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={`${preAuf ? `${PRE_AUF_TITLE} ` : freeing ? `${FREEING_TITLE} ` : ""}${gradeTitle(grade, verdict)}`}>
+    <span className={`inline-block text-right whitespace-nowrap text-xs font-semibold tabular-nums rounded-md px-1.5 py-0.5 ${grade ? GRADE_LOOK[grade].look : "bg-white/[0.05] text-gray-300"}`} title={`${preAuf ? `${PRE_AUF_TITLE} ` : freeing ? `${FREEING_TITLE} ` : ""}${gradeTitle(grade, verdict)}`}>
       {countText(count, apart)} {count === 1 ? "move" : "moves"}
       {grade === "longer" || grade === "detour" ? <span className="opacity-80"> (+{verdict!.over})</span> : null}
       {/* The next pair came with it and it's no detour: nothing over to show — what the step takes alone instead. */}
       {verdict?.taken && verdict.reference && grade !== "detour" ? (
-        <span className="opacity-70 font-normal">
-          {" "}
-          ({compared(verdict).ref} alone{verdict.withTaken ? `, ${verdict.withTaken.length} with the ${verdict.taken > 1 ? "pairs" : "pair"}` : ""})
+        // (Phones: on a line of its own — beside the count it leaves the step's name no room.)
+        <span className="block sm:inline opacity-70 font-normal">
+          <span className="hidden sm:inline"> (</span>
+          {compared(verdict).ref} alone{verdict.withTaken ? ` · ${verdict.withTaken.length} both` : ""}
+          <span className="hidden sm:inline">)</span>
         </span>
       ) : null}
     </span>
@@ -469,7 +471,7 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                     label={`With the ${verdict.taken! > 1 ? "pairs" : "pair"} (${sizeText(verdict.withTaken)})`}
                     solution={verdict.withTaken}
                     onShow={(s) => onShow(timing, s)}
-                    title="The shortest way through this step and the next pair that came with yours, together"
+                    title={`The shortest way through this step that has the ${verdict.taken! > 1 ? "pairs" : "pair"} in at its end too, as yours did`}
                   />
                 )}
                 {verdict?.reference && (verdict.over > 0 || !!verdict.taken) && !sameWay(verdict.reference, easiest) && (
