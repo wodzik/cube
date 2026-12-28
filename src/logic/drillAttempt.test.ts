@@ -103,7 +103,7 @@ describe("an attempt on the cube", () => {
   it("only turns of the top, then turns after the case was done: the time starts within the attempt's own moves", () => {
     // A solved-but-for-the-AUF case: one U does it; what follows isn't the attempt's.
     const setup = at(PLL, "", "U'");
-    const moveLog = log(["U", "R", "R'"]);
+    const moveLog = log([...quarter("U"), ...quarter("R R'")]);
     const out = attemptOnCube({ setup, algs: [T], drilled: 0, pocket: false, moveLog, endTime: 4000, readyTime: 1000 }, plain);
     expect(out.executionMs).toBe(4000 - moveLog[0].timestamp);
   });
@@ -136,9 +136,10 @@ describe("an attempt on a 2x2, its moves not told to be an algorithm", () => {
   });
 
   it("an algorithm that was followed is itself, slips and all — not judged by its turns", () => {
-    const followed = log(quarter(SUNE));
+    // The Sune in the cube's own turns, three stray F F' in the middle: fourteen turns, which by their number alone would pass as clean.
+    const followed = log("R U R' F F' F F' F F' U R U U R'".split(" "));
     const out = attemptOnCube({ setup: setup(), algs: [SUNE], drilled: 0, pocket: true, moveLog: followed, endTime: 9000, readyTime: 500 }, plain);
-    expect(out).toMatchObject({ used: 0, hadErrors: false });
+    expect(out).toMatchObject({ used: 0, hadErrors: true });
   });
 
   it("a 3x3's moves are told apart: no algorithm followed is nobody's time, however many turns", () => {

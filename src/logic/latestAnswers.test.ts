@@ -104,6 +104,33 @@ describe("the latest question wins", () => {
     expect(answers.now.results.cfop).toBe(5);
   });
 
+  it("one subject done or failed while another is out: the other is still busy, and what is known of it stays", async () => {
+    const { answers } = store();
+    const a = job<number>();
+    const r = job<string>();
+    // (The same words asked of both: each is its own question.)
+    answers.ask("cfop", "q", a.run, "CFOP");
+    answers.ask("roux", "q", r.run, "Roux");
+    a.resolve(1);
+    await settled();
+    expect(answers.now.busy).toEqual(["roux"]);
+    expect(answers.now.results).toEqual({ cfop: 1, roux: null });
+    const again = job<number>();
+    answers.ask("cfop", "q2", again.run, "CFOP");
+    r.reject(new Error("no"));
+    await settled();
+    expect(answers.now.busy).toEqual(["cfop"]);
+    expect(answers.now.failed.roux).toBe("Roux: no");
+    again.resolve(2);
+    await settled();
+    const fails = job<string>();
+    answers.ask("roux", "q", fails.run, "Roux");
+    fails.reject(new Error("again"));
+    await settled();
+    expect(answers.now.results).toEqual({ cfop: 2, roux: null });
+    expect(answers.now.busy).toEqual([]);
+  });
+
   it("an older question failing says nothing; what fails needn't be an Error", async () => {
     const { answers } = store();
     const old = job<number>();
