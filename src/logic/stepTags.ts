@@ -38,7 +38,7 @@
 import { FRAMES, type Face, type Frame, type Move, type StageDef, type State, applyMoves, checks, effectKey, formatAlg, moveCount, moveKind, parseAlg, simplify, toFaceTurns, transformMoves, view } from "@wodzik/cubecore/core";
 import { CFOP_TRAINERS, type F2LSlot } from "@wodzik/cubecore/cfop";
 import { type CostRule, type TurningHand, algCost } from "./algCost";
-import { DETOUR_MIN_OVER, DETOUR_RATIO } from "./detour";
+import { DETOUR_MIN_OVER, DETOUR_RATIO, isDetour } from "./detour";
 import type { SolveRecord } from "../types/solve";
 import { SLOT_SUBGROUP, type StageCase, algorithmsOf, isRealCase, stageStartOf } from "./solveCases";
 import type { StageTiming } from "./stageDetection/stageTiming";
@@ -527,7 +527,7 @@ export function stepVerdicts(
           // (what they'd have taken isn't known: a pair's usual, and no less than this step's — a short
           // reference mustn't make two pairs in ten turns one).
           const allowed = length + taken * Math.max(length, PAIR_WORTH);
-          if (!done?.straight && body >= allowed * DETOUR_RATIO && body - allowed >= DETOUR_MIN_OVER) {
+          if (!done?.straight && isDetour(body, allowed)) {
             moveTag = "detour";
             // (Over the reference shown, as everywhere: "32 moves (+24) — 8 would do".)
             over = body - length;
@@ -538,7 +538,7 @@ export function stepVerdicts(
         moveTag = body < length && !done?.slices ? "brilliant" : "clean";
       } else {
         over = body - length;
-        if (!done?.straight && body >= length * DETOUR_RATIO && over >= DETOUR_MIN_OVER) moveTag = "detour";
+        if (!done?.straight && isDetour(body, length)) moveTag = "detour";
       }
     }
 

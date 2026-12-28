@@ -12,8 +12,9 @@ import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import type { HandTimes } from "../logic/handTimes";
 import { type StageCase, caseTitle, isRealCase } from "../logic/solveCases";
 import { type CurrentItem, type DisplayItem, isCurrent } from "../logic/solveRotations";
-import { DETOUR_MIN_OVER, type StepSolution, type StepTag, type StepVerdict, bodyLength, isAlgorithm, stageCostRule } from "../logic/stepTags";
-import { algCost, formatCost } from "../logic/algCost";
+import { type StepSolution, type StepTag, type StepVerdict, bodyLength } from "../logic/stepTags";
+import { type ShownStep, compared, easiestToOffer } from "../logic/shownSteps";
+import { formatCost } from "../logic/algCost";
 import { useTurningHand } from "../hooks/useTurningHand";
 import { useCostWeights } from "../hooks/useCostWeights";
 import { isAlgorithmSet } from "../logic/algorithmTurns";
@@ -92,11 +93,6 @@ const TAG_LOOK: Record<StepTag, { label: string; look: string }> = {
   stumble: { label: "Stumble", look: "bg-amber-500/10 text-amber-300" },
 };
 
-/** What is compared (GLOSSARY: Step tag): the step's moves and its reference's, a pre-AUF left out of both. */
-function compared(v: StepVerdict): { moves: number; ref: number | undefined } {
-  return { moves: v.count - v.preAufTurns, ref: v.reference ? (v.preAufTurns ? bodyLength(v.reference) : v.reference.length) : undefined };
-}
-
 function tagTitle(tag: StepTag, v: StepVerdict): string {
   const { moves, ref } = compared(v);
   switch (tag) {
@@ -111,31 +107,6 @@ function tagTitle(tag: StepTag, v: StepVerdict): string {
     case "stumble":
       return "At most half the turning speed of the whole solve, pauses included";
   }
-}
-
-/**
- * A step's moves, counted as they were made: a slice or a wide move is one, a rotation none.
- * Shown as made (`asMade`: rotations recorded, or slices read from the moves) that's the moves
- * under it. Else the cube's face turns are shown as they came, and the count is the verdict's,
- * which knows an algorithm's slices; with neither, the face turns.
- */
-export function stepMoves(timing: StageTiming, items: readonly DisplayItem[], verdict: StepVerdict | undefined, asMade: boolean): number {
-  // (The verdict's is lower when it knew an algorithm's slice that wasn't read from the moves.)
-  if (asMade) return Math.min(verdict?.count ?? Infinity, items.filter((i) => !i.rotation).length || timing.moveCount);
-  return verdict?.count ?? timing.moveCount;
-}
-
-/**
- * The verdict for the count that is shown: with rotations recorded an M is one move, while the
- * verdict may have counted its two face turns — so its "over" comes down with the count.
- */
-export function countedVerdict(v: StepVerdict | undefined, count: number): StepVerdict | undefined {
-  if (!v || count >= v.count) return v;
-  const over = Math.max(0, v.over - (v.count - count));
-  if (over === v.over) return { ...v, count };
-  const moveTag = v.moveTag === "detour" && over < DETOUR_MIN_OVER ? null : v.moveTag;
-  // (With the next pair gone in, "over" is no measure of clean: what that pair is worth isn't in it.)
-  return { ...v, count, over, moveTag: over === 0 && v.reference && !v.taken && (moveTag === null || moveTag === "detour") ? "clean" : moveTag };
 }
 
 /** How a step's move count stands against its reference (GLOSSARY: Step tag), as a colour. */
@@ -157,17 +128,6 @@ function moveGrade(v: StepVerdict | undefined): MoveGrade | null {
 function preAufOf(v: StepVerdict | undefined, count: number): number {
   return v && v.preAufTurns > 0 && v.preAufTurns < count ? v.preAufTurns : 0;
 }
-/**
- * The moves that freed a pair's piece from another slot, before its case came up (StageCase.after,
- * in the cube's own turns) — as counted on the row. 0: none, or they can't be told apart there.
- */
-export function freeingMoves(timing: StageTiming, items: readonly DisplayItem[], stageCase: StageCase | undefined, count: number): number {
-  const after = stageCase?.after ?? 0;
-  if (!after || timing.startMoveIndex === null) return 0;
-  const made = items.filter((i) => !i.rotation);
-  const freeing = made.filter((i) => i.last < timing.startMoveIndex! + after).length;
-  return made.length === count && freeing > 0 && freeing < count ? freeing : 0;
-}
 const FREEING_TITLE = "Moves to free the piece + the case's algorithm. All of them are compared: the shortest known does it in one go.";
 const PRE_AUF_TITLE = "Pre-AUF + the algorithm. Only the algorithm is compared.";
 const countText = (count: number, apart: number) => (apart ? `${apart} + ${count - apart}` : `${count}`);
@@ -175,8 +135,6 @@ const countText = (count: number, apart: number) => (apart ? `${apart} + ${count
 const lengthText = (s: StepSolution) => countText(s.length, s.preAufTurns ?? 0);
 /** The same with its execution cost, where it has one: "7 moves · cost 5.2". */
 const sizeText = (s: StepSolution) => `${lengthText(s)} ${s.length === 1 ? "move" : "moves"}${s.cost === undefined ? "" : ` · cost ${formatCost(s.cost)}`}`;
-/** A cost this much lower is worth a word: under it, two ways turn as easily. */
-const EASIER_BY = 0.05;
 const COST_TITLE = "Execution cost: how awkward it is to turn (fingering, regrips, rotations) — lower is easier. A last-layer algorithm's AUF isn't part of it.";
 
 function gradeTitle(grade: MoveGrade | null, v: StepVerdict | undefined): string {
@@ -292,14 +250,10 @@ function Fact({ label, children, title }: { label: string; children: ReactNode; 
   );
 }
 
-export interface SolveStep {
-  timing: StageTiming;
-  /** Its moves as seen, rotations included. */
-  items: DisplayItem[];
+/** A step as shown (logic/shownSteps: its count, its verdict at that count), and what its row offers. */
+export interface SolveStep extends ShownStep {
   /** The algorithm case it started from (F2L / OLL / PLL / CMLL). */
   stageCase?: StageCase;
-  /** How it went against its reference solution (CFOP). */
-  verdict?: StepVerdict;
   /** The solve got through it (one given up, or stopped by hand, can end before some). */
   reached: boolean;
   /** The solver is still looking for the reference. */
@@ -357,7 +311,7 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
     <ul className="divide-y divide-white/[0.06]">
       {steps.some((s) => moveGrade(s.verdict) !== null) && <MoveLegend />}
       {!moveCountOnly && hands.pickupMs !== null && <HandTimeRow label="Pickup" ms={hands.pickupMs} title="Timer started → first turn" />}
-      {steps.map(({ timing, items, stageCase, verdict: found, reached, solving, practise }) => {
+      {steps.map(({ timing, items, count, verdict, freeing, stageCase, reached, solving, practise }) => {
         const name = stepName(timing.stage, timing.detail);
         // No moves of its own: done by the step before's last turn, or by the scramble — or never got to.
         const skipped = timing.moveCount === 0;
@@ -370,23 +324,11 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
             </li>
           );
         const open = openStage === timing.stage;
-        // An M is one, not the two face turns the cube reports.
-        const count = stepMoves(timing, items, found, asMade);
-        const verdict = countedVerdict(found, count);
-        const freeing = freeingMoves(timing, items, stageCase, count);
         const realCase = isRealCase(stageCase) ? stageCase : null;
         const used = offerUsed && realCase && isAlgorithmSet(realCase.kind) ? realCase : null;
-        // Open: the cost of the algorithm it was done with (as the set writes it), and the set's easiest — when that
-        // is worth a word: the step took more moves than the shortest, or (last layer, where the two costs are of
-        // the same thing) the algorithm done is harder to turn. Done with the easiest already: nothing to say.
-        const doneAlg = open && realCase ? (realCase.done?.alg ?? null) : null;
-        const doneCost = doneAlg === null || !realCase ? null : algCost(doneAlg, stageCostRule(realCase.kind), hand);
+        // Open: the cost of the algorithm it was done with, and the set's easiest where that is worth a word.
         const lastLayer = realCase?.kind === "oll" || realCase?.kind === "pll";
-        const found_ = open ? (verdict?.easiest ?? null) : null;
-        const easierThanDone = lastLayer && doneCost !== null && found_?.cost !== undefined ? found_.cost + EASIER_BY < doneCost : null;
-        // (A pair's costs aren't of the same thing — the line's has the way to the algorithm in it — so there it's told by the algorithm itself.)
-        const didIt = !!found_ && doneAlg !== null && isAlgorithm(found_, doneAlg);
-        const easiest = found_ && !didIt && (easierThanDone ?? (verdict?.over ?? 0) > 0) ? found_ : null;
+        const { doneCost, easiest } = open ? easiestToOffer(verdict, stageCase, hand) : { doneCost: null, easiest: null };
         const toggle = () => {
           setOpenStage(open ? null : timing.stage);
           if (!open && timing.startMoveIndex !== null) onJump(timing.stage, timing.startMoveIndex);

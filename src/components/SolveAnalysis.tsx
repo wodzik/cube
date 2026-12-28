@@ -29,7 +29,7 @@
  */
 
 import { useMoveReading } from "../hooks/useMoveReading";
-import { type CurrentItem, displayItems, gripAt, heldTokens, plainTokens, slicedTokens, rotationCount } from "../logic/solveRotations";
+import { type CurrentItem, displayItems, heldTokens, plainTokens, slicedTokens, rotationCount } from "../logic/solveRotations";
 import { cubeLabel } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useModalLayer } from "../hooks/useModalLayer";
@@ -37,7 +37,8 @@ import { Check, ChevronDown, Ellipsis, Link2, RotateCcw, Sparkles, Trash2, X } f
 import { openAnalyze } from "../services/analyzeNav";
 import type { SolveMethod, SolveRecord } from "../types/solve";
 import { SolveReplay, type SolveReplayRef } from "./SolveReplay";
-import { MoveText, RotationMark, SolveSteps, stepMoves } from "./SolveSteps";
+import { MoveText, RotationMark, SolveSteps } from "./SolveSteps";
+import { shownSteps } from "../logic/shownSteps";
 import { Popover } from "./Popover";
 import { groupStageTimings } from "./stageGroups";
 import { SolveTimingBar } from "./SolveTimingBar";
@@ -52,10 +53,8 @@ import { readShareRotations } from "../hooks/useShareRotations";
 import { copyText } from "../logic/clipboard";
 import { stepName } from "./stageDescriptions";
 import { SLOT_SUBGROUP, type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
-import { type StepSolution, rotationTo, solverRequests, stepVerdicts } from "../logic/stepTags";
-import { useTurningHand } from "../hooks/useTurningHand";
-import { useCostWeights } from "../hooks/useCostWeights";
-import { useStageSolutions } from "../hooks/useStageSolutions";
+import { type StepSolution, rotationTo } from "../logic/stepTags";
+import { useStepVerdicts } from "../hooks/useStepVerdicts";
 import { AlgPlaybackModal } from "./AlgPlaybackModal";
 import { applyMoves, formatAlg, solvedState } from "@wodzik/cubecore/core";
 import { solvePocket } from "@wodzik/cubecore/solve";
@@ -398,22 +397,10 @@ function CubeSolveAnalysis({
   // CFOP: each step against the shortest known way through it (logic/stepTags) — from the algorithm
   // sets, or the solver's for the cross and pairs that are none of their cases.
   const crossCase = method === "CFOP" ? crossCaseOf(record, boundaries) : null;
-  const requests = useMemo(() => (method === "CFOP" ? solverRequests(record, boundaries, timings, cases) : {}), [method, record, boundaries, timings, cases]);
-  const solved = useStageSolutions(requests);
-  const hand = useTurningHand();
-  const ownWeights = useCostWeights();
-  const verdicts = useMemo(() => {
-    if (method !== "CFOP") return {};
-    const grips = Object.fromEntries(timings.map((t) => [t.stage, held && t.startMoveIndex !== null ? gripAt(record.startRotation, held, t.startMoveIndex) : null]));
-    return stepVerdicts(record, boundaries, timings, cases, solved, grips, hand);
-    // (ownWeights: every cost anew when they change.)
-  }, [method, record, boundaries, timings, cases, solved, held, hand, ownWeights]);
-  // A slice comes as two face turns: the steps count it once (stepMoves), and the total follows them.
-  const stepCount = (t: StageTiming) => stepMoves(t, stageItems(t), verdicts[t.stage], asMade);
-  // The steps' sum when they are the whole solve (a run split by a step's end counts in both, as their rows show it).
-  const covered = timings.reduce((n, t) => n + (t.startMoveIndex !== null && t.endMoveIndex !== null ? t.endMoveIndex - t.startMoveIndex + 1 : 0), 0) === record.moves.length;
-  const totalMoves = covered ? timings.reduce((n, t) => n + stepCount(t), 0) : record.moveCount - timings.reduce((n, t) => n + Math.max(0, t.moveCount - stepCount(t)), 0);
-  const crossOptimalNow = solved.cross?.length ?? null;
+  const { verdicts, solving, crossOptimal: crossOptimalNow } = useStepVerdicts(record, method, boundaries, timings, cases, held);
+  // Each step as its row shows it, and the solve's moves as their sum (logic/shownSteps).
+  const { steps, totalMoves } = shownSteps(record, timings, stageItems, verdicts, cases, asMade);
+  const stepCount = (t: StageTiming) => steps.find((s) => s.timing === t)?.count ?? t.moveCount;
   const [shown, setShown] = useState<{ stage: string; solution: StepSolution; setup: string } | null>(null);
   const showFrom = (t: StageTiming, solution: StepSolution) =>
     setShown({
@@ -546,7 +533,7 @@ function CubeSolveAnalysis({
                   </Stat>
                 )}
               </dl>
-              <PartsTable timings={timings} moves={(t) => stepMoves(t, stageItems(t), verdicts[t.stage], asMade)} moveCountOnly={moveCountOnly} />
+              <PartsTable timings={timings} moves={stepCount} moveCountOnly={moveCountOnly} />
             </div>
           </div>
 
@@ -587,14 +574,12 @@ function CubeSolveAnalysis({
             {record.moves.length === 0 && <p className="px-3 py-2 text-sm text-gray-400">No moves recorded: the steps come from a smart cube.</p>}
             {record.moves.length > 0 && <SolveSteps
               key={method}
-              steps={timings.map((t) => ({
-                timing: t,
-                items: stageItems(t),
-                stageCase: cases[t.stage],
-                verdict: verdicts[t.stage],
-                reached: boundaries.some((b) => b.stage === t.stage),
-                solving: t.stage in requests && !(t.stage in solved),
-                practise: practiseFor(t.stage),
+              steps={steps.map((step) => ({
+                ...step,
+                stageCase: cases[step.timing.stage],
+                reached: boundaries.some((b) => b.stage === step.timing.stage),
+                solving: solving(step.timing.stage),
+                practise: practiseFor(step.timing.stage),
               }))}
               hands={hands}
               current={current}

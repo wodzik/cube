@@ -26,7 +26,7 @@ import { costRuleOf } from "../services/algCostRule";
 import { type TurningHand, algCost } from "./algCost";
 import type { AlgorithmVariant } from "../types/algorithm";
 import { getDefaultVariant } from "./algGroupConfig";
-import { DETOUR_MIN_OVER, DETOUR_RATIO } from "./detour";
+import { isDetour } from "./detour";
 import { collapseIdenticalMoves } from "./moveReduction";
 
 export const POCKET_STEP_SETS = [
@@ -281,7 +281,7 @@ function variantTurns(c: Pick<PocketStepCase, "set" | "name">): { variant: Algor
  */
 export function isPocketDetour(step: Pick<PocketSolveStep, "case" | "own">): boolean {
   const c = step.case;
-  if (!c || step.own < c.length * DETOUR_RATIO || step.own - c.length < DETOUR_MIN_OVER) return false;
+  if (!c || !isDetour(step.own, c.length)) return false;
   return !variantTurns(c).some((v) => v.turns === step.own);
 }
 

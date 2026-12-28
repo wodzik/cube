@@ -19,7 +19,7 @@ import { caseList } from "../services/caseList";
 import type { AlgorithmCase } from "../types/algorithm";
 import type { SolveRecord } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
-import { DETOUR_MIN_OVER, DETOUR_RATIO } from "./detour";
+import { isDetour } from "./detour";
 import { type SequenceTarget, sequenceProgress } from "./cubecoreSequence";
 import { algorithmKey, startsRotated } from "./algorithmTurns";
 import { SLOT_SUBGROUP } from "./solveCases";
@@ -442,7 +442,7 @@ export function pocketAttempt(alg: string, moves: readonly string[]): "clean" | 
     const length = turnsOf(alg);
     const made = own(canonical(moves.flatMap((m) => parseAlg(m))));
     if (made <= length - POCKET_SHORTER) return "other";
-    return made >= length * DETOUR_RATIO && made - length >= DETOUR_MIN_OVER ? "slipped" : "clean";
+    return isDetour(made, length) ? "slipped" : "clean";
   } catch {
     return "other";
   }
