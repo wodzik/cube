@@ -113,6 +113,8 @@ describe("a 2x2 case set up on the cube", () => {
         // (One whose algorithm turns the cube over has the side made on top: any hold is tried.)
         const ways = waysToDo(setup, algs[drilled]!);
         expect(ways.length).toBeGreaterThan(0);
+        // Every algorithm of the case that can be followed ends solved — one with an x or a z in it too.
+        for (const alg of algs) for (const way of waysToDo(setup, alg)) expect(isPocketSolved(applyMoves(setup.caseState, toFaceTurns(way.notation, way.target.frame).moves))).toBe(true);
         for (const way of ways) {
           const turns = toFaceTurns(way.notation, way.target.frame).moves;
           expect(isPocketSolved(applyMoves(setup.caseState, turns))).toBe(true);
@@ -156,9 +158,5 @@ describe("a 2x2 case set up on the cube", () => {
     expect(pocketAttempt(sune, ["U", "U", ...turns(11), "U'"])).toBe("clean");
     expect(pocketAttempt(sune, ["R", "R'", "F", "F'", ...turns(11)])).toBe("clean");
     expect(pocketAttempt("not an algorithm", ["R"])).toBe("other");
-    // As many turns as another of the case's algorithms has: that one, done straight.
-    expect(pocketAttempt(sune, turns(4), [sune, "R U R' F"])).toBe("clean");
-    expect(pocketAttempt(sune, turns(12), ["R U R' U R U R' U R U R' F", "nothing"])).toBe("clean");
-    expect(pocketAttempt(sune, turns(13), ["R U R' U R U R' U R U R' F"])).toBe("slipped");
   });
 });

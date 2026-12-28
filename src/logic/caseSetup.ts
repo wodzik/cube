@@ -223,6 +223,8 @@ function solves(setup: CaseSetup, alg: string, hold: Frame, state: State): boole
   return endsWithTurn(setup.list) ? AUFS.some((auf) => isPocketSolved(applyMoves(after, toFaceTurns(auf, hold).moves))) : stepDone(setup, after);
 }
 
+const LAST_TURNS = ["", ...["U", "F", "R", "D", "B", "L"].flatMap((f) => [f, `${f}2`, `${f}'`])];
+
 /** `alg` with the AUF it needs from the case as set up, as the cube is held in `hold`; null when it doesn't solve it. */
 function withAuf(setup: CaseSetup, alg: string, hold: Frame): string | null {
   for (const auf of AUFS) {
@@ -232,7 +234,8 @@ function withAuf(setup: CaseSetup, alg: string, hold: Frame): string | null {
     const written = auf && /^U(2|3|2'|')?$/.test(first) ? [...canonical(parseAlg(`${auf} ${first}`)).map((m) => formatAlg([m])), ...rest].join(" ") : `${auf} ${alg}`.trim();
     if (!endsWithTurn(setup.list)) return written;
     // A 2x2: with the last turn of the top that leaves it solved — the attempt ends there.
-    const last = AUFS.find((turn) => isPocketSolved(applyMoves(setup.caseState, toFaceTurns(`${written} ${turn}`, hold).moves))) ?? "";
+    // (After an algorithm's own x or z the top has another name: the side whose turn it is, U first.)
+    const last = LAST_TURNS.find((turn) => isPocketSolved(applyMoves(setup.caseState, toFaceTurns(`${written} ${turn}`, hold).moves))) ?? "";
     if (!last) return written;
     // (One turn of the top with the algorithm's own last one, or none where they undo each other.)
     const tokens = written.split(/\s+/);
@@ -422,10 +425,10 @@ export const POCKET_SHORTER = 3;
  * A 2x2's attempt that wasn't told to be one of the case's algorithms, taken
  * for the drilled one by its turns (those of the top at the ends aside):
  * "other" — far fewer than it has, another way; "slipped" — far more (a
- * detour's measure); else "clean" — as is one of as many turns as another of
- * the case's algorithms (`others`) has.
+ * detour's measure); else "clean". (Another of the case's algorithms, of
+ * another length and not told: not the drilled one's time — "other".)
  */
-export function pocketAttempt(alg: string, moves: readonly string[], others: readonly string[] = []): "clean" | "slipped" | "other" {
+export function pocketAttempt(alg: string, moves: readonly string[]): "clean" | "slipped" | "other" {
   const top = (m: Move) => m.family === "U" || m.family === "D";
   const own = (ms: Move[]) => {
     let from = 0;
@@ -438,8 +441,6 @@ export function pocketAttempt(alg: string, moves: readonly string[], others: rea
     const turnsOf = (a: string) => own(toFaceTurns(parseAlg(a.replace(/[()[\]]/g, " "))).moves);
     const length = turnsOf(alg);
     const made = own(canonical(moves.flatMap((m) => parseAlg(m))));
-    // As many as another of the case's algorithms has: that one, done straight — a longer or a shorter one.
-    if (others.some((a) => { try { return turnsOf(a) === made; } catch { return false; } })) return "clean";
     if (made <= length - POCKET_SHORTER) return "other";
     return made >= length * DETOUR_RATIO && made - length >= DETOUR_MIN_OVER ? "slipped" : "clean";
   } catch {
