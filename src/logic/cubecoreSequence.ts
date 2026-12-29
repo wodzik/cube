@@ -36,6 +36,18 @@ export function sequenceTarget(start?: State | null, orientation?: Orientation, 
   return { start: start ?? solvedState(), frame: orientationToFrame(orientation), ...(pocket ? { pocket } : {}) };
 }
 
+/**
+ * `target` as the cube that follows it reports its turns: a smart 2x2's (`size` 2) by its reported turns, any other's as
+ * written. The same target where it already is so — a target is set before a cube may have connected, and followed by
+ * the one there at its first move.
+ */
+export function targetFor(target: SequenceTarget, size: number | undefined): SequenceTarget {
+  const pocket = size === 2;
+  if (pocket === !!target.pocket) return target;
+  const { pocket: _was, ...rest } = target;
+  return pocket ? { ...rest, pocket } : rest;
+}
+
 export interface TrackedProgress extends SequenceProgress {
   /** Went off the path at some point (even if fixed since). */
   hadErrors: boolean;

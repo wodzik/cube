@@ -341,3 +341,36 @@ describe("sessionReducer — following targets from the cube's real state", () =
   });
 });
 
+
+describe("sessionReducer — a target followed on a smart 2x2", () => {
+  const log = (state: SessionState) => state.moveLog.map((m) => m.move);
+  const fed = (state: SessionState, moves: string) => moves.split(" ").reduce((s, m, i) => sessionReducer(s, actions.cubeMove(m, 100 + i)), state);
+
+  it("is followed by the turns the cube reports: an L comes as R, and the turns after as the cube then stands", () => {
+    let state = configured({ mode: "algorithm" });
+    state = sessionReducer(state, actions.targetReady("R U' L' U R' U' L", undefined, solvedState(), true));
+    expect(state.target?.pocket).toBe(true);
+    state = fed(state, "R U' R' F R' F' R");
+    expect(log(state)).toEqual(["R", "U'", "R'", "F", "R'", "F'", "R"]);
+    expect(state.phase).toBe("done");
+  });
+
+  it("as written on any other cube: the same turns are off it", () => {
+    let state = configured({ mode: "algorithm" });
+    state = sessionReducer(state, actions.targetReady("R U' L' U R' U' L", undefined, solvedState()));
+    expect(state.target?.pocket).toBeUndefined();
+    state = fed(state, "R U' R' F R' F' R");
+    expect(state.phase).not.toBe("done");
+  });
+
+  it("a target set before the 2x2 connected is followed so from its first move — and back, for another cube", () => {
+    let state = configured({ mode: "algorithm" });
+    state = sessionReducer(state, actions.targetReady("R U' L' U R' U' L", undefined, solvedState()));
+    state = sessionReducer(state, actions.targetStart(solvedState(), true));
+    expect(state.target?.pocket).toBe(true);
+    expect(fed(state, "R U' R' F R' F' R").phase).toBe("done");
+    // Where it started alone moved (moves replayed): as it was.
+    expect(sessionReducer(state, actions.targetStart(solvedState())).target?.pocket).toBe(true);
+    expect(sessionReducer(state, actions.targetStart(solvedState(), false)).target?.pocket).toBeUndefined();
+  });
+});

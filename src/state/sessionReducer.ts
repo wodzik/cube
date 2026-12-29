@@ -49,7 +49,9 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     case ActionType.TARGET_START: {
       if (!state.target || state.moveLog.length > 0) return state;
-      return { ...state, target: { ...state.target, start: action.start } };
+      const { pocket: was, ...rest } = state.target;
+      const pocket = action.pocket ?? was;
+      return { ...state, target: { ...rest, start: action.start, ...(pocket ? { pocket } : {}) } };
     }
 
     case ActionType.CUBE_MOVE: {

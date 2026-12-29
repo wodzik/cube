@@ -70,7 +70,7 @@ export function useSolveScramble(): UseSolveScrambleReturn {
       const size = cubeRef.current?.session?.size ?? (pocket ? 2 : 3);
       if (size !== (pocket ? 2 : 3)) return; // the other puzzle's cube: the page is about to follow it
       if (from && !samePosition(puzzle, from, solvedState())) {
-        const between = pocket ? pocketWay(from, o.state) : await cubecoreSolver().solveBetween(from, o.state).catch(() => null);
+        const between = pocket ? pocketWay(from, o.state) : await cubecoreSolver().solveBetween(from, o.state);
         if (between) path = formatAlg(between);
       }
       setOfficialScramble(o);

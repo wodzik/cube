@@ -346,18 +346,10 @@ function withoutFirstTop(alg: string, hold: Frame, pocket: boolean): string | nu
   return n > 0 && n < sorted.length ? sorted.slice(n).join(" ") : null;
 }
 
-/**
- * Do the moves follow `alg` from `start` without a turn off it?
- * (`pocket`: by the turns a 2x2 reports. After the algorithm's last one the top's own turns may follow — the attempt's,
- * on whichever face the cube then calls its top: turns of one face.)
- */
+/** Do the moves follow `alg` from `start` without a turn off it? (`pocket`: by the turns a 2x2 reports.) */
 function followsCleanly(alg: string, start: State, frame: Frame, moves: readonly Move[], pocket: boolean): boolean {
   const tracker = new SequenceTracker(alg, start, { frame, pocket });
-  for (const [i, m] of moves.entries()) {
-    if (!tracker.push(m).undo.length) continue;
-    const rest = moves.slice(i);
-    return pocket && tracker.progress.done === tracker.progress.total && rest.every((r) => r.family === m.family);
-  }
+  for (const m of moves) if (tracker.push(m).undo.length) return false;
   return tracker.progress.done > 0;
 }
 

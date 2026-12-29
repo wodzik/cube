@@ -25,7 +25,8 @@ export type SessionAction =
   // start: the cube's state the target is followed from (default solved).
   | { type: ActionType.TARGET_READY; targetNotation: string; initialOrientation?: Orientation; start?: State; pocket?: boolean }
   // The target's start moved back to before moves that are about to be replayed (see SessionProvider).
-  | { type: ActionType.TARGET_START; start: State }
+  // (`target`: also as the cube now there reports its turns — one that connected after the target was set.)
+  | { type: ActionType.TARGET_START; start: State; pocket?: boolean }
   | { type: ActionType.CUBE_MOVE; move: string; timestamp: number }
   | { type: ActionType.START_SIGNAL; source: StartMethod; timestamp: number }
   | { type: ActionType.STOP_SIGNAL; source: StopMethod; timestamp: number }
@@ -45,7 +46,7 @@ export const actions = {
     start,
     pocket,
   }),
-  targetStart: (start: State): SessionAction => ({ type: ActionType.TARGET_START, start }),
+  targetStart: (start: State, pocket?: boolean): SessionAction => ({ type: ActionType.TARGET_START, start, ...(pocket === undefined ? {} : { pocket }) }),
   cubeMove: (move: string, timestamp: number): SessionAction => ({ type: ActionType.CUBE_MOVE, move, timestamp }),
   startSignal: (source: StartMethod, timestamp: number): SessionAction => ({ type: ActionType.START_SIGNAL, source, timestamp }),
   stopSignal: (source: StopMethod, timestamp: number): SessionAction => ({ type: ActionType.STOP_SIGNAL, source, timestamp }),

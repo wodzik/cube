@@ -54,7 +54,7 @@ export interface CubeAttempt {
   /** The case's algorithms, and which of them is drilled. */
   algs: readonly string[];
   drilled: number;
-  /** A 2x2 case (its moves aren't always told from one algorithm to another). */
+  /** A 2x2 case (an attempt that is none of its algorithms by the turns the cube reports is still taken for the drilled one, by its length). */
   pocket: boolean;
   /** The turns made, with their times. */
   moveLog: readonly { move: string; timestamp: number }[];
@@ -68,7 +68,7 @@ export function attemptOnCube({ setup, algs, drilled, pocket, moveLog, endTime, 
   const log = moveLog.map((m) => m.move);
   const moves = log.slice(0, doneAfter(setup, log) ?? log.length);
   const match = matchCase(setup, algs, moves, drilled);
-  // A 2x2's moves aren't told from one algorithm to another where they aren't written in its cube's own turns: the drilled one's, then — slipped where there were far more of them, another way where far fewer.
+  // A 2x2's attempt that is none of the case's algorithms by the turns its cube reports: the drilled one's all the same — slipped where there were far more of them, another way where far fewer.
   const assumed = match.variantIndex === null && pocket ? pocketAttempt(algs[drilled], moves) : null;
   const used = assumed ? (assumed === "other" ? null : drilled) : match.variantIndex;
   const hadErrors = assumed ? assumed === "slipped" : match.hadErrors;

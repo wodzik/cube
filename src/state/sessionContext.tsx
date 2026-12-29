@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type
 import { sessionReducer } from "./sessionReducer";
 import { actions } from "./sessionActions";
 import { useSmartCube, useSmartCubeConnection } from "../hooks/useSmartCube";
-import { type SequenceTarget, type TrackedProgress, sequenceProgress, sequenceTarget } from "../logic/cubecoreSequence";
+import { type SequenceTarget, type TrackedProgress, sequenceProgress, sequenceTarget, targetFor } from "../logic/cubecoreSequence";
 import { INITIAL_SESSION_STATE } from "../types/session";
 import type { SessionConfig, SessionState, StartMethod, StopMethod } from "../types/session";
 import type { Orientation } from "../types/cube";
@@ -109,9 +109,11 @@ export function SessionProvider({
         if (t && !t.fed) {
           t.fed = true;
           const before = timestamp < t.setAt ? cubeRef.current?.stateBefore(timestamp) : null;
-          if (before) {
-            t.target = { ...t.target, start: before };
-            dispatch(actions.targetStart(before));
+          // The cube whose move this is: one that connected after the target was set is followed as it reports (a 2x2: its reported turns).
+          const as = targetFor(t.target, cubeRef.current?.session?.size);
+          if (before || as !== t.target) {
+            t.target = { ...as, start: before ?? as.start };
+            dispatch(actions.targetStart(t.target.start, !!t.target.pocket));
           }
         }
         dispatch(actions.cubeMove(move, timestamp));
