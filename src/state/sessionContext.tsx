@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type
 import { sessionReducer } from "./sessionReducer";
 import { actions } from "./sessionActions";
 import { useSmartCube, useSmartCubeConnection } from "../hooks/useSmartCube";
-import { type SequenceTarget, type TrackedProgress, sequenceProgress, sequenceTarget, targetFor } from "../logic/cubecoreSequence";
+import { type SequenceTarget, type TrackedProgress, sequenceProgress, sequenceTarget, targetAtFirstMove, targetFor } from "../logic/cubecoreSequence";
 import { INITIAL_SESSION_STATE } from "../types/session";
 import type { SessionConfig, SessionState, StartMethod, StopMethod } from "../types/session";
 import type { Orientation } from "../types/cube";
@@ -96,9 +96,10 @@ export function SessionProvider({
     const now = cubeRef.current?.session?.state;
     const t = targetRef.current;
     if (!now || !t || t.fed) return;
-    t.target = { ...t.target, start: now };
+    // (A cube that has just connected resyncs too: followed as it reports from here on.)
+    t.target = { ...targetFor(t.target, cubeRef.current?.session?.size), start: now };
     t.setAt = performance.now();
-    dispatch(actions.targetStart(now));
+    dispatch(actions.targetStart(now, !!t.target.pocket));
   }, [resyncs]);
 
   const value = useMemo<SessionContextValue>(
@@ -110,10 +111,10 @@ export function SessionProvider({
           t.fed = true;
           const before = timestamp < t.setAt ? cubeRef.current?.stateBefore(timestamp) : null;
           // The cube whose move this is: one that connected after the target was set is followed as it reports (a 2x2: its reported turns).
-          const as = targetFor(t.target, cubeRef.current?.session?.size);
-          if (before || as !== t.target) {
-            t.target = { ...as, start: before ?? as.start };
-            dispatch(actions.targetStart(t.target.start, !!t.target.pocket));
+          const first = targetAtFirstMove(t.target, cubeRef.current?.session?.size, before);
+          if (first) {
+            t.target = first;
+            dispatch(actions.targetStart(first.start, !!first.pocket));
           }
         }
         dispatch(actions.cubeMove(move, timestamp));

@@ -48,6 +48,16 @@ export function targetFor(target: SequenceTarget, size: number | undefined): Seq
   return pocket ? { ...rest, pocket } : rest;
 }
 
+/**
+ * The target as it is followed from its first move, where that differs from the one set: by the cube that made the
+ * move (`size`; one that connected after the target was set), and from where the cube was before it (`before`: a move
+ * replayed, made before the target was set). Null: as set.
+ */
+export function targetAtFirstMove(target: SequenceTarget, size: number | undefined, before: State | null | undefined): SequenceTarget | null {
+  const as = targetFor(target, size);
+  return before || as !== target ? { ...as, start: before ?? as.start } : null;
+}
+
 export interface TrackedProgress extends SequenceProgress {
   /** Went off the path at some point (even if fixed since). */
   hadErrors: boolean;

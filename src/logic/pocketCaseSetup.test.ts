@@ -164,6 +164,43 @@ describe("a 2x2 case set up on the cube", () => {
     expect(other).toBeGreaterThan(200);
   });
 
+  it("from a cube that isn't solved too: any of the case's algorithms, in any hold, is told as that one — the top's last turns come as whichever face the cube then calls it", async () => {
+    let told = 0;
+    let lastElsewhere = 0;
+    let twins = 0;
+    for (const seed of [11, 13]) {
+      const from = pocketScramble({ random: seeded(seed) }).state;
+      for (const set of SETS.filter((x) => x !== "2x2-ortega-oll")) {
+        const list = setupListOf(set, null)!;
+        for (const c of caseList(set).cases()) {
+          const algs = c.algList.map((v) => v.alg);
+          const setup = (await planCaseSetup(list, c, IDENTITY_FRAME, from, pocketSetupSolver, seeded(5)))!;
+          for (const [index, alg] of algs.entries())
+            for (const way of waysToDo(setup, alg)) {
+              const made = quarters(toFaceTurns(way.notation, way.target.frame, { pocket: true }).moves);
+              // (The attempt ends where the cube is solved: now and then a turn or two before the way's end.)
+              const attempt = made.slice(0, doneAfter(setup, made)!);
+              if (attempt.at(-1)![0] !== "U" && toFaceTurns(way.notation, way.target.frame).moves.at(-1)!.family === way.target.frame.face.U) lastElsewhere++;
+              const match = matchCase(setup, algs, attempt, index);
+              expect(match.hadErrors, `${set} ${c.name} ${way.notation}`).toBe(false);
+              // That algorithm — or one of the case's that is the same turns to the cube (written with the cube turned first).
+              const same = (other: number) => waysToDo(setup, algs[other]!).some((w) => quarters(toFaceTurns(w.notation, w.target.frame, { pocket: true }).moves).join(" ") === made.join(" "));
+              if (match.variantIndex !== index) {
+                expect(match.variantIndex, `${set} ${c.name} ${way.notation}`).not.toBeNull();
+                expect(same(match.variantIndex!), `${set} ${c.name} ${way.notation}`).toBe(true);
+                twins++;
+              }
+              expect(sequenceProgress(way.notation, way.target, made)).toMatchObject({ complete: true, hadErrors: false });
+              told++;
+            }
+        }
+      }
+    }
+    expect(told).toBeGreaterThan(2000);
+    expect(lastElsewhere).toBeGreaterThan(0);
+    expect(twins).toBeLessThan(told / 10);
+  }, 120_000);
+
   it("Ortega's OLL comes up with no side whole but the one it is over", () => {
     const list = setupListOf("2x2-ortega-oll", null)!;
     for (const c of caseList("2x2-ortega-oll").cases())
