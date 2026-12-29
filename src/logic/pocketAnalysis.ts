@@ -286,7 +286,9 @@ function best(ways: readonly Finish[], first: readonly Move[]): Pick | null {
     if (better(out, way, length)) out = { way, length, meets };
     // The first side undoes the OLL's first turn: its PBLs anew, each on the whole of the line.
     if (!undone || !way.pairs) continue;
-    // (Only where the two eat the OLL up between them: no more of its turns go than are saved at either end.)
+    // (Only where the two eat the OLL up between them: no more of its turns go than are saved at either end. This
+    // takes it that the first side makes the line's own PBL no longer than it counts alone — so it is with the
+    // sets' algorithms: none eats more than its OLL's back half.)
     const { own, all } = way.pairs;
     const front = first.length + own - pocketLineLength([first, way.rows[0]!.moves]);
     for (const { rows, saved } of all) {
@@ -358,7 +360,7 @@ function orientings(state: State, face: Face): PocketLineRow[] {
 /** Worked out once for a position: a scramble's first sides end in the same ones again and again. */
 const finished = new Map<string, Finish[]>();
 let finishedAt = -1;
-const REMEMBERED = 12_000;
+const REMEMBERED = 5_000;
 function finishesOf(state: State, method: PocketMethod, face: Face): Finish[] {
   if (finishedAt !== pocketCasesEdits()) {
     finished.clear();

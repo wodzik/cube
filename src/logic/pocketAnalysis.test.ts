@@ -349,4 +349,28 @@ describe("a 2x2 scramble by method", () => {
     expect(byDefault).toBeGreaterThan(10);
     expect(byFirst).toBeGreaterThan(10);
   });
+
+  it("Ortega's PBL chosen on the whole line: its rows meet as written, with the brackets, and the default algorithm is kept on a tie", () => {
+    // (the reviewer's: the first side undoes the OLL from its front, the PBL from its back — 8 turns were listed, 4 it is)
+    const start = applyMoves(solvedState(), "F2 U' R2 U'");
+    const line = pocketLines("F2 U' R2 U'", "ortega").find((l) => l.faces.includes("U") && formatAlg(l.rows[0]!.moves) === "U' F2 U F R2 F2")!;
+    expect(line.length).toBe(4);
+    expect(line.rows.map((r) => r.label)).toEqual(["Face", "OLL", "PBL"]);
+    expect(isPocketSolved(applyMoves(start, line.rows.flatMap((r) => r.moves)))).toBe(true);
+    // Each row meets the next: marked on both, and written so.
+    expect(line.rows.map((r) => [!!r.joinsLast, !!r.joinsNext])).toEqual([[false, true], [true, true], [true, false]]);
+    const text = line.rows.map(pocketRowText);
+    expect(text[0]).toMatch(/\(F2$/);
+    expect(text[1]).toMatch(/\)/);
+    expect(text[1]).toMatch(/\(/);
+    expect(text[2]).toMatch(/\)/);
+    expect(text[2]).not.toMatch(/\(/);
+    // Its algorithms are the cases' default ones where those do as well: no row says otherwise without cause.
+    for (const row of line.rows.slice(1)) {
+      const c = caseList(row.case!.set).cases().find((x) => x.name === row.case!.name)!;
+      const faces = (moves: readonly { family: string }[]) => formatAlg(moves.filter((m) => !"xyz".includes(m.family)) as never);
+      const isDefault = faces(row.moves).includes(faces(pocketAlgCore(parseAlg(getDefaultVariant(c)!.alg.replace(/[()[\]]/g, " ")))));
+      expect(!!row.other).toBe(!isDefault);
+    }
+  });
 });
