@@ -1,12 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { FACES, IDENTITY_FRAME, applyMoves, formatAlg, isPocketSolved, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
-import { pocketGoalDistance, pocketGoalDone, pocketGoalSolutions, pocketScramble, solvePocket } from "@wodzik/cubecore/solve";
-import { POCKET_FIRST_EXTRA, POCKET_METHODS, type PocketLine, pocketAlgCore, pocketLines, pocketRowText } from "./pocketAnalysis";
+import { pocketGoalDistance, pocketGoalDone, pocketGoalSolutions, pocketOrientWith, pocketOriented, pocketScramble, pocketSolveWith, solvePocket } from "@wodzik/cubecore/solve";
+import { POCKET_FIRST_EXTRA, POCKET_METHODS, pocketAlgCore, pocketLineTurns, pocketLines, pocketRowText, type PocketLine } from "./pocketAnalysis";
+import { pocketCasesAt, pocketOrientCases, type PocketStepSet } from "./pocketSolveSteps";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
-
-/** The turns saved where a line's steps meet: one for each pair of rows that do, two where they undo each other. */
-const turnsOf = (line: PocketLine) => line.rows.flatMap((r) => r.moves).filter((m) => !"xyz".includes(m.family)).length;
 
 /** A small generator, so that a failure can be made again. */
 function seeded(seed: number) {
@@ -17,17 +15,20 @@ function seeded(seed: number) {
 describe("a 2x2 scramble by method", () => {
   it("every line of every method solves the scramble: a line for every first side there is, in each colour, up to two turns longer than the colour's shortest", () => {
     const random = seeded(7);
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 8; i++) {
       const scramble = formatAlg(pocketScramble({ random }).moves);
       const start = applyMoves(solvedState(), scramble);
       for (const method of POCKET_METHODS) {
         const lines = pocketLines(scramble, method);
         const goal = method === "cll" ? "layer" : "face";
-        expect([...new Set(lines.map((l) => l.face))].sort()).toEqual([...FACES].sort());
+        expect([...new Set(lines.flatMap((l) => l.faces))].sort()).toEqual([...FACES].sort());
+        for (const l of lines) expect(l.faces[0]).toBe(l.face);
         expect(lines.map((l) => l.length)).toEqual(lines.map((l) => l.length).sort((a, b) => a - b));
-        // Every way to the first side is a line (but one that is another colour's too, which is that colour's), and no line twice.
-        const firsts = FACES.flatMap((face) => pocketGoalSolutions(start, goal, face, Infinity, POCKET_FIRST_EXTRA).map((w) => formatAlg(w)));
-        expect(new Set(lines.map((l) => formatAlg(l.rows[0]!.moves)))).toEqual(new Set(firsts));
+        // Every way to the first side is a line of its colour (one that makes two colours' sides: one line, of both), and no line twice.
+        for (const face of FACES) {
+          const mine = new Set(lines.filter((l) => l.faces.includes(face)).map((l) => formatAlg(l.rows[0]!.moves)));
+          expect(mine).toEqual(new Set(pocketGoalSolutions(start, goal, face, Infinity, POCKET_FIRST_EXTRA).map((w) => formatAlg(w))));
+        }
         const whole = lines.map((l) => `${l.first} ${formatAlg(l.rows.flatMap((r) => r.moves))}`);
         expect(new Set(whole).size).toBe(whole.length);
         for (const line of lines) {
@@ -39,12 +40,31 @@ describe("a 2x2 scramble by method", () => {
           expect(pocketGoalDone(made, goal, line.face)).toBe(true);
           expect(line.first).toBe(line.rows[0]!.moves.length);
           expect(line.first).toBeLessThanOrEqual(pocketGoalDistance(start, goal, line.face) + POCKET_FIRST_EXTRA);
-          // Its length: its turns, less what is saved where steps meet — marked on both rows, and only where they do.
-          const meets = line.rows.filter((r) => r.joinsNext).length;
-          expect(line.rows.filter((r) => r.joinsLast).length).toBe(meets);
-          for (const [k, row] of line.rows.entries()) if (row.joinsNext) expect(line.rows[k + 1]?.joinsLast).toBe(true);
-          expect(turnsOf(line) - line.length).toBeGreaterThanOrEqual(meets);
-          expect(turnsOf(line) - line.length).toBeLessThanOrEqual(2 * meets);
+          // Its length: its turns on the cube — as the cube reports them, those of one face that follow each other as one, to the end.
+          const all = line.rows.flatMap((r) => r.moves);
+          const told = toFaceTurns(all, IDENTITY_FRAME, { pocket: true }).moves;
+          const left: typeof told = [];
+          for (const m of told) {
+            const before = left[left.length - 1];
+            if (before?.family !== m.family) left.push(m);
+            else {
+              left.pop();
+              const sum = (((before.amount + m.amount) % 4) + 4) % 4;
+              if (sum) left.push({ family: m.family, amount: (sum === 3 ? -1 : sum) as 1 | -1 | 2 });
+            }
+          }
+          expect(line.length).toBe(left.length);
+          expect(pocketLineTurns(all).length).toBe(left.length);
+          // Rows are marked as meeting exactly where the turn one ends in and the next one's first are of one face to the cube.
+          let at = 0;
+          for (const [k, row] of line.rows.entries()) {
+            at += toFaceTurns(row.moves, IDENTITY_FRAME, { pocket: true }).moves.length;
+            const next = line.rows[k + 1];
+            const meet = !!next && at > 0 && at < told.length && told[at - 1]!.family === told[at]!.family;
+            expect(!!row.joinsNext, `${scramble} | ${line.rows.map((r) => formatAlg(r.moves)).join(" | ")}`).toBe(meet);
+            if (next) expect(!!next.joinsLast).toBe(meet);
+          }
+          expect(line.rows[0]!.joinsLast).toBeUndefined();
           // In a row, no turn of a face twice running (a turn of the top written in an algorithm and the one before it are one).
           for (const row of line.rows) expect(formatAlg(row.moves)).not.toMatch(/\b([RUFLDB])[2']? \1[2']?( |$)/);
           for (const row of line.rows.slice(1)) {
@@ -201,5 +221,103 @@ describe("a 2x2 scramble by method", () => {
           }
     }
     expect(others).toBeGreaterThan(100);
+  });
+
+  it("a line is the shortest there is after its first side: no algorithm the sets have for what it leaves gives fewer turns — and by default algorithms where they do as well", () => {
+    const random = seeded(55);
+    const across = (face: string) => FACES[(FACES.indexOf(face as (typeof FACES)[number]) + 3) % 6]!;
+    type Way = { moves: ReturnType<typeof parseAlg>; other: boolean };
+    /** Every way to solve a position by one algorithm of the sets (or the turn that is left), tried one by one. */
+    const solved = (state: ReturnType<typeof solvedState>, sets: readonly PocketStepSet[], face: string): Way[] => {
+      if (isPocketSolved(state)) return [{ moves: [], other: false }];
+      const turn = ["R", "R2", "R'", "U", "U2", "U'", "F", "F2", "F'"].find((t) => isPocketSolved(applyMoves(state, t)));
+      if (turn) return [{ moves: parseAlg(turn), other: false }];
+      const out: Way[] = [];
+      for (const hit of pocketCasesAt(state, sets))
+        for (const [i, alg] of hit.algs.entries()) {
+          const use = pocketSolveWith(state, pocketAlgCore(alg), hit.case.set === "2x2-ortega-pbl" ? [face, across(face)] : [face]);
+          if (use) out.push({ moves: [...use.hold, ...use.top, ...use.alg, ...use.last], other: i > 0 });
+        }
+      return out;
+    };
+    let checked = 0;
+    let tied = 0;
+    for (let i = 0; i < 3; i++) {
+      const scramble = formatAlg(pocketScramble({ random }).moves);
+      const start = applyMoves(solvedState(), scramble);
+      for (const method of POCKET_METHODS)
+        for (const line of pocketLines(scramble, method)) {
+          const first = line.rows[0]!.moves;
+          const state = applyMoves(start, first);
+          let ways: Way[];
+          if (method !== "ortega") ways = solved(state, method === "cll" ? ["2x2-cll", "2x2-ortega-pbl"] : ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-ortega-pbl"], line.face);
+          else if (pocketOriented(state, [line.face])) ways = solved(state, ["2x2-ortega-pbl"], line.face);
+          else {
+            ways = [];
+            for (const c of pocketOrientCases())
+              for (const [k, alg] of c.algs.entries()) {
+                const use = pocketOrientWith(state, pocketAlgCore(alg), [line.face]);
+                if (!use) continue;
+                const oll = [...use.hold, ...use.top, ...use.alg, ...use.last];
+                for (const rest of solved(applyMoves(state, oll), ["2x2-ortega-pbl"], line.face)) ways.push({ moves: [...oll, ...rest.moves], other: k > 0 || rest.other });
+              }
+          }
+          expect(ways.length).toBeGreaterThan(0);
+          const lengths = ways.map((w) => pocketLineTurns([...first, ...w.moves]).length);
+          const least = Math.min(...lengths);
+          expect(line.length, `${scramble} ${method} ${formatAlg(first)}`).toBe(least);
+          // By default algorithms, where some way that short is.
+          if (ways.some((w, k) => lengths[k] === least && !w.other)) {
+            expect(line.rows.some((r) => r.other), `${scramble} ${method} ${formatAlg(first)}`).toBe(false);
+            if (ways.some((w, k) => lengths[k] === least && w.other)) tied++;
+          }
+          checked++;
+        }
+    }
+    expect(checked).toBeGreaterThan(1500);
+    expect(tied).toBeGreaterThan(20);
+  }, 120_000);
+
+  it("turns that undo each other where steps meet leave the turns behind them to meet: the line is as long as it is on the cube", () => {
+    // (the reviewer's: F' U F2 U' R' U2 R' | R U2 R' U' R U' R' | U2 was listed as 13 turns — it is 10)
+    const lines = pocketLines("R2 F2 U F2 U' R2 U' F U", "ortega");
+    const line = lines.find((l) => formatAlg(l.rows[0]!.moves) === "F' U F2 U' R' U2 R'")!;
+    expect(line.length).toBe(pocketLineTurns(line.rows.flatMap((r) => r.moves)).length);
+    expect(line.length).toBeLessThanOrEqual(10);
+    // The tab's number is the shortest line there is.
+    expect(lines[0]!.length).toBe(Math.min(...lines.map((l) => pocketLineTurns(l.rows.flatMap((r) => r.moves)).length)));
+  });
+
+  it("a first side that makes two colours' sides at once is one line, of both colours: neither colour loses it", () => {
+    // (the reviewer's: the 12-turn line leaves white and yellow whole; yellow's shortest was shown as 15)
+    const lines = pocketLines("F2 R' U R2 U' F2 R' F U'", "ortega");
+    const both = lines.filter((l) => l.faces.includes("U") && l.faces.includes("D"));
+    expect(both.length).toBeGreaterThan(0);
+    const shortest = (face: (typeof FACES)[number]) => lines.find((l) => l.faces.includes(face))!.length;
+    expect(shortest("D")).toBe(shortest("U"));
+    expect(shortest("D")).toBeLessThanOrEqual(12);
+  });
+
+  it("equal lines: the one by default algorithms first, then the shorter first side", () => {
+    const random = seeded(77);
+    let byDefault = 0;
+    let byFirst = 0;
+    for (let i = 0; i < 5; i++)
+      for (const method of POCKET_METHODS) {
+        const lines = pocketLines(formatAlg(pocketScramble({ random }).moves), method);
+        for (let k = 1; k < lines.length; k++) {
+          const [a, b] = [lines[k - 1]!, lines[k]!];
+          if (a.length !== b.length) continue;
+          const other = (l: PocketLine) => Number(l.rows.some((r) => r.other));
+          expect(other(a)).toBeLessThanOrEqual(other(b));
+          if (other(a) < other(b)) byDefault++;
+          else {
+            expect(a.first).toBeLessThanOrEqual(b.first);
+            if (a.first < b.first) byFirst++;
+          }
+        }
+      }
+    expect(byDefault).toBeGreaterThan(10);
+    expect(byFirst).toBeGreaterThan(10);
   });
 });

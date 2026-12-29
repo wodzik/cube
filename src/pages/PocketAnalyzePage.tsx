@@ -110,13 +110,16 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
   const fresh = got?.scramble === text ? got : null;
   const busy = !!text && !fresh && !error;
   const lines = fresh?.lines[method] ?? [];
-  const within = lines.map((l, i) => ({ l, i })).filter((x) => !only || x.l.face === only);
-  const at = picked[method] !== null && lines[picked[method]!] && (!only || lines[picked[method]!]!.face === only) ? picked[method]! : (within[0]?.i ?? -1);
+  // Each colour's shortest line, to narrow the list by (a colour with no line in this method narrows nothing).
+  const colours = (Object.keys(COLOUR) as Face[]).map((face) => ({ face, best: lines.find((l) => l.faces.includes(face))?.length })).filter((c) => c.best !== undefined);
+  const narrowed = only !== null && colours.some((c) => c.face === only) ? only : null;
+  const within = lines.map((l, i) => ({ l, i })).filter((x) => !narrowed || x.l.faces.includes(narrowed));
+  const at = picked[method] !== null && lines[picked[method]!] && (!narrowed || lines[picked[method]!]!.faces.includes(narrowed)) ? picked[method]! : (within[0]?.i ?? -1);
   const line = lines[at];
   const playAlg = line ? line.rows.map((r) => formatAlg(r.moves)).filter(Boolean).join(" ") : "";
   const costOf = (l: PocketLine) => algCost(formatAlg(l.rows.flatMap((r) => r.moves)), "whole", hand);
-  // Each colour's shortest line, to narrow the list by.
-  const colours = (Object.keys(COLOUR) as Face[]).map((face) => ({ face, best: lines.find((l) => l.face === face)?.length })).filter((c) => c.best !== undefined);
+  /** The colour a line is shown in: the one the list is narrowed to, where it is of that one too. */
+  const shownIn = (l: PocketLine): Face => (narrowed && l.faces.includes(narrowed) ? narrowed : l.face);
 
   return (
     <>
@@ -212,9 +215,18 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                         {line.length} <span className="text-xs font-normal text-gray-500">turns</span>
                       </span>
                       <span className="text-xs text-gray-500">
-                        first side <span style={{ color: COLOUR[line.face][1] }}>{COLOUR[line.face][0]}</span>
+                        first side{" "}
+                        {line.faces.map((f, k) => (
+                          <span key={f}>
+                            {k > 0 && " and "}
+                            <span style={{ color: COLOUR[f][1] }}>{COLOUR[f][0]}</span>
+                          </span>
+                        ))}
                       </span>
-                      <span className="text-xs text-gray-500" title="What the line costs to turn (fingering, regrips, turns of the cube; lower is easier — the 3x3's measure, not yet tuned for a 2x2)">
+                      <span
+                        className="text-xs text-gray-500"
+                        title="What the line's steps cost to turn as they are written (fingering, regrips, turns of the cube; lower is easier — the 3x3's measure, not yet tuned for a 2x2)"
+                      >
                         cost <span className="font-mono tabular-nums text-gray-300">{formatCost(costOf(line))}</span>
                       </span>
                     </div>
@@ -225,7 +237,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                           <span className="flex-1 min-w-0">
                             <span className="block font-mono text-xs text-gray-200 break-words">{pocketRowText(r) || "—"}</span>
                             {r.detail && <span className="block text-[11px] text-gray-500 mt-0.5">{r.detail}</span>}
-                            {r.joinsNext && <span className="block text-[11px] text-gray-500 mt-0.5">its last turn and the next step's first are one turn</span>}
+                            {r.joinsNext && <span className="block text-[11px] text-gray-500 mt-0.5">its last turn and the next step's first are of one face: made as one</span>}
                             {r.case && (
                               <button
                                 onClick={() => openDrill({ group: r.case!.set, caseName: r.case!.name })}
@@ -251,7 +263,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Lines</p>
                     <p className="text-[11px] text-gray-500">
-                      {within.length} {only ? `over ${COLOUR[only][0].toLowerCase()}` : "in all"} · shortest first
+                      {within.length} {narrowed ? `over ${COLOUR[narrowed][0].toLowerCase()}` : "in all"} · shortest first
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1 mt-2">
@@ -261,8 +273,8 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                         setOnly(null);
                         setListed(LISTED);
                       }}
-                      aria-pressed={only === null}
-                      className={`px-2 py-0.5 rounded-lg text-[11px] ${only === null ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
+                      aria-pressed={narrowed === null}
+                      className={`min-h-6 px-2 py-0.5 rounded-lg text-[11px] ${narrowed === null ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
                     >
                       Any
                     </button>
@@ -273,9 +285,9 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                           setOnly(c.face);
                           setListed(LISTED);
                         }}
-                        aria-pressed={only === c.face}
+                        aria-pressed={narrowed === c.face}
                         aria-label={`First side ${COLOUR[c.face][0]}: ${c.best} turns at the shortest`}
-                        className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums ${only === c.face ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
+                        className={`flex items-center gap-1.5 min-h-6 px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums ${narrowed === c.face ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
                         title={`Only lines with the ${COLOUR[c.face][0].toLowerCase()} side first`}
                       >
                         <span className="size-2.5 rounded-sm" style={{ background: COLOUR[c.face][1] }} />
@@ -291,7 +303,10 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                         aria-pressed={i === at}
                         className={`flex items-start gap-2 py-1.5 px-1 -mx-1 rounded-lg text-left ${i === at ? "bg-white/[0.06]" : "hover:bg-white/[0.03]"}`}
                       >
-                        <span className="mt-1 size-2.5 rounded-sm shrink-0" style={{ background: COLOUR[l.face][1] }} aria-label={`First side ${COLOUR[l.face][0]}`} />
+                        <span className="mt-1 size-2.5 rounded-sm shrink-0" style={{ background: COLOUR[shownIn(l)][1] }} aria-hidden />
+                        <span className="sr-only">
+                          First side {l.faces.map((f) => COLOUR[f][0]).join(" and ")}, {l.length} turns{l.rows.some((r) => r.other) ? ", by an algorithm that is not your default" : ""}:
+                        </span>
                         <span className="w-5 shrink-0 text-right text-xs font-mono tabular-nums font-bold text-white">{l.length}</span>
                         <span className="flex-1 min-w-0 font-mono text-[11px] text-gray-300 break-words">
                           {l.rows
@@ -341,7 +356,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
               </div>
               {line && (
                 <p className="text-xs text-gray-400 text-center">
-                  <span className="font-semibold text-gray-200">{POCKET_METHOD_LABEL[method]}</span> · {COLOUR[line.face][0]} · {line.length} turns
+                  <span className="font-semibold text-gray-200">{POCKET_METHOD_LABEL[method]}</span> · {COLOUR[shownIn(line)][0]} · {line.length} turns
                 </p>
               )}
               <p className="text-[11px] text-gray-600 font-mono text-center break-words px-2 max-w-full">{text}</p>
