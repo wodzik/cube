@@ -44,6 +44,14 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   the smart cube that connects (ADR 15). _Avoid_: 2x2 section, 2x2 tab.
 - **2x2 state** — a cube state whose corners are the cube. It has no centres:
   solved, or the same position, whichever way it is turned.
+- **Line** (Analyze on a 2x2) — one way a method solves a scramble: a way to
+  the **first side** in one colour and the best there is after it by the
+  cases of the user's sets. Its length is its turns of faces, with a
+  **meeting turn** counted once.
+- **Meeting turn** — the turn that ends one step of a line and the turn that
+  begins the next, where they are of one face on the cube: one turn (none,
+  where they undo each other), written with a bracket to each other —
+  `R U (R'` then `R') U`.
 - **Reported turns** — the turns a smart 2x2 says were made: R, U and F only.
   It reads them from the corner that never moves to it, so an L, a D or a B
   comes as R, U or F, and the turns after it as the cube then stands. An

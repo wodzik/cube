@@ -93,19 +93,32 @@ function withoutEnds(moves: readonly string[], axis: readonly string[]): number 
 }
 
 interface SetCase extends PocketStepCase {
+  /** The default algorithm: the one that says what the case is. */
   alg: Move[];
+  /** Every algorithm of the case on the user's list, the default first. */
+  algs: Move[][];
 }
 /** A set's cases with the algorithm that says what each is. */
 function casesOf(set: PocketStepSet): SetCase[] {
   const out: SetCase[] = [];
   for (const c of caseList(set).cases()) {
-    const text = getDefaultVariant(c)?.alg;
+    const chosen = getDefaultVariant(c);
+    const text = chosen?.alg;
     if (!text?.trim()) continue;
     try {
       const alg = parseAlg(strip(text));
       // As a cube reports it — the faces turned, whichever way it was held — so that it is counted as the solver's turns are.
       const turns = toFaceTurns(alg).moves.map((m) => m.family);
-      out.push({ set, name: c.name, alg, length: withoutEnds(turns, AXES[0]) });
+      const algs = [alg];
+      for (const v of c.algList) {
+        if (v === chosen || !v.alg.trim()) continue;
+        try {
+          algs.push(parseAlg(strip(v.alg)));
+        } catch {
+          // a note in an algorithm's place
+        }
+      }
+      out.push({ set, name: c.name, alg, algs, length: withoutEnds(turns, AXES[0]) });
     } catch {
       // not an algorithm (a note in its place): no case to tell by it
     }
@@ -146,13 +159,17 @@ function indexNow(): Index {
 }
 
 /** The cases of these sets that solve the position, each with the side that is down for its algorithm (for a line a solver could go: logic/pocketAnalysis). */
-export function pocketCasesAt(state: State, sets: readonly PocketStepSet[]): { case: PocketStepCase; alg: Move[]; down: string | null }[] {
-  return (indexNow().solved.get(pocketKey(state)) ?? []).filter((h) => sets.includes(h.c.set)).map((h) => ({ case: { set: h.c.set, name: h.c.name, length: h.c.length }, alg: h.c.alg, down: h.down }));
+export function pocketCasesAt(state: State, sets: readonly PocketStepSet[]): { case: PocketStepCase; alg: Move[]; algs: Move[][]; down: string | null }[] {
+  return (indexNow().solved.get(pocketKey(state)) ?? [])
+    .filter((h) => sets.includes(h.c.set))
+    .map((h) => ({ case: { set: h.c.set, name: h.c.name, length: h.c.length }, alg: h.c.alg, algs: h.c.algs, down: h.down }));
 }
-/** Ortega's OLL cases with their algorithms. */
-export function pocketOrientCases(): { case: PocketStepCase; alg: Move[] }[] {
-  return indexNow().orient.map((c) => ({ case: { set: c.set, name: c.name, length: c.length }, alg: c.alg }));
+/** Ortega's OLL cases with their algorithms (`algs`: all on the user's list, the default first). */
+export function pocketOrientCases(): { case: PocketStepCase; alg: Move[]; algs: Move[][] }[] {
+  return indexNow().orient.map((c) => ({ case: { set: c.set, name: c.name, length: c.length }, alg: c.alg, algs: c.algs }));
 }
+/** A count that changes when the cases or their algorithms do: what is worked out from them is worked out again. */
+export const pocketCasesEdits = (): number => caseListEdits();
 
 /** The axis the side of one of these colours is on in this position (its turns are the top's and the bottom's); the top's own where none is whole. */
 function topAxis(state: State, colours: readonly string[]): readonly string[] {

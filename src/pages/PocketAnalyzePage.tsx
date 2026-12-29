@@ -1,11 +1,13 @@
 /**
- * Analyze on a 2x2 — a scramble the way a solver could go, by Ortega, CLL
- * and EG (logic/pocketAnalysis): the first side in each of the six colours,
- * then the cases your sets have for what it leaves, by their default
- * algorithms. Each method's shortest line is shown with its steps; the
- * per-colour lengths pick another; any line plays on the cube. The fewest
- * turns there are (cubecore's solver) stand beside them. Opened from a
- * solve, the scramble comes filled in and your solve is shown too.
+ * Analyze on a 2x2 — a scramble the ways a solver could go, by Ortega, CLL
+ * and EG (logic/pocketAnalysis): every first side there is in each of the
+ * six colours (up to two turns longer than the colour's shortest), then the
+ * cases your sets have for what it leaves, by the algorithm of yours that
+ * is shortest there. Each method's lines are listed shortest first, with
+ * what they cost to turn beside; one is shown with its steps and plays on
+ * the cube; the colours narrow the list to a first side. The fewest turns
+ * there are (cubecore's solver) stand beside them. Opened from a solve, the
+ * scramble comes filled in and your solve is shown too.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -15,7 +17,10 @@ import { pocketScramble, solvePocket } from "@wodzik/cubecore/solve";
 import { CubeVisualisation } from "../components/CubeVisualisation";
 import { PageBar } from "../components/PageBar";
 import { PocketCasePicture } from "../components/PocketSolveSteps";
-import { POCKET_METHODS, POCKET_METHOD_LABEL, type PocketLine, type PocketMethod, pocketLines } from "../logic/pocketAnalysis";
+import { useCostWeights } from "../hooks/useCostWeights";
+import { useTurningHand } from "../hooks/useTurningHand";
+import { algCost, formatCost } from "../logic/algCost";
+import { POCKET_METHODS, POCKET_METHOD_LABEL, type PocketLine, type PocketMethod, pocketLines, pocketRowText } from "../logic/pocketAnalysis";
 import { pocketSetLabel } from "../logic/pocketSolveSteps";
 import { formatTimeMs } from "../logic/statistics";
 import type { AnalyzeRequest } from "../services/analyzeNav";
@@ -45,6 +50,9 @@ interface Analysed {
 }
 
 const turnsOf = (moves: readonly Move[]) => moves.filter((m) => !"xyz".includes(m.family)).length;
+/** How many lines are listed at first, and how many more each time more are asked for. */
+const LISTED = 10;
+const NONE: Record<PocketMethod, number | null> = { ortega: null, cll: null, eg: null };
 
 export default function PocketAnalyzePage({ request }: { request?: AnalyzeRequest | null }) {
   const [scramble, setScramble] = useState(request?.scramble ?? "");
@@ -52,7 +60,12 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
   const [solve, setSolve] = useState(request?.solve ?? null);
   const hasSolves = useMemo(() => getSolves().some((s) => s.puzzle === "2x2"), []);
   const [method, setMethod] = useState<PocketMethod>("ortega");
-  const [picked, setPicked] = useState<Record<PocketMethod, Face | null>>({ ortega: null, cll: null, eg: null });
+  // The line shown, by its place among the method's lines (null: the first listed); the colour the list is narrowed to; how many are listed.
+  const [picked, setPicked] = useState<Record<PocketMethod, number | null>>(NONE);
+  const [only, setOnly] = useState<Face | null>(null);
+  const [listed, setListed] = useState(LISTED);
+  const hand = useTurningHand();
+  useCostWeights(); // costs anew when the weights change
   const [got, setGot] = useState<Analysed | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +81,9 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
   // Worked out after a paint (the first time builds cubecore's tables: a second or so), and only the latest asked.
   useEffect(() => {
     setError(null);
-    setPicked({ ortega: null, cll: null, eg: null });
+    setPicked(NONE);
+    setOnly(null);
+    setListed(LISTED);
     if (!text) {
       setGot(null);
       return;
@@ -95,8 +110,13 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
   const fresh = got?.scramble === text ? got : null;
   const busy = !!text && !fresh && !error;
   const lines = fresh?.lines[method] ?? [];
-  const line = lines.find((l) => l.face === picked[method]) ?? lines[0];
+  const within = lines.map((l, i) => ({ l, i })).filter((x) => !only || x.l.face === only);
+  const at = picked[method] !== null && lines[picked[method]!] && (!only || lines[picked[method]!]!.face === only) ? picked[method]! : (within[0]?.i ?? -1);
+  const line = lines[at];
   const playAlg = line ? line.rows.map((r) => formatAlg(r.moves)).filter(Boolean).join(" ") : "";
+  const costOf = (l: PocketLine) => algCost(formatAlg(l.rows.flatMap((r) => r.moves)), "whole", hand);
+  // Each colour's shortest line, to narrow the list by.
+  const colours = (Object.keys(COLOUR) as Face[]).map((face) => ({ face, best: lines.find((l) => l.face === face)?.length })).filter((c) => c.best !== undefined);
 
   return (
     <>
@@ -194,30 +214,18 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                       <span className="text-xs text-gray-500">
                         first side <span style={{ color: COLOUR[line.face][1] }}>{COLOUR[line.face][0]}</span>
                       </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1 mt-2">
-                      <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">First side</span>
-                      {lines.map((l) => (
-                        <button
-                          key={l.face}
-                          onClick={() => setPicked((p) => ({ ...p, [method]: l.face }))}
-                          aria-pressed={line.face === l.face}
-                          aria-label={`First side ${COLOUR[l.face][0]}: ${l.length} turns`}
-                          className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums ${line.face === l.face ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
-                          title={`First side ${COLOUR[l.face][0]}`}
-                        >
-                          <span className="size-2.5 rounded-sm" style={{ background: COLOUR[l.face][1] }} />
-                          {l.length}
-                        </button>
-                      ))}
+                      <span className="text-xs text-gray-500" title="What the line costs to turn (fingering, regrips, turns of the cube; lower is easier — the 3x3's measure, not yet tuned for a 2x2)">
+                        cost <span className="font-mono tabular-nums text-gray-300">{formatCost(costOf(line))}</span>
+                      </span>
                     </div>
                     <div className="mt-3 flex flex-col divide-y divide-white/[0.04]">
                       {line.rows.map((r, i) => (
                         <div key={i} className="flex items-center gap-3 py-1.5">
                           <span className="w-16 sm:w-20 shrink-0 text-xs font-semibold text-gray-300">{r.label}</span>
                           <span className="flex-1 min-w-0">
-                            <span className="block font-mono text-xs text-gray-200 break-words">{formatAlg(r.moves) || "—"}</span>
+                            <span className="block font-mono text-xs text-gray-200 break-words">{pocketRowText(r) || "—"}</span>
                             {r.detail && <span className="block text-[11px] text-gray-500 mt-0.5">{r.detail}</span>}
+                            {r.joinsNext && <span className="block text-[11px] text-gray-500 mt-0.5">its last turn and the next step's first are one turn</span>}
                             {r.case && (
                               <button
                                 onClick={() => openDrill({ group: r.case!.set, caseName: r.case!.name })}
@@ -225,6 +233,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                                 className="mt-0.5 block text-left text-[11px] text-gray-500 hover:text-gray-200 hover:underline underline-offset-2"
                               >
                                 {pocketSetLabel(r.case.set)} · {r.case.name}
+                                {r.other && <span className="text-amber-400/90"> · not your default algorithm</span>}
                               </button>
                             )}
                           </span>
@@ -236,6 +245,84 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                   </>
                 )}
               </div>
+
+              {fresh && lines.length > 1 && (
+                <div className="panel p-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Lines</p>
+                    <p className="text-[11px] text-gray-500">
+                      {within.length} {only ? `over ${COLOUR[only][0].toLowerCase()}` : "in all"} · shortest first
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1 mt-2">
+                    <span className="text-[9px] text-gray-600 uppercase tracking-wider mr-1">First side</span>
+                    <button
+                      onClick={() => {
+                        setOnly(null);
+                        setListed(LISTED);
+                      }}
+                      aria-pressed={only === null}
+                      className={`px-2 py-0.5 rounded-lg text-[11px] ${only === null ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
+                    >
+                      Any
+                    </button>
+                    {colours.map((c) => (
+                      <button
+                        key={c.face}
+                        onClick={() => {
+                          setOnly(c.face);
+                          setListed(LISTED);
+                        }}
+                        aria-pressed={only === c.face}
+                        aria-label={`First side ${COLOUR[c.face][0]}: ${c.best} turns at the shortest`}
+                        className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums ${only === c.face ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
+                        title={`Only lines with the ${COLOUR[c.face][0].toLowerCase()} side first`}
+                      >
+                        <span className="size-2.5 rounded-sm" style={{ background: COLOUR[c.face][1] }} />
+                        {c.best}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex flex-col divide-y divide-white/[0.04]">
+                    {within.slice(0, listed).map(({ l, i }) => (
+                      <button
+                        key={i}
+                        onClick={() => setPicked((p) => ({ ...p, [method]: i }))}
+                        aria-pressed={i === at}
+                        className={`flex items-start gap-2 py-1.5 px-1 -mx-1 rounded-lg text-left ${i === at ? "bg-white/[0.06]" : "hover:bg-white/[0.03]"}`}
+                      >
+                        <span className="mt-1 size-2.5 rounded-sm shrink-0" style={{ background: COLOUR[l.face][1] }} aria-label={`First side ${COLOUR[l.face][0]}`} />
+                        <span className="w-5 shrink-0 text-right text-xs font-mono tabular-nums font-bold text-white">{l.length}</span>
+                        <span className="flex-1 min-w-0 font-mono text-[11px] text-gray-300 break-words">
+                          {l.rows
+                            .map(pocketRowText)
+                            .filter(Boolean)
+                            .map((t, k) => (
+                              <span key={k} className={k % 2 ? "text-gray-400" : undefined}>
+                                {k > 0 && " "}
+                                {t}
+                              </span>
+                            ))}
+                          {l.rows.some((r) => r.other) && (
+                            <span className="text-amber-400/90" title="By an algorithm that is not the case's default one">
+                              {" "}
+                              *
+                            </span>
+                          )}
+                        </span>
+                        <span className="w-9 shrink-0 text-right text-[11px] font-mono tabular-nums text-gray-500" title="Cost to turn">
+                          {formatCost(costOf(l))}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {within.length > listed && (
+                    <button onClick={() => setListed((n) => n + 2 * LISTED)} className="mt-2 min-h-6 px-1 text-xs font-semibold text-[var(--accent-bright)] hover:underline">
+                      Show more ({within.length - listed} left)
+                    </button>
+                  )}
+                </div>
+              )}
 
               {fresh && (
                 <div className="panel p-4">

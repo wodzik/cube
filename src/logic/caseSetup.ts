@@ -225,13 +225,17 @@ function solves(setup: CaseSetup, alg: string, hold: Frame, state: State): boole
 
 const LAST_TURNS = ["", ...["U", "F", "R", "D", "B", "L"].flatMap((f) => [f, `${f}2`, `${f}'`])];
 
+/** An AUF and the algorithm after it: one U turn, not two in a row, where the algorithm begins with one. */
+function aufThen(auf: string, alg: string): string {
+  const [first, ...rest] = alg.trim().split(/\s+/);
+  return auf && /^U(2|3|2'|')?$/.test(first ?? "") ? [...canonical(parseAlg(`${auf} ${first}`)).map((m) => formatAlg([m])), ...rest].join(" ") : `${auf} ${alg}`.trim();
+}
+
 /** `alg` with the AUF it needs from the case as set up, as the cube is held in `hold`; null when it doesn't solve it. */
 function withAuf(setup: CaseSetup, alg: string, hold: Frame): string | null {
   for (const auf of AUFS) {
     if (!solves(setup, `${auf} ${alg}`, hold, setup.caseState)) continue;
-    const [first, ...rest] = alg.trim().split(/\s+/);
-    // One U turn, not two in a row.
-    const written = auf && /^U(2|3|2'|')?$/.test(first) ? [...canonical(parseAlg(`${auf} ${first}`)).map((m) => formatAlg([m])), ...rest].join(" ") : `${auf} ${alg}`.trim();
+    const written = aufThen(auf, alg);
     if (!endsWithTurn(setup.list)) return written;
     // A 2x2: with the last turn of the top that leaves it solved — the attempt ends there.
     // (After an algorithm's own x or z the top has another name: the side whose turn it is, U first.)
@@ -382,7 +386,7 @@ function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly n
       if (!pocket || hold.face.U === "U") continue;
       for (const turn of AUFS) {
         if (!turn) continue;
-        const whole = `${turn} ${algs[index]}`;
+        const whole = aufThen(turn, algs[index]!);
         if (!solves(setup, whole, hold, setup.caseState) || !followsCleanly(whole, setup.caseState, hold, turned.flat(), pocket)) continue;
         // (The AUF's own turns: the first face's, one or two of them.)
         const run = made.findIndex((m) => m[0] !== made[0]![0]);

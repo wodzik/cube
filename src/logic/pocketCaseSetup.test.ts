@@ -168,6 +168,7 @@ describe("a 2x2 case set up on the cube", () => {
     let told = 0;
     let lastElsewhere = 0;
     let twins = 0;
+    let slips = 0;
     for (const seed of [11, 13]) {
       const from = pocketScramble({ random: seeded(seed) }).state;
       for (const set of SETS.filter((x) => x !== "2x2-ortega-oll")) {
@@ -192,13 +193,24 @@ describe("a 2x2 case set up on the cube", () => {
               }
               expect(sequenceProgress(way.notation, way.target, made)).toMatchObject({ complete: true, hadErrors: false });
               told++;
+              // A slip is a slip all the same. The algorithm's own last turn made back and forth first:
+              const topLast = toFaceTurns(way.notation, way.target.frame).moves.at(-1)!.family === way.target.frame.face.U;
+              const last = attempt.at(-1)!;
+              const back = last.endsWith("'") ? last[0]! : `${last}'`;
+              // (a quarter turn: half of a half turn back and forth is that half turn still)
+              // (and an algorithm that doesn't tilt the cube: after an x the top's turns have another name)
+              if (!topLast && attempt.at(-2) !== last && !/[xz]/.test(way.notation) && told % 3 === 0) {
+                expect(matchCase(setup, algs, [...attempt.slice(0, -1), back, last, last], index).hadErrors, `${set} ${c.name} ${way.notation}`).toBe(true);
+                slips++;
+              }
             }
         }
       }
     }
     expect(told).toBeGreaterThan(2000);
     expect(lastElsewhere).toBeGreaterThan(0);
-    expect(twins).toBeLessThan(told / 10);
+    expect(twins).toBe(0);
+    expect(slips).toBeGreaterThan(100);
   }, 120_000);
 
   it("Ortega's OLL comes up with no side whole but the one it is over", () => {
