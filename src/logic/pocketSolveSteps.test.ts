@@ -202,6 +202,39 @@ describe("the steps of a 2x2 solve", () => {
       expect(pocketSolveSteps(solveOf([FIRST, slipped]))!.steps[0]!.made).not.toBe("short");
     });
 
+    it("a look is a pause long enough to be one: twice the usual between turns is none yet under 400 ms", () => {
+      const alg = strip(getDefaultVariant(ls)!.alg);
+      expect(pocketSolveSteps(solveOf([FIRST, alg], 300))!.steps[0]!.made).not.toBe("short");
+      expect(pocketSolveSteps(solveOf([FIRST, alg], 450))!.steps[0]!.made).toBe("short");
+    });
+
+    it("the scramble such a layer already: no first side to make, the case from the first turn", () => {
+      const told = pocketSolveSteps(solveOf([strip(getDefaultVariant(ls)!.alg)]))!;
+      expect(told.steps[0]).toMatchObject({ id: "side", made: "short", moves: 0, shortest: 0 });
+      expect(told.steps[1]!.case).toMatchObject({ set: "2x2-ls1", name: ls.name });
+    });
+
+    it("every algorithm of the sets, after a first side — as written, a turn of the top before it, the cube held another way: its own case but for the few positions that are another's too, or a side and a case of its", () => {
+      let algs = 0;
+      const read = { own: 0, another: 0, sides: 0 };
+      for (const set of POCKET_STEP_SETS.map((s) => s.id).filter((id) => /tcll|ls/.test(id)))
+        for (const c of caseList(set).cases())
+          for (const [i, v] of c.algList.entries()) {
+            // (Each a third of the ways, in turn: the whole is some six thousand solves.)
+            const before = ["", "U ", "x y' "][(algs++ + i) % 3]!;
+            const told = pocketSolveSteps(solveOf([FIRST, before + strip(v.alg)]))!;
+            expect(told.solved).toBe(true);
+            const last = told.steps[told.steps.length - 1]!;
+            if (told.steps[0]!.made !== "short" && told.steps[0]!.made !== "twisted") read.sides++;
+            else if (last.case?.set === set && last.case.name === c.name) read.own++;
+            else read.another++;
+          }
+      expect(algs).toBeGreaterThan(1800);
+      expect(read.own / algs).toBeGreaterThan(0.9);
+      expect(read.another / algs).toBeLessThan(0.03);
+      expect(read.sides / algs).toBeLessThan(0.07);
+    });
+
     it("a solve by its sides stays one: a layer and its CLL case, each looked at", () => {
       const told = pocketSolveSteps(solveOf([LAYER, algOf("2x2-cll", "AS 1")]))!;
       expect(told.steps.map((s) => [s.id, s.made ?? s.case?.set])).toEqual([["side", "layer"], ["last", "2x2-cll"]]);

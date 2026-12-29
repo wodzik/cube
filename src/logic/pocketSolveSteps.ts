@@ -11,13 +11,14 @@
  * layer — is a case over each; the one over the first side is given, and
  * where both were made at once, the one whose algorithm has as many turns
  * as were made, else the first found: which side the solver meant, the
- * moves don't say.) Worked out when asked for and remembered per
+ * moves don't say.) A solve that was a line by TCLL or LS is read so
+ * instead (`lineOf`, below). Worked out when asked for and remembered per
  * solve; the sets as they are now, so a case renamed or given another
  * default algorithm is found by that.
  */
 
 import { POCKET_SETS, type PocketSet, isShortLayerSet, isTwistedLayerSet, pocketSetLabel } from "./pocketSets";
-import { type Move, type State, applyMoves, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
+import { type Move, type State, applyMoves, formatAlg, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { type PocketStepId, pocketGoalDistance, pocketGoalDone, pocketKey, pocketOrientedBy, pocketSolveWith, pocketSolvedPositions, pocketSteps } from "@wodzik/cubecore/solve";
 import { caseListEdits } from "../services/algOverlayStore";
 import { caseList } from "../services/caseList";
@@ -143,6 +144,15 @@ function casesOf<S extends PocketSet>(set: S): SetCase<S>[] {
   return out;
 }
 
+/** The positions an algorithm solves (cubecore's pocketSolvedPositions): kept by its text — what a list's edit leaves as it was is not worked out again. */
+const positions = new Map<string, ReturnType<typeof pocketSolvedPositions>>();
+function positionsOf(alg: readonly Move[]): ReturnType<typeof pocketSolvedPositions> {
+  const text = formatAlg(alg);
+  let of = positions.get(text);
+  if (!of) positions.set(text, (of = pocketSolvedPositions(alg)));
+  return of;
+}
+
 /**
  * The sets' cases, to look a position up in: the positions each solving
  * algorithm solves (cubecore's pocketSolvedPositions) with the side that is
@@ -162,7 +172,7 @@ function indexNow(): Index {
   const solved: Index["solved"] = new Map();
   for (const set of SETS_OF.last)
     for (const c of casesOf(set))
-      for (const { key, down } of pocketSolvedPositions(c.alg)) {
+      for (const { key, down } of positionsOf(c.alg)) {
         const at = solved.get(key);
         if (at) at.push({ c, down });
         else solved.set(key, [{ c, down }]);
@@ -171,16 +181,17 @@ function indexNow(): Index {
   indexAt = caseListEdits();
   const orient = casesOf("2x2-ortega-oll");
   const orientSolves = new Map<string, SetCase>();
-  for (const c of orient) for (const { key } of pocketSolvedPositions(c.alg)) if (!orientSolves.has(key)) orientSolves.set(key, c);
+  for (const c of orient) for (const { key } of positionsOf(c.alg)) if (!orientSolves.has(key)) orientSolves.set(key, c);
   return (index = { solved, orient, orientSolves });
 }
 
 /**
- * The sets no step is named by, for a line of Analyze. TCLL's and LS's positions, a set at a time; and the LEG-1
+ * The other sets' positions, for a line of Analyze and a solve that was one (`lineOf`). TCLL's and LS's, a set at a time; and the LEG-1
  * cases that are each EG-1 case's position (by its name: a position both solve held with the same side down —
  * LEG-1's are looked up by that, its algorithms written with the cube tilted solving only some of a case's
- * positions as they stand). Each made when first asked for — nothing of a solve's steps waits for them, nor one
- * method's lines for another's sets — and again when a case list is edited.
+ * positions as they stand). Each made when first asked for — a solve read by its sides waits for none, nor one
+ * method's lines for another's sets — and again when a case list is edited (an algorithm's positions are kept by
+ * its text: only what the edit changed is worked out).
  */
 type Hits = Map<string, { c: SetCase<PocketSet>; down: string | null }[]>;
 let others: { solved: Map<PocketSet, Hits>; twins: Map<string, SetCase<PocketSet>[]> | null } = { solved: new Map(), twins: null };
@@ -199,7 +210,7 @@ function solvedOf(set: PocketSet): Hits {
   if (solved) return solved;
   solved = new Map();
   for (const c of casesOf(set))
-    for (const { key, down } of pocketSolvedPositions(c.alg)) {
+    for (const { key, down } of positionsOf(c.alg)) {
       const at = solved.get(key);
       if (at) at.push({ c, down });
       else solved.set(key, [{ c, down }]);
@@ -214,7 +225,7 @@ function twinsNow(): Map<string, SetCase<PocketSet>[]> {
   const own = indexNow();
   const twins = new Map<string, SetCase<PocketSet>[]>();
   for (const c of casesOf("2x2-leg1"))
-    for (const { key, down } of pocketSolvedPositions(c.alg)) {
+    for (const { key, down } of positionsOf(c.alg)) {
       if (down === null) continue;
       for (const g of own.solved.get(key) ?? []) {
         if (g.c.set !== "2x2-eg1" || g.down !== down) continue;
@@ -300,26 +311,76 @@ function path(from: State, moves: readonly Move[]): string[] {
   }
   return keys;
 }
-const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k, i) => k === b[i]);
+/** How many of `went`'s positions these moves go through, from its first on, when they go through nothing else; null: they leave it. (As `path`, given up at the first position that is another.) */
+function along(from: State, moves: readonly Move[], went: readonly string[]): number | null {
+  let state = from;
+  let run: string | null = null;
+  let at = 0;
+  let pending: string | null = null;
+  const settle = () => {
+    if (pending === null) return true;
+    const same = went[at] === pending;
+    pending = null;
+    at++;
+    return same;
+  };
+  for (const move of moves) {
+    state = applyMoves(state, [move]);
+    if ("xyz".includes(move.family)) {
+      if (!settle()) return null;
+      run = null;
+      continue;
+    }
+    if (run !== move.family && !settle()) return null;
+    run = move.family;
+    pending = pocketKey(state);
+  }
+  return settle() ? at : null;
+}
 
-/** How many times the usual time between a solve's turns a look at a case is, at the least. */
+const HOLDS = ["", "x", "x2", "x'", "z", "z'"].flatMap((a) => ["", "y", "y2", "y'"].map((b) => parseAlg(`${a} ${b}`.trim())));
+const TOPS = ["", "U", "U2", "U'"].map((t) => parseAlg(t));
+/** How many times the usual time between a solve's turns a look at a case is, at the least — and how long, whatever the turning. */
 const LOOK = 2;
+const LOOK_MS = 400;
 /** The longest a set's algorithm is, with a turn of the top before it and after: no more turns than that are one of them. */
 const LINE_TURNS = 16;
 
 /**
+ * Was this the algorithm, from this position to solved — turn for turn (the
+ * positions gone through are its own), held any way, a turn of the top
+ * before it and one turn after it at the most? The turns around it then (0
+ * to 2); null: it was not. Every hold and turn of the top is tried: a
+ * position alike from two sides is done from either.
+ */
+function doneBy(state: State, alg: readonly Move[], went: readonly string[]): number | null {
+  // (Not an algorithm of this position at all: most of a case's are not, for the position as it stands.)
+  if (!pocketSolveWith(state, alg)) return null;
+  let best: number | null = null;
+  for (const hold of HOLDS) {
+    const held = applyMoves(state, hold);
+    for (const top of TOPS) {
+      const reached = along(held, [...top, ...alg], went);
+      if (reached === null || went.length - reached > 1) continue;
+      const around = (top.length ? 1 : 0) + (went.length - reached);
+      if (best === null || around < best) best = around;
+    }
+  }
+  return best;
+}
+
+/**
  * The solve as a line by TCLL or LS (GLOSSARY: Line), where it was one: from
  * a layer twisted or a corner short, the rest was one algorithm of that
- * position's case, turn for turn (the positions the cube went through are
- * the algorithm's, a turn of the top before it and after as it needs). Such
- * a layer alone is no sign of it: one comes up on the way to any first
- * layer — so the algorithm was looked at first: a pause before its first
- * turn clearly longer than between the solve's turns (`looked`; the solve's
- * first turn has the inspection before it). Where the solve went through
- * more than one such — an algorithm of
- * these sets is often a corner put in and a shorter one — the one looked at
- * longest before its first turn (`pause`), then the earlier; of a case's
- * algorithms the default first. null: none.
+ * position's case, turn for turn. Such a layer alone is no sign of it: one
+ * comes up on the way to any first layer — so the algorithm was looked at
+ * first (`looked`: a pause before its first turn; the solve's first turn has
+ * the inspection before it). Where the solve went through more than one
+ * such — an algorithm of these sets is often a corner put in and a shorter
+ * one — the one looked at longest (`pause`), then the earlier. A position
+ * that is a case of two sets (a layer a corner short on two sides) is the
+ * one whose algorithm it was with the fewest turns around it, its default
+ * algorithm before another, the first set before a later. null: none.
  */
 interface Line {
   at: number;
@@ -339,19 +400,21 @@ function lineOf(start: State, moves: readonly Move[], end: number, pause: (at: n
     if (went.length > LINE_TURNS) continue;
     const sets = POCKET_SETS.map((s) => s.id).filter(made === "twisted" ? isTwistedLayerSet : (s) => isShortLayerSet(s) && !isTwistedLayerSet(s));
     const key = pocketKey(state);
-    const found = (): Line | null => {
-      for (const set of sets)
-        for (const { c } of solvedOf(set).get(key) ?? [])
-          for (const alg of c.algs) {
-            const use = pocketSolveWith(state, alg);
-            if (!use) continue;
-            const around = (use.top.length ? 1 : 0) + (use.last.some((m) => !"xyz".includes(m.family)) ? 1 : 0);
-            if (sameKeys(went, path(applyMoves(state, use.hold), [...use.top, ...use.alg, ...use.last]))) return { at, state, made, c, own: Math.max(0, went.length - around) };
-          }
-      return null;
-    };
-    const line = found();
-    if (line && (!best || pause(at) > pause(best.at))) best = line;
+    let found: { c: SetCase<PocketSet>; alg: Move[]; rank: number } | null = null;
+    for (const set of sets)
+      for (const { c } of solvedOf(set).get(key) ?? [])
+        c.algs.forEach((alg, i) => {
+          // (An algorithm's turns of a side: within two of what was turned, or it was not this.)
+          const turns = alg.filter((m) => !"xyz".includes(m.family)).length;
+          if (turns > went.length + 1 || turns < went.length - 2) return;
+          const around = doneBy(state, alg, went);
+          if (around === null) return;
+          const rank = around * 2 + (i === 0 ? 0 : 1);
+          if (!found || rank < found.rank) found = { c, alg, rank };
+        });
+    const hit = found as { c: SetCase<PocketSet>; alg: Move[]; rank: number } | null;
+    // (Its own turns as an algorithm's are counted: a turn of the top it is written with at an end is none.)
+    if (hit && (!best || pause(at) > pause(best.at))) best = { at, state, made, c: hit.c, own: withoutEnds(toFaceTurns(hit.alg).moves.map((m) => m.family), AXES[0]) };
   }
   return best;
 }
@@ -414,11 +477,11 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
         return step;
       });
     let steps = stepsOf(told.steps, null);
-    // A look at a case: a pause before a turn clearly longer than between the solve's turns (the first turn has the inspection before it).
+    // A look at a case: a pause before a turn clearly longer than between the solve's turns, and long enough to be one (the first turn has the inspection before it).
     const gap = (i: number) => at(i) - (i > 0 ? at(i - 1) : 0);
     const gaps = moves.slice(1, end).map((_, i) => gap(i + 1)).sort((a, b) => a - b);
-    const usual = gaps.length ? gaps[Math.floor(gaps.length / 2)]! : 0;
-    const looked = (i: number) => i === 0 || gap(i) > usual * LOOK;
+    const usual = gaps.length ? gaps[Math.floor((gaps.length - 1) / 2)]! : 0;
+    const looked = (i: number) => i === 0 || gap(i) > Math.max(usual * LOOK, LOOK_MS);
     // Read by its sides where that tells all of it: a side, then each step a case looked at and done in the turns of an algorithm of its.
     // Else as a line by TCLL or LS, where it was one. (Some of their algorithms are a side made and a shorter algorithm: a solve that could be either is told by where the solver looked.)
     const bySides = told.side !== null && steps.every((s) => s.id === "side" || (!!s.case && !isPocketDetour(s) && looked(s.from)));
