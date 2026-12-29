@@ -11,15 +11,15 @@
  * needed for it (ADR 15): the page shows a case it knows.
  */
 
-import { POCKET_SETS, type PocketSet, isPocketSet, pocketSetLabel } from "./pocketSets";
+import { POCKET_SETS, type PocketSet, isAngleSet, isPocketSet, pocketSetLabel } from "./pocketSets";
 import { type State, applyMoves, isPocketSolved } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
 import { pocketCaseState } from "./versusPocketCases";
 
-/** What can be quizzed: every one of a 2x2's sets (logic/pocketSets). */
-export const POCKET_RECOG_MODES = POCKET_SETS;
+/** What can be quizzed: every one of a 2x2's sets (logic/pocketSets) — but Ortega by angle: a case is shown from a random side here, and those are the standard sets' cases from each. */
+export const POCKET_RECOG_MODES = POCKET_SETS.filter((s) => !isAngleSet(s.id));
 export type PocketRecogMode = PocketSet;
-export const isPocketRecogMode = isPocketSet;
+export const isPocketRecogMode = (v: unknown): v is PocketRecogMode => isPocketSet(v) && !isAngleSet(v);
 export const pocketRecogLabel = pocketSetLabel;
 
 /** A case that can be asked: its name, its shape and the algorithm that says what it is. */

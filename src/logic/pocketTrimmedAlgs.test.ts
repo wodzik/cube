@@ -10,7 +10,8 @@ import { stableVariantId, type RawCase } from "../services/algorithmStore";
 setDefaultTimeout(120_000);
 
 const DIR = "src/algs/2x2";
-const SETS = readdirSync(DIR).filter((f) => f.endsWith(".json"));
+// (Not Ortega by angle: a turn of the top one of its algorithms begins with is its own — scripts/ortega-angles.)
+const SETS = readdirSync(DIR).filter((f) => f.endsWith(".json") && !f.endsWith("-angles.json"));
 const casesOf = (file: string) => JSON.parse(readFileSync(`${DIR}/${file}`, "utf8")) as RawCase[];
 const plain = (alg: string) => alg.replace(/[()]/g, "");
 const down = (alg: string) => [...pocketFacelets(applyMoves(solvedState(), pocketPictureSetup(alg))).slice(12, 16)].filter((sticker) => sticker === "D").length;

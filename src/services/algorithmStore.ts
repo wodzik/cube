@@ -33,6 +33,8 @@ import cornersLastSlotJson from "../algs/corners-last-slot.json";
 import eo4aJson from "../algs/eo4a.json";
 import ortegaOllJson from "../algs/2x2/ortega-oll.json";
 import ortegaPblJson from "../algs/2x2/ortega-pbl.json";
+import ortegaOllAnglesJson from "../algs/2x2/ortega-oll-angles.json";
+import ortegaPblAnglesJson from "../algs/2x2/ortega-pbl-angles.json";
 import cllJson from "../algs/2x2/cll.json";
 import eg1Json from "../algs/2x2/eg1.json";
 import eg2Json from "../algs/2x2/eg2.json";
@@ -143,6 +145,8 @@ const JSON_SOURCES: Record<AlgGroup, unknown> = {
   eo4a: eo4aJson,
   "2x2-ortega-oll": ortegaOllJson,
   "2x2-ortega-pbl": ortegaPblJson,
+  "2x2-ortega-oll-angles": ortegaOllAnglesJson,
+  "2x2-ortega-pbl-angles": ortegaPblAnglesJson,
   "2x2-cll": cllJson,
   "2x2-eg1": eg1Json,
   "2x2-eg2": eg2Json,

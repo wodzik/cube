@@ -6,6 +6,8 @@
 export const POCKET_SETS = [
   { id: "2x2-ortega-oll", label: "OLL" },
   { id: "2x2-ortega-pbl", label: "PBL" },
+  { id: "2x2-ortega-oll-angles", label: "OLL angles" },
+  { id: "2x2-ortega-pbl-angles", label: "PBL angles" },
   { id: "2x2-cll", label: "CLL" },
   { id: "2x2-eg1", label: "EG-1" },
   { id: "2x2-eg2", label: "EG-2" },
@@ -26,6 +28,10 @@ export type PocketSet = (typeof POCKET_SETS)[number]["id"];
 
 export const isPocketSet = (v: unknown): v is PocketSet => POCKET_SETS.some((s) => s.id === v);
 export const pocketSetLabel = (set: PocketSet): string => POCKET_SETS.find((s) => s.id === set)!.label;
+/** Ortega by angle (GLOSSARY): the sets whose case is a case as it is seen — its algorithm begins from that, no turn of the top before it that is not its own. */
+export const isAngleSet = (set: string): boolean => set === "2x2-ortega-oll-angles" || set === "2x2-ortega-pbl-angles";
+/** The sets whose algorithms make the top one colour and no more: Ortega's OLL, as it is and by angle. */
+export const isOrientSet = (set: string): boolean => set === "2x2-ortega-oll" || set === "2x2-ortega-oll-angles";
 /** The sets whose cases begin from a layer with a corner twisted where it sits, not a side of one colour: TCLL's. */
 export const isTwistedLayerSet = (set: string): boolean => set === "2x2-tcll-plus" || set === "2x2-tcll-minus";
 /** The sets whose cases begin from a layer with one corner not in it — that one somewhere on top, a corner of the top in its place: LS-1 to LS-9. */

@@ -451,6 +451,9 @@ const BUILT_IN_SEED: { id: string; name: string; displayConfig: DisplayConfig; c
   // The 2x2's sets (speedcubedb, scripts/scrape-2x2.ts). Whole colours: there is nothing to hide on a 2x2. PBL in 3D — its case is both layers.
   { id: "2x2-ortega-oll", name: "Ortega OLL", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "2x2-ortega-pbl", name: "Ortega PBL", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "3D", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  // (Made by search, scripts/ortega-angles.ts.)
+  { id: "2x2-ortega-oll-angles", name: "Ortega OLL · angles", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  { id: "2x2-ortega-pbl-angles", name: "Ortega PBL · angles", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "3D", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "2x2-cll", name: "CLL", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "2x2-eg1", name: "EG-1", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "2x2-eg2", name: "EG-2", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
@@ -644,6 +647,8 @@ function seedRegistry(): AlgGroupMeta[] {
 const BUILT_IN_ORDER = [
   "2x2-ortega-oll",
   "2x2-ortega-pbl",
+  "2x2-ortega-oll-angles",
+  "2x2-ortega-pbl-angles",
   "2x2-cll",
   "2x2-eg1",
   "2x2-eg2",

@@ -74,7 +74,7 @@ export function caseTrimmed<C extends Case>(c: C): C {
 
 if (import.meta.main) {
   const dir = "src/algs/2x2";
-  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".json")).sort()) {
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".json") && !f.endsWith("-angles.json")).sort()) {
     const text = await readFile(`${dir}/${file}`, "utf8");
     const cases = JSON.parse(text) as Case[];
     const out = cases.map(caseTrimmed);

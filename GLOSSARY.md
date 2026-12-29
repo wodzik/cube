@@ -84,6 +84,15 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   position is the EG-1 case, whichever algorithm it was done by (a LEG-1
   algorithm's turns are no detour there); a line of Analyze says LEG-1
   where it goes by its algorithm.
+- **Ortega by angle** — Ortega's OLL and PBL cases as they are met: a case
+  is a standard case seen from one side (an OLL from each side it looks
+  another from; a PBL by where its layers' bars are), and its algorithms
+  begin from exactly there — no turn of the whole cube, every face turned,
+  a first turn of the top their own and costed. Two sets, found by search
+  and ranked by execution cost; the standard set's cheapest way from that
+  side is among them. To drill and to set up; no Recognition (a case is
+  shown from a random side there) and no part of a solve's steps or of
+  Analyze: those name the standard case.
 - **TCLL** — as CLL, with one corner of the bottom layer twisted where it
   sits: the algorithm turns it right with the top. Two sets, by the way it
   is twisted: **TCLL+** and **TCLL−** (43 cases each). Its first step is a

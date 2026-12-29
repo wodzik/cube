@@ -11,7 +11,7 @@
  * it's held. Pure but for the solver, which comes in as a port.
  */
 
-import { type PocketSet, isPocketSet, isShortLayerSet } from "./pocketSets";
+import { type PocketSet, isAngleSet, isOrientSet, isPocketSet, isShortLayerSet } from "./pocketSets";
 import { type Frame, FRAMES, IDENTITY_FRAME, type Move, SequenceTracker, type State, applyMove, applyMoves, checks, formatAlg, invert, isPocketSolved, pocketFacelets, parseAlg, solvedState, statesEqual, toFaceTurns, unreframe, view } from "@wodzik/cubecore/core";
 import { type F2LSlot, OLL_CASES, PLL_CASES } from "@wodzik/cubecore/cfop";
 import { cmll, cmllCaseState } from "@wodzik/cubecore/roux";
@@ -63,7 +63,7 @@ export const SETUP_CANDIDATES = 40;
 /** Is the step done (a last layer: up to its final U turn)? */
 export function stepDone({ list, frame }: Pick<CaseSetup, "list" | "frame">, state: State): boolean {
   // A 2x2: Ortega's OLL — the top one colour over the side made; the others — solved.
-  if (isPocketList(list)) return list.set === "2x2-ortega-oll" ? topAndBottomWhole(state) : isPocketSolved(state);
+  if (isPocketList(list)) return isOrientSet(list.set) ? topAndBottomWhole(state) : isPocketSolved(state);
   const s = view(state, frame);
   if (list.set === "cmll") return cmll(s);
   if (list.set === "pll") return checks.solvedUpToAuf(s);
@@ -150,18 +150,20 @@ function pocketCaseStates(list: { set: PocketSetupSet }, case_: AlgorithmCase, r
   if (!alg) return [];
   try {
     // (The side made not whole: the algorithm isn't this case's — one edited into another.)
-    if (list.set !== "2x2-ortega-oll") {
+    // (Ortega by angle: the position as the algorithm begins and no other turn of the top — the angle is the case.)
+    const angles = isAngleSet(list.set) ? [""] : AUFS;
+    if (!isOrientSet(list.set)) {
       // (The last turn of the top is the top's as the algorithm began: after the whole-cube turns it made, undone.)
       const level = formatAlg(invert(parseAlg(alg).filter((m) => "xyz".includes(m.family))));
       const begins = isShortLayerSet(list.set) ? bottomTwisted : bottomWhole;
-      return AUFS.flatMap((angle) => AUFS.map((after) => before(`${angle} ${alg} ${level} ${after}`))).filter((s) => !isPocketSolved(s) && begins(s));
+      return angles.flatMap((angle) => AUFS.map((after) => before(`${angle} ${alg} ${level} ${after}`))).filter((s) => !isPocketSolved(s) && begins(s));
     }
     // Ortega's OLL: what it leaves — any of the PBL's cases (or none), at any turn — under it.
     const rests = ["", ...pocketRestAlgs()];
     return Array.from({ length: SETUP_CANDIDATES }, () => {
       const rest = before(`${pick(AUFS, random)} ${pick(rests, random)} ${pick(AUFS, random)}`);
       // (The algorithm by itself: a whole-cube turn it ends with isn't the rest's.)
-      return before(`${pick(AUFS, random)} ${alg}`, rest);
+      return before(`${pick(angles, random)} ${alg}`, rest);
       // The side made the cube's own bottom (an algorithm that turns the cube over has it elsewhere, and the step would never be told done), and no other side whole to take for it.
     }).filter((s) => /^.{12}DDDD/.test(pocketFacelets(s)) && [0, 1, 2, 4, 5].every((side) => !whole(pocketFacelets(s), side)));
   } catch {
@@ -208,7 +210,7 @@ const holdsOf = (frame: Frame) => [frame, ...FRAMES.filter((f) => f !== frame &&
 const pocketHolds = [...holdsOf(IDENTITY_FRAME), ...FRAMES.filter((f) => f.face.D !== IDENTITY_FRAME.face.D)];
 const holdsFor = (setup: Pick<CaseSetup, "list" | "frame">) => (isPocketList(setup.list) ? pocketHolds : holdsOf(setup.frame));
 /** A 2x2's step that ends solved: an algorithm does it up to a last turn of the top. */
-const endsWithTurn = (list: SetupList) => isPocketList(list) && list.set !== "2x2-ortega-oll";
+const endsWithTurn = (list: SetupList) => isPocketList(list) && !isOrientSet(list.set);
 
 const parsedAlgs = new Map<string, Move[] | null>();
 function parsed(alg: string): Move[] | null {

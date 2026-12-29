@@ -6,12 +6,13 @@ import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
 import { caseStates, doneAfter, isPocketList, matchCase, planCaseSetup, pocketAttempt, pocketSetupSolver, setupListOf, stepDone, wayFollowed, waysToDo } from "./caseSetup";
 import { sequenceProgress } from "./cubecoreSequence";
+import { isOrientSet } from "./pocketSets";
 
 // (Every case of seventeen sets set up and followed: half a minute on a slow machine.)
 setDefaultTimeout(120_000);
 
 const SETS = [
-  "2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus",
+  "2x2-ortega-oll", "2x2-ortega-pbl", "2x2-ortega-oll-angles", "2x2-ortega-pbl-angles", "2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus",
   "2x2-ls1", "2x2-ls2", "2x2-ls3", "2x2-ls4", "2x2-ls5", "2x2-ls6", "2x2-ls7", "2x2-ls8", "2x2-ls9",
 ] as const;
 const AUFS = ["", "U", "U2", "U'"];
@@ -42,7 +43,7 @@ describe("a 2x2 case set up on the cube", () => {
         expect(states.length).toBeGreaterThan(0);
         for (const s of states) {
           expect(stepDone({ list, frame: IDENTITY_FRAME }, s)).toBe(false);
-          if (set === "2x2-ortega-oll") expect(pocketOrientedBy(s, alg)).toBe(true);
+          if (isOrientSet(set)) expect(pocketOrientedBy(s, alg)).toBe(true);
           else expect(pocketSolvedBy(s, alg)).toBe(true);
         }
       }
@@ -136,7 +137,7 @@ describe("a 2x2 case set up on the cube", () => {
   it("on the cube as led to: every case has its algorithm to follow, to the last turn of the top that leaves it solved — told as that algorithm when done", async () => {
     let told = 0;
     let other = 0;
-    for (const set of SETS.filter((x) => x !== "2x2-ortega-oll")) {
+    for (const set of SETS.filter((x) => !isOrientSet(x))) {
       const list = setupListOf(set, null)!;
       for (const c of caseList(set).cases()) {
         const algs = c.algList.map((v) => v.alg);
@@ -178,7 +179,7 @@ describe("a 2x2 case set up on the cube", () => {
     const missed: string[] = [];
     for (const seed of [11, 13]) {
       const from = pocketScramble({ random: seeded(seed) }).state;
-      for (const set of SETS.filter((x) => x !== "2x2-ortega-oll")) {
+      for (const set of SETS.filter((x) => !isOrientSet(x))) {
         const list = setupListOf(set, null)!;
         for (const c of caseList(set).cases()) {
           const algs = c.algList.map((v) => v.alg);

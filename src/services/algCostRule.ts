@@ -7,13 +7,13 @@
  * set of the user's is of the whole last layer.
  */
 
-import { POCKET_SETS } from "../logic/pocketSets";
+import { POCKET_SETS, isAngleSet } from "../logic/pocketSets";
 import type { CostRule } from "../logic/algCost";
 import { listGroups } from "./algGroupRegistry";
 
 const LAST_LAYER = new Set(["oll", "pll", "coll", "zbll", "cmll", "anti-pll", "edges-of-the-last-layer"]);
-/** The 2x2's sets: each is done after a turn of the top that the position asks for, and but for a last one. */
-const POCKET_LAST = new Set<string>(POCKET_SETS.map((s) => s.id));
+/** The 2x2's sets: each is done after a turn of the top that the position asks for, and but for a last one. (Not Ortega by angle: a case of it is the position as it is, and a turn of the top its algorithm begins with is a turn made.) */
+const POCKET_LAST = new Set<string>(POCKET_SETS.map((s) => s.id).filter((id) => !isAngleSet(id)));
 
 export function costRuleOf(groupId: string): CostRule {
   const group = listGroups().find((g) => g.id === groupId);
