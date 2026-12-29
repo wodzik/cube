@@ -1,5 +1,5 @@
 import { describe, expect, it, setDefaultTimeout } from "bun:test";
-import { FACES, IDENTITY_FRAME, applyMoves, formatAlg, isPocketSolved, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
+import { FACES, IDENTITY_FRAME, applyMoves, formatAlg, invert, isPocketSolved, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { pocketGoalDistance, pocketGoalDone, pocketGoalSolutions, pocketOrientWith, pocketOriented, pocketScramble, pocketSolveWith, solvePocket } from "@wodzik/cubecore/solve";
 import { POCKET_FIRST_EXTRA, POCKET_METHODS, pocketAlgCore, pocketLineLength, pocketLines, pocketRowText, type PocketLine } from "./pocketAnalysis";
 import { pocketCasesAt, pocketOrientCases } from "./pocketSolveSteps";
@@ -7,7 +7,7 @@ import { type PocketSet, isTwistedLayerSet } from "./pocketSets";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
 
-// (A scramble's lines over three methods, the first with the 2x2's tables to build: seconds on a slow machine.)
+// (A scramble's lines over four methods, the first with the 2x2's tables to build: seconds on a slow machine.)
 setDefaultTimeout(120_000);
 
 /** A small generator, so that a failure can be made again. */
@@ -187,7 +187,7 @@ describe("a 2x2 scramble by method", () => {
   it("TCLL: the first step leaves a layer but for a corner twisted in its place, and the algorithm is of the set that corner's twist is", () => {
     // What TCLL+ Hammer 1 solves: no first step, the line is that algorithm (or another of the case as short).
     const hammer = getDefaultVariant(caseList("2x2-tcll-plus").cases()[0]!)!.alg.replace(/[()]/g, "");
-    const at = formatAlg(parseAlg(hammer).reverse().map((m) => ({ ...m, amount: -m.amount as typeof m.amount })));
+    const at = formatAlg(invert(parseAlg(hammer)));
     const [best] = pocketLines(at, "tcll");
     expect(best!.rows[0]).toMatchObject({ moves: [], detail: "made already" });
     expect(best!.rows[1]!.case).toMatchObject({ set: "2x2-tcll-plus", name: caseList("2x2-tcll-plus").cases()[0]!.name });

@@ -40,7 +40,7 @@ const COLOUR: Record<Face, [string, string]> = {
 const METHOD_HINT: Record<PocketMethod, string> = {
   ortega: "A face, the top one colour (OLL), the corners home (PBL)",
   cll: "A layer, the rest in one algorithm",
-  eg: "A face, the rest in one algorithm (CLL, EG-1 or EG-2; LEG-1 where its algorithm is shorter)",
+  eg: "A face, the rest in one algorithm (CLL, EG-1 or EG-2; LEG-1's for an EG-1 case where it is shorter, or as short and your default)",
   tcll: "A layer with one corner twisted in its place, the rest in one algorithm (TCLL+ or TCLL−)",
 };
 

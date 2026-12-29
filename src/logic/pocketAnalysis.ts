@@ -263,7 +263,7 @@ function solvings(state: State, sets: readonly PocketSet[], face: Face): Finish[
   const ways = (over: boolean): Finish[] => {
     const out: Finish[] = [];
     for (const hit of hits) {
-      // Over the first side; a PBL, which is of both faces, over either. (A twisted layer is no side of one colour to hold down: its algorithm solves the position held the one way it does.)
+      // Over the first side; a PBL, which is of both faces, over either. (A twisted layer is no side of one colour to hold down: its algorithm is done however it solves the position — over another layer than the line's where the position is twisted in two colours, or the algorithm fits it from another side.)
       const down = over && !isTwistedLayerSet(hit.case.set) ? (hit.case.set === "2x2-ortega-pbl" ? [face, across] : [face]) : undefined;
       for (const [i, alg] of hit.algs.entries()) {
         const use = pocketSolveWith(state, pocketAlgCore(alg), down);
