@@ -57,11 +57,10 @@ function ways(start: State, max: number, far: (s: State, left: number) => boolea
     if (path.length && AXIS[path[path.length - 1]![0]!] !== 1 && done(s)) out.push(path.join(" "));
     if (left === 0) return;
     const last = path[path.length - 1]?.[0];
-    const before = path[path.length - 2]?.[0];
     for (const m of MOVES) {
       const f = m[0]!;
       if (f === last) continue;
-      if (last && AXIS[f] === AXIS[last] && (FACES.indexOf(f) < FACES.indexOf(last) || before === f)) continue;
+      if (last && AXIS[f] === AXIS[last] && FACES.indexOf(f) < FACES.indexOf(last)) continue;
       walk(applyMoves(s, m), [...path, m], left - 1);
     }
   };
@@ -70,6 +69,8 @@ function ways(start: State, max: number, far: (s: State, left: number) => boolea
 }
 
 const turnsOf = (alg: string) => alg.split(" ").length;
+/** An L, a D or a B in it: 1, else 0 — of two that cost the same, the one in R U F alone is before. */
+const lettered = (alg: string) => (/[LDB]/.test(alg) ? 1 : 0);
 /** Two algorithms much the same: as long, and all but two of their turns the same. */
 const alike = (a: string, b: string) => {
   const x = a.split(" "), y = b.split(" ");
@@ -87,7 +88,7 @@ function kept(all: string[], known: readonly string[]): { name: string; alg: str
   // (A turn of the top before what does the case without it: nothing.)
   const whole = new Set(all);
   const found = [...whole].filter((alg) => !(AXIS[alg[0]!] === 1 && whole.has(alg.slice(alg.indexOf(" ") + 1))));
-  const ranked = found.map((alg) => ({ alg, cost: algCost(alg, "whole", "right")! })).sort((a, b) => a.cost - b.cost || turnsOf(a.alg) - turnsOf(b.alg) || a.alg.localeCompare(b.alg));
+  const ranked = found.map((alg) => ({ alg, cost: algCost(alg, "whole", "right")! })).sort((a, b) => a.cost - b.cost || lettered(a.alg) - lettered(b.alg) || turnsOf(a.alg) - turnsOf(b.alg) || (a.alg < b.alg ? -1 : a.alg > b.alg ? 1 : 0));
   const out: string[] = [];
   const turned = new Set<string>();
   for (const r of ranked) {
@@ -97,13 +98,25 @@ function kept(all: string[], known: readonly string[]): { name: string; alg: str
     turned.add(as);
     out.push(r.alg);
   }
-  // Among them whatever else was found: the cheapest in R U F alone, and the cheapest of the standard set's own — in the last places, the cheapest of all staying first.
+  // Among them whatever else was found: the cheapest of the standard set's own, and the cheapest in R U F alone — each other turns of the cube than those kept, in the last places; neither puts out the other, nor the cheapest of all.
   const usualOnes = new Set(known);
-  const wanted = [ranked.find((r) => usualOnes.has(r.alg)), ranked.find((r) => !/[LDB]/.test(r.alg))].flatMap((r) => (r && !out.includes(r.alg) ? [r.alg] : []));
-  [...new Set(wanted)].forEach((alg, n) => {
-    if (out.length < KEPT) out.push(alg);
-    else out[KEPT - 1 - n] = alg;
-  });
+  const kinds = [(alg: string) => usualOnes.has(alg), (alg: string) => !lettered(alg)];
+  const held = new Set<string>(kinds.flatMap((kind) => out.find(kind) ?? []));
+  for (const kind of kinds) {
+    if (out.some(kind)) continue;
+    const one = ranked.find((r) => kind(r.alg) && !turned.has(reported(r.alg)))?.alg;
+    if (!one) continue;
+    if (out.length < KEPT) out.push(one);
+    else {
+      let place = out.length - 1;
+      while (place > 0 && held.has(out[place]!)) place--;
+      if (place <= 0) continue;
+      turned.delete(reported(out[place]!));
+      out[place] = one;
+    }
+    held.add(one);
+    turned.add(reported(one));
+  }
   return out.map((alg, i) => ({ name: `Alg ${i + 1}`, alg, isDefault: i === 0 }));
 }
 
@@ -207,11 +220,10 @@ function pblCases(): RawCase[] {
       if (d === 0 && path.length && AXIS[path[path.length - 1]![0]!] !== 1 && done(applyMoves(start, path.join(" ")))) out.push(path.join(" "));
       if (left === 0) return;
       const last = path[path.length - 1]?.[0];
-      const before = path[path.length - 2]?.[0];
-      MOVES.forEach((m, i) => {
+        MOVES.forEach((m, i) => {
         const f = m[0]!;
         if (f === last) return;
-        if (last && AXIS[f] === AXIS[last] && (FACES.indexOf(f) < FACES.indexOf(last) || before === f)) return;
+        if (last && AXIS[f] === AXIS[last] && FACES.indexOf(f) < FACES.indexOf(last)) return;
         const turn = TURN[frame]![i]!;
         walk(applyMoves(s, turn.move), turn.frame, [...path, m], left - 1);
       });

@@ -245,7 +245,8 @@ function aufThen(auf: string, alg: string): string {
 
 /** `alg` with the AUF it needs from the case as set up, as the cube is held in `hold`; null when it doesn't solve it. */
 function withAuf(setup: CaseSetup, alg: string, hold: Frame): string | null {
-  for (const auf of AUFS) {
+  // (Ortega by angle: as written or not at all — a turn of the top before it would be another side's algorithm; some hold does it so.)
+  for (const auf of isPocketList(setup.list) && isAngleSet(setup.list.set) ? [""] : AUFS) {
     if (!solves(setup, `${auf} ${alg}`, hold, setup.caseState)) continue;
     const written = aufThen(auf, alg);
     if (!endsWithTurn(setup.list)) return written;
