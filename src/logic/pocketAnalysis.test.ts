@@ -1,10 +1,13 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, setDefaultTimeout } from "bun:test";
 import { FACES, IDENTITY_FRAME, applyMoves, formatAlg, isPocketSolved, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { pocketGoalDistance, pocketGoalDone, pocketGoalSolutions, pocketOrientWith, pocketOriented, pocketScramble, pocketSolveWith, solvePocket } from "@wodzik/cubecore/solve";
 import { POCKET_FIRST_EXTRA, POCKET_METHODS, pocketAlgCore, pocketLineLength, pocketLines, pocketRowText, type PocketLine } from "./pocketAnalysis";
 import { pocketCasesAt, pocketOrientCases, type PocketStepSet } from "./pocketSolveSteps";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
+
+// (A scramble's lines over three methods, the first with the 2x2's tables to build: seconds on a slow machine.)
+setDefaultTimeout(120_000);
 
 /** A small generator, so that a failure can be made again. */
 function seeded(seed: number) {
