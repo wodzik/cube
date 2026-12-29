@@ -1,6 +1,6 @@
 /**
  * Analyze on a 2x2 — a scramble the ways a solver could go, by Ortega, CLL,
- * EG and TCLL (logic/pocketAnalysis): every first side there is in each of the
+ * EG, TCLL and LS (logic/pocketAnalysis): every first side there is in each of the
  * six colours (up to two turns longer than the colour's shortest), then the
  * cases your sets have for what it leaves, by the algorithm of yours that
  * is shortest there. Each method's lines are listed shortest first, with
@@ -42,6 +42,7 @@ const METHOD_HINT: Record<PocketMethod, string> = {
   cll: "A layer, the rest in one algorithm",
   eg: "A face, the rest in one algorithm (CLL, EG-1 or EG-2; LEG-1's for an EG-1 case where it is shorter, or as short and your default)",
   tcll: "A layer with one corner twisted in its place, the rest in one algorithm (TCLL+ or TCLL−)",
+  ls: "A layer with one corner out of its place, the rest in one algorithm (LS-1 to LS-9)",
 };
 
 interface Analysed {
@@ -53,7 +54,7 @@ interface Analysed {
 const turnsOf = (moves: readonly Move[]) => moves.filter((m) => !"xyz".includes(m.family)).length;
 /** How many lines are listed at first, and how many more each time more are asked for. */
 const LISTED = 10;
-const NONE: Record<PocketMethod, number | null> = { ortega: null, cll: null, eg: null, tcll: null };
+const NONE: Record<PocketMethod, number | null> = { ortega: null, cll: null, eg: null, tcll: null, ls: null };
 /** "turns", or "turn" of one. */
 const turnsWord = (n: number) => (n === 1 ? "turn" : "turns");
 

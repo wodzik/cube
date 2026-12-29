@@ -16,7 +16,7 @@
  * default algorithm is found by that.
  */
 
-import { POCKET_SETS, type PocketSet, pocketSetLabel } from "./pocketSets";
+import { POCKET_SETS, type PocketSet, isShortLayerSet, pocketSetLabel } from "./pocketSets";
 import { type Move, type State, applyMoves, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { type PocketStepId, pocketGoalDistance, pocketKey, pocketOrientedBy, pocketSolvedPositions, pocketSteps } from "@wodzik/cubecore/solve";
 import { caseListEdits } from "../services/algOverlayStore";
@@ -38,8 +38,6 @@ import { collapseIdenticalMoves } from "./moveReduction";
 const STEP_SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const satisfies readonly PocketSet[];
 export type PocketStepSet = (typeof STEP_SETS)[number];
 export const POCKET_STEP_SETS = POCKET_SETS.filter((s): s is Extract<(typeof POCKET_SETS)[number], { id: PocketStepSet }> => (STEP_SETS as readonly string[]).includes(s.id));
-/** Those of the others a line of Analyze goes by (logic/pocketAnalysis), looked up apart from the steps' own. */
-const LINE_SETS = ["2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus"] as const satisfies readonly PocketSet[];
 export { pocketSetLabel };
 
 /** The sets a step's case is looked for in, in order. */
@@ -175,51 +173,62 @@ function indexNow(): Index {
 }
 
 /**
- * The sets no step is named by, for a line of Analyze: TCLL's positions, and the LEG-1 cases that are each EG-1
- * case's position (by its name: a position both solve held with the same side down — LEG-1's are looked up by
- * that, its algorithms written with the cube tilted solving only some of a case's positions as they stand). Made
- * when first asked for — nothing of a solve's steps waits for them — and again when a case list is edited.
+ * The sets no step is named by, for a line of Analyze. TCLL's and LS's positions, a set at a time; and the LEG-1
+ * cases that are each EG-1 case's position (by its name: a position both solve held with the same side down —
+ * LEG-1's are looked up by that, its algorithms written with the cube tilted solving only some of a case's
+ * positions as they stand). Each made when first asked for — nothing of a solve's steps waits for them, nor one
+ * method's lines for another's sets — and again when a case list is edited.
  */
-interface Others {
-  solved: Map<string, { c: SetCase<PocketSet>; down: string | null }[]>;
-  twins: Map<string, SetCase<PocketSet>[]>;
-}
-let others: Others | null = null;
+type Hits = Map<string, { c: SetCase<PocketSet>; down: string | null }[]>;
+let others: { solved: Map<PocketSet, Hits>; twins: Map<string, SetCase<PocketSet>[]> | null } = { solved: new Map(), twins: null };
 let othersAt = -1;
-function othersNow(): Others {
-  if (others && othersAt === caseListEdits()) return others;
+function othersNow(): typeof others {
+  if (othersAt !== caseListEdits()) {
+    others = { solved: new Map(), twins: null };
+    othersAt = caseListEdits();
+  }
+  return others;
+}
+/** A set's positions, each with its cases. */
+function solvedOf(set: PocketSet): Hits {
+  const kept = othersNow();
+  let solved = kept.solved.get(set);
+  if (solved) return solved;
+  solved = new Map();
+  for (const c of casesOf(set))
+    for (const { key, down } of pocketSolvedPositions(c.alg)) {
+      const at = solved.get(key);
+      if (at) at.push({ c, down });
+      else solved.set(key, [{ c, down }]);
+    }
+  kept.solved.set(set, solved);
+  return solved;
+}
+/** The LEG-1 cases of each EG-1 case, by its name. */
+function twinsNow(): Map<string, SetCase<PocketSet>[]> {
+  const kept = othersNow();
+  if (kept.twins) return kept.twins;
   const own = indexNow();
-  const solved: Others["solved"] = new Map();
-  const twins: Others["twins"] = new Map();
-  for (const set of LINE_SETS)
-    for (const c of casesOf(set))
-      for (const { key, down } of pocketSolvedPositions(c.alg)) {
-        if (set !== "2x2-leg1") {
-          const at = solved.get(key);
-          if (at) at.push({ c, down });
-          else solved.set(key, [{ c, down }]);
-          continue;
-        }
-        if (down === null) continue;
-        for (const g of own.solved.get(key) ?? []) {
-          if (g.c.set !== "2x2-eg1" || g.down !== down) continue;
-          const of = twins.get(g.c.name) ?? [];
-          if (!of.includes(c)) twins.set(g.c.name, [...of, c]);
-        }
+  const twins = new Map<string, SetCase<PocketSet>[]>();
+  for (const c of casesOf("2x2-leg1"))
+    for (const { key, down } of pocketSolvedPositions(c.alg)) {
+      if (down === null) continue;
+      for (const g of own.solved.get(key) ?? []) {
+        if (g.c.set !== "2x2-eg1" || g.down !== down) continue;
+        const of = twins.get(g.c.name) ?? [];
+        if (!of.includes(c)) twins.set(g.c.name, [...of, c]);
       }
-  othersAt = caseListEdits();
-  return (others = { solved, twins });
+    }
+  return (kept.twins = twins);
 }
 
 /** The cases of these sets that solve the position, each with the side that is down for its algorithm (for a line a solver could go: logic/pocketAnalysis). */
 export function pocketCasesAt(state: State, sets: readonly PocketSet[]): { case: PocketSetCase; alg: Move[]; algs: Move[][]; down: string | null }[] {
   const key = pocketKey(state);
   const hits: { c: SetCase<PocketSet>; down: string | null }[] = [...(indexNow().solved.get(key) ?? [])];
-  if (sets.some((s) => (LINE_SETS as readonly string[]).includes(s))) {
-    // (A LEG-1 case wherever its EG-1 case is, the same side down.)
-    for (const h of [...hits]) if (h.c.set === "2x2-eg1") for (const c of othersNow().twins.get(h.c.name) ?? []) hits.push({ c, down: h.down });
-    hits.push(...(othersNow().solved.get(key) ?? []));
-  }
+  // (A LEG-1 case wherever its EG-1 case is, the same side down.)
+  if (sets.includes("2x2-leg1")) for (const h of [...hits]) if (h.c.set === "2x2-eg1") for (const c of twinsNow().get(h.c.name) ?? []) hits.push({ c, down: h.down });
+  for (const set of sets) if (isShortLayerSet(set)) hits.push(...(solvedOf(set).get(key) ?? []));
   return hits
     .filter((h) => sets.includes(h.c.set))
     .map((h) => ({ case: { set: h.c.set, name: h.c.name, length: h.c.length }, alg: h.c.alg, algs: h.c.algs, down: h.down }));
@@ -357,7 +366,7 @@ export function isPocketDetour(step: Pick<PocketSolveStep, "case" | "own">): boo
   const c = step.case;
   if (!c || !isDetour(step.own, c.length)) return false;
   if (variantTurns(c).some((v) => v.turns === step.own)) return false;
-  return c.set !== "2x2-eg1" || !(othersNow().twins.get(c.name) ?? []).some((k) => variantTurns(k).some((v) => v.turns === step.own));
+  return c.set !== "2x2-eg1" || !(twinsNow().get(c.name) ?? []).some((k) => variantTurns(k).some((v) => v.turns === step.own));
 }
 
 // ─── another way to do a case ───

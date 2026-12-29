@@ -56,7 +56,7 @@ type Tab = "solve" | "training" | "attack" | "trainer" | "bld" | "recognition" |
 const POCKET_TABS: ReadonlySet<Tab> = new Set<Tab>(["solve", "training", "attack", "trainer", "bld", "recognition", "versus", "academy", "debug", "stats", "analyze", "insights"]);
 
 /** A page's line in the menu where a 2x2's is another. */
-const POCKET_HINT: Partial<Record<Tab, string>> = { analyze: "Short Ortega, CLL, EG and TCLL solutions" };
+const POCKET_HINT: Partial<Record<Tab, string>> = { analyze: "Short Ortega, CLL, EG, TCLL and LS solutions" };
 
 /** The menu for a puzzle: a 2x2's without the pages it hasn't got, a menu of one page as that page. */
 function navFor(puzzle: Puzzle): NavEntry<Tab>[] {

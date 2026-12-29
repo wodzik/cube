@@ -50,8 +50,11 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   but a **meeting turn** is one turn; a first side that is of two colours
   at once, finished the same way, makes one line of both. The methods:
   Ortega, CLL, EG (a face, then CLL, EG-1 or EG-2 — or LEG-1's algorithm
-  for an EG-1 position where it is shorter) and TCLL, whose first side is a
-  **twisted layer**.
+  for an EG-1 position where it is shorter), TCLL, whose first side is a
+  **twisted layer**, and LS, whose first side is a **short layer**.
+- **Short layer** — a 2x2's layer but for one corner, which is out of its
+  place, a corner of the other layer in it: LS's first step. Its colour is
+  its other three corners'.
 - **Twisted layer** — a 2x2's layer but for one corner, which is in its
   place turned a third either way: TCLL's first step. Its colour is its
   other three corners'.
@@ -90,8 +93,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   their places and the fourth on top, a corner of the top in its place: the
   algorithm puts it in with the top. Nine sets, **LS-1** to **LS-9** (54
   cases each), by how that corner and the one in its place are turned. With
-  CLL and TCLL, every way a layer can be one corner short or whole. A
-  solve's steps (below) don't tell it.
+  CLL and TCLL, every way a layer can be one corner short or whole. Its
+  first step is a **short layer**: Analyze goes by it, a solve's steps
+  (below) don't tell it.
 - **Step of a 2x2 solve** — what a 2x2 solve is divided into, told from its
   moves with no method asked for: the **first side** (a face, or a whole
   layer), then **the rest** in one go — or **top one colour** and **corners

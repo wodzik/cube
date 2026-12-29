@@ -9,7 +9,9 @@
  *           algorithm for an EG-1 position
  *           (both: by a PBL where the top is one colour already);
  *   TCLL    a layer but for one corner, twisted in its place, in the
- *           fewest turns, the rest by a TCLL algorithm.
+ *           fewest turns, the rest by a TCLL algorithm;
+ *   LS      a layer but for one corner, which is out of its place (a
+ *           corner of the top in it), the rest by an LS algorithm.
  *
  * A line is one way to the first side and the best there is after it. The
  * first sides are all of cubecore's for each colour, up to two turns longer
@@ -26,18 +28,19 @@
 
 import { FACES, type Face, type Frame, IDENTITY_FRAME, type Move, type State, applyMoves, formatAlg, isPocketSolved, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { type PocketAlgUse, pocketGoalSolutions, pocketOrientWith, pocketOriented, pocketSolveWith } from "@wodzik/cubecore/solve";
-import { type PocketSet, isTwistedLayerSet } from "./pocketSets";
+import { type PocketSet, isShortLayerSet } from "./pocketSets";
 import { type PocketSetCase, pocketCasesAt, pocketCasesEdits, pocketOrientCases, pocketSetLabel } from "./pocketSolveSteps";
 
-export type PocketMethod = "ortega" | "cll" | "eg" | "tcll";
-export const POCKET_METHODS: readonly PocketMethod[] = ["ortega", "cll", "eg", "tcll"];
-export const POCKET_METHOD_LABEL: Record<PocketMethod, string> = { ortega: "Ortega", cll: "CLL", eg: "EG", tcll: "TCLL" };
+export type PocketMethod = "ortega" | "cll" | "eg" | "tcll" | "ls";
+export const POCKET_METHODS: readonly PocketMethod[] = ["ortega", "cll", "eg", "tcll", "ls"];
+export const POCKET_METHOD_LABEL: Record<PocketMethod, string> = { ortega: "Ortega", cll: "CLL", eg: "EG", tcll: "TCLL", ls: "LS" };
 /** What a method's first step makes (cubecore's goal) and what the step is called. */
-const FIRST: Record<PocketMethod, { goal: "face" | "layer" | "twisted"; label: string }> = {
+const FIRST: Record<PocketMethod, { goal: "face" | "layer" | "twisted" | "short"; label: string }> = {
   ortega: { goal: "face", label: "Face" },
   cll: { goal: "layer", label: "Layer" },
   eg: { goal: "face", label: "Face" },
   tcll: { goal: "twisted", label: "Twisted layer" },
+  ls: { goal: "short", label: "Short layer" },
 };
 
 export interface PocketLineRow {
@@ -263,8 +266,8 @@ function solvings(state: State, sets: readonly PocketSet[], face: Face): Finish[
   const ways = (over: boolean): Finish[] => {
     const out: Finish[] = [];
     for (const hit of hits) {
-      // Over the first side; a PBL, which is of both faces, over either. (A twisted layer is no side of one colour to hold down: its algorithm is done however it solves the position — over another layer than the line's where the position is twisted in two colours, or the algorithm fits it from another side.)
-      const down = over && !isTwistedLayerSet(hit.case.set) ? (hit.case.set === "2x2-ortega-pbl" ? [face, across] : [face]) : undefined;
+      // Over the first side; a PBL, which is of both faces, over either. (A layer twisted or a corner short is no side of one colour to hold down: its algorithm is done however it solves the position — over another layer than the line's where the position is such a layer in two colours, or the algorithm fits it from another side.)
+      const down = over && !isShortLayerSet(hit.case.set) ? (hit.case.set === "2x2-ortega-pbl" ? [face, across] : [face]) : undefined;
       for (const [i, alg] of hit.algs.entries()) {
         const use = pocketSolveWith(state, pocketAlgCore(alg), down);
         if (!use) continue;
@@ -322,6 +325,7 @@ const SETS_AFTER: Record<Exclude<PocketMethod, "ortega">, readonly PocketSet[]> 
   // (LEG-1 after EG-1: of two algorithms as short for a position, EG-1's is the line's.)
   eg: ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-ortega-pbl"],
   tcll: ["2x2-tcll-plus", "2x2-tcll-minus"],
+  ls: ["2x2-ls1", "2x2-ls2", "2x2-ls3", "2x2-ls4", "2x2-ls5", "2x2-ls6", "2x2-ls7", "2x2-ls8", "2x2-ls9"],
 };
 
 /** The ways the method finishes a position with its first side made (in R, U and F turns: the cube as it was held). */

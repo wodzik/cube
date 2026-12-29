@@ -313,7 +313,7 @@ function PocketSolveAnalysis({ record, onClose, onUseScramble, moveTargets, onMo
                   openAnalyze({ scramble: record.scramble, solve: { moves: record.reducedMoves, timeMs: record.isDNF ? undefined : record.timeMs, moveCount: record.moveCount } });
                 }}
                 className="btn-secondary shrink-0"
-                title="The scramble through Ortega, CLL, EG and TCLL, step by step — with your solve next to it"
+                title="The scramble through Ortega, CLL, EG, TCLL and LS, step by step — with your solve next to it"
               >
                 <Sparkles size={13} /> Analyze
               </button>
