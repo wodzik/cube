@@ -195,7 +195,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                       role="tab"
                       aria-selected={method === m}
                       onClick={() => setMethod(m)}
-                      className={`flex items-baseline gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors ${method === m ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
+                      className={`shrink-0 flex items-baseline gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold transition-colors ${method === m ? "bg-white/10 text-white" : "text-gray-400 hover:text-gray-200"}`}
                     >
                       {POCKET_METHOD_LABEL[m]}
                       <span className="text-xs font-mono tabular-nums font-normal text-gray-500">{fresh?.lines[m][0]?.length ?? ""}</span>
