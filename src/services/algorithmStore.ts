@@ -59,7 +59,7 @@ export interface RawVariant {
   alg: string;
   isDefault: boolean;
   youtubeUrl?: string | null;
-  /** What the bundled algorithm's text was before (a 2x2's began with a y — scripts/strip-leading-y): what was recorded with it is this one's. */
+  /** What the bundled algorithm's text was before (a 2x2's began with turns of the top or a y — scripts/trim-2x2-algs): what was recorded with it is this one's. */
   was?: string[];
 }
 

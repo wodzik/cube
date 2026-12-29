@@ -140,7 +140,7 @@ export function useWeakCases(group: AlgGroup, subgroup: string | null, cases: Al
       if (verdict === "pass" && used) {
         const earlier = !before?.streak ? used.id : before.with === undefined ? drilled?.id : before.with;
         // (Another way of writing it is the same algorithm.)
-        const other = case_.algList.find((v) => v.id === earlier);
+        const other = case_.algList.find((v) => v.id === earlier || (!!earlier && v.formerIds?.includes(earlier)));
         step.review.with = earlier === used.id || (other && sameAlgorithm(group, other.alg, used.alg)) ? used.id : null;
       }
       if (verdict !== "none") {

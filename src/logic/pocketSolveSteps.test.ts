@@ -170,14 +170,18 @@ describe("the steps of a 2x2 solve", () => {
   it("a step by a LEG-1 algorithm far longer than its EG-1 case's is no detour: the case's algorithms are LEG-1's of the position too", () => {
     const eg1 = caseList("2x2-eg1").cases();
     let longer = 0;
+    let overAnother = 0;
     for (const c of caseList("2x2-leg1").cases())
       for (const v of c.algList) {
         const step = pocketSolveSteps(solveOf([v.alg.replace(/[()]/g, "")]))!.steps.at(-1)!;
+        // (A position with a layer on another side too is CLL's case over that one: which side was meant, the moves don't say.)
+        if (step.case?.set === "2x2-cll" && ++overAnother) continue;
         expect(step.case?.set, `${c.name} ${v.alg}`).toBe("2x2-eg1");
         expect(isPocketDetour(step), `${c.name} ${v.alg}`).toBe(false);
         if (step.own >= step.case!.length + 4) longer++;
       }
     expect(longer).toBeGreaterThan(0);
+    expect(overAnother).toBeLessThan(4);
     // A step that long by no algorithm of either set still is one.
     const as1 = eg1.find((c) => c.name === "AS 1")!;
     expect(isPocketDetour({ case: { set: "2x2-eg1", name: as1.name, length: 6 }, own: 17 })).toBe(true);
@@ -242,8 +246,8 @@ describe("another way to do a 2x2 case", () => {
     expect(adj(10).shorter).toMatchObject({ alg: "R' F R' F2 R U' R' F2 R2", turns: 9 });
     expect(adj(9).shorter).toBeNull();
     // A turn of the top at an end is no turn of the algorithm's.
-    expect(pocketCaseWays({ set: "2x2-eg1", name: "H 1" }, 99, "right").shorter).toMatchObject({ alg: "U' R' F R2 U' R2 U' F U R", turns: 9 });
-    expect(pocketCaseWays({ set: "2x2-ortega-oll", name: "T" }, 99, "right").easiest).toMatchObject({ alg: "U R U R' U' F' U' F", turns: 7 });
+    expect(pocketCaseWays({ set: "2x2-eg1", name: "H 1" }, 99, "right").shorter).toMatchObject({ alg: "R' F R2 U' R2 U' F U R", turns: 9 });
+    expect(pocketCaseWays({ set: "2x2-ortega-oll", name: "T" }, 99, "right").easiest).toMatchObject({ alg: "R U R' U' F' U' F", turns: 7 });
     // The turning hand's cost: what is easier for one isn't for the other.
     let lefts = 0;
     let other = 0;

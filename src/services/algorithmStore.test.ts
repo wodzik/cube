@@ -9,6 +9,7 @@ import {
 } from "./algorithmStore";
 import { takeOrphanCases } from "./algOverlayStore";
 import type { AlgorithmCase } from "../types/algorithm";
+import { attemptCube } from "../logic/caseMutations";
 
 /** Raw on-disk value for a group's key — asserting on this (not loadAlgGroup's hydrated output) is how these tests confirm WHAT'S actually persisted, not just what's readable back. */
 function rawStored(group: string): unknown {
@@ -199,13 +200,12 @@ describe("algorithmStore", () => {
     });
   });
 
-  describe("a bundled algorithm whose text changed (a 2x2's that began with a y) keeps what was recorded with it", () => {
+  describe("a bundled algorithm whose text changed (a 2x2's that began with a y or a turn of the top) keeps what was recorded with it", () => {
     const attempt = (time: number, at: number) => ({ time, hadErrors: false, at });
 
     it("progress and the default chosen under its former id are its own, and are stored under its id at the next save", () => {
       const l = loadAlgGroup("2x2-cll").flatMap((c) => c.algList.map((v) => ({ c, v }))).find(({ c, v }) => v.formerIds?.length && !v.isDefault && c.algList.length > 1)!;
       const former = l.v.formerIds![0]!;
-      expect(former).toBe(stableVariantId(l.c.name, `${["y", "y'", "y2"].find((y) => stableVariantId(l.c.name, `${y} ${l.v.alg}`) === former)} ${l.v.alg}`));
       localStorage.setItem("alg_group_2x2-cll", JSON.stringify({ v: 2, variants: { [former]: { times: [attempt(1.5, 10), attempt(1.2, 20)], learningStatus: "learning" } }, defaults: { [l.c.name]: former } }));
       const now = loadAlgGroup("2x2-cll").find((c) => c.name === l.c.name)!.algList.find((v) => v.id === l.v.id)!;
       expect(now).toMatchObject({ alg: l.v.alg, isDefault: true, learningStatus: "learning", bestTime: 1.2 });
@@ -220,9 +220,12 @@ describe("algorithmStore", () => {
     it("two algorithms that came to be one (Ortega OLL's L): the times of both, in the order made, the further status", () => {
       const c = loadAlgGroup("2x2-ortega-oll").find((x) => x.name === "L")!;
       const v = c.algList.find((x) => x.formerIds?.length)!;
-      localStorage.setItem("alg_group_2x2-ortega-oll", JSON.stringify({ v: 2, variants: { [v.formerIds![0]!]: { times: [attempt(2, 10), attempt(3, 30)], learningStatus: "learned" }, [v.id]: { times: [attempt(4, 20)], learningStatus: "learning" } } }));
+      // (The first list's on a cube, said once at its start; the other's on none.)
+      localStorage.setItem("alg_group_2x2-ortega-oll", JSON.stringify({ v: 2, variants: { [v.formerIds![0]!]: { times: [{ ...attempt(2, 10), cube: "a1" }, attempt(3, 30), attempt(5, 40)], learningStatus: "learned" }, [v.id]: { times: [attempt(4, 20)], learningStatus: "learning" } } }));
       const now = loadAlgGroup("2x2-ortega-oll").find((x) => x.name === "L")!.algList.find((x) => x.id === v.id)!;
-      expect(now.times.map((t) => t.time)).toEqual([2, 4, 3]);
+      expect(now.times.map((t) => t.time)).toEqual([2, 4, 3, 5]);
+      expect(now.times.map((_, i) => attemptCube(now.times, i))).toEqual(["a1", undefined, "a1", "a1"]);
+      expect(now.times.map((t) => t.cube)).toEqual(["a1", "", "a1", undefined]);
       expect(now.learningStatus).toBe("learned");
     });
   });

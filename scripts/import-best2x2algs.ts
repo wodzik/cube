@@ -20,7 +20,7 @@
  * Usage (from act/): bun scripts/import-best2x2algs.ts <folder with the CSVs>
  */
 
-import { caseWithoutLeadingY } from "./strip-leading-y";
+import { caseTrimmed } from "./trim-2x2-algs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { applyMoves, formatAlg, invert, isPocketSolved, parseAlg, solvedState, type State } from "@wodzik/cubecore/core";
@@ -139,8 +139,8 @@ for (const set of SETS) {
         if (!kept.includes(alg)) kept.push(alg);
       }
       if (!kept.length) continue;
-      // (Without a y before the first turn — scripts/strip-leading-y: what the sheet wrote is kept beside it.)
-      cases.push(caseWithoutLeadingY({ name, category: group.name, algList: kept.slice(0, KEPT).map((alg, i) => ({ name: `Alg ${i + 1}`, alg, isDefault: i === 0 })) }));
+      // (Its own turns alone — scripts/trim-2x2-algs: what the sheet wrote is kept beside it.)
+      cases.push(caseTrimmed({ name, category: group.name, algList: kept.slice(0, KEPT).map((alg, i) => ({ name: `Alg ${i + 1}`, alg, isDefault: i === 0 })) }));
     }
   }
   await writeFile(`src/algs/2x2/${set.file}.json`, JSON.stringify(cases, null, 2) + "\n");

@@ -27,6 +27,7 @@
 
 import type { AlgorithmCase, AlgorithmVariant, AlgorithmAttempt, DisplayConfig, LearningStatus } from "../types/algorithm";
 import { computeVariantStatsAttempts } from "../logic/statistics";
+import { attemptCube } from "../logic/caseMutations";
 
 let edits = 0;
 /**
@@ -325,11 +326,17 @@ function applyBuiltIn(base: AlgorithmCase[], ov: BuiltInOverlay): AlgorithmCase[
   return base.map((c) => {
     const variant = (v: AlgorithmVariant): AlgorithmVariant => {
       // What is stored for it — under the ids it had before too (a bundled text that changed): all of it is this algorithm's.
-      const stored = [v.id, ...(v.formerIds ?? [])].flatMap((id) => ov.variants?.[id] ?? []);
+      const stored = [...new Set([v.id, ...(v.formerIds ?? [])])].flatMap((id) => ov.variants?.[id] ?? []);
       if (!stored.length) return { ...v };
       if (stored.length === 1) return withRecalculatedStats(v, stored[0]!.times, stored[0]!.learningStatus);
       const status = [...STATUSES].reverse().find((s) => stored.some((o) => o.learningStatus === s)) ?? "not-started";
-      return withRecalculatedStats(v, stored.flatMap((o) => o.times).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)), status);
+      // In the order made. (An attempt's cube is stored where it changes from the one before in its list: each is given its own before they are put together, and they are stored so again.)
+      const all = stored.flatMap((o) => o.times.map((t, i) => ({ ...t, cube: attemptCube(o.times, i) ?? "" }))).sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+      const times = all.map((t, i): AlgorithmAttempt => {
+        const { cube, ...rest } = t;
+        return cube === (i > 0 ? all[i - 1]!.cube : "") ? rest : { ...rest, cube };
+      });
+      return withRecalculatedStats(v, times, status);
     };
     const extras: AlgorithmVariant[] = (ov.extra?.[c.name] ?? []).map((e) =>
       variant({ id: e.id, name: e.name, alg: e.alg, youtubeUrl: e.youtubeUrl, isDefault: false, times: [], ao5: null, ao12: null, ao100: null, bestTime: null, learningStatus: "not-started" })

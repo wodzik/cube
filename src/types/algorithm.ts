@@ -158,7 +158,7 @@ export interface AlgorithmVariant {
   builtIn?: boolean;
   /** Its id before stable ids (list position) — only to migrate progress stored under it. */
   legacyId?: string;
-  /** The ids it had while its bundled text was another (the same algorithm, written with a turn of the cube first): progress stored under them is its own. */
+  /** The ids it had while its bundled text was another (the same algorithm, written with a turn of the top or of the cube first): progress stored under them is its own. */
   formerIds?: string[];
 }
 

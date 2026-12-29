@@ -166,7 +166,7 @@ describe("a 2x2 case set up on the cube", () => {
       }
     }
     expect(told).toBeGreaterThan(800);
-    // (Most ways are written with an L, a D or a B somewhere, or held so.)
+    // (Many ways are written with an L, a D or a B somewhere, or held so.)
     expect(other).toBeGreaterThan(200);
   });
 
