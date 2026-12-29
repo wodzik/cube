@@ -237,6 +237,7 @@ export interface BuiltInOverlay {
   display?: Record<string, Partial<DisplayConfig>>;
 }
 
+const STATUSES: readonly LearningStatus[] = ["not-started", "learning", "learned"];
 const isBuiltInList = (base: AlgorithmCase[]) => base.length > 0 && !!base[0].builtIn;
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const normAlg = (alg: string) => alg.replace(/[()]/g, "").replace(/\s+/g, " ").trim();
@@ -323,15 +324,20 @@ function applyBuiltIn(base: AlgorithmCase[], ov: BuiltInOverlay): AlgorithmCase[
   const hidden = new Set(ov.hidden ?? []);
   return base.map((c) => {
     const variant = (v: AlgorithmVariant): AlgorithmVariant => {
-      const o = ov.variants?.[v.id];
-      return o ? withRecalculatedStats(v, o.times, o.learningStatus) : { ...v };
+      // What is stored for it — under the ids it had before too (a bundled text that changed): all of it is this algorithm's.
+      const stored = [v.id, ...(v.formerIds ?? [])].flatMap((id) => ov.variants?.[id] ?? []);
+      if (!stored.length) return { ...v };
+      if (stored.length === 1) return withRecalculatedStats(v, stored[0]!.times, stored[0]!.learningStatus);
+      const status = [...STATUSES].reverse().find((s) => stored.some((o) => o.learningStatus === s)) ?? "not-started";
+      return withRecalculatedStats(v, stored.flatMap((o) => o.times).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)), status);
     };
     const extras: AlgorithmVariant[] = (ov.extra?.[c.name] ?? []).map((e) =>
       variant({ id: e.id, name: e.name, alg: e.alg, youtubeUrl: e.youtubeUrl, isDefault: false, times: [], ao5: null, ao12: null, ao100: null, bestTime: null, learningStatus: "not-started" })
     );
     let algList = [...c.algList.map(variant), ...extras];
-    const chosen = ov.defaults?.[c.name];
-    if (chosen && algList.some((v) => v.id === chosen)) algList = algList.map((v) => ({ ...v, isDefault: v.id === chosen }));
+    const stored = ov.defaults?.[c.name];
+    const chosen = stored && (algList.find((v) => v.id === stored) ?? algList.find((v) => v.formerIds?.includes(stored)))?.id;
+    if (chosen) algList = algList.map((v) => ({ ...v, isDefault: v.id === chosen }));
     const selected = ov.cases?.[c.name]?.selected;
     const display = ov.display?.[c.name];
     return {

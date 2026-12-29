@@ -236,10 +236,10 @@ describe("another way to do a 2x2 case", () => {
     expect(pocketCaseWays({ set: "2x2-cll", name: "no such case" }, 9, "right")).toEqual({ easiest: null, shorter: null });
     expect(EASIER_BY).toBe(0.1);
     // Easier, though a turn longer than the default (9): both are told.
-    expect(pocketCaseWays({ set: "2x2-cll", name: "Pi 3" }, 9, "right").easiest).toMatchObject({ alg: "y' R U' R U' R' U R' F R2 F'", turns: 10 });
+    expect(pocketCaseWays({ set: "2x2-cll", name: "Pi 3" }, 9, "right").easiest).toMatchObject({ alg: "R U' R U' R' U R' F R2 F'", turns: 10 });
     // Shorter than the turns made, not as short as them; the turning hand's cost.
     const adj = (own: number, hand: "right" | "left" = "right") => pocketCaseWays({ set: "2x2-ortega-pbl", name: "Adj" }, own, hand);
-    expect(adj(10).shorter).toMatchObject({ alg: "y2 R' F R' F2 R U' R' F2 R2", turns: 9 });
+    expect(adj(10).shorter).toMatchObject({ alg: "R' F R' F2 R U' R' F2 R2", turns: 9 });
     expect(adj(9).shorter).toBeNull();
     // A turn of the top at an end is no turn of the algorithm's.
     expect(pocketCaseWays({ set: "2x2-eg1", name: "H 1" }, 99, "right").shorter).toMatchObject({ alg: "U' R' F R2 U' R2 U' F U R", turns: 9 });

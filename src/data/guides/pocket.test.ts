@@ -63,8 +63,8 @@ describe("the 2x2's guides", () => {
     expect(pair(sides("oll-pi").left, "top")).toBe(YELLOW + YELLOW);
     expect(up("oll-p")).toEqual(["backRight", "frontRight"]);
     expect(pair(sides("oll-p").left, "top")).toBe(YELLOW + YELLOW);
-    expect(up("oll-l")).toEqual(["backLeft", "frontRight"]);
-    expect(sides("oll-l").front[0]).toBe(YELLOW);
+    expect(up("oll-l")).toEqual(["backRight", "frontLeft"]);
+    expect(sides("oll-l").front[1]).toBe(YELLOW);
     expect(up("oll-t")).toEqual(["backRight", "frontRight"]);
     expect([sides("oll-t").front[0], sides("oll-t").back[1]]).toEqual([YELLOW, YELLOW]);
     expect(up("oll-h")).toEqual([]);
@@ -77,11 +77,11 @@ describe("the 2x2's guides", () => {
       return [headlights(setup, "top"), headlights(setup, "bottom")];
     };
     const ALL = ["front", "right", "back", "left"];
-    expect(of("pbl-adj")).toEqual([["front"], ALL]);
+    expect(of("pbl-adj")).toEqual([["left"], ALL]);
     expect(of("pbl-opp")).toEqual([[], ALL]);
     expect(of("pbl-adj-adj")).toEqual([["front"], ["front"]]);
     expect(of("pbl-adj-opp")).toEqual([["front"], []]);
-    expect(of("pbl-opp-adj")).toEqual([[], ["front"]]);
+    expect(of("pbl-opp-adj")).toEqual([[], ["left"]]);
     expect(of("pbl-opp-opp")).toEqual([[], []]);
   });
 });

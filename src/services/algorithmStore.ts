@@ -59,6 +59,8 @@ export interface RawVariant {
   alg: string;
   isDefault: boolean;
   youtubeUrl?: string | null;
+  /** What the bundled algorithm's text was before (a 2x2's began with a y — scripts/strip-leading-y): what was recorded with it is this one's. */
+  was?: string[];
 }
 
 export interface RawCase {
@@ -109,7 +111,8 @@ function hydrateCase(raw: RawCase, caseIdx: number, group: AlgGroup, builtIn = f
     const base = stableVariantId(raw.name, v.alg);
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
-    return { ...variant, id: stableVariantId(raw.name, v.alg, n), builtIn: true, legacyId: variant.id };
+    const formerIds = (v.was ?? []).map((text) => stableVariantId(raw.name, text));
+    return { ...variant, id: stableVariantId(raw.name, v.alg, n), builtIn: true, legacyId: variant.id, ...(formerIds.length ? { formerIds } : {}) };
   });
   return {
     name: raw.name,

@@ -639,8 +639,11 @@
       },
       {
         "name": "Alg 4",
-        "alg": "U y2 F R U' R U R2 F' R U R' F'",
-        "isDefault": false
+        "alg": "U F R U' R U R2 F' R U R' F'",
+        "isDefault": false,
+        "was": [
+          "U y2 F R U' R U R2 F' R U R' F'"
+        ]
       },
       {
         "name": "Alg 5",
@@ -816,8 +819,11 @@
       },
       {
         "name": "Alg 7",
-        "alg": "U y' F R U' R' F R2 U' R' U R' F'",
-        "isDefault": false
+        "alg": "U F R U' R' F R2 U' R' U R' F'",
+        "isDefault": false,
+        "was": [
+          "U y' F R U' R' F R2 U' R' U R' F'"
+        ]
       }
     ]
   },

@@ -5,6 +5,7 @@ import {
   loadAlgGroup,
   saveAlgGroupStructural,
   resetAlgGroup,
+  stableVariantId,
 } from "./algorithmStore";
 import { takeOrphanCases } from "./algOverlayStore";
 import type { AlgorithmCase } from "../types/algorithm";
@@ -195,6 +196,34 @@ describe("algorithmStore", () => {
       expect(mine.times).toHaveLength(1);
       expect(migrated.some((c) => c.name === "My PLL")).toBe(false);
       expect(takeOrphanCases().flatMap((o) => o.cases.map((c) => c.name))).toContain("My PLL");
+    });
+  });
+
+  describe("a bundled algorithm whose text changed (a 2x2's that began with a y) keeps what was recorded with it", () => {
+    const attempt = (time: number, at: number) => ({ time, hadErrors: false, at });
+
+    it("progress and the default chosen under its former id are its own, and are stored under its id at the next save", () => {
+      const l = loadAlgGroup("2x2-cll").flatMap((c) => c.algList.map((v) => ({ c, v }))).find(({ c, v }) => v.formerIds?.length && !v.isDefault && c.algList.length > 1)!;
+      const former = l.v.formerIds![0]!;
+      expect(former).toBe(stableVariantId(l.c.name, `${["y", "y'", "y2"].find((y) => stableVariantId(l.c.name, `${y} ${l.v.alg}`) === former)} ${l.v.alg}`));
+      localStorage.setItem("alg_group_2x2-cll", JSON.stringify({ v: 2, variants: { [former]: { times: [attempt(1.5, 10), attempt(1.2, 20)], learningStatus: "learning" } }, defaults: { [l.c.name]: former } }));
+      const now = loadAlgGroup("2x2-cll").find((c) => c.name === l.c.name)!.algList.find((v) => v.id === l.v.id)!;
+      expect(now).toMatchObject({ alg: l.v.alg, isDefault: true, learningStatus: "learning", bestTime: 1.2 });
+      expect(now.times.map((t) => t.time)).toEqual([1.5, 1.2]);
+      caseList("2x2-cll").recordAttempt(l.c.name, l.v.id, attempt(1.1, 30));
+      const stored = rawStored("2x2-cll") as { variants: Record<string, { times: unknown[] }>; defaults: Record<string, string> };
+      expect(Object.keys(stored.variants)).toEqual([l.v.id]);
+      expect(stored.variants[l.v.id]!.times.length).toBe(3);
+      expect(stored.defaults[l.c.name]).toBe(l.v.id);
+    });
+
+    it("two algorithms that came to be one (Ortega OLL's L): the times of both, in the order made, the further status", () => {
+      const c = loadAlgGroup("2x2-ortega-oll").find((x) => x.name === "L")!;
+      const v = c.algList.find((x) => x.formerIds?.length)!;
+      localStorage.setItem("alg_group_2x2-ortega-oll", JSON.stringify({ v: 2, variants: { [v.formerIds![0]!]: { times: [attempt(2, 10), attempt(3, 30)], learningStatus: "learned" }, [v.id]: { times: [attempt(4, 20)], learningStatus: "learning" } } }));
+      const now = loadAlgGroup("2x2-ortega-oll").find((x) => x.name === "L")!.algList.find((x) => x.id === v.id)!;
+      expect(now.times.map((t) => t.time)).toEqual([2, 4, 3]);
+      expect(now.learningStatus).toBe("learned");
     });
   });
 

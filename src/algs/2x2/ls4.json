@@ -36,13 +36,19 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "U' y' R U2 R U2 R' F R' F'",
-        "isDefault": true
+        "alg": "U' R U2 R U2 R' F R' F'",
+        "isDefault": true,
+        "was": [
+          "U' y' R U2 R U2 R' F R' F'"
+        ]
       },
       {
         "name": "Alg 2",
-        "alg": "y U2 R' F' R2 U R U' R' F R' F'",
-        "isDefault": false
+        "alg": "U2 R' F' R2 U R U' R' F R' F'",
+        "isDefault": false,
+        "was": [
+          "y U2 R' F' R2 U R U' R' F R' F'"
+        ]
       },
       {
         "name": "Alg 3",
@@ -105,8 +111,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "U2 y R' F' R2 F' U' R' U' R F",
-        "isDefault": true
+        "alg": "U2 R' F' R2 F' U' R' U' R F",
+        "isDefault": true,
+        "was": [
+          "U2 y R' F' R2 F' U' R' U' R F"
+        ]
       },
       {
         "name": "Alg 2",
@@ -126,8 +135,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' R F R' F' R U2 R U' R2",
-        "isDefault": true
+        "alg": "R F R' F' R U2 R U' R2",
+        "isDefault": true,
+        "was": [
+          "y' R F R' F' R U2 R U' R2"
+        ]
       },
       {
         "name": "Alg 2",
@@ -136,8 +148,11 @@
       },
       {
         "name": "Alg 3",
-        "alg": "y' U2 R2 F R F' U R U2 R' U R",
-        "isDefault": false
+        "alg": "U2 R2 F R F' U R U2 R' U R",
+        "isDefault": false,
+        "was": [
+          "y' U2 R2 F R F' U R U2 R' U R"
+        ]
       }
     ]
   },
@@ -147,13 +162,19 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U2 F' R U' R' U' R U' R'",
-        "isDefault": true
+        "alg": "U2 F' R U' R' U' R U' R'",
+        "isDefault": true,
+        "was": [
+          "y U2 F' R U' R' U' R U' R'"
+        ]
       },
       {
         "name": "Alg 2",
-        "alg": "y' U' R' U' R U R2 F R F' R",
-        "isDefault": false
+        "alg": "U' R' U' R U R2 F R F' R",
+        "isDefault": false,
+        "was": [
+          "y' U' R' U' R U R2 F R F' R"
+        ]
       },
       {
         "name": "Alg 3",
@@ -194,8 +215,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y R2 F' R U R' F R2 U R' U' R",
-        "isDefault": true
+        "alg": "R2 F' R U R' F R2 U R' U' R",
+        "isDefault": true,
+        "was": [
+          "y R2 F' R U R' F R2 U R' U' R"
+        ]
       },
       {
         "name": "Alg 2",
@@ -204,13 +228,19 @@
       },
       {
         "name": "Alg 3",
-        "alg": "y' F2 R F' U R U2 R2 F'",
-        "isDefault": false
+        "alg": "F2 R F' U R U2 R2 F'",
+        "isDefault": false,
+        "was": [
+          "y' F2 R F' U R U2 R2 F'"
+        ]
       },
       {
         "name": "Alg 4",
-        "alg": "y R' F R U R' F R U2 R U' R' F",
-        "isDefault": false
+        "alg": "R' F R U R' F R U2 R U' R' F",
+        "isDefault": false,
+        "was": [
+          "y R' F R U R' F R U2 R U' R' F"
+        ]
       }
     ]
   },
@@ -220,8 +250,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' U2 R U' R2 U' R2 U R'",
-        "isDefault": true
+        "alg": "U2 R U' R2 U' R2 U R'",
+        "isDefault": true,
+        "was": [
+          "y' U2 R U' R2 U' R2 U R'"
+        ]
       },
       {
         "name": "Alg 2",
@@ -236,8 +269,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y R U' R' F U2 R' F' R",
-        "isDefault": true
+        "alg": "R U' R' F U2 R' F' R",
+        "isDefault": true,
+        "was": [
+          "y R U' R' F U2 R' F' R"
+        ]
       },
       {
         "name": "Alg 2",
@@ -251,8 +287,11 @@
       },
       {
         "name": "Alg 4",
-        "alg": "y R' U' F R F' R U' R U2 R'",
-        "isDefault": false
+        "alg": "R' U' F R F' R U' R U2 R'",
+        "isDefault": false,
+        "was": [
+          "y R' U' F R F' R U' R U2 R'"
+        ]
       }
     ]
   },
@@ -293,8 +332,11 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y F U2 R' F' R U R U' R'",
-        "isDefault": false
+        "alg": "F U2 R' F' R U R U' R'",
+        "isDefault": false,
+        "was": [
+          "y F U2 R' F' R U R U' R'"
+        ]
       },
       {
         "name": "Alg 3",
@@ -319,8 +361,11 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y' U2 R' U2 F R' F' R U R",
-        "isDefault": false
+        "alg": "U2 R' U2 F R' F' R U R",
+        "isDefault": false,
+        "was": [
+          "y' U2 R' U2 F R' F' R U R"
+        ]
       }
     ]
   },
@@ -335,8 +380,11 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y' U R' F' R U' R' F2 U' R U R' U2 R",
-        "isDefault": false
+        "alg": "U R' F' R U' R' F2 U' R U R' U2 R",
+        "isDefault": false,
+        "was": [
+          "y' U R' F' R U' R' F2 U' R U R' U2 R"
+        ]
       }
     ]
   },
@@ -383,8 +431,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U R' F' R U2 F' R U R'",
-        "isDefault": true
+        "alg": "U R' F' R U2 F' R U R'",
+        "isDefault": true,
+        "was": [
+          "y U R' F' R U2 F' R U R'"
+        ]
       },
       {
         "name": "Alg 2",
@@ -404,8 +455,11 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y U2 F' R U R2 F' R U' R' F2 R",
-        "isDefault": false
+        "alg": "U2 F' R U R2 F' R U' R' F2 R",
+        "isDefault": false,
+        "was": [
+          "y U2 F' R U R2 F' R U' R' F2 R"
+        ]
       },
       {
         "name": "Alg 3",
@@ -420,8 +474,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U2 F' R U' R' U2 R' F R F'",
-        "isDefault": true
+        "alg": "U2 F' R U' R' U2 R' F R F'",
+        "isDefault": true,
+        "was": [
+          "y U2 F' R U' R' U2 R' F R F'"
+        ]
       },
       {
         "name": "Alg 2",
@@ -461,8 +518,11 @@
       },
       {
         "name": "Alg 4",
-        "alg": "y' U' R' F R F' R2 U R' U R'",
-        "isDefault": false
+        "alg": "U' R' F R F' R2 U R' U R'",
+        "isDefault": false,
+        "was": [
+          "y' U' R' F R F' R2 U R' U R'"
+        ]
       },
       {
         "name": "Alg 5",
@@ -477,8 +537,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U2 F' R U R2 F R F' R U R'",
-        "isDefault": true
+        "alg": "U2 F' R U R2 F R F' R U R'",
+        "isDefault": true,
+        "was": [
+          "y U2 F' R U R2 F R F' R U R'"
+        ]
       },
       {
         "name": "Alg 2",
@@ -503,13 +566,19 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y U R' F' R U R' F' R U2 R' F' R",
-        "isDefault": false
+        "alg": "U R' F' R U R' F' R U2 R' F' R",
+        "isDefault": false,
+        "was": [
+          "y U R' F' R U R' F' R U2 R' F' R"
+        ]
       },
       {
         "name": "Alg 3",
-        "alg": "y' U' R U R' U' R U2 R U2 R2",
-        "isDefault": false
+        "alg": "U' R U R' U' R U2 R U2 R2",
+        "isDefault": false,
+        "was": [
+          "y' U' R U R' U' R U2 R U2 R2"
+        ]
       },
       {
         "name": "Alg 4",
@@ -539,8 +608,11 @@
       },
       {
         "name": "Alg 3",
-        "alg": "U2 y2 x' R F' R U R2 F' R U2 R'",
-        "isDefault": false
+        "alg": "U2 x' R F' R U R2 F' R U2 R'",
+        "isDefault": false,
+        "was": [
+          "U2 y2 x' R F' R U R2 F' R U2 R'"
+        ]
       }
     ]
   },
@@ -550,8 +622,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U2 F' R U R2 U' R U' R' U2 R",
-        "isDefault": true
+        "alg": "U2 F' R U R2 U' R U' R' U2 R",
+        "isDefault": true,
+        "was": [
+          "y U2 F' R U R2 U' R U' R' U2 R"
+        ]
       },
       {
         "name": "Alg 2",
@@ -576,13 +651,19 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U2 F' R U R' U2 R' F R F' R U R'",
-        "isDefault": true
+        "alg": "U2 F' R U R' U2 R' F R F' R U R'",
+        "isDefault": true,
+        "was": [
+          "y U2 F' R U R' U2 R' F R F' R U R'"
+        ]
       },
       {
         "name": "Alg 2",
-        "alg": "y' R' U2 R U2 R' U2 R U2 R' U' R",
-        "isDefault": false
+        "alg": "R' U2 R U2 R' U2 R U2 R' U' R",
+        "isDefault": false,
+        "was": [
+          "y' R' U2 R U2 R' U2 R U2 R' U' R"
+        ]
       },
       {
         "name": "Alg 3",
@@ -591,13 +672,19 @@
       },
       {
         "name": "Alg 4",
-        "alg": "y F U' R U2 R' U' R U R' F'",
-        "isDefault": false
+        "alg": "F U' R U2 R' U' R U R' F'",
+        "isDefault": false,
+        "was": [
+          "y F U' R U2 R' U' R U R' F'"
+        ]
       },
       {
         "name": "Alg 5",
-        "alg": "y' U2 R U2 R' U2 R U' R U R2",
-        "isDefault": false
+        "alg": "U2 R U2 R' U2 R U' R U R2",
+        "isDefault": false,
+        "was": [
+          "y' U2 R U2 R' U2 R U' R U R2"
+        ]
       }
     ]
   },
@@ -607,8 +694,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' U2 R' U2 R' F R F' R U' R' U2 R",
-        "isDefault": true
+        "alg": "U2 R' U2 R' F R F' R U' R' U2 R",
+        "isDefault": true,
+        "was": [
+          "y' U2 R' U2 R' F R F' R U' R' U2 R"
+        ]
       },
       {
         "name": "Alg 2",
@@ -649,8 +739,11 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y U' F R U' R' U R U' R' F'",
-        "isDefault": false
+        "alg": "U' F R U' R' U R U' R' F'",
+        "isDefault": false,
+        "was": [
+          "y U' F R U' R' U R U' R' F'"
+        ]
       },
       {
         "name": "Alg 3",
@@ -670,8 +763,11 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y' U' R2 U R' U R' F R F' R'",
-        "isDefault": false
+        "alg": "U' R2 U R' U R' F R F' R'",
+        "isDefault": false,
+        "was": [
+          "y' U' R2 U R' U R' F R F' R'"
+        ]
       }
     ]
   },
@@ -697,13 +793,19 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' U2 R' U' R U' R' F R F' R U R'",
-        "isDefault": true
+        "alg": "U2 R' U' R U' R' F R F' R U R'",
+        "isDefault": true,
+        "was": [
+          "y' U2 R' U' R U' R' F R F' R U R'"
+        ]
       },
       {
         "name": "Alg 2",
-        "alg": "y U2 R' F' R U R' F R F' R U R'",
-        "isDefault": false
+        "alg": "U2 R' F' R U R' F R F' R U R'",
+        "isDefault": false,
+        "was": [
+          "y U2 R' F' R U R' F R F' R U R'"
+        ]
       },
       {
         "name": "Alg 3",
@@ -739,13 +841,19 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y' R' F R F' R U' R U2 R'",
-        "isDefault": false
+        "alg": "R' F R F' R U' R U2 R'",
+        "isDefault": false,
+        "was": [
+          "y' R' F R F' R U' R U2 R'"
+        ]
       },
       {
         "name": "Alg 3",
-        "alg": "y U2 F U R U R' U' R U' R' U F'",
-        "isDefault": false
+        "alg": "U2 F U R U R' U' R U' R' U F'",
+        "isDefault": false,
+        "was": [
+          "y U2 F U R U R' U' R U' R' U F'"
+        ]
       }
     ]
   },
@@ -755,8 +863,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' R U' R U R' U R'",
-        "isDefault": true
+        "alg": "R U' R U R' U R'",
+        "isDefault": true,
+        "was": [
+          "y' R U' R U R' U R'"
+        ]
       },
       {
         "name": "Alg 2",
@@ -776,13 +887,19 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y' R2 F' R U' R' F2 R2",
-        "isDefault": false
+        "alg": "R2 F' R U' R' F2 R2",
+        "isDefault": false,
+        "was": [
+          "y' R2 F' R U' R' F2 R2"
+        ]
       },
       {
         "name": "Alg 3",
-        "alg": "y U F U' R U' R' U F'",
-        "isDefault": false
+        "alg": "U F U' R U' R' U F'",
+        "isDefault": false,
+        "was": [
+          "y U F U' R U' R' U F'"
+        ]
       }
     ]
   },
@@ -829,18 +946,27 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' U2 R' U' R U R' F' R U R U' R' F",
-        "isDefault": true
+        "alg": "U2 R' U' R U R' F' R U R U' R' F",
+        "isDefault": true,
+        "was": [
+          "y' U2 R' U' R U R' F' R U R U' R' F"
+        ]
       },
       {
         "name": "Alg 2",
-        "alg": "y' U2 R' F R' F' R U R U' R' U' R",
-        "isDefault": false
+        "alg": "U2 R' F R' F' R U R U' R' U' R",
+        "isDefault": false,
+        "was": [
+          "y' U2 R' F R' F' R U R U' R' U' R"
+        ]
       },
       {
         "name": "Alg 3",
-        "alg": "y' U2 R' F R' F' U' R' U R2",
-        "isDefault": false
+        "alg": "U2 R' F R' F' U' R' U R2",
+        "isDefault": false,
+        "was": [
+          "y' U2 R' F R' F' U' R' U R2"
+        ]
       }
     ]
   },
@@ -850,8 +976,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y R2 F R U' R",
-        "isDefault": true
+        "alg": "R2 F R U' R",
+        "isDefault": true,
+        "was": [
+          "y R2 F R U' R"
+        ]
       },
       {
         "name": "Alg 2",
@@ -860,8 +989,11 @@
       },
       {
         "name": "Alg 3",
-        "alg": "y' R2 F R F' R",
-        "isDefault": false
+        "alg": "R2 F R F' R",
+        "isDefault": false,
+        "was": [
+          "y' R2 F R F' R"
+        ]
       }
     ]
   },
@@ -871,8 +1003,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y2 R B2 U' R' F R' F' R",
-        "isDefault": true
+        "alg": "R B2 U' R' F R' F' R",
+        "isDefault": true,
+        "was": [
+          "y2 R B2 U' R' F R' F' R"
+        ]
       },
       {
         "name": "Alg 2",
@@ -881,8 +1016,11 @@
       },
       {
         "name": "Alg 3",
-        "alg": "y' F R' F' R2 U' R' U R2",
-        "isDefault": false
+        "alg": "F R' F' R2 U' R' U R2",
+        "isDefault": false,
+        "was": [
+          "y' F R' F' R2 U' R' U R2"
+        ]
       },
       {
         "name": "Alg 4",
@@ -897,8 +1035,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' U2 R2 F R F' R U' F R F'",
-        "isDefault": true
+        "alg": "U2 R2 F R F' R U' F R F'",
+        "isDefault": true,
+        "was": [
+          "y' U2 R2 F R F' R U' F R F'"
+        ]
       }
     ]
   },
@@ -924,8 +1065,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' U F R F' U R' U' R",
-        "isDefault": true
+        "alg": "U F R F' U R' U' R",
+        "isDefault": true,
+        "was": [
+          "y' U F R F' U R' U' R"
+        ]
       },
       {
         "name": "Alg 2",
@@ -960,8 +1104,11 @@
       },
       {
         "name": "Alg 3",
-        "alg": "y' U2 R' U' F R F' R U R'",
-        "isDefault": false
+        "alg": "U2 R' U' F R F' R U R'",
+        "isDefault": false,
+        "was": [
+          "y' U2 R' U' F R F' R U R'"
+        ]
       },
       {
         "name": "Alg 4",
@@ -981,8 +1128,11 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y' U2 R' U' F' R U' R' F2 R",
-        "isDefault": false
+        "alg": "U2 R' U' F' R U' R' F2 R",
+        "isDefault": false,
+        "was": [
+          "y' U2 R' U' F' R U' R' F2 R"
+        ]
       }
     ]
   },
@@ -992,8 +1142,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y' U R2 F R F' R U R' U' R",
-        "isDefault": true
+        "alg": "U R2 F R F' R U R' U' R",
+        "isDefault": true,
+        "was": [
+          "y' U R2 F R F' R U R' U' R"
+        ]
       }
     ]
   },
@@ -1003,8 +1156,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U2 R' F' R U' R' F R F' R U R'",
-        "isDefault": true
+        "alg": "U2 R' F' R U' R' F R F' R U R'",
+        "isDefault": true,
+        "was": [
+          "y U2 R' F' R U' R' F R F' R U R'"
+        ]
       },
       {
         "name": "Alg 2",
@@ -1019,8 +1175,11 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y F U' R U' R' F'",
-        "isDefault": true
+        "alg": "F U' R U' R' F'",
+        "isDefault": true,
+        "was": [
+          "y F U' R U' R' F'"
+        ]
       },
       {
         "name": "Alg 2",
@@ -1040,13 +1199,19 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U2 R' F' R U R' U' R U' R' U2 R",
-        "isDefault": true
+        "alg": "U2 R' F' R U R' U' R U' R' U2 R",
+        "isDefault": true,
+        "was": [
+          "y U2 R' F' R U R' U' R U' R' U2 R"
+        ]
       },
       {
         "name": "Alg 2",
-        "alg": "y U R' F R U R' F' R U R' F' R",
-        "isDefault": false
+        "alg": "U R' F R U R' F' R U R' F' R",
+        "isDefault": false,
+        "was": [
+          "y U R' F R U R' F' R U R' F' R"
+        ]
       },
       {
         "name": "Alg 3",
@@ -1055,13 +1220,19 @@
       },
       {
         "name": "Alg 4",
-        "alg": "y U2 R' F' R2 B2 R' U' R B' R'",
-        "isDefault": false
+        "alg": "U2 R' F' R2 B2 R' U' R B' R'",
+        "isDefault": false,
+        "was": [
+          "y U2 R' F' R2 B2 R' U' R B' R'"
+        ]
       },
       {
         "name": "Alg 5",
-        "alg": "y' U2 R' U' R2 U2 R' U' R U' R'",
-        "isDefault": false
+        "alg": "U2 R' U' R2 U2 R' U' R U' R'",
+        "isDefault": false,
+        "was": [
+          "y' U2 R' U' R2 U2 R' U' R U' R'"
+        ]
       }
     ]
   },
@@ -1082,18 +1253,27 @@
     "algList": [
       {
         "name": "Alg 1",
-        "alg": "y U F' R U' R' F U2 R' F R F'",
-        "isDefault": true
+        "alg": "U F' R U' R' F U2 R' F R F'",
+        "isDefault": true,
+        "was": [
+          "y U F' R U' R' F U2 R' F R F'"
+        ]
       },
       {
         "name": "Alg 2",
-        "alg": "y U2 F' R U' R2 F R F' R U2 R'",
-        "isDefault": false
+        "alg": "U2 F' R U' R2 F R F' R U2 R'",
+        "isDefault": false,
+        "was": [
+          "y U2 F' R U' R2 F R F' R U2 R'"
+        ]
       },
       {
         "name": "Alg 3",
-        "alg": "y' U R2 F R F' R U R' U R U' R' U2 R",
-        "isDefault": false
+        "alg": "U R2 F R F' R U R' U R U' R' U2 R",
+        "isDefault": false,
+        "was": [
+          "y' U R2 F R F' R U R' U R U' R' U2 R"
+        ]
       },
       {
         "name": "Alg 4",
@@ -1107,8 +1287,11 @@
       },
       {
         "name": "Alg 6",
-        "alg": "y' F R F' R U' R U' R' U2 R U' R'",
-        "isDefault": false
+        "alg": "F R F' R U' R U' R' U2 R U' R'",
+        "isDefault": false,
+        "was": [
+          "y' F R F' R U' R U' R' U2 R U' R'"
+        ]
       }
     ]
   },
@@ -1123,13 +1306,19 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y' U' R U R' U R' U2 R' F R F'",
-        "isDefault": false
+        "alg": "U' R U R' U R' U2 R' F R F'",
+        "isDefault": false,
+        "was": [
+          "y' U' R U R' U R' U2 R' F R F'"
+        ]
       },
       {
         "name": "Alg 3",
-        "alg": "y' R' F2 R U R' U2 F R",
-        "isDefault": false
+        "alg": "R' F2 R U R' U2 F R",
+        "isDefault": false,
+        "was": [
+          "y' R' F2 R U R' U2 F R"
+        ]
       }
     ]
   }

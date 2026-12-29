@@ -945,7 +945,7 @@ export function exportGroup(id: string): string {
  * case falls back to it only when the file predates the category field.
  */
 export function importGroup(json: string, fallbackName: string, fallbackCategory: AlgCategory = "Other"): string {
-  const parsed: unknown = JSON.parse(json, (k, v) => (k === "builtIn" || k === "legacyId" || k === "hidden" ? undefined : v)); // an import is yours: fully editable (and all shown)
+  const parsed: unknown = JSON.parse(json, (k, v) => (k === "builtIn" || k === "legacyId" || k === "formerIds" || k === "hidden" ? undefined : v)); // an import is yours: fully editable (and all shown)
 
   if (Array.isArray(parsed)) {
     const id = createGroup(fallbackName, undefined, false, "", fallbackCategory);
@@ -1093,7 +1093,7 @@ export function migrateAlgorithmStorage(): void {
     const sub = m?.[2] ? meta?.subgroups?.find((s) => s.id === m[2]) : undefined;
     const name = `My ${[meta?.name ?? "algorithm", sub?.name].filter(Boolean).join(" ")} cases`;
     const id = createGroup(name, { ...DEFAULT_DISPLAY_CONFIG, ...meta?.displayConfig, ...sub?.displayConfig } as DisplayConfig, false, cases[0]?.algList[0]?.alg ?? "", meta?.category ?? "Other");
-    saveAlgGroupStructural(id, cases.map((c) => ({ ...c, builtIn: undefined, algList: c.algList.map((v) => ({ ...v, builtIn: undefined, legacyId: undefined })) })));
+    saveAlgGroupStructural(id, cases.map((c) => ({ ...c, builtIn: undefined, algList: c.algList.map((v) => ({ ...v, builtIn: undefined, legacyId: undefined, formerIds: undefined })) })));
   }
   // Done: the copy isn't needed any more — and on a full localStorage it may be what keeps the mark from fitting.
   // Only once the mark is in does the copy go; if the mark won't fit even without it, the copy goes back.

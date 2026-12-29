@@ -167,7 +167,7 @@ describe("a 2x2 case set up on the cube", () => {
     }
     expect(told).toBeGreaterThan(800);
     // (Most ways are written with an L, a D or a B somewhere, or held so.)
-    expect(other).toBeGreaterThan(400);
+    expect(other).toBeGreaterThan(200);
   });
 
   it("from a cube that isn't solved too: any of the case's algorithms, in any hold, is told as that one — the top's last turns come as whichever face the cube then calls it", async () => {

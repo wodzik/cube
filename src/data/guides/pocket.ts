@@ -157,7 +157,7 @@ export const POCKET_ORTEGA_GUIDE: Guide = {
           oll("Anti Sune", "One yellow up; the corner in front of it shows yellow on the right.", "The yellow one at the back-right."),
           oll("Pi", "None up; one side shows two yellows, the other two corners face the front and the back.", "The pair of yellows on the left."),
           oll("P", "Two up, next to each other; the other two show yellow on one side, together.", "The two with yellow up on the right."),
-          oll("L", "Two up, on a diagonal.", "Them at the back-left and the front-right; the front-left corner shows yellow at the front."),
+          oll("L", "Two up, on a diagonal.", "Them at the back-right and the front-left; the front-right corner shows yellow at the front."),
           oll("T", "Two up, next to each other; the other two show yellow to the front and to the back.", "The two with yellow up on the right."),
           oll("H", "None up; two sides show two yellows each.", "The yellows at the front and the back."),
         ] },
@@ -171,11 +171,11 @@ export const POCKET_ORTEGA_GUIDE: Guide = {
       blocks: [
         { kind: "p", text: "**Goal:** solved. Each layer is in one of three states — its corners home (headlights on all four sides), two **next to each other** changed (headlights on one side), or two **across** changed (no headlights). Look at both layers; the case is the pair." },
         { kind: "cases", cases: [
-          pbl("Adj", "Top: next to each other", "Headlights on one side of the top; the bottom is right.", "The headlights at the front."),
+          pbl("Adj", "Top: next to each other", "Headlights on one side of the top; the bottom is right.", "The headlights on the left."),
           pbl("Opp", "Top: across", "No headlights on top; the bottom is right.", undefined),
           pbl("Adj Adj", "Both: next to each other", "Headlights on one side of each layer.", "Both at the front, one above the other."),
           pbl("Adj Opp", "Top next to each other, bottom across", "Headlights on one side of the top, none on the bottom.", "The top's headlights at the front."),
-          pbl("Opp Adj", "Top across, bottom next to each other", "No headlights on top, one side of the bottom has them.", "The bottom's headlights at the front."),
+          pbl("Opp Adj", "Top across, bottom next to each other", "No headlights on top, one side of the bottom has them.", "The bottom's headlights on the left."),
           pbl("Opp Opp", "Both: across", "No headlights anywhere.", undefined),
         ] },
         { kind: "p", text: "A case with the top right and the bottom not is the first two, with the cube turned over. Finish with a turn of the top." },
