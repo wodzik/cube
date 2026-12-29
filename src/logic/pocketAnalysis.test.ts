@@ -235,17 +235,17 @@ describe("a 2x2 scramble by method", () => {
   it("a line is the shortest there is after its first side: no algorithm the sets have for what it leaves gives fewer turns — and by default algorithms where they do as well", () => {
     const random = seeded(55);
     const across = (face: string) => FACES[(FACES.indexOf(face as (typeof FACES)[number]) + 3) % 6]!;
-    type Way = { rows: ReturnType<typeof parseAlg>[]; other: boolean };
+    type Way = { rows: ReturnType<typeof parseAlg>[]; other: number };
     /** Every way to solve a position by one algorithm of the sets (or the turn that is left), tried one by one. */
     const solved = (state: ReturnType<typeof solvedState>, sets: readonly PocketStepSet[], face: string): Way[] => {
-      if (isPocketSolved(state)) return [{ rows: [], other: false }];
+      if (isPocketSolved(state)) return [{ rows: [], other: 0 }];
       const turn = ["R", "R2", "R'", "U", "U2", "U'", "F", "F2", "F'"].find((t) => isPocketSolved(applyMoves(state, t)));
-      if (turn) return [{ rows: [parseAlg(turn)], other: false }];
+      if (turn) return [{ rows: [parseAlg(turn)], other: 0 }];
       const out: Way[] = [];
       for (const hit of pocketCasesAt(state, sets))
         for (const [i, alg] of hit.algs.entries()) {
           const use = pocketSolveWith(state, pocketAlgCore(alg), hit.case.set === "2x2-ortega-pbl" ? [face, across(face)] : [face]);
-          if (use) out.push({ rows: [[...use.hold, ...use.top, ...use.alg, ...use.last]], other: i > 0 });
+          if (use) out.push({ rows: [[...use.hold, ...use.top, ...use.alg, ...use.last]], other: i > 0 ? 1 : 0 });
         }
       return out;
     };
@@ -269,18 +269,17 @@ describe("a 2x2 scramble by method", () => {
                 const use = pocketOrientWith(state, pocketAlgCore(alg), [line.face]);
                 if (!use) continue;
                 const oll = [...use.hold, ...use.top, ...use.alg, ...use.last];
-                for (const rest of solved(applyMoves(state, oll), ["2x2-ortega-pbl"], line.face)) ways.push({ rows: [oll, ...rest.rows], other: k > 0 || rest.other });
+                for (const rest of solved(applyMoves(state, oll), ["2x2-ortega-pbl"], line.face)) ways.push({ rows: [oll, ...rest.rows], other: (k > 0 ? 1 : 0) + rest.other });
               }
           }
           expect(ways.length).toBeGreaterThan(0);
           const lengths = ways.map((w) => pocketLineLength([first, ...w.rows]));
           const least = Math.min(...lengths);
           expect(line.length, `${scramble} ${method} ${formatAlg(first)}`).toBe(least);
-          // By default algorithms, where some way that short is.
-          if (ways.some((w, k) => lengths[k] === least && !w.other)) {
-            expect(line.rows.some((r) => r.other), `${scramble} ${method} ${formatAlg(first)}`).toBe(false);
-            if (ways.some((w, k) => lengths[k] === least && w.other)) tied++;
-          }
+          // By default algorithms, as far as a way that short is: no more rows by another one than the fewest there are.
+          const others = ways.filter((_, k) => lengths[k] === least).map((w) => w.other);
+          expect(line.rows.filter((r) => r.other).length, `${scramble} ${method} ${formatAlg(first)}`).toBe(Math.min(...others));
+          if (Math.min(...others) < Math.max(...others)) tied++;
           checked++;
         }
     }
@@ -350,7 +349,7 @@ describe("a 2x2 scramble by method", () => {
     expect(byFirst).toBeGreaterThan(10);
   });
 
-  it("Ortega's PBL chosen on the whole line: its rows meet as written, with the brackets, and the default algorithm is kept on a tie", () => {
+  it("Ortega's PBL chosen on the whole line: its rows meet as written, with the brackets, and a row says so where it isn't by the default algorithm", () => {
     // (the reviewer's: the first side undoes the OLL from its front, the PBL from its back — 8 turns were listed, 4 it is)
     const start = applyMoves(solvedState(), "F2 U' R2 U'");
     const line = pocketLines("F2 U' R2 U'", "ortega").find((l) => l.faces.includes("U") && formatAlg(l.rows[0]!.moves) === "U' F2 U F R2 F2")!;
@@ -361,11 +360,9 @@ describe("a 2x2 scramble by method", () => {
     expect(line.rows.map((r) => [!!r.joinsLast, !!r.joinsNext])).toEqual([[false, true], [true, true], [true, false]]);
     const text = line.rows.map(pocketRowText);
     expect(text[0]).toMatch(/\(F2$/);
-    expect(text[1]).toMatch(/\)/);
-    expect(text[1]).toMatch(/\(/);
-    expect(text[2]).toMatch(/\)/);
-    expect(text[2]).not.toMatch(/\(/);
-    // Its algorithms are the cases' default ones where those do as well: no row says otherwise without cause.
+    expect(text[1]).toMatch(/R2\) .* \(R2$/);
+    expect(text[2]).toMatch(/^R2\) [^(]*$/);
+    // A row by another algorithm than its case's default one says so, and no other row does.
     for (const row of line.rows.slice(1)) {
       const c = caseList(row.case!.set).cases().find((x) => x.name === row.case!.name)!;
       const faces = (moves: readonly { family: string }[]) => formatAlg(moves.filter((m) => !"xyz".includes(m.family)) as never);
