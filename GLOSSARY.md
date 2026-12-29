@@ -178,9 +178,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   do instead. Not the reference solution, which is the shortest and is what
   the step's moves are held against. A pair's cost there includes the U turns
   and the rotation that lead to the algorithm; a last-layer one's has no AUF
-  (nor a y in its place). Offered in place of the algorithm done (a 2x2's:
-  the default one) only when it costs a tenth less or more: under that, two
-  ways turn as easily.
+  (nor a y in its place). Where the cost of the algorithm done is known (a 3x3's
+  last layer; a 2x2's default one), offered only when it costs a tenth less
+  or more: under that, two ways turn as easily. A pair's is offered when the
+  step took more moves than the shortest.
 - **Turning hand** — the hand the user turns with, right or left. Changes an
   algorithm's execution cost; never the algorithms themselves (a left-handed
   algorithm is the user's to choose — see Mirror for what that word means here).
@@ -217,7 +218,7 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   (its _To learn_ filter): gathered by themselves from solves — three detours
   (see Step tag) in a case's last five uses — or put there by hand. A detour
   there is the one the solve's analysis shows: the moves counted as made (an
-  M is one), from the grip the step started in where rotations were recorded. Drilled
+  M is one). Drilled
   from memory like the weak cases, but against no goal: an attempt counts when
   the moves weren't asked for and nothing slipped. A case leaves after three
   such attempts in a row, after three uses in solves in a row without a

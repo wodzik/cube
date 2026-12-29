@@ -31,8 +31,8 @@ export const POCKET_COUNTED = 400;
  */
 async function countPocketSolves(): Promise<void> {
   const left = pocketSolvesToCount();
-  const reading = readMoveReading();
   if (!left) return;
+  const reading = readMoveReading();
   const solves = getSolves()
     .filter((s) => (solveEndedAt(s) ?? 0) < left.before)
     .sort((a, b) => (solveEndedAt(a) ?? 0) - (solveEndedAt(b) ?? 0))

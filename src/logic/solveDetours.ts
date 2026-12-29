@@ -4,8 +4,8 @@
  * step was a detour (logic/stepTags). PURE FUNCTIONS.
  *
  * The same judgement as the solve's analysis shows on its rows (logic/shownSteps): the moves
- * counted as they were made — a slice is one — and, where rotations were recorded, each step
- * from the grip it started in. Only the solver isn't asked: a step with no reference from its
+ * counted as they were made — a slice is one (the grip a step started in is passed along as the
+ * analysis has it; it changes how a reference is written, not the tag). Only the solver isn't asked: a step with no reference from its
  * case's set says nothing.
  */
 

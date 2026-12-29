@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { F2L_CASES } from "@wodzik/cubecore/cfop";
-import { type Move, formatAlg, invert, toFaceTurns } from "@wodzik/cubecore/core";
+import { type Move, formatAlg, invert, parseAlg, toFaceTurns } from "@wodzik/cubecore/core";
 import "../testSetup";
 import type { MoveRecord } from "../types/session";
 import type { SolveRecord } from "../types/solve";
@@ -107,6 +107,30 @@ describe("caseUsesOf", () => {
     const cases = (uses: ReturnType<typeof caseUsesOf>) => uses.map((u) => [u.group, u.name, u.detour]);
     expect(cases(caseUsesOf(record))).toEqual([["f2l", "F2L 1", false], ["oll", "OLL 27", false], ["pll", "T", false]]);
     expect(cases(caseUsesOf(record, { wide: [], slices: [] }))).toEqual(cases(caseUsesOf(record)));
+  });
+
+  it("as the solve's analysis counts it: a pair by a way of its own with slices — its face turns are a detour, the moves made aren't", () => {
+    const moves: MoveRecord[] = [];
+    const all: Move[] = [];
+    let t = 0;
+    let frame = toFaceTurns([]).frame;
+    for (const m of parseAlg(`M U M' U2 M U M' R U' R' ${SUNE} ${T_PERM}`)) {
+      const r = toFaceTurns([m], frame);
+      frame = r.frame;
+      // (A slice's two face turns 5 ms apart, as a cube reports them.)
+      t += 300;
+      for (const turn of r.moves)
+        for (let k = 0; k < (turn.amount === 2 ? 2 : 1); k++) {
+          const q = { ...turn, amount: turn.amount === 2 ? 1 : turn.amount } as Move;
+          all.push(q);
+          moves.push({ move: formatAlg([q]), relativeMs: (t += 5) } as MoveRecord);
+        }
+    }
+    // (Its own id: a solve's cases are remembered by it.)
+    const record = { id: "own-way-with-slices", scramble: formatAlg(invert(all)), moves, method: "CFOP", tps: (moves.length * 1000) / t } as unknown as SolveRecord;
+    expect(caseUsesOf(record).map((u) => [u.name, u.detour])).toEqual([["F2L 9", false], ["OLL 27", false], ["T", false]]);
+    // The slices not read (Settings → Smart cube): the face turns are what was made.
+    expect(caseUsesOf(record, { wide: [], slices: [] }).map((u) => [u.name, u.detour])).toEqual([["F2L 9", true], ["OLL 27", false], ["T", false]]);
   });
 
   it("nothing from a DNF (a 2x2's too) or another method", () => {
