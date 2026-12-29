@@ -2,12 +2,14 @@
  * The solver of an F2L case's ways through (logic/pairSolutions), in a worker
  * of its own: now and then a search runs away, and the app's solver
  * (cubecoreSolver) draws the scrambles. A search past the limit counts as one
- * with nothing found; its worker is stopped, as a search can't be.
+ * with nothing found; its worker is stopped, as a search can't be. A worker
+ * that broke is let go too: the next search starts another.
  */
 
 import { type Move, solvedState } from "@wodzik/cubecore/core";
 import { createSolverWorker, type SolverClient } from "@wodzik/cubecore/solve";
 import type { PairSolver } from "../logic/pairSolutions";
+import { workerFailed } from "./workerRestart";
 
 export function limitedSolver(start: () => Pick<SolverClient, "stageSolve" | "stageDistance" | "warmUp" | "terminate">, limitMs: number): PairSolver {
   let client: ReturnType<typeof start> | null = null;
@@ -15,7 +17,9 @@ export function limitedSolver(start: () => Pick<SolverClient, "stageSolve" | "st
   let last: Promise<unknown> = Promise.resolve();
   const inTurn = <T>(job: () => Promise<T>): Promise<T> => {
     const mine = last.then(job);
-    last = mine.catch(() => undefined);
+    last = mine.catch((error: unknown) => {
+      if (workerFailed(error)) client = null;
+    });
     return mine;
   };
   return {

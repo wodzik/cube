@@ -22,6 +22,8 @@ export type { SequenceProgress };
 export interface SequenceTarget {
   start: State;
   frame: Frame;
+  /** The cube is a smart 2x2: followed by the turns it reports — R, U and F only (GLOSSARY: Reported turns). */
+  pocket?: boolean;
 }
 
 /** act's Orientation (logical position → physical face there) as a cubecore frame. */
@@ -30,8 +32,8 @@ export function orientationToFrame(o?: Orientation): Frame {
   return FRAMES.find((f) => FACES.every((face) => f.face[face] === o[face])) ?? IDENTITY_FRAME;
 }
 
-export function sequenceTarget(start?: State | null, orientation?: Orientation): SequenceTarget {
-  return { start: start ?? solvedState(), frame: orientationToFrame(orientation) };
+export function sequenceTarget(start?: State | null, orientation?: Orientation, pocket = false): SequenceTarget {
+  return { start: start ?? solvedState(), frame: orientationToFrame(orientation), ...(pocket ? { pocket } : {}) };
 }
 
 export interface TrackedProgress extends SequenceProgress {
@@ -42,7 +44,7 @@ export interface TrackedProgress extends SequenceProgress {
 /** Progress through `notation` after `moves` (face turns as reported, e.g. "R", "U'"); null for an empty target. */
 export function sequenceProgress(notation: string, target: SequenceTarget, moves: readonly string[]): TrackedProgress | null {
   if (!notation.trim()) return null;
-  const tracker = new SequenceTracker(notation, target.start, { frame: target.frame });
+  const tracker = new SequenceTracker(notation, target.start, { frame: target.frame, pocket: target.pocket });
   let hadErrors = false;
   for (const m of moves) for (const move of parseAlg(m)) hadErrors = tracker.push(move).undo.length > 0 || hadErrors;
   return { ...tracker.progress, hadErrors };

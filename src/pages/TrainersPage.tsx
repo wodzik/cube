@@ -433,7 +433,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       .stageDistance(stage, now, { frame: a.frame })
       .then((d) => {
         if (!cancelled && d === 0 && phaseRef.current === "active") signalStop("stage-solved", last);
-      });
+      })
+      .catch(() => undefined); // (no answer: the attempt ends by the cube's own check, or by hand)
     return () => {
       cancelled = true;
     };

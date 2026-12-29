@@ -30,7 +30,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     // algorithm (algorithm/attack mode). Same action either way: from the
     // reducer's point of view a scramble IS just a target sequence.
     case ActionType.TARGET_READY: {
-      const target = sequenceTarget(action.start, action.initialOrientation);
+      const target = sequenceTarget(action.start, action.initialOrientation, action.pocket);
       return {
         ...state,
         phase: "setup",

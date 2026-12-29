@@ -1,14 +1,13 @@
 /**
  * cubecore's solver in a worker (stage scrambles, distances, optimal
  * solutions — the trainers' engine). One worker for the whole app, started
- * on first use. Vite bundles the package's worker (new Worker(new URL…)).
+ * on first use — and anew after one that broke (services/workerRestart).
+ * Vite bundles the package's worker (new Worker(new URL…)).
  */
 
 import { createSolverWorker, type SolverClient } from "@wodzik/cubecore/solve";
+import { keptClient } from "./workerRestart";
 
-let client: SolverClient | null = null;
+const kept = keptClient<SolverClient>(() => createSolverWorker());
 
-export function cubecoreSolver(): SolverClient {
-  client ??= createSolverWorker();
-  return client;
-}
+export const cubecoreSolver = (): SolverClient => kept.get();

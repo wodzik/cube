@@ -23,7 +23,7 @@ export type SessionAction =
   // content into the NEXT one) — see moveParser's finalOrientationAfterAlg.
   // Undefined defaults to identity, matching all prior behavior.
   // start: the cube's state the target is followed from (default solved).
-  | { type: ActionType.TARGET_READY; targetNotation: string; initialOrientation?: Orientation; start?: State }
+  | { type: ActionType.TARGET_READY; targetNotation: string; initialOrientation?: Orientation; start?: State; pocket?: boolean }
   // The target's start moved back to before moves that are about to be replayed (see SessionProvider).
   | { type: ActionType.TARGET_START; start: State }
   | { type: ActionType.CUBE_MOVE; move: string; timestamp: number }
@@ -37,11 +37,13 @@ export type SessionAction =
 
 export const actions = {
   configure: (config: SessionConfig): SessionAction => ({ type: ActionType.CONFIGURE, config }),
-  targetReady: (targetNotation: string, initialOrientation?: Orientation, start?: State): SessionAction => ({
+  /** `pocket`: the cube is a smart 2x2 (logic/cubecoreSequence SequenceTarget). */
+  targetReady: (targetNotation: string, initialOrientation?: Orientation, start?: State, pocket?: boolean): SessionAction => ({
     type: ActionType.TARGET_READY,
     targetNotation,
     initialOrientation,
     start,
+    pocket,
   }),
   targetStart: (start: State): SessionAction => ({ type: ActionType.TARGET_START, start }),
   cubeMove: (move: string, timestamp: number): SessionAction => ({ type: ActionType.CUBE_MOVE, move, timestamp }),

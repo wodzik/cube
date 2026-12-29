@@ -72,7 +72,9 @@ export function prepareScrambles(): void {
   try {
     if (localStorage.getItem(KEY)) {
       // A scramble is ready; still start the worker so solving / paths are warm.
-      void cubecoreSolver().warmUp();
+      void cubecoreSolver()
+        .warmUp()
+        .catch(() => undefined); // (a worker that couldn't start: the next call starts another)
       return;
     }
   } catch {

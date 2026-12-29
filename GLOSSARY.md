@@ -44,6 +44,12 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   the smart cube that connects (ADR 15). _Avoid_: 2x2 section, 2x2 tab.
 - **2x2 state** — a cube state whose corners are the cube. It has no centres:
   solved, or the same position, whichever way it is turned.
+- **Reported turns** — the turns a smart 2x2 says were made: R, U and F only.
+  It reads them from the corner that never moves to it, so an L, a D or a B
+  comes as R, U or F, and the turns after it as the cube then stands. An
+  algorithm written with other turns is followed, and told from the case's
+  others, by the turns it comes as; on the screen it stays as written, and so
+  does a slip's way back. _Avoid_: translated moves, cube letters.
 - **Hold hint** — the picture of a smart 2x2 as it is now, under a case that
   is on the screen only (Algorithms, Time Attack, Steps in Recognize, Versus
   cases): the cube held like the picture is the cube whose R, U and F the

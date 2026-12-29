@@ -309,6 +309,7 @@ function SequenceElement({
     if (!e) return;
     const f = fed.current;
     const setUp = (target: SequenceTarget | null) => {
+      e.pocket = target?.pocket ?? false;
       e.frame = target?.frame ?? null;
       if ("alg" in e) e.alg = notation;
       else e.scramble = notation;

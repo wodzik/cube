@@ -255,7 +255,7 @@ export interface Followed {
 export function waysToDo(setup: CaseSetup, alg: string): Followed[] {
   return holdsFor(setup).flatMap((hold) => {
     const notation = withAuf(setup, alg, hold);
-    return notation ? [{ notation, target: { start: setup.caseState, frame: hold } }] : [];
+    return notation ? [{ notation, target: { start: setup.caseState, frame: hold, ...(isPocketList(setup.list) ? { pocket: true } : {}) } }] : [];
   });
 }
 
@@ -265,7 +265,7 @@ export function waysOf(setup: CaseSetup, algs: readonly string[]): Followed[] {
   return algs
     .flatMap((alg) => waysToDo(setup, alg))
     .filter((w) => {
-      const turns = formatAlg(canonical(toFaceTurns(w.notation, w.target.frame).moves));
+      const turns = formatAlg(canonical(toFaceTurns(w.notation, w.target.frame, { pocket: w.target.pocket }).moves));
       return !seen.has(turns) && !!seen.add(turns);
     });
 }
@@ -274,7 +274,7 @@ export function waysOf(setup: CaseSetup, algs: readonly string[]): Followed[] {
 const trackers = new WeakMap<Followed, { tracker: SequenceTracker; made: readonly string[] }>();
 function progressOn(way: Followed, moves: readonly string[]): { undo: number; done: number } {
   let t = trackers.get(way);
-  if (!t || t.made.length > moves.length || t.made.some((m, i) => m !== moves[i])) t = { tracker: new SequenceTracker(way.notation, way.target.start, { frame: way.target.frame }), made: [] };
+  if (!t || t.made.length > moves.length || t.made.some((m, i) => m !== moves[i])) t = { tracker: new SequenceTracker(way.notation, way.target.start, { frame: way.target.frame, pocket: way.target.pocket }), made: [] };
   for (const m of moves.slice(t.made.length)) for (const move of parseAlg(m)) t.tracker.push(move);
   trackers.set(way, { tracker: t.tracker, made: moves });
   const p = t.tracker.progress;
@@ -332,20 +332,32 @@ function topFirst(moves: readonly string[], frame: Frame): string[] {
   return [...run.filter((m) => m[0] === top), ...run.filter((m) => m[0] !== top), ...moves.slice(run.length)];
 }
 
-/** `alg` held in `hold` as the cube's own turns, without the top-face turn it starts with — that one can be merged into the AUF; null when it starts with none. */
-function withoutFirstTop(alg: string, hold: Frame): string | null {
+/**
+ * `alg` held in `hold` as the cube's own turns, without the top-face turn it starts with — that one can be merged into the AUF; null when it starts with none.
+ * (`pocket`: as a 2x2 reports them — its top's turns come as U only where its own top or bottom is up.)
+ */
+function withoutFirstTop(alg: string, hold: Frame, pocket: boolean): string | null {
   const moves = parsed(alg);
   if (!moves?.length) return null;
-  const turns = toFaceTurns(moves, hold).moves.map((m) => formatAlg([m]));
-  const sorted = topFirst(turns, hold);
-  const n = leadingAuf(sorted, hold);
+  if (pocket && hold.face.U !== "U" && hold.face.U !== "D") return null;
+  const turns = toFaceTurns(moves, hold, { pocket }).moves.map((m) => formatAlg([m]));
+  const sorted = pocket ? turns : topFirst(turns, hold);
+  const n = leadingAuf(sorted, pocket ? IDENTITY_FRAME : hold);
   return n > 0 && n < sorted.length ? sorted.slice(n).join(" ") : null;
 }
 
-/** Do the moves follow `alg` from `start` without a turn off it? */
-function followsCleanly(alg: string, start: State, frame: Frame, moves: readonly Move[]): boolean {
-  const tracker = new SequenceTracker(alg, start, { frame });
-  for (const m of moves) if (tracker.push(m).undo.length) return false;
+/**
+ * Do the moves follow `alg` from `start` without a turn off it?
+ * (`pocket`: by the turns a 2x2 reports. After the algorithm's last one the top's own turns may follow — the attempt's,
+ * on whichever face the cube then calls its top: turns of one face.)
+ */
+function followsCleanly(alg: string, start: State, frame: Frame, moves: readonly Move[], pocket: boolean): boolean {
+  const tracker = new SequenceTracker(alg, start, { frame, pocket });
+  for (const [i, m] of moves.entries()) {
+    if (!tracker.push(m).undo.length) continue;
+    const rest = moves.slice(i);
+    return pocket && tracker.progress.done === tracker.progress.total && rest.every((r) => r.family === m.family);
+  }
   return tracker.progress.done > 0;
 }
 
@@ -356,16 +368,27 @@ function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly n
   const turned = moves.map((m) => parseAlg(m));
   const starts = [setup.caseState];
   for (let i = 0; i < most; i++) starts.push(applyMoves(starts[i], moves[i]));
+  const pocket = isPocketList(setup.list);
   for (const index of order)
     for (const hold of holdsFor(setup)) {
-      const bare = withoutFirstTop(algs[index], hold);
+      const bare = withoutFirstTop(algs[index], hold, pocket);
       const written: [string, Frame][] = [[algs[index], hold]];
       if (bare) written.push([bare, IDENTITY_FRAME]);
       for (const [alg, frame] of written)
         for (let auf = most; auf >= 0; auf--) {
           if (!solves(setup, alg, frame, starts[auf])) continue;
-          if (followsCleanly(alg, starts[auf], frame, turned.slice(auf).flat())) return { index, auf: Math.min(auf, leadingAuf(made, setup.frame)), start: starts[auf] };
+          if (followsCleanly(alg, starts[auf], frame, turned.slice(auf).flat(), pocket)) return { index, auf: Math.min(auf, leadingAuf(made, setup.frame)), start: starts[auf] };
         }
+      // A 2x2 held with another side up: its top's turns come as that side's, or as U with the cube then read another way — the AUF is followed with the algorithm, as one.
+      if (!pocket || hold.face.U === "U") continue;
+      for (const turn of AUFS) {
+        if (!turn) continue;
+        const whole = `${turn} ${algs[index]}`;
+        if (!solves(setup, whole, hold, setup.caseState) || !followsCleanly(whole, setup.caseState, hold, turned.flat(), pocket)) continue;
+        // (The AUF's own turns: the first face's, one or two of them.)
+        const run = made.findIndex((m) => m[0] !== made[0]![0]);
+        return { index, auf: Math.min(run < 0 ? made.length : run, turn === "U2" ? 2 : 1), start: setup.caseState };
+      }
     }
   return null;
 }

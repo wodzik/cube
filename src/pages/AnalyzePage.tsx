@@ -197,7 +197,8 @@ export default function AnalyzePage({ request }: { request?: AnalyzeRequest | nu
   }, [valid, method, key, run]);
 
   const randomScramble = async () => {
-    const r = await cubecoreSolver().randomScramble({ preset: "full" });
+    const r = await cubecoreSolver().randomScramble({ preset: "full" }).catch(() => null);
+    if (!r) return; // (its worker couldn't start: the next press starts another)
     const s = formatAlg(r.moves);
     setDraft(s);
     setScramble(s);

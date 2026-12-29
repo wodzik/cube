@@ -285,7 +285,7 @@ export default function VersusPage() {
     const plan = async (s: SmartCubeSession | null): Promise<Move[]> => {
       if (!s || samePosition(puzzle, s.state, solvedState())) return target.moves;
       if (pocket) return pocketWay(s.state, target.state);
-      return (await cubecoreSolver().solveBetween(s.state, target.state)) ?? target.moves;
+      return (await cubecoreSolver().solveBetween(s.state, target.state).catch(() => null)) ?? target.moves;
     };
     const all = [...sessionsRef.current, ...Array(MAX_PLAYERS).fill(null)].slice(0, MAX_PLAYERS);
     setPaths(await Promise.all(all.map(plan)));

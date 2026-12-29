@@ -121,9 +121,12 @@ export function SessionProvider({
       signalSolved: (timestamp) => dispatch(actions.cubeSolved(timestamp ?? performance.now())),
       startInspection: () => dispatch(actions.inspectionStart(performance.now())),
       setTarget: (targetNotation, initialOrientation) => {
-        const start = cubeRef.current?.session?.state ?? null;
-        targetRef.current = { notation: targetNotation, target: sequenceTarget(start, initialOrientation), setAt: performance.now(), fed: false };
-        dispatch(actions.targetReady(targetNotation, initialOrientation, start ?? undefined));
+        const session = cubeRef.current?.session;
+        const start = session?.state ?? null;
+        // A smart 2x2 reports R, U and F only: what is written with other turns is followed by the ones it comes as.
+        const pocket = session?.size === 2;
+        targetRef.current = { notation: targetNotation, target: sequenceTarget(start, initialOrientation, pocket), setAt: performance.now(), fed: false };
+        dispatch(actions.targetReady(targetNotation, initialOrientation, start ?? undefined, pocket));
       },
       targetProgress: (moves) => {
         const t = targetRef.current;

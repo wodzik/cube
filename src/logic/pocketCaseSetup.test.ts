@@ -4,7 +4,8 @@ import { IDENTITY_FRAME, type Move, applyMoves, formatAlg, isPocketSolved, pocke
 import { pocketOriented, pocketOrientedBy, pocketScramble, pocketSolvedBy, solvePocket } from "@wodzik/cubecore/solve";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
-import { caseStates, doneAfter, isPocketList, matchCase, planCaseSetup, pocketAttempt, pocketSetupSolver, setupListOf, stepDone, waysToDo } from "./caseSetup";
+import { caseStates, doneAfter, isPocketList, matchCase, planCaseSetup, pocketAttempt, pocketSetupSolver, setupListOf, stepDone, wayFollowed, waysToDo } from "./caseSetup";
+import { sequenceProgress } from "./cubecoreSequence";
 
 const SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const;
 const AUFS = ["", "U", "U2", "U'"];
@@ -102,8 +103,33 @@ describe("a 2x2 case set up on the cube", () => {
     }
   });
 
+  it("an Ortega OLL in the turns the cube reports, whatever it is written in: told as the drilled algorithm, and followed move by move", async () => {
+    const list = setupListOf("2x2-ortega-oll", null)!;
+    let told = 0;
+    let other = 0;
+    for (const c of caseList("2x2-ortega-oll").cases()) {
+      const algs = c.algList.map((v) => v.alg);
+      const setup = (await planCaseSetup(list, c, IDENTITY_FRAME, solvedState(), pocketSetupSolver, seeded(23)))!;
+      for (const [drilled, alg] of algs.entries())
+        for (const way of waysToDo(setup, alg)) {
+          const reported = toFaceTurns(way.notation, way.target.frame, { pocket: true }).moves;
+          if (!toFaceTurns(way.notation, way.target.frame).moves.every((m) => "RUF".includes(m.family))) other++;
+          const made = quarters(reported);
+          expect(doneAfter(setup, made)).toBeLessThanOrEqual(made.length);
+          // (Done where the top is one colour: the turns up to there. Another of the case's algorithms that is the same turns is as good an answer.)
+          const match = matchCase(setup, algs, made.slice(0, doneAfter(setup, made)!), drilled);
+          expect(match).toMatchObject({ variantIndex: drilled, hadErrors: false });
+          expect(sequenceProgress(way.notation, way.target, made)).toMatchObject({ complete: true, hadErrors: false });
+          told++;
+        }
+    }
+    expect(told).toBeGreaterThan(20);
+    expect(other).toBeGreaterThan(10);
+  });
+
   it("on the cube as led to: every case has its algorithm to follow, to the last turn of the top that leaves it solved — told as that algorithm when done", async () => {
     let told = 0;
+    let other = 0;
     for (const set of SETS.filter((x) => x !== "2x2-ortega-oll")) {
       const list = setupListOf(set, null)!;
       for (const c of caseList(set).cases()) {
@@ -118,16 +144,24 @@ describe("a 2x2 case set up on the cube", () => {
         for (const way of ways) {
           const turns = toFaceTurns(way.notation, way.target.frame).moves;
           expect(isPocketSolved(applyMoves(setup.caseState, turns))).toBe(true);
-          // In the turns the cube reports: followed to the end, and the drilled algorithm's.
-          if (!turns.every((m) => "RUF".includes(m.family))) continue;
-          const made = quarters(turns);
+          // In the turns the cube reports — R, U and F only, whatever the algorithm is written in: followed to the end, and the drilled algorithm's.
+          const reported = toFaceTurns(way.notation, way.target.frame, { pocket: true }).moves;
+          expect(reported.every((m) => "RUF".includes(m.family))).toBe(true);
+          if (!turns.every((m) => "RUF".includes(m.family))) other++;
+          const made = quarters(reported);
           expect(doneAfter(setup, made)).toBe(made.length);
           expect(matchCase(setup, algs, made, drilled)).toMatchObject({ variantIndex: drilled, hadErrors: false });
+          // Move by move too: never off it, each written move done in turn.
+          const progress = sequenceProgress(way.notation, way.target, made)!;
+          expect(progress).toMatchObject({ complete: true, hadErrors: false });
+          expect(wayFollowed(ways, made)).not.toBeNull();
           told++;
         }
       }
     }
-    expect(told).toBeGreaterThan(60);
+    expect(told).toBeGreaterThan(300);
+    // (Most ways are written with an L, a D or a B somewhere, or held so.)
+    expect(other).toBeGreaterThan(200);
   });
 
   it("Ortega's OLL comes up with no side whole but the one it is over", () => {
