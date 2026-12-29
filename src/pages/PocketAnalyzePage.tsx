@@ -237,7 +237,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                           <span className="flex-1 min-w-0">
                             <span className="block font-mono text-xs text-gray-200 break-words">{pocketRowText(r) || "—"}</span>
                             {r.detail && <span className="block text-[11px] text-gray-500 mt-0.5">{r.detail}</span>}
-                            {r.joinsNext && <span className="block text-[11px] text-gray-500 mt-0.5">its last turn and the next step's first are of one face: made as one</span>}
+                            {r.joinsNext && <span className="block text-[11px] text-gray-500 mt-0.5">its last turn and the next step's first are of one face: one turn between them, or none</span>}
                             {r.case && (
                               <button
                                 onClick={() => openDrill({ group: r.case!.set, caseName: r.case!.name })}

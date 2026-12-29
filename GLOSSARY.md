@@ -46,9 +46,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   solved, or the same position, whichever way it is turned.
 - **Line** (Analyze on a 2x2) — one way a method solves a scramble: a way to
   the **first side** in one colour and the best there is after it by the
-  cases of the user's sets. Its length is its turns on the cube: a
-  **meeting turn** is one turn, and a first side that is of two colours at
-  once makes one line of both.
+  cases of the user's sets. Its length is its turns of faces as written,
+  but a **meeting turn** is one turn; a first side that is of two colours
+  at once, finished the same way, makes one line of both.
 - **Meeting turn** — the turn that ends one step of a line and the turn that
   begins the next, where they are of one face on the cube: one turn (none,
   where they undo each other — the turns behind them meet then in their
