@@ -95,7 +95,7 @@ describe("a 2x2 scramble by method", () => {
     }
   });
 
-  it("the steps are the method's: Ortega's OLL then PBL, CLL's one algorithm of CLL, EG's one of its sets (LEG-1's among them), TCLL's one of its two", () => {
+  it("the steps are the method's: Ortega's OLL then PBL, CLL's one algorithm of CLL, EG's one of its sets (LEG-1's among them), TCLL's one of its two, LS's one of its nine", () => {
     const random = seeded(11);
     const seen = new Set<string>();
     for (let i = 0; i < 25; i++) {
