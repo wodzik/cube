@@ -13,7 +13,7 @@ import type { HandTimes } from "../logic/handTimes";
 import { type StageCase, caseTitle, isRealCase } from "../logic/solveCases";
 import { type CurrentItem, type DisplayItem, isCurrent } from "../logic/solveRotations";
 import { type StepSolution, type StepTag, type StepVerdict, bodyLength } from "../logic/stepTags";
-import { type ShownStep, compared, easiestToOffer } from "../logic/shownSteps";
+import { type ShownStep, compared, easiestToOffer, shownTags } from "../logic/shownSteps";
 import { formatCost } from "../logic/algCost";
 import { useTurningHand } from "../hooks/useTurningHand";
 import { useCostWeights } from "../hooks/useCostWeights";
@@ -190,9 +190,8 @@ function MoveLegend() {
 }
 
 /** The step's tags (GLOSSARY: Step tag) beside its move count: the rare ones by name, and how it went in time. */
-function StepTags({ verdict, withTimes }: { verdict: StepVerdict; withTimes: boolean }) {
-  // (Clean is the move count's green; Brilliant and Detour are worth their word.)
-  const tags: StepTag[] = [...(verdict.moveTag && verdict.moveTag !== "clean" ? [verdict.moveTag] : []), ...(withTimes ? verdict.timeTags : [])];
+function StepTags({ verdict, withTimes, solving }: { verdict: StepVerdict; withTimes: boolean; solving: boolean }) {
+  const tags: StepTag[] = shownTags(verdict, withTimes, solving);
   return (
     <>
       {tags.map((t) => (
@@ -354,7 +353,7 @@ export function SolveSteps({ steps, hands, current, held, asMade, moveCountOnly,
                     {caseTitle(realCase)}
                   </button>
                 )}
-                {verdict && <StepTags verdict={verdict} withTimes={!moveCountOnly} />}
+                {verdict && <StepTags verdict={verdict} withTimes={!moveCountOnly} solving={solving} />}
                 {used && !open && <StepUsedAlgorithm stageCase={used} revision={defaultsRevision} open={false} onAnswer={onDefaultChange} />}
               </div>
               <MoveCount count={count} verdict={verdict} freeing={freeing} />

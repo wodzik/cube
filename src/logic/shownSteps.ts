@@ -7,9 +7,9 @@ import type { SolveRecord } from "../types/solve";
 import type { StageTiming } from "./stageDetection/stageTiming";
 import type { DisplayItem } from "./solveRotations";
 import { type StageCase, isRealCase } from "./solveCases";
-import { type StepSolution, type StepVerdict, bodyLength, isAlgorithm, stageCostRule } from "./stepTags";
+import { type MoveTag, type StepSolution, type StepVerdict, type TimeTag, bodyLength, isAlgorithm, stageCostRule } from "./stepTags";
 import { DETOUR_MIN_OVER } from "./detour";
-import { type TurningHand, algCost } from "./algCost";
+import { type TurningHand, algCost, isEasier } from "./algCost";
 
 /**
  * A step's moves, counted as they were made: a slice or a wide move is one, a rotation none.
@@ -53,9 +53,6 @@ export function freeingMoves(timing: StageTiming, items: readonly DisplayItem[],
   return made.length === count && freeing > 0 && freeing < count ? freeing : 0;
 }
 
-/** A cost this much lower is worth a word: under it, two ways turn as easily. */
-export const EASIER_BY = 0.05;
-
 /**
  * The cost of the algorithm a step was done with (as the set writes it; null: not known), and the
  * set's easiest — when that is worth a word: the step took more moves than the shortest, or (last
@@ -68,10 +65,20 @@ export function easiestToOffer(verdict: StepVerdict | undefined, stageCase: Stag
   const doneCost = doneAlg === null || !realCase ? null : algCost(doneAlg, stageCostRule(realCase.kind), hand);
   const lastLayer = realCase?.kind === "oll" || realCase?.kind === "pll";
   const found = verdict?.easiest ?? null;
-  const easierThanDone = lastLayer && doneCost !== null && found?.cost !== undefined ? found.cost + EASIER_BY < doneCost : null;
+  const easierThanDone = lastLayer && doneCost !== null && found?.cost !== undefined ? isEasier(found.cost, doneCost) : null;
   // (A pair's costs aren't of the same thing — the line's has the way to the algorithm in it — so there it's told by the algorithm itself.)
   const didIt = !!found && doneAlg !== null && isAlgorithm(found, doneAlg);
   return { doneCost, easiest: found && !didIt && (easierThanDone ?? (verdict?.over ?? 0) > 0) ? found : null };
+}
+
+/**
+ * The tags on a step's row (GLOSSARY: Step tag): the rare move tags by name — clean is the move
+ * count's green — and how it went in time. While the solver is still looking for the step's
+ * reference (`solving`) a stumble isn't said: the step may yet be brilliant, which is never one.
+ */
+export function shownTags(verdict: StepVerdict, withTimes: boolean, solving: boolean): (MoveTag | TimeTag)[] {
+  const times = withTimes ? verdict.timeTags.filter((t) => !(solving && t === "stumble")) : [];
+  return [...(verdict.moveTag && verdict.moveTag !== "clean" ? [verdict.moveTag] : []), ...times];
 }
 
 export interface ShownStep {

@@ -4,8 +4,8 @@ import { type Frame, IDENTITY_FRAME, applyMoves, formatAlg, invert, parseAlg, po
 import { caseList } from "../services/caseList";
 import type { SolveRecord } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
-import { algCost } from "./algCost";
-import { EASIER_BY, isPocketDetour, collectPocketCaseStats, pocketCaseKey, pocketCaseWays, pocketSolveSteps } from "./pocketSolveSteps";
+import { EASIER_BY, algCost } from "./algCost";
+import { isPocketDetour, collectPocketCaseStats, pocketCaseKey, pocketCaseWays, pocketSolveSteps } from "./pocketSolveSteps";
 
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 const algOf = (set: Parameters<typeof caseList>[0], name: string) => strip(getDefaultVariant(caseList(set).cases().find((c) => c.name === name)!)!.alg);

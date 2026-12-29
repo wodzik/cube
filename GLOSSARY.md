@@ -98,7 +98,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   brilliant up to 7 moves more than its reference for each such pair, and a
   detour only against its reference and what those pairs are worth (each 7, or
   the reference where that is more). A brilliant step is never a stumble: the
-  time went into finding it. The count is of the
+  time went into finding it — so no stumble is said while the solver is still
+  looking for the step's reference. The count is of the
   moves as shown: an M is one. A last-layer
   step's pre-AUF is shown apart ("1 + 7 moves") and left out of the comparison;
   the moves that freed a pair's piece from another slot are shown apart too
@@ -177,7 +178,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   do instead. Not the reference solution, which is the shortest and is what
   the step's moves are held against. A pair's cost there includes the U turns
   and the rotation that lead to the algorithm; a last-layer one's has no AUF
-  (nor a y in its place).
+  (nor a y in its place). Offered in place of the algorithm done (a 2x2's:
+  the default one) only when it costs a tenth less or more: under that, two
+  ways turn as easily.
 - **Turning hand** — the hand the user turns with, right or left. Changes an
   algorithm's execution cost; never the algorithms themselves (a left-handed
   algorithm is the user's to choose — see Mirror for what that word means here).
@@ -212,7 +215,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   **forgotten** at one, it starts over.
 - **To learn** — the cases of a list the user doesn't do by an algorithm yet
   (its _To learn_ filter): gathered by themselves from solves — three detours
-  (see Step tag) in a case's last five uses — or put there by hand. Drilled
+  (see Step tag) in a case's last five uses — or put there by hand. A detour
+  there is the one the solve's analysis shows: the moves counted as made (an
+  M is one), from the grip the step started in where rotations were recorded. Drilled
   from memory like the weak cases, but against no goal: an attempt counts when
   the moves weren't asked for and nothing slipped. A case leaves after three
   such attempts in a row, after three uses in solves in a row without a

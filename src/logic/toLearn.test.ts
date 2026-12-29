@@ -88,6 +88,27 @@ describe("caseUsesOf", () => {
     expect(long.find((u) => u.group === "pll")?.detour).toBe(false);
   });
 
+  it("slices in the middle of the algorithm, read or not: the algorithm was still done — more moves, no detour", () => {
+    // The cube reports a slice as two opposite faces turned at one moment (an M2: four).
+    const before = "R U", after = "R' U R U2 R'";
+    const all = toFaceTurns(`${PAIR} ${before} M M2 M ${after} ${T_PERM}`).moves;
+    const quarters = (alg: string) => toFaceTurns(alg).moves.reduce((n, m) => n + (m.amount === 2 ? 2 : 1), 0);
+    const first = quarters(`${PAIR} ${before}`);
+    let t = 0;
+    const moves: MoveRecord[] = [];
+    for (const m of all)
+      for (let k = 0; k < (m.amount === 2 ? 2 : 1); k++) {
+        const i = moves.length - first;
+        // (Each slice's turns within a few ms; a pause between slices.)
+        t += i > 0 && i < 8 && i !== 2 && i !== 6 ? 5 : i >= 0 && i <= 8 ? 300 : 100;
+        moves.push({ move: formatAlg([{ ...m, amount: m.amount === 2 ? 1 : m.amount } as Move]), relativeMs: t } as MoveRecord);
+      }
+    const record = { id: "slices", scramble: formatAlg(invert(all)), moves, method: "CFOP", tps: (moves.length * 1000) / t } as unknown as SolveRecord;
+    const cases = (uses: ReturnType<typeof caseUsesOf>) => uses.map((u) => [u.group, u.name, u.detour]);
+    expect(cases(caseUsesOf(record))).toEqual([["f2l", "F2L 1", false], ["oll", "OLL 27", false], ["pll", "T", false]]);
+    expect(cases(caseUsesOf(record, { wide: [], slices: [] }))).toEqual(cases(caseUsesOf(record)));
+  });
+
   it("nothing from a DNF (a 2x2's too) or another method", () => {
     const s = solveOf([PAIR, SUNE, T_PERM]);
     expect(caseUsesOf({ ...s, isDNF: true })).toEqual([]);

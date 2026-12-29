@@ -6,7 +6,7 @@ import "../testSetup";
 import { parseAlg } from "@wodzik/cubecore/core";
 import type { StepSolution, StepVerdict } from "./stepTags";
 import { algCost } from "./algCost";
-import { compared, countedVerdict, easiestToOffer, freeingMoves, shownSteps, stepMoves } from "./shownSteps";
+import { compared, countedVerdict, easiestToOffer, shownTags, freeingMoves, shownSteps, stepMoves } from "./shownSteps";
 
 const timing = { stage: "f2l-2", startMoveIndex: 10 } as StageTiming;
 const item = (first: number, last = first, rotation = false): DisplayItem => ({ move: "R", rotation, first, last, t: 0 });
@@ -112,11 +112,11 @@ describe("the easiest way, when it is worth a word", () => {
     expect(easiestToOffer(undefined, oll(), "right")).toEqual({ doneCost: null, easiest: null });
   });
 
-  it("last layer, the algorithm done known: offered when it is easier to turn by more than a hair, whatever the moves", () => {
+  it("last layer, the algorithm done known: offered when it is a tenth easier to turn or more, whatever the moves", () => {
     const { doneCost } = easiestToOffer(verdict({}), oll(SUNE), "right");
     expect(doneCost).toBeGreaterThan(0);
-    const cheaper = way("R U R' U'", { cost: doneCost! - 0.06, of: "x" });
-    const aboutTheSame = way("R U R' U'", { cost: doneCost! - 0.04, of: "x" });
+    const cheaper = way("R U R' U'", { cost: doneCost! * 0.9, of: "x" });
+    const aboutTheSame = way("R U R' U'", { cost: doneCost! * 0.91, of: "x" });
     expect(easiestToOffer(verdict({ easiest: cheaper }), oll(SUNE), "right").easiest).toBe(cheaper);
     expect(easiestToOffer(verdict({ easiest: aboutTheSame, over: 5 }), oll(SUNE), "right").easiest).toBeNull();
   });
@@ -127,7 +127,7 @@ describe("the easiest way, when it is worth a word", () => {
     const { doneCost } = easiestToOffer(verdict({}), pll(T), "right");
     expect(doneCost).toBe(algCost(T, "last-layer", "right"));
     expect(easiestToOffer(verdict({}), pll(`U ${T}`), "right").doneCost).toBe(doneCost);
-    const cheaper = way("R U R' U'", { cost: doneCost! - 1, of: "x" });
+    const cheaper = way("R U R' U'", { cost: doneCost! - 2, of: "x" });
     expect(easiestToOffer(verdict({ easiest: cheaper }), pll(T), "right").easiest).toBe(cheaper);
     // A pair's is of the whole of it.
     const pairCase = { kind: "f2l", name: "F2L 1", done: { alg: "U R U' R'" } } as StageCase;
@@ -202,5 +202,19 @@ describe("a solve's steps as shown", () => {
     const timings = [step("f2l-2", 10, 14)];
     const { steps } = shownSteps({ moves: moves(15), moveCount: 15 }, timings, itemsOf, {}, { "f2l-2": pair(2) }, true);
     expect(steps[0].freeing).toBe(2);
+  });
+});
+
+describe("the tags on a step's row", () => {
+  it("the rare move tags by name — clean is none — then how it went in time, when times are shown", () => {
+    expect(shownTags(verdict({ moveTag: "detour", timeTags: ["no-pause", "stumble"] }), true, false)).toEqual(["detour", "no-pause", "stumble"]);
+    expect(shownTags(verdict({ moveTag: "clean", timeTags: ["stumble"] }), true, false)).toEqual(["stumble"]);
+    expect(shownTags(verdict({ moveTag: "brilliant", timeTags: ["no-pause"] }), false, false)).toEqual(["brilliant"]);
+    expect(shownTags(verdict({ moveTag: null, timeTags: [] }), true, false)).toEqual([]);
+  });
+
+  it("the solver still looking for the step's reference: no stumble yet (it may be brilliant) — the rest as it is", () => {
+    expect(shownTags(verdict({ moveTag: null, timeTags: ["no-pause", "stumble"] }), true, true)).toEqual(["no-pause"]);
+    expect(shownTags(verdict({ moveTag: "detour", timeTags: ["stumble"] }), true, true)).toEqual(["detour"]);
   });
 });

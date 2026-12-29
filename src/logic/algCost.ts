@@ -65,4 +65,8 @@ export function byCost<T extends { alg: string; isDefault?: boolean }>(variants:
 }
 
 /** As shown: one decimal, "—" where there's none. */
+/** An algorithm is easier than another from this much less cost — a tenth: under it, two ways turn as easily (the cost is one model's opinion). */
+export const EASIER_BY = 0.1;
+export const isEasier = (cost: number, than: number): boolean => cost <= than * (1 - EASIER_BY);
+
 export const formatCost = (cost: number | null): string => (cost === null ? "—" : cost.toFixed(1));

@@ -24,7 +24,7 @@ import { caseList } from "../services/caseList";
 import { solveEndedAt } from "../services/solveStore";
 import type { SolveRecord } from "../types/solve";
 import { costRuleOf } from "../services/algCostRule";
-import { type TurningHand, algCost } from "./algCost";
+import { type TurningHand, algCost, isEasier } from "./algCost";
 import type { AlgorithmVariant } from "../types/algorithm";
 import { getDefaultVariant } from "./algGroupConfig";
 import { isDetour } from "./detour";
@@ -283,9 +283,6 @@ export function isPocketDetour(step: Pick<PocketSolveStep, "case" | "own">): boo
 
 // ─── another way to do a case ───
 
-/** An algorithm is offered as easier than the default from this much less cost. */
-export const EASIER_BY = 0.1;
-
 export interface PocketCaseWay {
   variantId: string;
   alg: string;
@@ -314,7 +311,7 @@ export function pocketCaseWays(c: Pick<PocketStepCase, "set" | "name">, own: num
   const cheapest = costed.reduce<(typeof ways)[number] | null>((best, w) => (!best || w.cost! < best.cost! ? w : best), null);
   const mine = ways.find((w) => w.chosen);
   // (About as easy as the default is no advice to change: the cost is one model's opinion, and not tuned for a 2x2.)
-  const easiest = cheapest && mine && !cheapest.chosen && (mine.cost === null || cheapest.cost! <= mine.cost * (1 - EASIER_BY)) ? cheapest : null;
+  const easiest = cheapest && mine && !cheapest.chosen && (mine.cost === null || isEasier(cheapest.cost!, mine.cost)) ? cheapest : null;
   const fewest = ways.reduce<(typeof ways)[number] | null>((best, w) => (!best || w.turns < best.turns ? w : best), null);
   const shorter = fewest && !fewest.chosen && fewest !== easiest && fewest.turns < own && (!mine || fewest.turns < mine.turns) ? fewest : null;
   return { easiest: easiest && plain(easiest), shorter: shorter && plain(shorter) };

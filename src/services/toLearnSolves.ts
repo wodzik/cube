@@ -5,6 +5,7 @@
 
 import { type CaseUse, caseUsesOf } from "../logic/solveDetours";
 import type { SolveRecord } from "../types/solve";
+import { readMoveReading } from "../hooks/useMoveReading";
 import { getSolves, solveEndedAt } from "./solveStore";
 import { type DetourNote, earlierSolves, noteEarlierUses, notePocketUses, noteUses, pocketSolvesToCount } from "./toLearnStore";
 
@@ -12,7 +13,7 @@ import { type DetourNote, earlierSolves, noteEarlierUses, notePocketUses, noteUs
 export function noteSolve(record: SolveRecord): DetourNote[] {
   // Kept before the earlier ones began to be counted: they end before this one, so it isn't counted twice.
   earlierSolves(solveEndedAt(record) ?? Date.now());
-  return noteUses(caseUsesOf(record));
+  return noteUses(caseUsesOf(record, readMoveReading()));
 }
 
 /** A breather the page can use: a solve takes some 10 ms to read. */
@@ -30,6 +31,7 @@ export const POCKET_COUNTED = 400;
  */
 async function countPocketSolves(): Promise<void> {
   const left = pocketSolvesToCount();
+  const reading = readMoveReading();
   if (!left) return;
   const solves = getSolves()
     .filter((s) => (solveEndedAt(s) ?? 0) < left.before)
@@ -39,7 +41,7 @@ async function countPocketSolves(): Promise<void> {
     .slice(-POCKET_COUNTED);
   const uses: CaseUse[][] = [];
   for (let i = 0; i < solves.length; i += POCKET_CHUNK) {
-    for (const s of solves.slice(i, i + POCKET_CHUNK)) uses.push(caseUsesOf(s));
+    for (const s of solves.slice(i, i + POCKET_CHUNK)) uses.push(caseUsesOf(s, reading));
     await pause();
   }
   notePocketUses(uses);
@@ -54,6 +56,7 @@ const POCKET_CHUNK = 20;
 export async function countEarlierSolves(now: number = Date.now()): Promise<void> {
   const progress = earlierSolves(now);
   if (!progress) return countPocketSolves();
+  const reading = readMoveReading();
   const { before } = progress;
   const solves = getSolves()
     .filter((s) => (solveEndedAt(s) ?? 0) < before)
@@ -66,7 +69,7 @@ export async function countEarlierSolves(now: number = Date.now()): Promise<void
     const stored = earlierSolves(now);
     if (!stored || Math.min(stored.done, solves.length) !== done) return;
     const upTo = Math.min(solves.length, done + CHUNK);
-    const uses = solves.slice(done, upTo).map(caseUsesOf);
+    const uses = solves.slice(done, upTo).map((s) => caseUsesOf(s, reading));
     done = upTo;
     noteEarlierUses(uses, { before, done }, done >= solves.length);
     await pause();
