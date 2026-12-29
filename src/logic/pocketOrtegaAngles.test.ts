@@ -8,6 +8,7 @@ import { algCost } from "./algCost";
 import { getDefaultVariant } from "./algGroupConfig";
 import { POCKET_RECOG_MODES, isPocketRecogMode } from "./pocketRecognition";
 import { isAngleSet, isOrientSet } from "./pocketSets";
+import { canonical } from "./turns";
 
 const before = (alg: string): State => applyMoves(solvedState(), formatAlg(invert(parseAlg(alg))));
 /** Where the top's and the bottom's colours are, whatever else. */
@@ -32,12 +33,12 @@ describe("Ortega by angle: a standard case as it is seen from each side, its alg
       expect(c.algList.length).toBeGreaterThanOrEqual(2);
       expect(c.algList.length).toBeLessThanOrEqual(4);
       for (const v of c.algList) expect(v.alg).toMatch(/^([RUFLDB][2']?)( [RUFLDB][2']?)*$/);
-      // No two the same turns of the cube held another way (on a 2x2 an L is an R with the other hand).
-      const turns = c.algList.map((v) => formatAlg(toFaceTurns(v.alg, IDENTITY_FRAME, { pocket: true }).moves));
+      // No two the same turns of the cube held another way (on a 2x2 an L is an R with the other hand, and a U next to a D one turn of the cube).
+      const turns = c.algList.map((v) => formatAlg(canonical(toFaceTurns(v.alg, IDENTITY_FRAME, { pocket: true }).moves)));
       expect(new Set(turns).size).toBe(turns.length);
     }
     // One in R U F alone in nearly every case (not where its turns are a cheaper one's, held another way).
-    expect([...oll, ...pbl].filter((c) => c.algList.some((v) => !/[LDB]/.test(v.alg))).length).toBeGreaterThanOrEqual(50);
+    expect([...oll, ...pbl].filter((c) => c.algList.some((v) => !/[LDB]/.test(v.alg))).length).toBeGreaterThanOrEqual(54);
   });
 
   it("an OLL case is its standard case seen from that side, each from another; every algorithm of it makes the top one colour from exactly there, the side made staying the cube's bottom", () => {

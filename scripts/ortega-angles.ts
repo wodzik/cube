@@ -18,6 +18,7 @@
 import { FRAMES, IDENTITY_FRAME, type State, applyMoves, formatAlg, invert, isPocketSolved, parseAlg, pocketFacelets, solvedState, toFaceTurns, view } from "@wodzik/cubecore/core";
 import { readFileSync, writeFileSync } from "node:fs";
 import { algCost } from "../src/logic/algCost";
+import { canonical } from "../src/logic/turns";
 
 const FACES = ["R", "U", "F", "L", "D", "B"];
 const MOVES = FACES.flatMap((f) => [f, `${f}'`, `${f}2`]);
@@ -76,48 +77,53 @@ const alike = (a: string, b: string) => {
   const x = a.split(" "), y = b.split(" ");
   return x.length === y.length && x.filter((t, i) => t !== y[i]).length <= 2;
 };
-/** An algorithm as the cube itself is turned by it: a 2x2's L, D or B is the layer across turned, the cube held on by it — the same turns done with the other hand. */
-const reported = (alg: string) => formatAlg(toFaceTurns(alg, IDENTITY_FRAME, { pocket: true }).moves);
+/** An algorithm as the cube itself is turned by it: a 2x2's L, D or B is the layer across turned, the cube held on by it — the same turns done with the other hand (and two turns that are then one side's, one). */
+const reported = (alg: string) => formatAlg(canonical(toFaceTurns(alg, IDENTITY_FRAME, { pocket: true }).moves));
+
 /**
- * The algorithms kept of those found: by cost, each unlike those before it —
- * not the same turns of the cube held another way (the cheapest hold of them
- * is the one kept), nor all but two turns the same; the cheapest in R U F
- * alone among them, and the cheapest of the standard set's (`known`).
+ * The algorithms kept of those found. The same turns of the cube held
+ * another way are one (its cheapest hold the one kept); by cost, each
+ * unlike those before it (not all but two turns the same). Among them the
+ * standard set's own turns (`known`) and one written in R U F alone — each
+ * takes a last place where it is missing, the cheapest of all staying
+ * first and neither putting out the other. The first is written in its
+ * cheapest hold; the others in R U F alone where their turns can be.
  */
 function kept(all: string[], known: readonly string[]): { name: string; alg: string; isDefault: boolean }[] {
   // (A turn of the top before what does the case without it: nothing.)
   const whole = new Set(all);
   const found = [...whole].filter((alg) => !(AXIS[alg[0]!] === 1 && whole.has(alg.slice(alg.indexOf(" ") + 1))));
   const ranked = found.map((alg) => ({ alg, cost: algCost(alg, "whole", "right")! })).sort((a, b) => a.cost - b.cost || lettered(a.alg) - lettered(b.alg) || turnsOf(a.alg) - turnsOf(b.alg) || (a.alg < b.alg ? -1 : a.alg > b.alg ? 1 : 0));
-  const out: string[] = [];
-  const turned = new Set<string>();
+  // The holds of each sequence of turns, the cheapest first; the sequences in the order of their cheapest.
+  const holds = new Map<string, string[]>();
   for (const r of ranked) {
-    if (out.length >= KEPT) break;
     const as = reported(r.alg);
-    if (turned.has(as) || out.some((o) => alike(o, r.alg))) continue;
-    turned.add(as);
-    out.push(r.alg);
+    holds.set(as, [...(holds.get(as) ?? []), r.alg]);
   }
-  // Among them whatever else was found: the cheapest of the standard set's own, and the cheapest in R U F alone — each other turns of the cube than those kept, in the last places; neither puts out the other, nor the cheapest of all.
+  const order = [...holds.values()];
   const usualOnes = new Set(known);
-  const kinds = [(alg: string) => usualOnes.has(alg), (alg: string) => !lettered(alg)];
-  const held = new Set<string>(kinds.flatMap((kind) => out.find(kind) ?? []));
+  const plain = (alg: string) => !lettered(alg);
+  // What is shown of a sequence's holds: the cheapest of all as it is — the default; of the others the one in R U F alone, where there is one (the same turns, written as a 2x2's are known).
+  const shown = (algs: string[], place: number) => (place === 0 ? algs[0]! : (algs.find(plain) ?? algs[0]!));
+  // The two kinds wanted among them: the standard set's own turns (in any hold), and one written in R U F alone.
+  const kinds = [(algs: string[], _place: number) => algs.some((a) => usualOnes.has(a)), (algs: string[], place: number) => plain(shown(algs, place))];
+  const out: string[][] = [];
+  for (const algs of order) if (out.length < KEPT && !out.some((o) => alike(o[0]!, algs[0]!))) out.push(algs);
   for (const kind of kinds) {
     if (out.some(kind)) continue;
-    const one = ranked.find((r) => kind(r.alg) && !turned.has(reported(r.alg)))?.alg;
-    if (!one) continue;
-    if (out.length < KEPT) out.push(one);
-    else {
-      let place = out.length - 1;
-      while (place > 0 && held.has(out[place]!)) place--;
-      if (place <= 0) continue;
-      turned.delete(reported(out[place]!));
-      out[place] = one;
+    const algs = order.find((a) => !out.includes(a) && kind(a, 1));
+    if (!algs) continue;
+    if (out.length < KEPT) {
+      out.push(algs);
+      continue;
     }
-    held.add(one);
-    turned.add(reported(one));
+    // The last place whose turns are not the only ones of a kind.
+    const only = (o: string[], place: number) => kinds.some((k) => k(o, place) && out.filter(k).length === 1);
+    let place = out.length - 1;
+    while (place > 0 && only(out[place]!, place)) place--;
+    if (place > 0) out[place] = algs;
   }
-  return out.map((alg, i) => ({ name: `Alg ${i + 1}`, alg, isDefault: i === 0 }));
+  return out.map((algs, i) => ({ name: `Alg ${i + 1}`, alg: shown(algs, i), isDefault: i === 0 }));
 }
 
 // ─── OLL: the top one colour over a side of one colour ───
@@ -220,7 +226,7 @@ function pblCases(): RawCase[] {
       if (d === 0 && path.length && AXIS[path[path.length - 1]![0]!] !== 1 && done(applyMoves(start, path.join(" ")))) out.push(path.join(" "));
       if (left === 0) return;
       const last = path[path.length - 1]?.[0];
-        MOVES.forEach((m, i) => {
+      MOVES.forEach((m, i) => {
         const f = m[0]!;
         if (f === last) return;
         if (last && AXIS[f] === AXIS[last] && FACES.indexOf(f) < FACES.indexOf(last)) return;
