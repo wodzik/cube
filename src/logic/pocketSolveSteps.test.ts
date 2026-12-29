@@ -156,7 +156,7 @@ describe("the steps of a 2x2 solve", () => {
     expect(other).toBeLessThan(8);
   });
 
-  it("LEG-1's cases are EG-1's positions: a step done by a LEG-1 algorithm is the EG-1 case it is — no step is named by LEG-1 or TCLL", () => {
+  it("LEG-1's cases are EG-1's positions: a step done by a LEG-1 algorithm is the EG-1 case it is — no step is named by LEG-1", () => {
     const eg1 = caseList("2x2-eg1").cases();
     for (const c of caseList("2x2-leg1").cases()) {
       const steps = pocketSolveSteps(solveOf([algOf("2x2-leg1", c.name)]))!.steps;
@@ -164,7 +164,54 @@ describe("the steps of a 2x2 solve", () => {
       const same = eg1.filter((e) => e.category === (c.category === "Sune" ? "S" : c.category === "Anti-Sune" ? "AS" : c.category))[Number(c.name.split(" ").at(-1)) - 1]!;
       expect(steps[steps.length - 1]!.case, c.name).toMatchObject({ set: "2x2-eg1", name: same.name });
     }
-    expect(POCKET_STEP_SETS.map((s) => s.id)).toEqual(["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"]);
+    expect(POCKET_STEP_SETS.map((s) => s.id)).not.toContain("2x2-leg1");
+    expect(POCKET_STEP_SETS.map((s) => s.id).slice(0, 5)).toEqual(["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"]);
+  });
+
+  describe("a line by TCLL or LS: a layer twisted or a corner short, then one algorithm of its case, looked at first", () => {
+    const FIRST = "F U' R F'";
+    const ls = caseList("2x2-ls1").cases()[7]!;
+    const tcll = caseList("2x2-tcll-plus").cases()[9]!;
+    const turns = (alg: string) => toFaceTurns(alg).moves.length;
+
+    it("is read so: the first side a layer a corner short or twisted, the rest the case — in its algorithm's turns, no detour", () => {
+      for (const [set, c, made] of [["2x2-ls1", ls, "short"], ["2x2-tcll-plus", tcll, "twisted"]] as const) {
+        const alg = strip(getDefaultVariant(c)!.alg);
+        const told = pocketSolveSteps(solveOf([FIRST, alg]))!;
+        expect(told.solved).toBe(true);
+        expect(told.steps.map((s) => s.id)).toEqual(["side", "last"]);
+        expect(told.steps[0]).toMatchObject({ made, moves: 4, recognitionMs: 1000 });
+        expect(told.steps[1]!.case).toMatchObject({ set, name: c.name });
+        expect(told.steps[1]).toMatchObject({ own: turns(alg), shortest: told.steps[1]!.case!.length, recognitionMs: 1000 });
+        expect(isPocketDetour(told.steps[1]!)).toBe(false);
+        // With a turn of the top before it, and by another algorithm of the case: the same case, the turn not its own.
+        const other = c.algList.find((v) => v !== getDefaultVariant(c))!;
+        const around = pocketSolveSteps(solveOf([FIRST, `U ${strip(other.alg)}`]))!.steps[1]!;
+        expect(around.case).toMatchObject({ set, name: c.name });
+        expect(around.own).toBe(turns(strip(other.alg)));
+      }
+    });
+
+    it("not where the algorithm wasn't looked at (such a layer comes up on the way to any first side), nor where it wasn't done turn for turn", () => {
+      const alg = strip(getDefaultVariant(ls)!.alg);
+      // The same turns in one go.
+      expect(pocketSolveSteps(solveOf([`${FIRST} ${alg}`]))!.steps[0]!.made).not.toBe("short");
+      // A turn and its undoing in the middle of it.
+      const tokens = alg.split(" ");
+      const slipped = [...tokens.slice(0, 2), "F F'", ...tokens.slice(2)].join(" ");
+      expect(pocketSolveSteps(solveOf([FIRST, slipped]))!.steps[0]!.made).not.toBe("short");
+    });
+
+    it("a solve by its sides stays one: a layer and its CLL case, each looked at", () => {
+      const told = pocketSolveSteps(solveOf([LAYER, algOf("2x2-cll", "AS 1")]))!;
+      expect(told.steps.map((s) => [s.id, s.made ?? s.case?.set])).toEqual([["side", "layer"], ["last", "2x2-cll"]]);
+    });
+
+    it("its case is among the cases of Stats, its first side among the first sides", () => {
+      const stats = collectPocketCaseStats([solveOf([FIRST, strip(getDefaultVariant(ls)!.alg)]), solveOf([FIRST, strip(getDefaultVariant(ls)!.alg)])]);
+      expect(stats.cases.get(pocketCaseKey({ set: "2x2-ls1", name: ls.name }))).toMatchObject({ count: 2, set: "2x2-ls1" });
+      expect(stats.side).toMatchObject({ count: 2, layers: 0 });
+    });
   });
 
   it("a step by a LEG-1 algorithm far longer than its EG-1 case's is no detour: the case's algorithms are LEG-1's of the position too", () => {

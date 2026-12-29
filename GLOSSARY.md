@@ -87,22 +87,27 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **TCLL** — as CLL, with one corner of the bottom layer twisted where it
   sits: the algorithm turns it right with the top. Two sets, by the way it
   is twisted: **TCLL+** and **TCLL−** (43 cases each). Its first step is a
-  **twisted layer**, no side of one colour: Analyze goes by it, a solve's
-  steps (below) don't tell it.
+  **twisted layer**, no side of one colour: Analyze goes by it, and a
+  solve's steps (below) where the solve was such a line.
 - **LS** (last slot) — 2x2 cases with three corners of the bottom layer in
   their places and the fourth on top, a corner of the top in its place: the
   algorithm puts it in with the top. Nine sets, **LS-1** to **LS-9** (54
   cases each), by how that corner and the one in its place are turned. With
   CLL and TCLL, every way a layer can be one corner short or whole. Its
-  first step is a **short layer**: Analyze goes by it, a solve's steps
-  (below) don't tell it.
+  first step is a **short layer**: Analyze goes by it, and a solve's steps
+  (below) where the solve was such a line.
 - **Step of a 2x2 solve** — what a 2x2 solve is divided into, told from its
   moves with no method asked for: the **first side** (a face, or a whole
   layer), then **the rest** in one go — or **top one colour** and **corners
   home**. A step that begins from a position one of the 2x2's sets has an
   algorithm for has that **case** (the rest: CLL, EG-1, EG-2; top one colour:
-  Ortega OLL; corners home: PBL). A last turn of the top is no step. A 3x3's
-  are **stages**, of its method. _Avoid_: 2x2 stage.
+  Ortega OLL; corners home: PBL). A last turn of the top is no step. A solve
+  that was a line by TCLL or LS is read so instead: the first side a
+  **twisted layer** or a **short layer**, the rest that set's case — only
+  where the rest was one algorithm of the case, turn for turn, and it was
+  looked at first (a pause clearly longer than between the solve's turns):
+  such a layer alone comes up on the way to any first side. A 3x3's are
+  **stages**, of its method. _Avoid_: 2x2 stage.
 - **Ortega solve**, **One-look solve** — the two ways a 2x2 solve can have
   gone, by its steps: a side, the top one colour, the corners home; or a
   side and the rest in one go. Insights splits a 2x2's solves by them, as a

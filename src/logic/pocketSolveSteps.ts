@@ -16,9 +16,9 @@
  * default algorithm is found by that.
  */
 
-import { POCKET_SETS, type PocketSet, isShortLayerSet, pocketSetLabel } from "./pocketSets";
+import { POCKET_SETS, type PocketSet, isShortLayerSet, isTwistedLayerSet, pocketSetLabel } from "./pocketSets";
 import { type Move, type State, applyMoves, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
-import { type PocketStepId, pocketGoalDistance, pocketKey, pocketOrientedBy, pocketSolvedPositions, pocketSteps } from "@wodzik/cubecore/solve";
+import { type PocketStepId, pocketGoalDistance, pocketGoalDone, pocketKey, pocketOrientedBy, pocketSolveWith, pocketSolvedPositions, pocketSteps } from "@wodzik/cubecore/solve";
 import { caseListEdits } from "../services/algOverlayStore";
 import { caseList } from "../services/caseList";
 import { solveEndedAt } from "../services/solveStore";
@@ -31,11 +31,14 @@ import { isDetour } from "./detour";
 import { collapseIdenticalMoves } from "./moveReduction";
 
 /**
- * The sets a step's case can be of. Not the others of a 2x2's (logic/pocketSets): TCLL's and LS's cases begin from
- * no side of one colour, which is no first side to cubecore's steps; and LEG-1's are EG-1's positions: a position
- * is one case, EG-1's, whichever algorithm it was done by.
+ * The sets a step's case can be of. TCLL's and LS's are a solve's only where the solve was a line by one (below:
+ * `lineOf`) — their cases begin from no side of one colour, which is no first side to cubecore's steps. Not
+ * LEG-1's: they are EG-1's positions, and a position is one case, EG-1's, whichever algorithm it was done by.
  */
-const STEP_SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const satisfies readonly PocketSet[];
+const STEP_SETS = [
+  "2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-tcll-plus", "2x2-tcll-minus",
+  "2x2-ls1", "2x2-ls2", "2x2-ls3", "2x2-ls4", "2x2-ls5", "2x2-ls6", "2x2-ls7", "2x2-ls8", "2x2-ls9",
+] as const satisfies readonly PocketSet[];
 export type PocketStepSet = (typeof STEP_SETS)[number];
 export const POCKET_STEP_SETS = POCKET_SETS.filter((s): s is Extract<(typeof POCKET_SETS)[number], { id: PocketStepSet }> => (STEP_SETS as readonly string[]).includes(s.id));
 export { pocketSetLabel };
@@ -77,8 +80,8 @@ export interface PocketSolveStep {
   totalMs: number;
   recognitionMs: number;
   executionMs: number;
-  /** The first side: what was made. */
-  made?: "face" | "layer";
+  /** The first side: what was made — a face or a layer, or a layer twisted or a corner short where the rest was one algorithm of TCLL or LS. */
+  made?: "face" | "layer" | "twisted" | "short";
   /** The fewest turns the step takes from where it began: a face or a layer by the solver, a case by its algorithm. Unset: not known. */
   shortest?: number;
   /** The case it began from; null: none of the sets'; unset: the first side has none. */
@@ -278,6 +281,81 @@ function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: read
   return best ? give(best.c, best.own) : { case: null, own: over(colours) };
 }
 
+// ─── a line: a layer twisted or a corner short, then one algorithm ───
+
+/** The positions a cube goes through by these moves, by `pocketKey` — one for each turn of a side, turns of one side in a row as one; a turn of the whole cube is none. */
+function path(from: State, moves: readonly Move[]): string[] {
+  const keys: string[] = [];
+  let state = from;
+  let run: string | null = null;
+  for (const move of moves) {
+    state = applyMoves(state, [move]);
+    if ("xyz".includes(move.family)) {
+      run = null;
+      continue;
+    }
+    if (run === move.family) keys.pop();
+    run = move.family;
+    keys.push(pocketKey(state));
+  }
+  return keys;
+}
+const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k, i) => k === b[i]);
+
+/** How many times the usual time between a solve's turns a look at a case is, at the least. */
+const LOOK = 2;
+/** The longest a set's algorithm is, with a turn of the top before it and after: no more turns than that are one of them. */
+const LINE_TURNS = 16;
+
+/**
+ * The solve as a line by TCLL or LS (GLOSSARY: Line), where it was one: from
+ * a layer twisted or a corner short, the rest was one algorithm of that
+ * position's case, turn for turn (the positions the cube went through are
+ * the algorithm's, a turn of the top before it and after as it needs). Such
+ * a layer alone is no sign of it: one comes up on the way to any first
+ * layer — so the algorithm was looked at first: a pause before its first
+ * turn clearly longer than between the solve's turns (`looked`; the solve's
+ * first turn has the inspection before it). Where the solve went through
+ * more than one such — an algorithm of
+ * these sets is often a corner put in and a shorter one — the one looked at
+ * longest before its first turn (`pause`), then the earlier; of a case's
+ * algorithms the default first. null: none.
+ */
+interface Line {
+  at: number;
+  state: State;
+  made: "twisted" | "short";
+  c: SetCase<PocketSet>;
+  own: number;
+}
+function lineOf(start: State, moves: readonly Move[], end: number, pause: (at: number) => number, looked: (at: number) => boolean): Line | null {
+  let state = start;
+  let best: Line | null = null;
+  for (let at = 0; at < end; state = applyMoves(state, [moves[at]!]), at++) {
+    if (end - at > LINE_TURNS * 2 || !looked(at)) continue;
+    const made = pocketGoalDone(state, "twisted") ? "twisted" : pocketGoalDone(state, "short") ? "short" : null;
+    if (!made) continue;
+    const went = path(state, moves.slice(at, end));
+    if (went.length > LINE_TURNS) continue;
+    const sets = POCKET_SETS.map((s) => s.id).filter(made === "twisted" ? isTwistedLayerSet : (s) => isShortLayerSet(s) && !isTwistedLayerSet(s));
+    const key = pocketKey(state);
+    const found = (): Line | null => {
+      for (const set of sets)
+        for (const { c } of solvedOf(set).get(key) ?? [])
+          for (const alg of c.algs) {
+            const use = pocketSolveWith(state, alg);
+            if (!use) continue;
+            const around = (use.top.length ? 1 : 0) + (use.last.some((m) => !"xyz".includes(m.family)) ? 1 : 0);
+            if (sameKeys(went, path(applyMoves(state, use.hold), [...use.top, ...use.alg, ...use.last]))) return { at, state, made, c, own: Math.max(0, went.length - around) };
+          }
+      return null;
+    };
+    const line = found();
+    if (line && (!best || pause(at) > pause(best.at))) best = line;
+  }
+  return best;
+}
+
 /** By the solve and its moves: a solve's moves never change, a shared one's id is of a part of it only. */
 const known = new Map<string, PocketSolveSteps | null>();
 
@@ -294,9 +372,10 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
     const moves = parseAlg(record.moves.map((m) => m.move).join(" "));
     const told = pocketSteps(start, moves);
     const at = (i: number) => record.moves[i]!.relativeMs;
-    out = {
-      solved: told.solved,
-      steps: told.steps.map((s): PocketSolveStep => {
+    const end = told.steps[told.steps.length - 1]!.to;
+    type Cut = { id: PocketStepId; from: number; to: number; state: State };
+    const stepsOf = (cuts: readonly Cut[], line: Line | null) =>
+      cuts.map((s): PocketSolveStep => {
         const began = s.from > 0 ? at(s.from - 1) : 0;
         const done = s.to > s.from;
         const first = done ? Math.max(began, at(s.from)) : began;
@@ -313,10 +392,15 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
           executionMs: end - first,
         };
         if (s.id === "side") {
-          if (told.side) {
-            step.made = told.side;
-            step.shortest = pocketGoalDistance(s.state, told.side);
+          const made = line ? line.made : told.side;
+          if (made) {
+            step.made = made;
+            step.shortest = pocketGoalDistance(s.state, made);
           }
+        } else if (line) {
+          step.own = line.own;
+          step.case = { set: line.c.set as PocketStepSet, name: line.c.name, length: line.c.length };
+          step.shortest = line.c.length;
         } else {
           const found = caseOf(s.state, s.id, told.colours, counted);
           step.own = found.own;
@@ -328,8 +412,21 @@ export function pocketSolveSteps(record: SolveRecord): PocketSolveSteps | null {
           if (step.case) step.shortest = step.case.length;
         }
         return step;
-      }),
-    };
+      });
+    let steps = stepsOf(told.steps, null);
+    // A look at a case: a pause before a turn clearly longer than between the solve's turns (the first turn has the inspection before it).
+    const gap = (i: number) => at(i) - (i > 0 ? at(i - 1) : 0);
+    const gaps = moves.slice(1, end).map((_, i) => gap(i + 1)).sort((a, b) => a - b);
+    const usual = gaps.length ? gaps[Math.floor(gaps.length / 2)]! : 0;
+    const looked = (i: number) => i === 0 || gap(i) > usual * LOOK;
+    // Read by its sides where that tells all of it: a side, then each step a case looked at and done in the turns of an algorithm of its.
+    // Else as a line by TCLL or LS, where it was one. (Some of their algorithms are a side made and a shorter algorithm: a solve that could be either is told by where the solver looked.)
+    const bySides = told.side !== null && steps.every((s) => s.id === "side" || (!!s.case && !isPocketDetour(s) && looked(s.from)));
+    if (told.solved && !bySides) {
+      const line = lineOf(start, moves, end, gap, looked);
+      if (line) steps = stepsOf([{ id: "side", from: 0, to: line.at, state: start }, { id: "last", from: line.at, to: end, state: line.state }], line);
+    }
+    out = { solved: told.solved, steps };
   } catch {
     out = null;
   }

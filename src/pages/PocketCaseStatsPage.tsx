@@ -10,6 +10,7 @@ import { BarChart3 } from "lucide-react";
 import { PageBar } from "../components/PageBar";
 import { PocketCasePicture } from "../components/PocketSolveSteps";
 import { Pills } from "../components/Tabs";
+import { isShortLayerSet } from "../logic/pocketSets";
 import { POCKET_STEP_SETS, type PocketCaseStats, type PocketStepSet, collectPocketCaseStats } from "../logic/pocketSolveSteps";
 import { formatRelativeTime } from "../logic/statistics";
 import { openDrill } from "../services/drillNav";
@@ -85,7 +86,7 @@ export default function PocketCaseStatsPage() {
                 </dl>
               )}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <Pills<PocketStepSet> label="Set" items={POCKET_STEP_SETS.map((s) => ({ id: s.id, label: `${s.label}${counts[s.id] ? ` · ${counts[s.id]}` : ""}` }))} value={set} onChange={setSet} />
+                <Pills<PocketStepSet> label="Set" items={POCKET_STEP_SETS.filter((s) => !isShortLayerSet(s.id) || counts[s.id] > 0).map((s) => ({ id: s.id, label: `${s.label}${counts[s.id] ? ` · ${counts[s.id]}` : ""}` }))} value={set} onChange={setSet} />
                 <label className="ml-auto flex items-center gap-2 text-xs text-gray-400">
                   Sort
                   <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortId)} className="rounded-lg bg-white/[0.04] border border-white/[0.08] px-2 py-1 text-gray-200">

@@ -41,9 +41,17 @@ export function PocketCasePicture({ set, name, className = "size-12" }: { set: P
   );
 }
 
+const SIDE_MADE = {
+  layer: "A whole layer",
+  face: "A face (its sides don't agree yet)",
+  twisted: "A layer but for a corner twisted in its place",
+  short: "A layer but for a corner out of its place",
+  none: "Not made",
+} as const;
+
 /** What the step was, in a few words. */
 function what(step: PocketSolveStep): string {
-  if (step.id === "side") return step.made === "layer" ? "A whole layer" : step.made === "face" ? "A face (its sides don't agree yet)" : "Not made";
+  if (step.id === "side") return SIDE_MADE[step.made ?? "none"];
   if (step.case === null) return "Not a case of the sets";
   return "";
 }
