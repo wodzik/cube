@@ -75,15 +75,16 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
           : "border-white/[0.06] bg-gray-900/40 hover:border-white/15"
       }`}
     >
-      <div className="flex items-center justify-between gap-1 px-2.5 pt-2 pb-0">
+      {/* (A name too long to sit beside the buttons has the line to itself, the buttons under it: it is read whole.) */}
+      <div className="flex flex-wrap items-center justify-between gap-x-1 px-2.5 pt-2 pb-0">
         <span
-          className={`text-[11px] font-semibold text-white truncate leading-tight ${onSelect ? "cursor-pointer hover:underline" : ""}`}
+          className={`shrink-0 max-w-full text-[11px] font-semibold text-white truncate leading-tight ${onSelect ? "cursor-pointer hover:underline" : ""}`}
           onClick={onSelect ? handleSelectClick : undefined}
           title={onSelect ? `${case_.name} — practice this now` : case_.name}
         >
           {case_.name}
         </span>
-        <div className="flex items-center gap-0.5 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0 ml-auto">
           {onSelect && (
             <button onClick={handleSelectClick} title="Practice this now" className="icon-hit hover-reveal rounded transition-colors" style={{ color: "var(--accent-bright)" }}>
               <Play size={12} fill="currentColor" />
