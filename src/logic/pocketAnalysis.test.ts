@@ -251,8 +251,8 @@ describe("a 2x2 scramble by method", () => {
     };
     let checked = 0;
     let tied = 0;
-    // (With three scrambles where a review found a line that wasn't the shortest, or not by the default algorithm.)
-    const scrambles = [...Array.from({ length: 3 }, () => formatAlg(pocketScramble({ random }).moves)), "U F' U' R F2 R2 U2", "F2 R2 U' F U' F", "R2 F2 U F2 U' R2 U' F U"];
+    // (With the scrambles where a review found a line that wasn't the shortest, or not by the default algorithm.)
+    const scrambles = [...Array.from({ length: 3 }, () => formatAlg(pocketScramble({ random }).moves)), "U F' U' R F2 R2 U2", "F2 R2 U' F U' F", "R2 F2 U F2 U' R2 U' F U", "F2 U' R2 U'", "U2 R2 F U R U' R2 U R"];
     for (const scramble of scrambles) {
       const start = applyMoves(solvedState(), scramble);
       for (const method of POCKET_METHODS)

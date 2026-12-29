@@ -107,7 +107,9 @@ const quarters = (m: Move): number => ((m.amount % 4) + 4) % 4;
  * How many turns a line of these rows is on the cube. A row's own turns are counted as the cube reports them (a
  * written turn is one; a slice, if there were one, two). Where rows meet — the turn one ends in and the next one's
  * first of one face — the two are one turn, or none where they undo each other; and then the turns behind them
- * meet in their turn. Turns of one row are never taken as one: an algorithm is as long as it is written.
+ * meet in their turn (only undone turns let the ones behind meet: what is left of two that met is the later row's
+ * own). Turns of one row are never taken as one: an algorithm is as long as it is written. A row with no turn in it
+ * is no row to this.
  */
 export function pocketLineLength(rows: readonly (readonly Move[])[]): number {
   const left: { family: Move["family"]; quarters: number; row: number }[] = [];
@@ -157,8 +159,33 @@ interface Finish {
   /** (Worked out when asked for: a way that follows a row is never asked.) */
   lead: () => Move | undefined;
   others: number;
+  /**
+   * Ortega's OLL and then a PBL: the OLL (`own`: its turns) with each PBL there is after it (rows not yet marked as
+   * meeting; `saved`: the turns saved where the two meet). The PBL of `rows` is the shortest after the OLL alone —
+   * where the first side undoes the OLL's turns from its front and a PBL from its back until they meet, another PBL
+   * can be shorter on the whole: those are tried then.
+   */
+  pairs?: { own: number; all: { rows: PocketLineRow[]; saved: number }[] };
 }
 const NOTHING: Finish = { rows: [], turns: 0, lead: () => undefined, others: 0 };
+
+/** Rows marked where they meet: the turn one ends in and the next one's first of one face, as the cube reports them. */
+function marked(rows: readonly PocketLineRow[]): PocketLineRow[] {
+  const out = rows.map((r) => ({ ...r }));
+  let frame: Frame = IDENTITY_FRAME;
+  let last: { turn: Move; row: number } | null = null;
+  for (const [k, row] of out.entries()) {
+    const told = toFaceTurns(row.moves, frame, { pocket: true });
+    frame = told.frame;
+    if (!told.moves.length) continue;
+    if (last && last.turn.family === told.moves[0]!.family) {
+      out[last.row]!.joinsNext = true;
+      row.joinsLast = true;
+    }
+    last = { turn: told.moves[told.moves.length - 1]!, row: k };
+  }
+  return out;
+}
 /** A row's first turn as the cube reports it, from a cube held so (a turn of the whole cube before it changes which face that is). */
 const leadOf = (row: PocketLineRow, frame: Frame = IDENTITY_FRAME): Move | undefined =>
   toFaceTurns(row.moves.slice(0, row.moves.findIndex((m) => !isRotation(m)) + 1), frame, { pocket: true }).moves[0];
@@ -204,6 +231,7 @@ function joined(row: PocketLineRow, mine: { moves: Move[]; frame: Frame }, own: 
   const meet = meeting(mine.moves[mine.moves.length - 1], leadOf(next, mine.frame));
   if (!meet) return { meets: false, turns: own + rest.turns };
   // One turn where they meet and nothing more — unless they undo each other, and the turns behind them meet: counted on the whole of it then.
+  // (Only undone turns let the ones behind meet: what is left of two that met is the later row's own.)
   if (meet === "one") return { meets: true, turns: own + rest.turns - 1 };
   return { meets: true, turns: pocketLineLength([row.moves, ...rest.rows.map((r) => r.moves)]) };
 }
@@ -240,22 +268,40 @@ function solvings(state: State, sets: readonly PocketStepSet[], face: Face): Fin
   return over.length ? over : ways(false);
 }
 
-/** A first side (its turns: R, U and F, the cube held as at the start) and then a way: how many turns on the cube, and whether the two meet. */
-function after(first: readonly Move[], way: Finish): { length: number; meets: boolean } {
+/** A first side (its turns: R, U and F, the cube held as at the start) and then a way: how many turns on the cube, whether the two meet, and whether they undo each other. */
+function after(first: readonly Move[], way: Finish): { length: number; meets: boolean; undone: boolean } {
   const meet = meeting(first[first.length - 1], way.lead());
-  if (!meet) return { length: first.length + way.turns, meets: false };
-  if (meet === "one") return { length: first.length + way.turns - 1, meets: true };
-  return { length: pocketLineLength([first, ...way.rows.map((r) => r.moves)]), meets: true };
+  if (!meet) return { length: first.length + way.turns, meets: false, undone: false };
+  // (A way of two rows is counted with its own rows met first: the same number, unless the second row eats the first to its last turn — no list of algorithms does.)
+  if (meet === "one") return { length: first.length + way.turns - 1, meets: true, undone: false };
+  return { length: pocketLineLength([first, ...way.rows.map((r) => r.moves)]), meets: true, undone: true };
 }
 
 /** The best of the ways after a first side: the fewest turns on the cube; of equals the one by default algorithms, then the first. */
-function best(ways: readonly Finish[], first: readonly Move[]): { way: Finish; length: number; meets: boolean } | null {
-  let out: { way: Finish; length: number; meets: boolean } | null = null;
+function best(ways: readonly Finish[], first: readonly Move[]): Pick | null {
+  let out: Pick | null = null;
+  const better = (than: Pick | null, way: Finish, length: number) => !than || length < than.length || (length === than.length && way.others < than.way.others);
   for (const way of ways) {
-    const { length, meets } = after(first, way);
-    if (!out || length < out.length || (length === out.length && way.others < out.way.others)) out = { way, length, meets };
+    const { length, meets, undone } = after(first, way);
+    if (better(out, way, length)) out = { way, length, meets };
+    // The first side undoes the OLL's first turn: its PBLs anew, each on the whole of the line.
+    if (!undone || !way.pairs) continue;
+    // (Only where the two eat the OLL up between them: no more of its turns go than are saved at either end.)
+    const { own, all } = way.pairs;
+    const front = first.length + own - pocketLineLength([first, way.rows[0]!.moves]);
+    for (const { rows, saved } of all) {
+      if (front + saved < own - 1) continue;
+      const whole = pocketLineLength([first, ...rows.map((r) => r.moves)]);
+      const other: Finish = { rows, turns: whole - first.length, lead: way.lead, others: rows.filter((r) => r.other).length };
+      if (better(out, other, whole)) out = { way: { ...other, rows: marked(rows) }, length: whole, meets: true };
+    }
   }
   return out;
+}
+interface Pick {
+  way: Finish;
+  length: number;
+  meets: boolean;
 }
 
 const SETS_AFTER: Record<Exclude<PocketMethod, "ortega">, readonly PocketStepSet[]> = {
@@ -275,14 +321,16 @@ function finishes(state: State, method: PocketMethod, face: Face): Finish[] {
     const own = mine.moves.length;
     // The PBL that is shortest after this OLL, the turns that meet counted; of equals the one by its default algorithm.
     let pick: { rest: Finish; meets: boolean; turns: number } | null = null;
+    const all: { rows: PocketLineRow[]; saved: number }[] = [];
     for (const rest of solvings(left, ["2x2-ortega-pbl"], face)) {
       const both = joined(oll, mine, own, rest);
+      all.push({ rows: [oll, ...rest.rows], saved: own + rest.turns - both.turns });
       if (!pick || both.turns < pick.turns || (both.turns === pick.turns && rest.others < pick.rest.others)) pick = { rest, ...both };
     }
     if (!pick) continue;
     const [next, ...more] = pick.rest.rows;
     const rows = pick.meets ? [{ ...oll, joinsNext: true }, { ...next!, joinsLast: true }, ...more] : [oll, ...pick.rest.rows];
-    out.push({ rows, turns: pick.turns, lead: () => mine.moves[0], others: (oll.other ? 1 : 0) + pick.rest.others });
+    out.push({ rows, turns: pick.turns, lead: () => mine.moves[0], others: (oll.other ? 1 : 0) + pick.rest.others, ...(all.length > 1 && { pairs: { own, all } }) });
   }
   return out;
 }
