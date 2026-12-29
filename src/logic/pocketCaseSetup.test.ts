@@ -7,7 +7,7 @@ import { getDefaultVariant } from "./algGroupConfig";
 import { caseStates, doneAfter, isPocketList, matchCase, planCaseSetup, pocketAttempt, pocketSetupSolver, setupListOf, stepDone, wayFollowed, waysToDo } from "./caseSetup";
 import { sequenceProgress } from "./cubecoreSequence";
 
-// (Every case of eight sets set up and followed: seconds on a slow machine.)
+// (Every case of seventeen sets set up and followed: half a minute on a slow machine.)
 setDefaultTimeout(120_000);
 
 const SETS = [
@@ -165,9 +165,9 @@ describe("a 2x2 case set up on the cube", () => {
         }
       }
     }
-    expect(told).toBeGreaterThan(300);
+    expect(told).toBeGreaterThan(800);
     // (Most ways are written with an L, a D or a B somewhere, or held so.)
-    expect(other).toBeGreaterThan(200);
+    expect(other).toBeGreaterThan(400);
   });
 
   it("from a cube that isn't solved too: any of the case's algorithms, in any hold, is told as that one — the top's last turns come as whichever face the cube then calls it", async () => {
@@ -223,10 +223,10 @@ describe("a 2x2 case set up on the cube", () => {
         }
       }
     }
-    expect(told).toBeGreaterThan(2000);
+    expect(told).toBeGreaterThan(5000);
     expect(lastElsewhere).toBeGreaterThan(0);
     expect(twins).toBe(0);
-    expect(slips).toBeGreaterThan(500);
+    expect(slips).toBeGreaterThan(1000);
     // One slip in some hundreds goes unseen: a case that looks the same from two sides (TCLL− Two-Face 2), where the turn back is read as another of its algorithms' own.
     expect(missed.every((m) => m.startsWith("2x2-tcll-minus Two-Face 2 ")), missed.join("; ")).toBe(true);
     expect(missed.length, missed.join("; ")).toBeLessThanOrEqual(1);

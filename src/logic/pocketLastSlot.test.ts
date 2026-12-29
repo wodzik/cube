@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { applyMoves, invert, parseAlg, pocketFacelets, solvedState } from "@wodzik/cubecore/core";
+import { applyMoves, invert, parseAlg, pocketFacelets, solvedState, toCubies } from "@wodzik/cubecore/core";
 import { pocketKey } from "@wodzik/cubecore/solve";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
@@ -32,8 +32,12 @@ describe("the LS sets (2x2)", () => {
         const f = pocketFacelets(applyMoves(solvedState(), invert([...alg, ...level])));
         const count = (side: number, colour: string) => [...f.slice(side * 4, side * 4 + 4)].filter((x) => x === colour).length;
         expect(count(3, "D"), `${set.id} ${c.name}`).toBe(3);
-        // The fourth bottom sticker is no corner of the bottom's turned over: its corner's D sticker is on the top layer — and the three in place agree around the sides (two pairs of side stickers alike, low on their sides).
-        expect([0, 1, 2, 4, 5].reduce((n, side) => n + count(side, "D"), 0), `${set.id} ${c.name}`).toBe(1);
+        // The corners themselves (cubecore's: places 4 to 7 are the bottom's): three of the bottom's at home, untwisted — the fourth place holds a corner of the top, the bottom's fourth is on top.
+        const cubies = toCubies(applyMoves(solvedState(), invert([...alg, ...level])))!;
+        const home = [4, 5, 6, 7].filter((place) => cubies.cp[place] === place && cubies.co[place] === 0);
+        expect(home.length, `${set.id} ${c.name}`).toBe(3);
+        const slot = [4, 5, 6, 7].find((place) => !home.includes(place))!;
+        expect(cubies.cp[slot]!, `${set.id} ${c.name}`).toBeLessThan(4);
         const picture = pocketFacelets(applyMoves(solvedState(), pocketPictureSetup(getDefaultVariant(c)!.alg)));
         expect([...picture.slice(12, 16)].filter((x) => x === "D").length, `${set.id} ${c.name} pictured`).toBe(3);
       }

@@ -86,10 +86,19 @@ for (const set of SETS) {
   const groups: { name: string; columns: string[][] }[] = [];
   for (const row of rows) {
     const name = row[0]?.trim();
-    // (Not a group: the tab's title, and a note on a case written in the first column.)
-    if (name === set.tab || name?.includes(":")) continue;
+    // (Not a group: the tab's title.)
+    if (name === set.tab) continue;
+    // One more algorithm for a case, written in the first column as "Spaceship 5 : …".
+    const more = name?.match(/^(.+?) (\d) *: *(.+)$/);
+    if (more) {
+      const of = groups.find((g) => g.name === more[1]);
+      if (of?.columns[Number(more[2]) - 1]) of.columns[Number(more[2]) - 1]!.push(more[3]!);
+      else console.log(`  left out — ${name} (no such case)`);
+      continue;
+    }
     if (name) {
-      groups.push({ name, columns: COLUMNS.map(() => []) });
+      // (A group's letter is written "Gun-A" in one tab and "Pinwheel-Poser A" in another: with the hyphen in both.)
+      groups.push({ name: name.replace(/ ([A-C])$/, "-$1"), columns: COLUMNS.map(() => []) });
       continue;
     }
     const group = groups[groups.length - 1];
