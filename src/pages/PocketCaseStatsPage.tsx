@@ -1,6 +1,6 @@
 /**
  * Stats on a 2x2: the cases that came up in your solves' steps (GLOSSARY:
- * Step of a 2x2 solve) — Ortega OLL and PBL, CLL, EG-1, EG-2 — with how each
+ * Step of a 2x2 solve) — Ortega OLL and PBL, CLL, EG-1, EG-2, LEG-1 — with how each
  * went, and the first side. Told from the solves' own moves, so only solves
  * made with a smart cube count.
  */

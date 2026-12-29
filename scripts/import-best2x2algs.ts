@@ -11,8 +11,11 @@
  *
  * The sheet names no case: a case is its group and its column ("Hammer 3").
  * Every algorithm is checked on cubecore's 2x2 model: a case's algorithms
- * must all solve the same position (the side it is seen from and U turns
- * before and after aside). Those that don't are left out and listed.
+ * must all solve the same position, as the app has it (cubecore
+ * `pocketSolvedBy`): from the layer down, the side it is seen from and a U
+ * turn before aside, and but for a last turn of the top as the algorithm
+ * began (one that turns the cube over ends with the top elsewhere). Those
+ * that don't are left out and listed.
  *
  * Usage (from act/): bun scripts/import-best2x2algs.ts <folder with the CSVs>
  */
@@ -63,12 +66,15 @@ const plain = (alg: string): string =>
 
 const AROUND = ["", "y", "y2", "y'"].flatMap((y) => ["", "U", "U2", "U'"].map((u) => parseAlg(`${y} ${u}`.trim())));
 const AFTER = ["", "U", "U2", "U'"].map((u) => parseAlg(u));
-/** Does the algorithm solve the position, from some side of it and a turn of the top before and after aside? */
-const solves = (state: State, alg: ReturnType<typeof parseAlg>): boolean =>
-  AROUND.some((before) => {
-    const done = applyMoves(applyMoves(state, before), alg);
+/** Does the algorithm solve the position, from some side of it and a turn of the top before aside, but for a last turn of the top as the algorithm began? */
+const solves = (state: State, alg: ReturnType<typeof parseAlg>): boolean => {
+  // (The whole-cube turns it made, undone: the top is the top again.)
+  const level = invert(alg.filter((m) => m.family === "x" || m.family === "y" || m.family === "z"));
+  return AROUND.some((before) => {
+    const done = applyMoves(applyMoves(applyMoves(state, before), alg), level);
     return AFTER.some((after) => isPocketSolved(applyMoves(done, after)));
   });
+};
 
 const dir = process.argv[2];
 if (!dir) throw new Error("usage: bun scripts/import-best2x2algs.ts <folder with the CSVs>");

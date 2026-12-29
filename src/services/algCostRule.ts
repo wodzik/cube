@@ -1,7 +1,7 @@
 /**
  * How a group's algorithms are costed (logic/algCost). Asked of the group
  * itself and not of its id: a copy of a blind set is still one, under
- * whatever name. Only the built-in last-layer sets — a 2x2's five among them
+ * whatever name. Only the built-in last-layer sets — a 2x2's among them
  * (the 3x3's model and weights: the turns and grips are the same, though
  * nothing was measured on a 2x2) — leave an AUF out: nothing says that a
  * set of the user's is of the whole last layer.

@@ -818,11 +818,16 @@
       },
       {
         "name": "Alg 2",
-        "alg": "y U' R' F R2 U' R' F",
+        "alg": "y' U' x' R' F R2 U' R' U",
         "isDefault": false
       },
       {
         "name": "Alg 3",
+        "alg": "y U' R' F R2 U' R' F",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
         "alg": "U' F' U2 R U' R' F2",
         "isDefault": false
       }

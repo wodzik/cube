@@ -736,21 +736,16 @@
       },
       {
         "name": "Alg 6",
-        "alg": "U2 x U2 R' F2 R F' R U' R'",
-        "isDefault": false
-      },
-      {
-        "name": "Alg 7",
         "alg": "U' R' U2 F2 R U R U' R2 F U' F'",
         "isDefault": false
       },
       {
-        "name": "Alg 8",
+        "name": "Alg 7",
         "alg": "U2 R' U' F R' F' U R U' R U2 R'",
         "isDefault": false
       },
       {
-        "name": "Alg 9",
+        "name": "Alg 8",
         "alg": "F R' F' R U F R' F' R U R U R'",
         "isDefault": false
       }

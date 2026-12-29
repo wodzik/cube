@@ -22,7 +22,7 @@
  * wins. The time includes recognising the case.
  *
  * On a 2x2 (puzzle mode) the same, with 2x2 scrambles and, as Cases, a case
- * of CLL, EG-1, EG-2 or Ortega PBL (logic/versusPocketCases); a cube of the
+ * of CLL, EG-1, EG-2, LEG-1, TCLL or Ortega PBL (logic/versusPocketCases); a cube of the
  * other puzzle can't join.
  *
  * Player 1 uses the app's connected cube (connect it here or anywhere);

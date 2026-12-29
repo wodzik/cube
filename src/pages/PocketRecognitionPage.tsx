@@ -2,9 +2,9 @@
  * Recognition on a 2x2 (Practice → Recognition in 2x2 puzzle mode) — naming a
  * case of an algorithm set from the cube's picture, nothing turned (GLOSSARY:
  * Recognition; logic/pocketRecognition). A mode per set: Ortega OLL, Ortega
- * PBL, CLL, EG-1, EG-2. The names to choose from are buttons with the case
- * from the top (PBL: the name alone — its case is both layers); in CLL and EG
- * they are the selected cases of the same shape. Number keys answer.
+ * PBL, CLL, EG-1, EG-2, LEG-1, TCLL+, TCLL−. The names to choose from are
+ * buttons with the case from the top (PBL: the name alone — its case is both
+ * layers); but for the Ortega sets they are the selected cases of the same shape. Number keys answer.
  *
  * The same run as the 3x3's page (RecognitionPage): nothing until Start
  * (the button, Space or Enter), Stop or Escape ends it; a right answer moves

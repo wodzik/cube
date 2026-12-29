@@ -17,6 +17,8 @@ export type PocketSet = (typeof POCKET_SETS)[number]["id"];
 
 export const isPocketSet = (v: unknown): v is PocketSet => POCKET_SETS.some((s) => s.id === v);
 export const pocketSetLabel = (set: PocketSet): string => POCKET_SETS.find((s) => s.id === set)!.label;
+/** The sets whose cases begin from a layer with a corner twisted where it sits, not a side of one colour: TCLL's. */
+export const isTwistedLayerSet = (set: string): boolean => set === "2x2-tcll-plus" || set === "2x2-tcll-minus";
 /** Where a set's algorithms are from, where its page says so: the community sheet some of them were taken from. */
 export const pocketSetSource = (set: string): string | null => {
   const found = POCKET_SETS.find((s) => s.id === set);

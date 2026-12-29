@@ -39,7 +39,9 @@ const bottomOf = (facelets: string): number => [...facelets.slice(12, 16)].filte
  * (yellow where white belongs). This puts the whole-cube turn that
  * straightens it in front. Unchanged when it already is, or none does.
  * A case with a corner of the bottom twisted where it sits (TCLL) has no
- * such side: the three stickers the layer shows are put down then.
+ * side of the bottom colour at all: the three stickers the layer shows are
+ * put down then. (Not where the bottom colour's side is whole elsewhere — a
+ * setup that is meant to stay tilted: that is left as it is.)
  */
 export function pocketSetup(setup: string): string {
   try {
@@ -47,8 +49,12 @@ export function pocketSetup(setup: string): string {
       const whole = [hold, setup].filter(Boolean).join(" ");
       return { whole, bottom: bottomOf(pocketFacelets(applyMoves(solvedState(), whole))) };
     });
-    const hit = held.find((h) => h.bottom === 4) ?? held.find((h) => h.bottom === 3);
-    if (hit) return hit.whole;
+    const made = held.find((h) => h.bottom === 4);
+    if (made) return made.whole;
+    const plain = pocketFacelets(applyMoves(solvedState(), setup));
+    const sideMade = [0, 1, 2, 3, 4, 5].some((side) => plain.slice(side * 4, side * 4 + 4) === "DDDD");
+    const twisted = sideMade ? undefined : held.find((h) => h.bottom === 3);
+    if (twisted) return twisted.whole;
   } catch {
     // not moves: left as it is
   }

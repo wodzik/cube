@@ -49,6 +49,14 @@ describe("puzzle", () => {
     expect(tilting).toBeGreaterThan(0);
   });
 
+  test("a setup that leaves the bottom colour's side whole elsewhere is meant tilted: left as it is, though three of its stickers could be put down", () => {
+    // (CLL AS 5 and EG-2 T 6 have such algorithms: the made layer stays one colour, on the side.)
+    for (const alg of ["y' z F R2 F' R' U' R' U z' y' R U' R'", "y z' U' R2 U' R2 U R2 U R2 z"]) {
+      const setup = buildCaseSetupAlg(alg);
+      expect(pocketSetup(setup)).toBe(setup);
+    }
+  });
+
   test("a practice setup follows the algorithm's own first turn of the cube: tilted when it starts with one", () => {
     expect(bottom(pocketSetup(buildCaseSetupAlg("R U2 R' U' R U' R'")))).toBe("DDDD");
     expect(pocketSetup(buildCaseSetupAlg("x' R' F R U' R U R'"))).toBe("R U' R' U R' F' R");
