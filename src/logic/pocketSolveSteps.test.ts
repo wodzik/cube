@@ -230,10 +230,10 @@ describe("the steps of a 2x2 solve", () => {
             else read.another++;
           }
       expect(algs).toBeGreaterThan(1800);
-      expect(read.own / algs).toBeGreaterThan(0.9);
-      expect(read.another / algs).toBeLessThan(0.03);
-      expect(read.sides / algs).toBeLessThan(0.07);
-    });
+      expect(read.own / algs).toBeGreaterThan(0.94);
+      expect(read.another / algs).toBeLessThan(0.025);
+      expect(read.sides / algs).toBeLessThan(0.04);
+    }, 30_000);
 
     it("a solve by its sides stays one: a layer and its CLL case, each looked at", () => {
       const told = pocketSolveSteps(solveOf([LAYER, algOf("2x2-cll", "AS 1")]))!;

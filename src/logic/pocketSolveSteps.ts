@@ -341,7 +341,7 @@ function along(from: State, moves: readonly Move[], went: readonly string[]): nu
 const HOLDS = ["", "x", "x2", "x'", "z", "z'"].flatMap((a) => ["", "y", "y2", "y'"].map((b) => parseAlg(`${a} ${b}`.trim())));
 const TOPS = ["", "U", "U2", "U'"].map((t) => parseAlg(t));
 /** How many times the usual time between a solve's turns a look at a case is, at the least — and how long, whatever the turning. */
-const LOOK = 2;
+const LOOK = 3;
 const LOOK_MS = 400;
 /** The longest a set's algorithm is, with a turn of the top before it and after: no more turns than that are one of them. */
 const LINE_TURNS = 16;
@@ -378,9 +378,11 @@ function doneBy(state: State, alg: readonly Move[], went: readonly string[]): nu
  * the inspection before it). Where the solve went through more than one
  * such — an algorithm of these sets is often a corner put in and a shorter
  * one — the one looked at longest (`pause`), then the earlier. A position
- * that is a case of two sets (a layer a corner short on two sides) is the
- * one whose algorithm it was with the fewest turns around it, its default
- * algorithm before another, the first set before a later. null: none.
+ * that is a case of two sets (a layer a corner short on two sides, or
+ * twisted on one and short on another) is the one whose default algorithm
+ * it was, then the one with the fewest turns of the top around the
+ * algorithm (a default with one before another with none: as Analyze names
+ * its line), the first set before a later. null: none.
  */
 interface Line {
   at: number;
@@ -394,11 +396,13 @@ function lineOf(start: State, moves: readonly Move[], end: number, pause: (at: n
   let best: Line | null = null;
   for (let at = 0; at < end; state = applyMoves(state, [moves[at]!]), at++) {
     if (end - at > LINE_TURNS * 2 || !looked(at)) continue;
-    const made = pocketGoalDone(state, "twisted") ? "twisted" : pocketGoalDone(state, "short") ? "short" : null;
-    if (!made) continue;
+    // (A layer can be both — a corner twisted where it sits, seen from one side, one short from another: the cases of both kinds are tried.)
+    const twisted = pocketGoalDone(state, "twisted");
+    const short = pocketGoalDone(state, "short");
+    if (!twisted && !short) continue;
     const went = path(state, moves.slice(at, end));
     if (went.length > LINE_TURNS) continue;
-    const sets = POCKET_SETS.map((s) => s.id).filter(made === "twisted" ? isTwistedLayerSet : (s) => isShortLayerSet(s) && !isTwistedLayerSet(s));
+    const sets = POCKET_SETS.map((s) => s.id).filter((s) => (isTwistedLayerSet(s) ? twisted : isShortLayerSet(s) && short));
     const key = pocketKey(state);
     let found: { c: SetCase<PocketSet>; alg: Move[]; rank: number } | null = null;
     for (const set of sets)
@@ -409,12 +413,12 @@ function lineOf(start: State, moves: readonly Move[], end: number, pause: (at: n
           if (turns > went.length + 1 || turns < went.length - 2) return;
           const around = doneBy(state, alg, went);
           if (around === null) return;
-          const rank = around * 2 + (i === 0 ? 0 : 1);
+          const rank = around + (i === 0 ? 0 : 1.5);
           if (!found || rank < found.rank) found = { c, alg, rank };
         });
     const hit = found as { c: SetCase<PocketSet>; alg: Move[]; rank: number } | null;
     // (Its own turns as an algorithm's are counted: a turn of the top it is written with at an end is none.)
-    if (hit && (!best || pause(at) > pause(best.at))) best = { at, state, made, c: hit.c, own: withoutEnds(toFaceTurns(hit.alg).moves.map((m) => m.family), AXES[0]) };
+    if (hit && (!best || pause(at) > pause(best.at))) best = { at, state, made: isTwistedLayerSet(hit.c.set) ? "twisted" : "short", c: hit.c, own: withoutEnds(toFaceTurns(hit.alg).moves.map((m) => m.family), AXES[0]) };
   }
   return best;
 }
