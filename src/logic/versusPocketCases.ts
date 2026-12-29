@@ -17,7 +17,11 @@ import { frameForBottom } from "./trainerCatalog";
 import type { VersusCase } from "./versusCases";
 
 /** The sets a 2x2 case can come from, in the picker's order. */
-const SET_IDS = ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus", "2x2-ortega-pbl"] as const satisfies readonly PocketSet[];
+const SET_IDS = [
+  "2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus",
+  "2x2-ls1", "2x2-ls2", "2x2-ls3", "2x2-ls4", "2x2-ls5", "2x2-ls6", "2x2-ls7", "2x2-ls8", "2x2-ls9",
+  "2x2-ortega-pbl",
+] as const satisfies readonly PocketSet[];
 export type PocketSetId = (typeof SET_IDS)[number];
 export const VERSUS_POCKET_SETS: readonly { id: PocketSetId; label: string }[] = SET_IDS.map((id) => ({ id, label: pocketSetLabel(id) }));
 

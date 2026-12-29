@@ -86,6 +86,12 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   is twisted: **TCLL+** and **TCLL−** (43 cases each). Its first step is a
   **twisted layer**, no side of one colour: Analyze goes by it, a solve's
   steps (below) don't tell it.
+- **LS** (last slot) — 2x2 cases with three corners of the bottom layer in
+  their places and the fourth on top, a corner of the top in its place: the
+  algorithm puts it in with the top. Nine sets, **LS-1** to **LS-9** (54
+  cases each), by how that corner and the one in its place are turned. With
+  CLL and TCLL, every way a layer can be one corner short or whole. A
+  solve's steps (below) don't tell it.
 - **Step of a 2x2 solve** — what a 2x2 solve is divided into, told from its
   moves with no method asked for: the **first side** (a face, or a whole
   layer), then **the rest** in one go — or **top one colour** and **corners
@@ -294,7 +300,7 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   Modes: _PLL_ (name the case among the selected ones), _AUF_ (the case is
   named: give its AUF), _OLL_ (name the case among the selected ones of its
   group). A name is asked among at least two. On a 2x2 a mode per algorithm
-  set (Ortega OLL, Ortega PBL, CLL, EG-1, EG-2, LEG-1, TCLL+, TCLL−): a case
+  set (Ortega OLL, Ortega PBL, CLL, EG-1, EG-2, LEG-1, TCLL+, TCLL−, LS-1 to LS-9): a case
   of the last six is named among the selected ones of its **shape** (the
   top's: Sune, Pi, L…).
 - **AUF** — a turn of the top layer before a last-layer algorithm (pre-AUF) or

@@ -12,6 +12,15 @@ export const POCKET_SETS = [
   { id: "2x2-leg1", label: "LEG-1", source: "best2x2algs.com" },
   { id: "2x2-tcll-plus", label: "TCLL+", source: "best2x2algs.com" },
   { id: "2x2-tcll-minus", label: "TCLL−", source: "best2x2algs.com" },
+  { id: "2x2-ls1", label: "LS-1", source: "best2x2algs.com" },
+  { id: "2x2-ls2", label: "LS-2", source: "best2x2algs.com" },
+  { id: "2x2-ls3", label: "LS-3", source: "best2x2algs.com" },
+  { id: "2x2-ls4", label: "LS-4", source: "best2x2algs.com" },
+  { id: "2x2-ls5", label: "LS-5", source: "best2x2algs.com" },
+  { id: "2x2-ls6", label: "LS-6", source: "best2x2algs.com" },
+  { id: "2x2-ls7", label: "LS-7", source: "best2x2algs.com" },
+  { id: "2x2-ls8", label: "LS-8", source: "best2x2algs.com" },
+  { id: "2x2-ls9", label: "LS-9", source: "best2x2algs.com" },
 ] as const;
 export type PocketSet = (typeof POCKET_SETS)[number]["id"];
 
@@ -19,6 +28,10 @@ export const isPocketSet = (v: unknown): v is PocketSet => POCKET_SETS.some((s) 
 export const pocketSetLabel = (set: PocketSet): string => POCKET_SETS.find((s) => s.id === set)!.label;
 /** The sets whose cases begin from a layer with a corner twisted where it sits, not a side of one colour: TCLL's. */
 export const isTwistedLayerSet = (set: string): boolean => set === "2x2-tcll-plus" || set === "2x2-tcll-minus";
+/** The sets whose cases begin from a layer with one corner not in it — that one somewhere on top, a corner of the top in its place: LS-1 to LS-9. */
+export const isLastSlotSet = (set: string): boolean => /^2x2-ls[1-9]$/.test(set);
+/** The sets whose cases begin from no side of one colour: three corners of the layer's colour down (TCLL's, LS's). */
+export const isShortLayerSet = (set: string): boolean => isTwistedLayerSet(set) || isLastSlotSet(set);
 /** Where a set's algorithms are from, where its page says so: the community sheet some of them were taken from. */
 export const pocketSetSource = (set: string): string | null => {
   const found = POCKET_SETS.find((s) => s.id === set);

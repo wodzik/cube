@@ -4,6 +4,7 @@ import { applyMoves, isPocketSolved } from "@wodzik/cubecore/core";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
 import { VERSUS_POCKET_SETS, generatePocketCase, pocketCaseState, sanitizePocketPool } from "./versusPocketCases";
+import { isShortLayerSet } from "./pocketSets";
 
 const UNDO: Record<string, string> = { "": "", U: "U'", U2: "U2", "U'": "U" };
 
@@ -29,7 +30,7 @@ describe("versus 2x2 cases", () => {
       for (const c of caseList(set.id).cases()) {
         const s = pocketCaseState(getDefaultVariant(c)!.alg, "U");
         // The D face's four corner stickers (27, 29, 33, 35) are D's — but for the corner TCLL has twisted.
-        expect([27, 29, 33, 35].filter((i) => Math.floor(s[i] / 9) === 3).length).toBe(set.id.startsWith("2x2-tcll") ? 3 : 4);
+        expect([27, 29, 33, 35].filter((i) => Math.floor(s[i] / 9) === 3).length).toBe(isShortLayerSet(set.id) ? 3 : 4);
       }
     }
   });
@@ -41,7 +42,7 @@ describe("versus 2x2 cases", () => {
         for (const v of c.algList) {
           if (/^[xz]/.test(v.alg.trim())) tilting++;
           const s = pocketCaseState(v.alg, "U2");
-          expect([27, 29, 33, 35].filter((i) => Math.floor(s[i] / 9) === 3).length).toBe(set.id.startsWith("2x2-tcll") ? 3 : 4);
+          expect([27, 29, 33, 35].filter((i) => Math.floor(s[i] / 9) === 3).length).toBe(isShortLayerSet(set.id) ? 3 : 4);
           expect(isPocketSolved(applyMoves(applyMoves(s, "U2"), v.alg))).toBe(true);
         }
       }

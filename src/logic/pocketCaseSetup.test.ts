@@ -10,7 +10,10 @@ import { sequenceProgress } from "./cubecoreSequence";
 // (Every case of eight sets set up and followed: seconds on a slow machine.)
 setDefaultTimeout(120_000);
 
-const SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus"] as const;
+const SETS = [
+  "2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus",
+  "2x2-ls1", "2x2-ls2", "2x2-ls3", "2x2-ls4", "2x2-ls5", "2x2-ls6", "2x2-ls7", "2x2-ls8", "2x2-ls9",
+] as const;
 const AUFS = ["", "U", "U2", "U'"];
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 /** A seeded random: the same cases each run. */

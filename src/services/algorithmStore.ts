@@ -39,6 +39,15 @@ import eg2Json from "../algs/2x2/eg2.json";
 import leg1Json from "../algs/2x2/leg1.json";
 import tcllPlusJson from "../algs/2x2/tcll-plus.json";
 import tcllMinusJson from "../algs/2x2/tcll-minus.json";
+import ls1Json from "../algs/2x2/ls1.json";
+import ls2Json from "../algs/2x2/ls2.json";
+import ls3Json from "../algs/2x2/ls3.json";
+import ls4Json from "../algs/2x2/ls4.json";
+import ls5Json from "../algs/2x2/ls5.json";
+import ls6Json from "../algs/2x2/ls6.json";
+import ls7Json from "../algs/2x2/ls7.json";
+import ls8Json from "../algs/2x2/ls8.json";
+import ls9Json from "../algs/2x2/ls9.json";
 import { BLD_M2, BLD_OP_CORNERS, BLD_OP_EDGES, BLD_SWAPS } from "../algs/bld";
 
 function storageKey(group: AlgGroup): string {
@@ -137,6 +146,15 @@ const JSON_SOURCES: Record<AlgGroup, unknown> = {
   "2x2-leg1": leg1Json,
   "2x2-tcll-plus": tcllPlusJson,
   "2x2-tcll-minus": tcllMinusJson,
+  "2x2-ls1": ls1Json,
+  "2x2-ls2": ls2Json,
+  "2x2-ls3": ls3Json,
+  "2x2-ls4": ls4Json,
+  "2x2-ls5": ls5Json,
+  "2x2-ls6": ls6Json,
+  "2x2-ls7": ls7Json,
+  "2x2-ls8": ls8Json,
+  "2x2-ls9": ls9Json,
   "blind-swaps": BLD_SWAPS,
   "blind-op-edges": BLD_OP_EDGES,
   "blind-op-corners": BLD_OP_CORNERS,

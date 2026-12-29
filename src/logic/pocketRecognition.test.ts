@@ -2,6 +2,7 @@ import "../testSetup";
 import { describe, expect, test } from "bun:test";
 import { applyMoves, isPocketSolved, pocketFacelets } from "@wodzik/cubecore/core";
 import { POCKET_RECOG_MODES, drawPocketRecogCase, pocketRecogAlg, pocketRecogCases, pocketRecogChoices, pocketRecogGroups, pocketRecogPlayable, pocketRecogPool } from "./pocketRecognition";
+import { isShortLayerSet } from "./pocketSets";
 
 describe("2x2 recognition", () => {
   test("every set's cases, by shape", () => {
@@ -36,7 +37,7 @@ describe("2x2 recognition", () => {
         expect(isPocketSolved(k.state)).toBe(false);
         // (TCLL: a corner of the layer is twisted where it sits — the layer's three other stickers are down.)
         const down = [...pocketFacelets(k.state).slice(12, 16)].filter((c) => c === "D").length;
-        if (m.id !== "2x2-ortega-pbl") expect(down).toBe(m.id.startsWith("2x2-tcll") ? 3 : 4);
+        if (m.id !== "2x2-ortega-pbl") expect(down).toBe(isShortLayerSet(m.id) ? 3 : 4);
         const alg = cases.find((c) => c.id === k.caseId)!.alg;
         // Some turn of the top and of the whole cube before the algorithm solves it.
         const solved = ["", "U", "U2", "U'"].some((u) => ["", "y", "y2", "y'"].some((y) => isPocketSolved(applyMoves(k.state, `${y} ${u} ${alg}`))));

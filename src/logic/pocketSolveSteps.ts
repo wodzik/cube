@@ -31,13 +31,15 @@ import { isDetour } from "./detour";
 import { collapseIdenticalMoves } from "./moveReduction";
 
 /**
- * The sets a step's case can be of: a 2x2's (logic/pocketSets) but those no step is named by — TCLL's two, whose
- * case begins from a layer with a corner twisted, which is no first side to cubecore's steps; and LEG-1, whose
- * cases are EG-1's positions: a position is one case, EG-1's, whichever algorithm it was done by.
+ * The sets a step's case can be of. Not the others of a 2x2's (logic/pocketSets): TCLL's and LS's cases begin from
+ * no side of one colour, which is no first side to cubecore's steps; and LEG-1's are EG-1's positions: a position
+ * is one case, EG-1's, whichever algorithm it was done by.
  */
-const NO_STEP = ["2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus"] as const;
-export type PocketStepSet = Exclude<PocketSet, (typeof NO_STEP)[number]>;
-export const POCKET_STEP_SETS = POCKET_SETS.filter((s): s is Extract<(typeof POCKET_SETS)[number], { id: PocketStepSet }> => !(NO_STEP as readonly string[]).includes(s.id));
+const STEP_SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const satisfies readonly PocketSet[];
+export type PocketStepSet = (typeof STEP_SETS)[number];
+export const POCKET_STEP_SETS = POCKET_SETS.filter((s): s is Extract<(typeof POCKET_SETS)[number], { id: PocketStepSet }> => (STEP_SETS as readonly string[]).includes(s.id));
+/** Those of the others a line of Analyze goes by (logic/pocketAnalysis), looked up apart from the steps' own. */
+const LINE_SETS = ["2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus"] as const satisfies readonly PocketSet[];
 export { pocketSetLabel };
 
 /** The sets a step's case is looked for in, in order. */
@@ -189,7 +191,7 @@ function othersNow(): Others {
   const own = indexNow();
   const solved: Others["solved"] = new Map();
   const twins: Others["twins"] = new Map();
-  for (const set of NO_STEP)
+  for (const set of LINE_SETS)
     for (const c of casesOf(set))
       for (const { key, down } of pocketSolvedPositions(c.alg)) {
         if (set !== "2x2-leg1") {
@@ -213,7 +215,7 @@ function othersNow(): Others {
 export function pocketCasesAt(state: State, sets: readonly PocketSet[]): { case: PocketSetCase; alg: Move[]; algs: Move[][]; down: string | null }[] {
   const key = pocketKey(state);
   const hits: { c: SetCase<PocketSet>; down: string | null }[] = [...(indexNow().solved.get(key) ?? [])];
-  if (sets.some((s) => (NO_STEP as readonly string[]).includes(s))) {
+  if (sets.some((s) => (LINE_SETS as readonly string[]).includes(s))) {
     // (A LEG-1 case wherever its EG-1 case is, the same side down.)
     for (const h of [...hits]) if (h.c.set === "2x2-eg1") for (const c of othersNow().twins.get(h.c.name) ?? []) hits.push({ c, down: h.down });
     hits.push(...(othersNow().solved.get(key) ?? []));

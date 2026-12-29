@@ -1,17 +1,17 @@
 /**
  * import-best2x2algs.ts — the 2x2 sets speedcubedb doesn't have (TCLL+, TCLL-,
- * LEG-1) from the community sheet "Best 2x2 Algs" (best2x2algs.com) into
+ * LEG-1, LS-1 to LS-9) from the community sheet "Best 2x2 Algs" (best2x2algs.com) into
  * src/algs/2x2/<set>.json, in the same RawCase[] shape as the other sets.
  *
  * It reads the sheet's tabs saved as CSV (File → Download → .csv, or
  * …/gviz/tq?tqx=out:csv&sheet=<tab>), named after their tabs: "TCLL+.csv",
- * "TCLL-.csv", "LEG-1.csv". A tab is groups of cases: a row with the group's
+ * "TCLL-.csv", "LEG-1.csv", "LS-1.csv"…. A tab is groups of cases: a row with the group's
  * name, then rows of algorithms — a column is a case, the first row its
  * algorithm of choice, the rows below it the others.
  *
  * The sheet names no case: a case is its group and its column ("Hammer 3").
  * Every algorithm is checked on cubecore's 2x2 model: a case's algorithms
- * must all solve the same position, as the app has it (cubecore
+ * must all solve the same position (the first one's; the others', where it alone solves its own), as the app has it (cubecore
  * `pocketSolvedBy`): from the layer down, the side it is seen from and a U
  * turn before aside, and but for a last turn of the top as the algorithm
  * began (one that turns the cube over ends with the top elsewhere). Those
@@ -28,7 +28,8 @@ const SETS = [
   { tab: "TCLL+", file: "tcll-plus" },
   { tab: "TCLL-", file: "tcll-minus" },
   { tab: "LEG-1", file: "leg1" },
-] as const;
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ tab: `LS-${n}`, file: `ls${n}` })),
+];
 /** The cases of a row: the sheet's columns B to G. */
 const COLUMNS = [1, 2, 3, 4, 5, 6];
 /** As many of a case's algorithms as the other sets keep at the most. */
@@ -58,6 +59,7 @@ function csv(text: string): string[][] {
 const plain = (alg: string): string =>
   alg
     .replace(/[’´`]/g, "'")
+    .replace(/[XYZ]/g, (c) => c.toLowerCase())
     .replace(/\(U\/U'\)/g, "U")
     .replace(/[()]/g, " ")
     .replace(/2'/g, "2")
@@ -82,9 +84,10 @@ if (!dir) throw new Error("usage: bun scripts/import-best2x2algs.ts <folder with
 for (const set of SETS) {
   const rows = csv(await readFile(join(dir, `${set.tab}.csv`), "utf8"));
   const groups: { name: string; columns: string[][] }[] = [];
-  // (The first row is the tab's title.)
-  for (const row of rows.slice(1)) {
+  for (const row of rows) {
     const name = row[0]?.trim();
+    // (Not a group: the tab's title, and a note on a case written in the first column.)
+    if (name === set.tab || name?.includes(":")) continue;
     if (name) {
       groups.push({ name, columns: COLUMNS.map(() => []) });
       continue;
@@ -103,19 +106,22 @@ for (const set of SETS) {
     for (const column of group.columns) {
       if (!column.length) continue;
       const name = `${group.name} ${++n}`;
-      let state: State | null = null;
-      const kept: string[] = [];
+      const read: { written: string; moves: ReturnType<typeof parseAlg> }[] = [];
       for (const written of column) {
-        let moves: ReturnType<typeof parseAlg>;
         try {
-          moves = parseAlg(plain(written));
+          read.push({ written, moves: parseAlg(plain(written)) });
         } catch {
           left.push(`${name}: ${written} (not read)`);
-          continue;
         }
-        // The case is its first algorithm's.
-        state ??= applyMoves(solvedState(), invert(moves));
-        if (!solves(state, moves)) {
+      }
+      // The case is its first algorithm's — unless no other of the column solves that position and two or more agree on another: one miswritten at the top of a column doesn't name the case.
+      const positions = read.map(({ moves }) => applyMoves(solvedState(), invert(moves)));
+      const agree = positions.map((at) => read.filter((other) => solves(at, other.moves)).length);
+      const outvoted = read.length > 2 && agree[0] === 1 ? agree.findIndex((n) => n >= 2) : -1;
+      const state: State | null = positions[outvoted > 0 ? outvoted : 0] ?? null;
+      const kept: string[] = [];
+      for (const { written, moves } of read) {
+        if (!state || !solves(state, moves)) {
           left.push(`${name}: ${written} (another position)`);
           continue;
         }
