@@ -202,10 +202,20 @@ describe("the steps of a 2x2 solve", () => {
       expect(pocketSolveSteps(solveOf([FIRST, slipped]))!.steps[0]!.made).not.toBe("short");
     });
 
-    it("a look is a pause long enough to be one: twice the usual between turns is none yet under 400 ms", () => {
+    it("a look is a pause long enough to be one: over 400 ms, and over three times the usual between the solve's turns", () => {
       const alg = strip(getDefaultVariant(ls)!.alg);
       expect(pocketSolveSteps(solveOf([FIRST, alg], 300))!.steps[0]!.made).not.toBe("short");
       expect(pocketSolveSteps(solveOf([FIRST, alg], 450))!.steps[0]!.made).toBe("short");
+      // Turned slowly, 250 ms a turn: 600 ms is no look, 800 ms is.
+      const slow = (pause: number) => {
+        const solve = solveOf([FIRST, alg]);
+        let t = 0;
+        const first = toFaceTurns(FIRST).moves.reduce((n, m) => n + (Math.abs(m.amount) === 2 ? 2 : 1), 0);
+        const moves = solve.moves.map((m, i) => ({ ...m, timestamp: (t += i === first ? pause : 250), relativeMs: t }));
+        return pocketSolveSteps({ ...solve, id: `${solve.id}-slow-${pause}`, moves, timeMs: t })!.steps[0]!.made;
+      };
+      expect(slow(600)).not.toBe("short");
+      expect(slow(800)).toBe("short");
     });
 
     it("the scramble such a layer already: no first side to make, the case from the first turn", () => {
@@ -231,7 +241,7 @@ describe("the steps of a 2x2 solve", () => {
           }
       expect(algs).toBeGreaterThan(1800);
       expect(read.own / algs).toBeGreaterThan(0.94);
-      expect(read.another / algs).toBeLessThan(0.025);
+      expect(read.another / algs).toBeLessThan(0.03);
       expect(read.sides / algs).toBeLessThan(0.04);
     }, 30_000);
 

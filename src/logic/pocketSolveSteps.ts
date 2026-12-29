@@ -379,10 +379,9 @@ function doneBy(state: State, alg: readonly Move[], went: readonly string[]): nu
  * such — an algorithm of these sets is often a corner put in and a shorter
  * one — the one looked at longest (`pause`), then the earlier. A position
  * that is a case of two sets (a layer a corner short on two sides, or
- * twisted on one and short on another) is the one whose default algorithm
- * it was, then the one with the fewest turns of the top around the
- * algorithm (a default with one before another with none: as Analyze names
- * its line), the first set before a later. null: none.
+ * twisted on one and short on another) is the one whose algorithm it was
+ * with the fewest turns of the top around it, its default algorithm before
+ * another, the first set before a later. null: none.
  */
 interface Line {
   at: number;
@@ -413,7 +412,7 @@ function lineOf(start: State, moves: readonly Move[], end: number, pause: (at: n
           if (turns > went.length + 1 || turns < went.length - 2) return;
           const around = doneBy(state, alg, went);
           if (around === null) return;
-          const rank = around + (i === 0 ? 0 : 1.5);
+          const rank = around * 2 + (i === 0 ? 0 : 1);
           if (!found || rank < found.rank) found = { c, alg, rank };
         });
     const hit = found as { c: SetCase<PocketSet>; alg: Move[]; rank: number } | null;
