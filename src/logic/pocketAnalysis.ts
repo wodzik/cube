@@ -5,8 +5,11 @@
  *           OLL), the corners put home (PBL);
  *   CLL     a layer in the fewest turns, the rest by a CLL algorithm;
  *   EG      a face in the fewest turns, the rest by the algorithm of CLL,
- *           EG-1 or EG-2 that the face left
- *           (both: by a PBL where the top is one colour already).
+ *           EG-1 or EG-2 that the face left — or by LEG-1's, another
+ *           algorithm for an EG-1 position
+ *           (both: by a PBL where the top is one colour already);
+ *   TCLL    a layer but for one corner, twisted in its place, in the
+ *           fewest turns, the rest by a TCLL algorithm.
  *
  * A line is one way to the first side and the best there is after it. The
  * first sides are all of cubecore's for each colour, up to two turns longer
@@ -23,17 +26,25 @@
 
 import { FACES, type Face, type Frame, IDENTITY_FRAME, type Move, type State, applyMoves, formatAlg, isPocketSolved, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { type PocketAlgUse, pocketGoalSolutions, pocketOrientWith, pocketOriented, pocketSolveWith } from "@wodzik/cubecore/solve";
-import { type PocketStepCase, type PocketStepSet, pocketCasesAt, pocketCasesEdits, pocketOrientCases, pocketSetLabel } from "./pocketSolveSteps";
+import { type PocketSet, isTwistedLayerSet } from "./pocketSets";
+import { type PocketSetCase, pocketCasesAt, pocketCasesEdits, pocketOrientCases, pocketSetLabel } from "./pocketSolveSteps";
 
-export type PocketMethod = "ortega" | "cll" | "eg";
-export const POCKET_METHODS: readonly PocketMethod[] = ["ortega", "cll", "eg"];
-export const POCKET_METHOD_LABEL: Record<PocketMethod, string> = { ortega: "Ortega", cll: "CLL", eg: "EG" };
+export type PocketMethod = "ortega" | "cll" | "eg" | "tcll";
+export const POCKET_METHODS: readonly PocketMethod[] = ["ortega", "cll", "eg", "tcll"];
+export const POCKET_METHOD_LABEL: Record<PocketMethod, string> = { ortega: "Ortega", cll: "CLL", eg: "EG", tcll: "TCLL" };
+/** What a method's first step makes (cubecore's goal) and what the step is called. */
+const FIRST: Record<PocketMethod, { goal: "face" | "layer" | "twisted"; label: string }> = {
+  ortega: { goal: "face", label: "Face" },
+  cll: { goal: "layer", label: "Layer" },
+  eg: { goal: "face", label: "Face" },
+  tcll: { goal: "twisted", label: "Twisted layer" },
+};
 
 export interface PocketLineRow {
   label: string;
   moves: Move[];
   /** The case the row's algorithm is of. */
-  case?: PocketStepCase;
+  case?: PocketSetCase;
   /** Said beside the moves. */
   detail?: string;
   /** The algorithm is not the case's default one: another on the user's list, shorter here. */
@@ -244,7 +255,7 @@ function lastTurn(state: State): PocketLineRow | null | undefined {
 }
 
 /** The ways a position is finished by one algorithm of these sets — each algorithm the user has for a case that fits — or by a last turn. */
-function solvings(state: State, sets: readonly PocketStepSet[], face: Face): Finish[] {
+function solvings(state: State, sets: readonly PocketSet[], face: Face): Finish[] {
   const left = lastTurn(state);
   if (left !== undefined) return [left ? oneRow(left) : NOTHING];
   const hits = pocketCasesAt(state, sets);
@@ -252,8 +263,8 @@ function solvings(state: State, sets: readonly PocketStepSet[], face: Face): Fin
   const ways = (over: boolean): Finish[] => {
     const out: Finish[] = [];
     for (const hit of hits) {
-      // Over the first side; a PBL, which is of both faces, over either.
-      const down = over ? (hit.case.set === "2x2-ortega-pbl" ? [face, across] : [face]) : undefined;
+      // Over the first side; a PBL, which is of both faces, over either. (A twisted layer is no side of one colour to hold down: its algorithm solves the position held the one way it does.)
+      const down = over && !isTwistedLayerSet(hit.case.set) ? (hit.case.set === "2x2-ortega-pbl" ? [face, across] : [face]) : undefined;
       for (const [i, alg] of hit.algs.entries()) {
         const use = pocketSolveWith(state, pocketAlgCore(alg), down);
         if (!use) continue;
@@ -306,9 +317,11 @@ interface Pick {
   meets: boolean;
 }
 
-const SETS_AFTER: Record<Exclude<PocketMethod, "ortega">, readonly PocketStepSet[]> = {
+const SETS_AFTER: Record<Exclude<PocketMethod, "ortega">, readonly PocketSet[]> = {
   cll: ["2x2-cll", "2x2-ortega-pbl"],
-  eg: ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-ortega-pbl"],
+  // (LEG-1 after EG-1: of two algorithms as short for a position, EG-1's is the line's.)
+  eg: ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-ortega-pbl"],
+  tcll: ["2x2-tcll-plus", "2x2-tcll-minus"],
 };
 
 /** The ways the method finishes a position with its first side made (in R, U and F turns: the cube as it was held). */
@@ -376,12 +389,12 @@ function finishesOf(state: State, method: PocketMethod, face: Face): Finish[] {
 }
 
 function linesOf(start: State, method: PocketMethod, face: Face): PocketLine[] {
-  const goal = method === "cll" ? "layer" : "face";
+  const { goal, label } = FIRST[method];
   const out: PocketLine[] = [];
   for (const first of pocketGoalSolutions(start, goal, face, Infinity, POCKET_FIRST_EXTRA)) {
     const pick = best(finishesOf(applyMoves(start, first), method, face), first);
     if (!pick) continue;
-    const side: PocketLineRow = { label: goal === "layer" ? "Layer" : "Face", moves: first, ...(!first.length && { detail: "made already" }), ...(pick.meets && { joinsNext: true }) };
+    const side: PocketLineRow = { label, moves: first, ...(!first.length && { detail: "made already" }), ...(pick.meets && { joinsNext: true }) };
     const rows = pick.meets ? [side, { ...pick.way.rows[0]!, joinsLast: true }, ...pick.way.rows.slice(1)] : [side, ...pick.way.rows];
     out.push({ method, face, faces: [face], rows, length: pick.length, first: first.length });
   }

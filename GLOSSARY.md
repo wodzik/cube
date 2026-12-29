@@ -48,7 +48,13 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   the **first side** in one colour and the best there is after it by the
   cases of the user's sets. Its length is its turns of faces as written,
   but a **meeting turn** is one turn; a first side that is of two colours
-  at once, finished the same way, makes one line of both.
+  at once, finished the same way, makes one line of both. The methods:
+  Ortega, CLL, EG (a face, then CLL, EG-1 or EG-2 — or LEG-1's algorithm
+  for an EG-1 position where it is shorter) and TCLL, whose first side is a
+  **twisted layer**.
+- **Twisted layer** — a 2x2's layer but for one corner, which is in its
+  place turned a third either way: TCLL's first step. Its colour is its
+  other three corners'.
 - **Meeting turn** — the turn that ends one step of a line and the turn that
   begins the next, where they are of one face on the cube: one turn (none,
   where they undo each other — the turns behind them meet then in their
@@ -72,11 +78,14 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **LEG-1** — EG-1's cases with algorithms of their own: done with the
   layer's two corners that are right on the left, not at the back. A set
   beside EG-1, of the same positions: in a solve's steps (below) such a
-  position is the EG-1 case, whichever algorithm it was done by.
+  position is the EG-1 case, whichever algorithm it was done by (a LEG-1
+  algorithm's turns are no detour there); a line of Analyze says LEG-1
+  where it goes by its algorithm.
 - **TCLL** — as CLL, with one corner of the bottom layer twisted where it
   sits: the algorithm turns it right with the top. Two sets, by the way it
-  is twisted: **TCLL+** and **TCLL−** (43 cases each). Its first step is no
-  side of one colour, so a solve's steps (below) don't tell it yet.
+  is twisted: **TCLL+** and **TCLL−** (43 cases each). Its first step is a
+  **twisted layer**, no side of one colour: Analyze goes by it, a solve's
+  steps (below) don't tell it.
 - **Step of a 2x2 solve** — what a 2x2 solve is divided into, told from its
   moves with no method asked for: the **first side** (a face, or a whole
   layer), then **the rest** in one go — or **top one colour** and **corners

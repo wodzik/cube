@@ -167,6 +167,22 @@ describe("the steps of a 2x2 solve", () => {
     expect(POCKET_STEP_SETS.map((s) => s.id)).toEqual(["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"]);
   });
 
+  it("a step by a LEG-1 algorithm far longer than its EG-1 case's is no detour: the case's algorithms are LEG-1's of the position too", () => {
+    const eg1 = caseList("2x2-eg1").cases();
+    let longer = 0;
+    for (const c of caseList("2x2-leg1").cases())
+      for (const v of c.algList) {
+        const step = pocketSolveSteps(solveOf([v.alg.replace(/[()]/g, "")]))!.steps.at(-1)!;
+        expect(step.case?.set, `${c.name} ${v.alg}`).toBe("2x2-eg1");
+        expect(isPocketDetour(step), `${c.name} ${v.alg}`).toBe(false);
+        if (step.own >= step.case!.length + 4) longer++;
+      }
+    expect(longer).toBeGreaterThan(0);
+    // A step that long by no algorithm of either set still is one.
+    const as1 = eg1.find((c) => c.name === "AS 1")!;
+    expect(isPocketDetour({ case: { set: "2x2-eg1", name: as1.name, length: 6 }, own: 17 })).toBe(true);
+  });
+
   it("a 3x3 solve, or one with no moves, has none", () => {
     expect(pocketSolveSteps({ ...solveOf([LAYER, SUNE]), puzzle: undefined })).toBeNull();
     expect(pocketSolveSteps({ ...solveOf([LAYER, SUNE]), id: "none", moves: [] })).toBeNull();

@@ -2,7 +2,8 @@ import { describe, expect, it, setDefaultTimeout } from "bun:test";
 import { FACES, IDENTITY_FRAME, applyMoves, formatAlg, isPocketSolved, parseAlg, pocketFacelets, solvedState, toFaceTurns } from "@wodzik/cubecore/core";
 import { pocketGoalDistance, pocketGoalDone, pocketGoalSolutions, pocketOrientWith, pocketOriented, pocketScramble, pocketSolveWith, solvePocket } from "@wodzik/cubecore/solve";
 import { POCKET_FIRST_EXTRA, POCKET_METHODS, pocketAlgCore, pocketLineLength, pocketLines, pocketRowText, type PocketLine } from "./pocketAnalysis";
-import { pocketCasesAt, pocketOrientCases, type PocketStepSet } from "./pocketSolveSteps";
+import { pocketCasesAt, pocketOrientCases } from "./pocketSolveSteps";
+import { type PocketSet, isTwistedLayerSet } from "./pocketSets";
 import { caseList } from "../services/caseList";
 import { getDefaultVariant } from "./algGroupConfig";
 
@@ -23,7 +24,7 @@ describe("a 2x2 scramble by method", () => {
       const start = applyMoves(solvedState(), scramble);
       for (const method of POCKET_METHODS) {
         const lines = pocketLines(scramble, method);
-        const goal = method === "cll" ? "layer" : "face";
+        const goal = method === "cll" ? "layer" : method === "tcll" ? "twisted" : "face";
         expect([...new Set(lines.flatMap((l) => l.faces))].sort()).toEqual([...FACES].sort());
         for (const l of lines) expect(l.faces[0]).toBe(l.face);
         expect(lines.map((l) => l.length)).toEqual(lines.map((l) => l.length).sort((a, b) => a - b));
@@ -37,7 +38,7 @@ describe("a 2x2 scramble by method", () => {
         for (const line of lines) {
           expect(isPocketSolved(applyMoves(start, line.rows.flatMap((r) => r.moves)))).toBe(true);
           expect(line.length).toBeGreaterThanOrEqual(solvePocket(start).length);
-          expect(line.rows[0]!.label).toBe(method === "cll" ? "Layer" : "Face");
+          expect(line.rows[0]!.label).toBe(method === "cll" ? "Layer" : method === "tcll" ? "Twisted layer" : "Face");
           // The first side is made in the line's colour, in no more than two turns over the fewest there are to it.
           const made = applyMoves(start, line.rows[0]!.moves);
           expect(pocketGoalDone(made, goal, line.face)).toBe(true);
@@ -92,7 +93,7 @@ describe("a 2x2 scramble by method", () => {
     }
   });
 
-  it("the steps are the method's: Ortega's OLL then PBL, CLL's one algorithm of CLL, EG's one of its three sets", () => {
+  it("the steps are the method's: Ortega's OLL then PBL, CLL's one algorithm of CLL, EG's one of its sets (LEG-1's among them), TCLL's one of its two", () => {
     const random = seeded(11);
     const seen = new Set<string>();
     for (let i = 0; i < 25; i++) {
@@ -103,11 +104,14 @@ describe("a 2x2 scramble by method", () => {
           for (const s of sets) seen.add(s);
           if (method === "ortega") expect(sets.every((s) => s === "2x2-ortega-oll" || s === "2x2-ortega-pbl" || s === "turn")).toBe(true);
           if (method === "cll") expect(sets.every((s) => s === "2x2-cll" || s === "2x2-ortega-pbl" || s === "turn")).toBe(true);
-          if (method === "eg") expect(sets.every((s) => s !== "2x2-ortega-oll")).toBe(true);
+          if (method === "eg") expect(sets.every((s) => s !== "2x2-ortega-oll" && !isTwistedLayerSet(s))).toBe(true);
+          // (A layer with a corner twisted is never a turn from solved: always its algorithm.)
+          if (method === "tcll") expect(sets.length === 1 && isTwistedLayerSet(sets[0]!)).toBe(true);
+          if (method !== "eg") expect(sets.includes("2x2-leg1")).toBe(false);
           if (method !== "ortega") expect(sets.filter((s) => s !== "turn").length).toBeLessThanOrEqual(1);
         }
     }
-    for (const set of ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"]) expect(seen.has(set)).toBe(true);
+    for (const set of ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus"]) expect(seen.has(set)).toBe(true);
   });
 
   it("a cube with a layer made and a Sune left: CLL's line is the Sune, no first step", () => {
@@ -171,12 +175,68 @@ describe("a 2x2 scramble by method", () => {
 
   it("one turn from solved, whichever side's: the line is that turn", () => {
     for (const turn of ["R", "F2", "U'"])
-      for (const method of POCKET_METHODS) {
+      // (Not TCLL: its first step is a layer with a corner twisted, which a cube a turn from solved has to be taken apart for.)
+      for (const method of POCKET_METHODS.filter((m) => m !== "tcll")) {
         const [best] = pocketLines(turn, method);
         expect(best!.length).toBe(1);
         // (Over the side the turn leaves whole, the first side is made already and the turn is the last.)
         expect(pocketLines(turn, method).some((l) => l.length === 1 && l.rows[0]!.moves.length === 0 && l.rows[1]?.label === "Last turn")).toBe(true);
       }
+  });
+
+  it("TCLL: the first step leaves a layer but for a corner twisted in its place, and the algorithm is of the set that corner's twist is", () => {
+    // What TCLL+ Hammer 1 solves: no first step, the line is that algorithm (or another of the case as short).
+    const hammer = getDefaultVariant(caseList("2x2-tcll-plus").cases()[0]!)!.alg.replace(/[()]/g, "");
+    const at = formatAlg(parseAlg(hammer).reverse().map((m) => ({ ...m, amount: -m.amount as typeof m.amount })));
+    const [best] = pocketLines(at, "tcll");
+    expect(best!.rows[0]).toMatchObject({ moves: [], detail: "made already" });
+    expect(best!.rows[1]!.case).toMatchObject({ set: "2x2-tcll-plus", name: caseList("2x2-tcll-plus").cases()[0]!.name });
+    expect(best!.length).toBeLessThanOrEqual(parseAlg(hammer).length);
+    // A cube a turn from solved has no layer twisted: the method takes it apart first.
+    const far = pocketLines("R", "tcll");
+    expect(far.length).toBeGreaterThan(0);
+    for (const l of far) {
+      expect(l.first).toBeGreaterThan(0);
+      expect(isPocketSolved(applyMoves(applyMoves(solvedState(), "R"), l.rows.flatMap((r) => r.moves)))).toBe(true);
+    }
+  });
+
+  it("EG with LEG-1: every EG-1 position has its LEG-1 case, and the line is by whichever set's algorithm is shorter there (as short: the default one, EG-1's first)", () => {
+    const random = seeded(77);
+    let leg = 0;
+    let eg1 = 0;
+    for (let i = 0; i < 6; i++) {
+      const scramble = formatAlg(pocketScramble({ random }).moves);
+      const start = applyMoves(solvedState(), scramble);
+      for (const line of pocketLines(scramble, "eg")) {
+        const row = line.rows[1];
+        if (row?.case?.set !== "2x2-leg1" && row?.case?.set !== "2x2-eg1") continue;
+        const state = applyMoves(start, line.rows[0]!.moves);
+        // The shortest line by each of the two sets' algorithms for the position, over the first side.
+        const least = (set: PocketSet) =>
+          Math.min(
+            ...pocketCasesAt(state, [set]).flatMap((hit) =>
+              hit.algs.flatMap((alg) => {
+                const use = pocketSolveWith(state, pocketAlgCore(alg), [line.face]);
+                return use ? [pocketLineLength([line.rows[0]!.moves, [...use.hold, ...use.top, ...use.alg, ...use.last]])] : [];
+              }),
+            ),
+          );
+        expect(pocketCasesAt(state, ["2x2-leg1"]).length, scramble).toBeGreaterThan(0);
+        expect(line.length, scramble).toBe(Math.min(least("2x2-leg1"), least("2x2-eg1")));
+        if (row.case.set === "2x2-leg1") {
+          expect(least("2x2-leg1"), scramble).toBeLessThanOrEqual(least("2x2-eg1"));
+          // As short by EG-1's: only where that is by an algorithm that isn't its case's default, and LEG-1's is by its default.
+          if (least("2x2-leg1") === least("2x2-eg1")) expect(row.other).toBeUndefined();
+          leg++;
+        } else {
+          expect(least("2x2-eg1"), scramble).toBeLessThanOrEqual(least("2x2-leg1"));
+          eg1++;
+        }
+      }
+    }
+    expect(leg).toBeGreaterThan(50);
+    expect(eg1).toBeGreaterThan(50);
   });
 
   it("not a scramble: it says so", () => {
@@ -204,8 +264,8 @@ describe("a 2x2 scramble by method", () => {
             met++;
             if ((turns[at - 1]!.amount + turns[at]!.amount) % 4 === 0) undone++;
           }
-          // Without the brackets, the moves as they are.
-          expect(text.join(" ").replace(/[()]/g, "")).toBe(line.rows.map((r) => formatAlg(r.moves)).filter(Boolean).join(" "));
+          // Without the brackets, the moves as they are. (A first side made already is a row of no moves.)
+          expect(text.filter(Boolean).join(" ").replace(/[()]/g, "")).toBe(line.rows.map((r) => formatAlg(r.moves)).filter(Boolean).join(" "));
         }
     }
     expect(met).toBeGreaterThan(500);
@@ -240,14 +300,14 @@ describe("a 2x2 scramble by method", () => {
     const across = (face: string) => FACES[(FACES.indexOf(face as (typeof FACES)[number]) + 3) % 6]!;
     type Way = { rows: ReturnType<typeof parseAlg>[]; other: number };
     /** Every way to solve a position by one algorithm of the sets (or the turn that is left), tried one by one. */
-    const solved = (state: ReturnType<typeof solvedState>, sets: readonly PocketStepSet[], face: string): Way[] => {
+    const solved = (state: ReturnType<typeof solvedState>, sets: readonly PocketSet[], face: string): Way[] => {
       if (isPocketSolved(state)) return [{ rows: [], other: 0 }];
       const turn = ["R", "R2", "R'", "U", "U2", "U'", "F", "F2", "F'"].find((t) => isPocketSolved(applyMoves(state, t)));
       if (turn) return [{ rows: [parseAlg(turn)], other: 0 }];
       const out: Way[] = [];
       for (const hit of pocketCasesAt(state, sets))
         for (const [i, alg] of hit.algs.entries()) {
-          const use = pocketSolveWith(state, pocketAlgCore(alg), hit.case.set === "2x2-ortega-pbl" ? [face, across(face)] : [face]);
+          const use = pocketSolveWith(state, pocketAlgCore(alg), isTwistedLayerSet(hit.case.set) ? undefined : hit.case.set === "2x2-ortega-pbl" ? [face, across(face)] : [face]);
           if (use) out.push({ rows: [[...use.hold, ...use.top, ...use.alg, ...use.last]], other: i > 0 ? 1 : 0 });
         }
       return out;
@@ -263,7 +323,8 @@ describe("a 2x2 scramble by method", () => {
           const first = line.rows[0]!.moves;
           const state = applyMoves(start, first);
           let ways: Way[];
-          if (method !== "ortega") ways = solved(state, method === "cll" ? ["2x2-cll", "2x2-ortega-pbl"] : ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-ortega-pbl"], line.face);
+          if (method === "tcll") ways = solved(state, ["2x2-tcll-plus", "2x2-tcll-minus"], line.face);
+          else if (method !== "ortega") ways = solved(state, method === "cll" ? ["2x2-cll", "2x2-ortega-pbl"] : ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-ortega-pbl"], line.face);
           else if (pocketOriented(state, [line.face])) ways = solved(state, ["2x2-ortega-pbl"], line.face);
           else {
             ways = [];
@@ -286,7 +347,7 @@ describe("a 2x2 scramble by method", () => {
           checked++;
         }
     }
-    expect(checked).toBeGreaterThan(1500);
+    expect(checked).toBeGreaterThan(2500);
     expect(tied).toBeGreaterThan(20);
   }, 120_000);
 

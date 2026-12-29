@@ -11,6 +11,7 @@ import { useCostWeights } from "../hooks/useCostWeights";
 import { useTurningHand } from "../hooks/useTurningHand";
 import { type TurningHand, formatCost } from "../logic/algCost";
 import { type PocketCaseWay, type PocketSolveStep, type PocketStepSet, POCKET_STEP_LABEL, isPocketDetour, pocketCaseWays, pocketSetLabel, pocketSolveSteps } from "../logic/pocketSolveSteps";
+import type { PocketSet } from "../logic/pocketSets";
 import { getGroupMeta, resolveDisplayConfig, resolveStickeringProps } from "../services/algGroupRegistry";
 import { caseList } from "../services/caseList";
 import { openDrill } from "../services/drillNav";
@@ -19,7 +20,7 @@ import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
 
 const sec = (ms: number) => (ms / 1000).toFixed(2);
 
-export function PocketCasePicture({ set, name, className = "size-12" }: { set: PocketStepSet; name: string; className?: string }) {
+export function PocketCasePicture({ set, name, className = "size-12" }: { set: PocketSet; name: string; className?: string }) {
   const kase = caseList(set)
     .cases()
     .find((c) => c.name === name);

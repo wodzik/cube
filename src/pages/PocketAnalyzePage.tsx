@@ -1,6 +1,6 @@
 /**
- * Analyze on a 2x2 — a scramble the ways a solver could go, by Ortega, CLL
- * and EG (logic/pocketAnalysis): every first side there is in each of the
+ * Analyze on a 2x2 — a scramble the ways a solver could go, by Ortega, CLL,
+ * EG and TCLL (logic/pocketAnalysis): every first side there is in each of the
  * six colours (up to two turns longer than the colour's shortest), then the
  * cases your sets have for what it leaves, by the algorithm of yours that
  * is shortest there. Each method's lines are listed shortest first, with
@@ -40,7 +40,8 @@ const COLOUR: Record<Face, [string, string]> = {
 const METHOD_HINT: Record<PocketMethod, string> = {
   ortega: "A face, the top one colour (OLL), the corners home (PBL)",
   cll: "A layer, the rest in one algorithm",
-  eg: "A face, the rest in one algorithm (CLL, EG-1 or EG-2)",
+  eg: "A face, the rest in one algorithm (CLL, EG-1 or EG-2; LEG-1 where its algorithm is shorter)",
+  tcll: "A layer with one corner twisted in its place, the rest in one algorithm (TCLL+ or TCLL−)",
 };
 
 interface Analysed {
@@ -52,7 +53,9 @@ interface Analysed {
 const turnsOf = (moves: readonly Move[]) => moves.filter((m) => !"xyz".includes(m.family)).length;
 /** How many lines are listed at first, and how many more each time more are asked for. */
 const LISTED = 10;
-const NONE: Record<PocketMethod, number | null> = { ortega: null, cll: null, eg: null };
+const NONE: Record<PocketMethod, number | null> = { ortega: null, cll: null, eg: null, tcll: null };
+/** "turns", or "turn" of one. */
+const turnsWord = (n: number) => (n === 1 ? "turn" : "turns");
 
 export default function PocketAnalyzePage({ request }: { request?: AnalyzeRequest | null }) {
   const [scramble, setScramble] = useState(request?.scramble ?? "");
@@ -212,7 +215,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                   <>
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="text-lg font-mono tabular-nums font-bold text-white">
-                        {line.length} <span className="text-xs font-normal text-gray-500">turns</span>
+                        {line.length} <span className="text-xs font-normal text-gray-500">{turnsWord(line.length)}</span>
                       </span>
                       <span className="text-xs text-gray-500">
                         first side{" "}
@@ -286,7 +289,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                           setListed(LISTED);
                         }}
                         aria-pressed={narrowed === c.face}
-                        aria-label={`First side ${COLOUR[c.face][0]}: ${c.best} turns at the shortest`}
+                        aria-label={`First side ${COLOUR[c.face][0]}: ${c.best} ${turnsWord(c.best ?? 0)} at the shortest`}
                         className={`flex items-center gap-1.5 min-h-6 px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums ${narrowed === c.face ? "bg-white/[0.08] text-white" : "text-gray-500 hover:text-gray-300"}`}
                         title={`Only lines with the ${COLOUR[c.face][0].toLowerCase()} side first`}
                       >
@@ -305,7 +308,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
                       >
                         <span className="mt-1 size-2.5 rounded-sm shrink-0" style={{ background: COLOUR[shownIn(l)][1] }} aria-hidden />
                         <span className="sr-only">
-                          First side {l.faces.map((f) => COLOUR[f][0]).join(" and ")}, {l.length} turns{l.rows.some((r) => r.other) ? ", by an algorithm that is not your default" : ""}:
+                          First side {l.faces.map((f) => COLOUR[f][0]).join(" and ")}, {l.length} {turnsWord(l.length)}{l.rows.some((r) => r.other) ? ", by an algorithm that is not your default" : ""}:
                         </span>
                         <span className="w-5 shrink-0 text-right text-xs font-mono tabular-nums font-bold text-white">{l.length}</span>
                         <span className="flex-1 min-w-0 font-mono text-[11px] text-gray-300 break-words">
@@ -356,7 +359,7 @@ export default function PocketAnalyzePage({ request }: { request?: AnalyzeReques
               </div>
               {line && (
                 <p className="text-xs text-gray-400 text-center">
-                  <span className="font-semibold text-gray-200">{POCKET_METHOD_LABEL[method]}</span> · {COLOUR[shownIn(line)][0]} · {line.length} turns
+                  <span className="font-semibold text-gray-200">{POCKET_METHOD_LABEL[method]}</span> · {COLOUR[shownIn(line)][0]} · {line.length} {turnsWord(line.length)}
                 </p>
               )}
               <p className="text-[11px] text-gray-600 font-mono text-center break-words px-2 max-w-full">{text}</p>
