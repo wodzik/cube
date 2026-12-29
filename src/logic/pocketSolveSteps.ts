@@ -35,11 +35,15 @@ export const POCKET_STEP_SETS = POCKET_SETS;
 export type PocketStepSet = PocketSet;
 export { pocketSetLabel };
 
-/** The sets a step's case is looked for in, in order. */
+/**
+ * The sets a step's case is looked for in, in order. (TCLL is in none: its case begins from a layer with a corner
+ * twisted, which is no first side to cubecore's steps — a solve by it has no step that ends there. LEG-1's cases
+ * are EG-1's positions: EG-1 first, where the turns made don't say which.)
+ */
 const SETS_OF: Record<Exclude<PocketStepId, "side">, readonly PocketStepSet[]> = {
   orient: ["2x2-ortega-oll"],
   permute: ["2x2-ortega-pbl"],
-  last: ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-ortega-pbl"],
+  last: ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-ortega-pbl"],
 };
 
 export const POCKET_STEP_LABEL: Record<PocketStepId, string> = { side: "First side", orient: "Top one colour", permute: "Corners home", last: "The rest" };

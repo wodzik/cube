@@ -1,7 +1,7 @@
 /**
  * Versus "Cases" rounds on a 2x2: one case of an algorithm set on every
- * screen — CLL, EG-1, EG-2 or Ortega PBL, the sets whose case is done when
- * the cube is solved. Seen from a random side (an AUF before it), bottom
+ * screen — CLL, EG-1, EG-2, LEG-1, TCLL or Ortega PBL, the sets whose case is
+ * done when the cube is solved. Seen from a random side (an AUF before it), bottom
  * colour down; each player's moves are played onto it, the first to solve it
  * wins. (Ortega OLL is not here: its step ends with the top oriented, which
  * needs 2x2 case recognition — ADR 15.)
@@ -17,7 +17,7 @@ import { frameForBottom } from "./trainerCatalog";
 import type { VersusCase } from "./versusCases";
 
 /** The sets a 2x2 case can come from, in the picker's order. */
-const SET_IDS = ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-ortega-pbl"] as const satisfies readonly PocketSet[];
+const SET_IDS = ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus", "2x2-ortega-pbl"] as const satisfies readonly PocketSet[];
 export type PocketSetId = (typeof SET_IDS)[number];
 export const VERSUS_POCKET_SETS: readonly { id: PocketSetId; label: string }[] = SET_IDS.map((id) => ({ id, label: pocketSetLabel(id) }));
 

@@ -24,6 +24,7 @@
  * cube, and the attempt ends when the step is done on it.
  */
 
+import { pocketSetSource } from "../logic/pocketSets";
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1015,6 +1016,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           />
         }
       />
+      {builtInList && pocketSetSource(group) && <p className="px-4 pb-3 text-xs text-gray-500">Algorithms: {pocketSetSource(group)}</p>}
 
       {openUsed !== null && isAlgorithmSet(group) && (
         <CaseAlgorithmsModal

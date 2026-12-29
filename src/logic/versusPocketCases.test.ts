@@ -28,8 +28,8 @@ describe("versus 2x2 cases", () => {
     for (const set of VERSUS_POCKET_SETS.filter((s) => s.id !== "2x2-ortega-pbl")) {
       for (const c of caseList(set.id).cases()) {
         const s = pocketCaseState(getDefaultVariant(c)!.alg, "U");
-        // The D face's four corner stickers (27, 29, 33, 35) are D's.
-        expect([27, 29, 33, 35].every((i) => Math.floor(s[i] / 9) === 3)).toBe(true);
+        // The D face's four corner stickers (27, 29, 33, 35) are D's — but for the corner TCLL has twisted.
+        expect([27, 29, 33, 35].filter((i) => Math.floor(s[i] / 9) === 3).length).toBe(set.id.startsWith("2x2-tcll") ? 3 : 4);
       }
     }
   });
@@ -41,7 +41,7 @@ describe("versus 2x2 cases", () => {
         for (const v of c.algList) {
           if (/^[xz]/.test(v.alg.trim())) tilting++;
           const s = pocketCaseState(v.alg, "U2");
-          expect([27, 29, 33, 35].every((i) => Math.floor(s[i] / 9) === 3)).toBe(true);
+          expect([27, 29, 33, 35].filter((i) => Math.floor(s[i] / 9) === 3).length).toBe(set.id.startsWith("2x2-tcll") ? 3 : 4);
           expect(isPocketSolved(applyMoves(applyMoves(s, "U2"), v.alg))).toBe(true);
         }
       }

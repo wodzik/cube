@@ -454,6 +454,10 @@ const BUILT_IN_SEED: { id: string; name: string; displayConfig: DisplayConfig; c
   { id: "2x2-cll", name: "CLL", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "2x2-eg1", name: "EG-1", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "2x2-eg2", name: "EG-2", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  // (best2x2algs.com, scripts/import-best2x2algs.ts.)
+  { id: "2x2-leg1", name: "LEG-1", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  { id: "2x2-tcll-plus", name: "TCLL+", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
+  { id: "2x2-tcll-minus", name: "TCLL−", category: "2x2", displayConfig: { stickering: { kind: "named", value: "full" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "oll", name: "OLL", category: "CFOP", displayConfig: { stickering: { kind: "named", value: "OLL" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   { id: "pll", name: "PLL", category: "CFOP", displayConfig: { stickering: { kind: "named", value: "PLL" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   // COLL solves LL corner orientation+permutation together — full-info PLL-style stickering (same reason PLL needs it: permutation matters, not just orientation).
@@ -634,6 +638,9 @@ const BUILT_IN_ORDER = [
   "2x2-cll",
   "2x2-eg1",
   "2x2-eg2",
+  "2x2-leg1",
+  "2x2-tcll-plus",
+  "2x2-tcll-minus",
   "f2l",
   "oll",
   "pll",

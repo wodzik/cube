@@ -1,7 +1,7 @@
 /**
  * Recognition on a 2x2 (GLOSSARY): naming a case of an algorithm set from a
  * picture, nothing turned. A mode per set — Ortega OLL, Ortega PBL, CLL, EG-1,
- * EG-2. A case is named among the selected ones of its shape (CLL and EG: the
+ * EG-2, LEG-1, TCLL+, TCLL−. A case is named among the selected ones of its shape (CLL and EG: the
  * top's — Sune, Pi, L…; the Ortega sets are one shape each), and among at
  * least two.
  *

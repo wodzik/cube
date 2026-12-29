@@ -4,6 +4,9 @@ import { pocketPictureSetup, pocketSetup, puzzleOf, puzzleSolved, samePosition, 
 import eg1 from "../algs/2x2/eg1.json";
 import cll from "../algs/2x2/cll.json";
 import eg2 from "../algs/2x2/eg2.json";
+import leg1 from "../algs/2x2/leg1.json";
+import tcllPlus from "../algs/2x2/tcll-plus.json";
+import tcllMinus from "../algs/2x2/tcll-minus.json";
 import ortegaOll from "../algs/2x2/ortega-oll.json";
 import ortegaPbl from "../algs/2x2/ortega-pbl.json";
 import { buildCaseSetupAlg } from "./moveParser";
@@ -30,8 +33,20 @@ describe("puzzle", () => {
   });
 
   test("every bundled 2x2 case is pictured with the bottom colour on the bottom", () => {
-    for (const set of [cll, eg1, eg2, ortegaOll, ortegaPbl])
+    for (const set of [cll, eg1, eg2, leg1, ortegaOll, ortegaPbl])
       for (const c of set) for (const v of c.algList) expect(bottom(pocketPictureSetup(v.alg))).toBe("DDDD");
+  });
+
+  test("a TCLL case has a corner of its layer twisted where it sits: pictured with the layer's three other stickers down", () => {
+    let tilting = 0;
+    for (const set of [tcllPlus, tcllMinus])
+      for (const c of set)
+        for (const v of c.algList) {
+          if (/[xz]/.test(v.alg)) tilting++;
+          expect([...bottom(pocketPictureSetup(v.alg))].filter((sticker) => sticker === "D").length, `${c.name} ${v.alg}`).toBe(3);
+        }
+    // (Some of its algorithms turn the cube over: those too.)
+    expect(tilting).toBeGreaterThan(0);
   });
 
   test("a practice setup follows the algorithm's own first turn of the cube: tilted when it starts with one", () => {

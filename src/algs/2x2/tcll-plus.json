@@ -1,0 +1,1170 @@
+[
+  {
+    "name": "Hammer 1",
+    "category": "Hammer",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R' F R F' R' F R F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U R U2 R' U2 R2 U R2 U' R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' U R2 U' R2 U R2 U2 R' U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U R U R' U' R U2 R' U' R U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Hammer 2",
+    "category": "Hammer",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y' R' U2 R U' F R' F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U F R' F' R U R U2 R' U R U' R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U F R' F' U' R U' R U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U R' F R U' R2 U R2 U' R2 F",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "U' F' U2 R U2 R' U2 R' F R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Hammer 3",
+    "category": "Hammer",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y' U R' U' R U' R2 F R F' R",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "F R' F' R2 U' R' U2 R U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "R U2 F R F' U R' U R U' R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "F2 R' F2 R2 U' R' U2 F",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "F R' F' R' U R2 U' R2",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Hammer 4",
+    "category": "Hammer",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 R' F' R U2 R U R' F2",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y U2 F R U R' U R' F R F2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "R U R' F R' F' R U F R' F' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y' U' R' U R' F R F' R U' R' U' R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Hammer 5",
+    "category": "Hammer",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U R' U R U' R U' R2 F R2 F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 R' U R' U2 F R F' R U' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U R' F' R U2 R U' R2 F2 R F2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y F' R' F' R U R U R2 F' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "U R2 U' R2 U2 R U R' F R2 F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 6",
+        "alg": "U F' U R' F2 R2 U R' U' R' F R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 7",
+        "alg": "F R' F' R2 U2 R' U' F R' F' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 8",
+        "alg": "U F' U R U' R2 F2 R U' R' F R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Hammer 6",
+    "category": "Hammer",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y' U' R' U' R' F R F' R U R' U' R",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U R U R' F R F' R U R' U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U R U R' F R U R' y' R U' R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y' U2 R' U' F R' F' R2 U R' U' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "U' R U' R' U2 R' F R F' R U2 R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Spaceship 1",
+    "category": "Spaceship",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y' U2 R' U' R U R' U' R",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y' R U2 R' U2 R2 U' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U2 R2 U R' U R' U2 R' U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Spaceship 2",
+    "category": "Spaceship",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U R' F R F' R' F R U R U' R' F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U y F R U' R' U' R U' R' U F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U2 F' U R' F' R U' R' F' R F",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U R U' R U' R' F R' F' U' R U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Spaceship 3",
+    "category": "Spaceship",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U R U' R' U R2 U' R' F R' F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y' U' R U2 R' F R F' R' U2 R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Spaceship 4",
+    "category": "Spaceship",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U R U' R2 F R U R U' R' F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U R U' R' U2 R U' R' U' R' F R F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y R U R' U' R' F R2 U2 R' U F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y U' R U' R' F U' R' F2 R2 U' R' F",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Spaceship 5",
+    "category": "Spaceship",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U R U2 R' U R' F R F' R U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y U F2 R' F R U2 R U' R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Spaceship 6",
+    "category": "Spaceship",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 R U' R' F R F' R U R2 U' R U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 R' U' R U' R' F R F' R' F R' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U2 R' F2 R U' R' F2 R2 U R' F2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U R' F' R U2 R' F' R2 U R' F2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "y U2 R' F' R U F' R U2 R' U R U2 R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Stollery 1",
+    "category": "Stollery",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U R' U F' R U' R' F2",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y' U' R2 U' R2 U R' U2 R U2 R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U2 R' U2 R U2 R' U R2 U' R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U' R U R' U R2 U2 R' U' R U' R2",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Stollery 2",
+    "category": "Stollery",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 R' F R U' F' R U2 R' F2",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y' U2 R' F R2 F' R2 U' R U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' U2 R U' R' U F R F' R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "R U F R' F' U' R' U R U' R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "y' U2 R2 F' R U R U' R' F U' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 6",
+        "alg": "R2 F' U' R' U' R F R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 7",
+        "alg": "y' U' F U' R2 U' R2 U R' F'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Stollery 3",
+    "category": "Stollery",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U F R' F' R U2 R U R2 F R F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U R U' R' U' R U' R' U R' F R F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "R U R' U F R F' R U R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y' U2 R' U' R U R2 F R F' R U2 R' U R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "F R' F' R2 U2 R' U' R U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 6",
+        "alg": "U' R U' R' U' R U R' U R' F R F'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Stollery 4",
+    "category": "Stollery",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U R' F R' F' R U R U R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "R U R' F R' F' U' R U R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "R U R' F R U R' U' R' F' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y U2 F' R U R2 F' R2 U R' U R U2 R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "R U2 F' R U R' U' R' F",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Stollery 5",
+    "category": "Stollery",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' R2 F R F' U R U' R U' R2",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "R U' R2 F2 R F2 R' F2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' U' R' U2 R U R' U' R' F R F' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y U R' U' R U2 R' F2 R' F R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "y U2 R' F R U R U' R' F R' F R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Stollery 6",
+    "category": "Stollery",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R' U' F R F' U R2 U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' R' U R2 U' R2 U' F R F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' F' U F U' R2 U' R2 U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U' R2 U' R' U2 R U R' U' F R F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "y' R2 U' R U R' F R F' R U' R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel 1",
+    "category": "Pinwheel",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y' F' R U R U2 R2 F' U R F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y R U2 R' U2 R U2 R' F' R U R' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "R' U2 R U2 R' U2 R U' R U' R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "F' U R U' R2 F2 R y' R U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "F' U R U' R' U R' U' F2 U R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel 2",
+    "category": "Pinwheel",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y' R' U' R U R' U2 F R' F' R U R",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "R' F' U' F R2 U' R U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "R U F R' F' R2 U' R2 U' R U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "R F R F' R2 U2 R U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "R' F R2 U' R' U R U' R' F R U R' F'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel 3",
+    "category": "Pinwheel",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "F R F' U2 R U' R2 F R2 F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 R U' R2 y R U' R' U' R U' R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' U R' F2 R U' R' U2 R' F R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "F U F2 R' F R2 U' R' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "y U2 R2 U R' F R F' U2 R U' R2",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Two-Face 1",
+    "category": "Two-Face",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y' U R2 U' R2 U R' U R U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U R U R' U' R2 U R2 U' R2",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Two-Face 2",
+    "category": "Two-Face",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y' U R' U2 R' F R F' R",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "R' F2 R U' R U R' F2",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Two-Face 3",
+    "category": "Two-Face",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U' R' U F' R' F' R F",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y' R' F' U' F R U R' U' R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Two-Face 4",
+    "category": "Two-Face",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U R U R' U2 R' F R F' U R U2 R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' R' U R F R' F' R U' R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U' R' U R U' R U' F R F' R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Turtle 1",
+    "category": "Turtle",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U' R' U R U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y' R' U R' U2 R' U R' U R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U R U' R' U R U R' U' R U' R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Turtle 2",
+    "category": "Turtle",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y R U' R' F2 R U R' F' R' F R",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U F' R' F R2 U' R' F2 R U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U' R U R' F' R2 F' R2 F R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y U2 F U2 R U' R2 F R F2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "y R' F' R U F' R U R2 F R F' R U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 6",
+        "alg": "U2 x U2 R' F2 R F' R U' R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 7",
+        "alg": "U' R' U2 F2 R U R U' R2 F U' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 8",
+        "alg": "U2 R' U' F R' F' U R U' R U2 R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 9",
+        "alg": "F R' F' R U F R' F' R U R U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Turtle 3",
+    "category": "Turtle",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U F R' F' R U' R' F R F' R U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "R' F R2 U R' F' R U' R' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "R' F R F' R' U2 R' U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y U' R U R' F' R U R2 F' R2 U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Turtle 4",
+    "category": "Turtle",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 y' R' U' R U' F R2 F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 R' U R' F' U F U' R U2 R U2 R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Turtle 5",
+    "category": "Turtle",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 R' F R F' U2 R U2 R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "R U F R F' U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' U' R' U' R U2 F R' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y' F R U R U' R F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "y' F U' R' U R U R2 F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 6",
+        "alg": "y F U R U R' U F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 7",
+        "alg": "y R' F2 R U2 F' R U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Turtle 6",
+    "category": "Turtle",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 R U R2 F R F' U2 R U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y' U' R' U R U2 R' F R' F' R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U2 R' U F R F' R2 U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U2 F' R U2 R' F2 U2 R' F R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "R U' R2 F R2 U' R' U' R U R' F'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel Poser 1",
+    "category": "Pinwheel Poser",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' R2 F R2 F' R' U' F R F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y R U R' U' R U2 R' F' R U R' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' U2 R2 U R' U R U2 R' U R U' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U2 R U R' F R U R' F U' R U R' U' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "y F U' R2 U' R' F R' F2",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel Poser 2",
+    "category": "Pinwheel Poser",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' R' F R2 F' R U R' U2 R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' R' F R F' R' F R2 U R' U' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y U' R' F' R U R F' U' R' U' R2 U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel Poser 3",
+    "category": "Pinwheel Poser",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U R' U2 R' F R F' R U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' R' U2 R2 U' F R F' U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U' R U' R2 F R2 F' U' R' U' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y F' R U R' U2 R2 F R U' R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel Poser 4",
+    "category": "Pinwheel Poser",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y U2 F' R U R2 F' R",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' F2 R U R' U2 F",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' U' R2 F R F' U2 R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U2 R' F R F2 U' F",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel Poser 5",
+    "category": "Pinwheel Poser",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U' R2 F R F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y F U2 R' F R F2",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Pinwheel Poser 6",
+    "category": "Pinwheel Poser",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 F' U R' F2 R F",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' R F R2 F' U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U2 y' R' U2 R F R2 F'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Gun 1",
+    "category": "Gun",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U' R' U2 R U2 R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U R U2 R' F' R U' R' F2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "R U' R' U' R U' R' U2 R U' R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y' R' U R' U' R2 U R2",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "R2 U R2 U' R' U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 6",
+        "alg": "R2 U' R2 U2 R2 U R' U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Gun 2",
+    "category": "Gun",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "y U' F' R' F2 R F' R' F R2 U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 R' F' R2 U R' F' R U2 R' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "U F R' F' R2 U R' F R' F' R2 U R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U' F' U R U2 R' F U2 R' F R",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Gun 3",
+    "category": "Gun",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R' F R F' U R U' R'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U R U' R' F' U' F",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y R' F' R U F' R U R'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Gun 4",
+    "category": "Gun",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U' R' U R U2 R' F R' F' R",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "y U F' R U R2 F' R2 U R' U' R' F R F'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Gun 5",
+    "category": "Gun",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 R U R' U R U R2 F R F'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 R' F' R2 U' R2 F R U' F'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y' R2 F R F' R U R' U R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U2 R U' R' F R F' R U R' U2 R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "U2 R U' R2 F R2 U R' U' F'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "Gun 6",
+    "category": "Gun",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U R U2 R' F R F' R U R2",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 R F' U F R' U2 R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "y U F2 R' F R U' R U2 R'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "y U2 F R' F R F' U2 F'",
+        "isDefault": false
+      }
+    ]
+  }
+]

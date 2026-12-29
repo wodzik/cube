@@ -29,7 +29,8 @@ export const samePosition = (puzzle: Puzzle, a: State, b: State): boolean => (pu
 
 /** Whole-cube turns to try before a 2x2 case's setup: none first, then the tilts, then each with a y. */
 const HOLDS = ["", "y", "y2", "y'"].flatMap((y) => ["", "x2", "x", "x'", "z", "z'"].map((tilt) => [tilt, y].filter(Boolean).join(" "))).sort((a, b) => a.split(" ").length - b.split(" ").length);
-const BOTTOM = /^.{12}DDDD/; // (a facelet text's D face: its 13th to 16th letters)
+/** How many of the bottom's four stickers are the bottom colour (a facelet text's D face: its 13th to 16th letters). */
+const bottomOf = (facelets: string): number => [...facelets.slice(12, 16)].filter((c) => c === "D").length;
 
 /**
  * A 2x2 case's setup with the bottom colour on the bottom. A 2x2 has no
@@ -37,13 +38,17 @@ const BOTTOM = /^.{12}DDDD/; // (a facelet text's D face: its 13th to 16th lette
  * inverse, from a cube held the usual way, then shows the case tilted
  * (yellow where white belongs). This puts the whole-cube turn that
  * straightens it in front. Unchanged when it already is, or none does.
+ * A case with a corner of the bottom twisted where it sits (TCLL) has no
+ * such side: the three stickers the layer shows are put down then.
  */
 export function pocketSetup(setup: string): string {
   try {
-    for (const hold of HOLDS) {
+    const held = HOLDS.map((hold) => {
       const whole = [hold, setup].filter(Boolean).join(" ");
-      if (BOTTOM.test(pocketFacelets(applyMoves(solvedState(), whole)))) return whole;
-    }
+      return { whole, bottom: bottomOf(pocketFacelets(applyMoves(solvedState(), whole))) };
+    });
+    const hit = held.find((h) => h.bottom === 4) ?? held.find((h) => h.bottom === 3);
+    if (hit) return hit.whole;
   } catch {
     // not moves: left as it is
   }

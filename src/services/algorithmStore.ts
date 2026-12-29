@@ -36,6 +36,9 @@ import ortegaPblJson from "../algs/2x2/ortega-pbl.json";
 import cllJson from "../algs/2x2/cll.json";
 import eg1Json from "../algs/2x2/eg1.json";
 import eg2Json from "../algs/2x2/eg2.json";
+import leg1Json from "../algs/2x2/leg1.json";
+import tcllPlusJson from "../algs/2x2/tcll-plus.json";
+import tcllMinusJson from "../algs/2x2/tcll-minus.json";
 import { BLD_M2, BLD_OP_CORNERS, BLD_OP_EDGES, BLD_SWAPS } from "../algs/bld";
 
 function storageKey(group: AlgGroup): string {
@@ -131,6 +134,9 @@ const JSON_SOURCES: Record<AlgGroup, unknown> = {
   "2x2-cll": cllJson,
   "2x2-eg1": eg1Json,
   "2x2-eg2": eg2Json,
+  "2x2-leg1": leg1Json,
+  "2x2-tcll-plus": tcllPlusJson,
+  "2x2-tcll-minus": tcllMinusJson,
   "blind-swaps": BLD_SWAPS,
   "blind-op-edges": BLD_OP_EDGES,
   "blind-op-corners": BLD_OP_CORNERS,

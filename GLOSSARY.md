@@ -69,11 +69,18 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   and permuted in one algorithm (40 cases).
 - **EG-1**, **EG-2** — as CLL, with the bottom face made but its layer not
   solved: two neighbouring corners swapped (EG-1), or two opposite (EG-2).
+- **LEG-1** — EG-1's cases with algorithms of their own: done with the
+  layer's two corners that are right on the left, not at the back. A set
+  beside EG-1, of the same positions.
+- **TCLL** — as CLL, with one corner of the bottom layer twisted where it
+  sits: the algorithm turns it right with the top. Two sets, by the way it
+  is twisted: **TCLL+** and **TCLL−** (43 cases each). Its first step is no
+  side of one colour, so a solve's steps (below) don't tell it yet.
 - **Step of a 2x2 solve** — what a 2x2 solve is divided into, told from its
   moves with no method asked for: the **first side** (a face, or a whole
   layer), then **the rest** in one go — or **top one colour** and **corners
   home**. A step that begins from a position one of the 2x2's sets has an
-  algorithm for has that **case** (the rest: CLL, EG-1, EG-2; top one colour:
+  algorithm for has that **case** (the rest: CLL, EG-1, EG-2, LEG-1; top one colour:
   Ortega OLL; corners home: PBL). A last turn of the top is no step. A 3x3's
   are **stages**, of its method. _Avoid_: 2x2 stage.
 - **Ortega solve**, **One-look solve** — the two ways a 2x2 solve can have
@@ -210,7 +217,7 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Case setup** — a drill's case put on the cube itself first (_Set up on
   cube_): the moves to it from the cube's current state, then the attempt until
   the step is done on the cube, by any algorithm. Not a trainer's scramble,
-  which leads to a random case. On a 2×2×2 (its five sets) no hold is asked
+  which leads to a random case. On a 2×2×2 (each of its sets) no hold is asked
   for — its cube has no centres and isn't felt being turned as a whole: the
   moves are done as it is held, and the step is done however it is held then
   (Ortega's OLL: two sides across from each other of one colour each; the
@@ -277,8 +284,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   Modes: _PLL_ (name the case among the selected ones), _AUF_ (the case is
   named: give its AUF), _OLL_ (name the case among the selected ones of its
   group). A name is asked among at least two. On a 2x2 a mode per algorithm
-  set (Ortega OLL, Ortega PBL, CLL, EG-1, EG-2): a CLL or EG case is named
-  among the selected ones of its **shape** (the top's: Sune, Pi, L…).
+  set (Ortega OLL, Ortega PBL, CLL, EG-1, EG-2, LEG-1, TCLL+, TCLL−): a case
+  of the last six is named among the selected ones of its **shape** (the
+  top's: Sune, Pi, L…).
 - **AUF** — a turn of the top layer before a last-layer algorithm (pre-AUF) or
   after it. A case's AUF is the pre-AUF its default variant needs; any pre-AUF
   that solves the layer up to a final AUF counts.

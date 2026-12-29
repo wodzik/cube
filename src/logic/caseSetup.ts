@@ -128,6 +128,10 @@ export function caseStates(list: SetupList, case_: AlgorithmCase, random: () => 
 const whole = (facelets: string, side: number) => /^(.)\1{3}$/.test(facelets.slice(side * 4, side * 4 + 4));
 /** A 2x2's bottom of one colour (facelets U R F D L B). */
 const bottomWhole = (state: State) => whole(pocketFacelets(state), 3);
+/** A 2x2's bottom the bottom colour but for one sticker: a layer with a corner twisted where it sits, as TCLL begins. */
+const bottomTwisted = (state: State) => [...pocketFacelets(state).slice(12, 16)].filter((c) => c === "D").length === 3;
+/** The sets whose cases begin so. */
+const twistedLayer = (set: PocketSetupSet) => set === "2x2-tcll-plus" || set === "2x2-tcll-minus";
 /**
  * A 2x2's top and bottom each of one colour — as its cube reports itself: a
  * corner of the bottom never leaves its place in that, so the side a case is
@@ -145,7 +149,12 @@ function pocketCaseStates(list: { set: PocketSetupSet }, case_: AlgorithmCase, r
   if (!alg) return [];
   try {
     // (The side made not whole: the algorithm isn't this case's — one edited into another.)
-    if (list.set !== "2x2-ortega-oll") return AUFS.flatMap((angle) => AUFS.map((after) => before(`${angle} ${alg} ${after}`))).filter((s) => !isPocketSolved(s) && bottomWhole(s));
+    if (list.set !== "2x2-ortega-oll") {
+      // (The last turn of the top is the top's as the algorithm began: after the whole-cube turns it made, undone.)
+      const level = formatAlg(invert(parseAlg(alg).filter((m) => "xyz".includes(m.family))));
+      const begins = twistedLayer(list.set) ? bottomTwisted : bottomWhole;
+      return AUFS.flatMap((angle) => AUFS.map((after) => before(`${angle} ${alg} ${level} ${after}`))).filter((s) => !isPocketSolved(s) && begins(s));
+    }
     // Ortega's OLL: what it leaves — any of the PBL's cases (or none), at any turn — under it.
     const rests = ["", ...pocketRestAlgs()];
     return Array.from({ length: SETUP_CANDIDATES }, () => {

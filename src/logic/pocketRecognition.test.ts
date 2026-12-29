@@ -34,7 +34,9 @@ describe("2x2 recognition", () => {
         const k = drawPocketRecogCase(cases, rand)!;
         expect(k.choices).toContain(k.caseId);
         expect(isPocketSolved(k.state)).toBe(false);
-        if (m.id !== "2x2-ortega-pbl") expect(pocketFacelets(k.state).slice(12, 16)).toBe("DDDD");
+        // (TCLL: a corner of the layer is twisted where it sits — the layer's three other stickers are down.)
+        const down = [...pocketFacelets(k.state).slice(12, 16)].filter((c) => c === "D").length;
+        if (m.id !== "2x2-ortega-pbl") expect(down).toBe(m.id.startsWith("2x2-tcll") ? 3 : 4);
         const alg = cases.find((c) => c.id === k.caseId)!.alg;
         // Some turn of the top and of the whole cube before the algorithm solves it.
         const solved = ["", "U", "U2", "U'"].some((u) => ["", "y", "y2", "y'"].some((y) => isPocketSolved(applyMoves(k.state, `${y} ${u} ${alg}`))));

@@ -7,7 +7,7 @@ import { getDefaultVariant } from "./algGroupConfig";
 import { caseStates, doneAfter, isPocketList, matchCase, planCaseSetup, pocketAttempt, pocketSetupSolver, setupListOf, stepDone, wayFollowed, waysToDo } from "./caseSetup";
 import { sequenceProgress } from "./cubecoreSequence";
 
-const SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"] as const;
+const SETS = ["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus"] as const;
 const AUFS = ["", "U", "U2", "U'"];
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 /** A seeded random: the same cases each run. */
@@ -16,7 +16,7 @@ const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>
 const quarters = (moves: readonly Move[]): string[] => moves.flatMap((m) => Array.from({ length: Math.abs(m.amount) === 2 ? 2 : 1 }, () => formatAlg([{ ...m, amount: m.amount === 2 ? 1 : m.amount } as Move])));
 
 describe("a 2x2 case set up on the cube", () => {
-  it("its five sets are lists to set up, with no hold asked for", () => {
+  it("its sets are lists to set up, with no hold asked for", () => {
     for (const set of SETS) {
       const list = setupListOf(set, null)!;
       expect(list).toEqual({ set });
@@ -176,16 +176,23 @@ describe("a 2x2 case set up on the cube", () => {
         for (const c of caseList(set).cases()) {
           const algs = c.algList.map((v) => v.alg);
           const setup = (await planCaseSetup(list, c, IDENTITY_FRAME, from, pocketSetupSolver, seeded(5)))!;
-          for (const [index, alg] of algs.entries())
-            for (const way of waysToDo(setup, alg)) {
-              const made = quarters(toFaceTurns(way.notation, way.target.frame, { pocket: true }).moves);
+          // Each algorithm's ways, with their turns as the cube reports them and whether they end on the top's last turn.
+          const ways = algs.map((alg) =>
+            waysToDo(setup, alg).map((way) => ({
+              way,
+              made: quarters(toFaceTurns(way.notation, way.target.frame, { pocket: true }).moves),
+              endsOnTop: toFaceTurns(way.notation, way.target.frame).moves.at(-1)!.family === way.target.frame.face.U,
+            })),
+          );
+          for (const index of algs.keys())
+            for (const { way, made, endsOnTop: topLast } of ways[index]!) {
               // (The attempt ends where the cube is solved: now and then a turn or two before the way's end.)
               const attempt = made.slice(0, doneAfter(setup, made)!);
-              if (attempt.at(-1)![0] !== "U" && toFaceTurns(way.notation, way.target.frame).moves.at(-1)!.family === way.target.frame.face.U) lastElsewhere++;
+              if (attempt.at(-1)![0] !== "U" && topLast) lastElsewhere++;
               const match = matchCase(setup, algs, attempt, index);
               expect(match.hadErrors, `${set} ${c.name} ${way.notation}`).toBe(false);
               // That algorithm — or one of the case's that is the same turns to the cube (written with the cube turned first).
-              const same = (other: number) => waysToDo(setup, algs[other]!).some((w) => quarters(toFaceTurns(w.notation, w.target.frame, { pocket: true }).moves).join(" ") === made.join(" "));
+              const same = (other: number) => ways[other]!.some((w) => w.made.join(" ") === made.join(" "));
               if (match.variantIndex !== index) {
                 expect(match.variantIndex, `${set} ${c.name} ${way.notation}`).not.toBeNull();
                 expect(same(match.variantIndex!), `${set} ${c.name} ${way.notation}`).toBe(true);
@@ -194,12 +201,13 @@ describe("a 2x2 case set up on the cube", () => {
               expect(sequenceProgress(way.notation, way.target, made)).toMatchObject({ complete: true, hadErrors: false });
               told++;
               // A slip is a slip all the same. The algorithm's own last turn made back and forth first:
-              const topLast = toFaceTurns(way.notation, way.target.frame).moves.at(-1)!.family === way.target.frame.face.U;
               const last = attempt.at(-1)!;
               const back = last.endsWith("'") ? last[0]! : `${last}'`;
               // (a quarter turn: half of a half turn back and forth is that half turn still)
               // (and an algorithm that doesn't tilt the cube: after an x the top's turns have another name)
-              if (!topLast && attempt.at(-2) !== last && !/[xz]/.test(way.notation) && told % 3 === 0) {
+              // (and not where another of the case's algorithms is these very turns with the top's last turn at their end — held another way, as TCLL's are: that turn is the top's then, free to go back and forth)
+              const twinEndsOnTop = () => ways.some((others, k) => k !== index && others.some((w) => w.endsOnTop && w.made.join(" ") === made.join(" ")));
+              if (!topLast && attempt.at(-2) !== last && !/[xz]/.test(way.notation) && told % 3 === 0 && !twinEndsOnTop()) {
                 expect(matchCase(setup, algs, [...attempt.slice(0, -1), back, last, last], index).hadErrors, `${set} ${c.name} ${way.notation}`).toBe(true);
                 slips++;
               }
