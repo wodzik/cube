@@ -5,7 +5,7 @@ import { caseList } from "../services/caseList";
 import type { SolveRecord } from "../types/solve";
 import { getDefaultVariant } from "./algGroupConfig";
 import { EASIER_BY, algCost } from "./algCost";
-import { isPocketDetour, collectPocketCaseStats, pocketCaseKey, pocketCaseWays, pocketSolveSteps } from "./pocketSolveSteps";
+import { POCKET_STEP_SETS, isPocketDetour, collectPocketCaseStats, pocketCaseKey, pocketCaseWays, pocketSolveSteps } from "./pocketSolveSteps";
 
 const strip = (alg: string) => alg.replace(/[()[\]]/g, " ").trim();
 const algOf = (set: Parameters<typeof caseList>[0], name: string) => strip(getDefaultVariant(caseList(set).cases().find((c) => c.name === name)!)!.alg);
@@ -156,39 +156,15 @@ describe("the steps of a 2x2 solve", () => {
     expect(other).toBeLessThan(8);
   });
 
-  it("LEG-1's cases are EG-1's positions: a solve by any of EG-1's algorithms keeps EG-1's name — LEG-1's only where its own default's turns were made and no EG-1 algorithm has as many", () => {
-    const told = (alg: string) => {
-      const steps = pocketSolveSteps(solveOf([alg]))!.steps;
-      return steps[steps.length - 1]!.case!;
-    };
-    // (As the step counts an algorithm: its faces' turns, the top's at both ends aside.)
-    const counted = (alg: string) => {
-      const turns = toFaceTurns(alg).moves.map((m) => m.family);
-      let from = 0;
-      let to = turns.length;
-      while (from < to && "UD".includes(turns[from]!)) from++;
-      while (to > from && "UD".includes(turns[to - 1]!)) to--;
-      return to - from;
-    };
-    let others = 0;
-    for (const c of caseList("2x2-eg1").cases())
-      for (const v of c.algList) {
-        if (v.alg !== getDefaultVariant(c)!.alg) others++;
-        expect(told(strip(v.alg)).set, `${c.name} ${v.alg}`).toBe("2x2-eg1");
-      }
-    expect(others).toBeGreaterThan(50);
+  it("LEG-1's cases are EG-1's positions: a step done by a LEG-1 algorithm is the EG-1 case it is — no step is named by LEG-1 or TCLL", () => {
     const eg1 = caseList("2x2-eg1").cases();
-    let own = 0;
-    for (const [i, c] of caseList("2x2-leg1").cases().entries()) {
-      const alg = algOf("2x2-leg1", c.name);
+    for (const c of caseList("2x2-leg1").cases()) {
+      const steps = pocketSolveSteps(solveOf([algOf("2x2-leg1", c.name)]))!.steps;
       // (The sheet's cases are numbered as EG-1's are: its Sune 1 is S 1.)
       const same = eg1.filter((e) => e.category === (c.category === "Sune" ? "S" : c.category === "Anti-Sune" ? "AS" : c.category))[Number(c.name.split(" ").at(-1)) - 1]!;
-      const shared = same.algList.some((v) => counted(strip(v.alg)) === counted(alg));
-      const got = told(alg);
-      expect(got, `${c.name} ${alg} (${i})`).toMatchObject(shared ? { set: "2x2-eg1", name: same.name } : { set: "2x2-leg1", name: c.name });
-      if (!shared) own++;
+      expect(steps[steps.length - 1]!.case, c.name).toMatchObject({ set: "2x2-eg1", name: same.name });
     }
-    expect(own).toBeGreaterThan(10);
+    expect(POCKET_STEP_SETS.map((s) => s.id)).toEqual(["2x2-ortega-oll", "2x2-ortega-pbl", "2x2-cll", "2x2-eg1", "2x2-eg2"]);
   });
 
   it("a 3x3 solve, or one with no moves, has none", () => {

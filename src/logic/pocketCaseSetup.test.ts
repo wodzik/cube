@@ -225,6 +225,7 @@ describe("a 2x2 case set up on the cube", () => {
     expect(twins).toBe(0);
     expect(slips).toBeGreaterThan(500);
     // One slip in some hundreds goes unseen: a case that looks the same from two sides (TCLL− Two-Face 2), where the turn back is read as another of its algorithms' own.
+    expect(missed.every((m) => m.startsWith("2x2-tcll-minus Two-Face 2 ")), missed.join("; ")).toBe(true);
     expect(missed.length, missed.join("; ")).toBeLessThanOrEqual(1);
   }, 120_000);
 

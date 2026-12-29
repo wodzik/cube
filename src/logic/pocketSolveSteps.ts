@@ -6,7 +6,7 @@
  *
  * A case is the one of the 2x2's sets whose default algorithm does the
  * step's start position: Ortega OLL for the top made one colour, PBL for the
- * corners put home, CLL, EG-1, EG-2, LEG-1 (and PBL) for the rest in one go.
+ * corners put home, CLL, EG-1, EG-2 (and PBL) for the rest in one go.
  * (A position with two sides whole at once — one in fifty of those with a
  * layer — is a case over each; the one over the first side is given, and
  * where both were made at once, the one whose algorithm has as many turns
@@ -30,21 +30,21 @@ import { getDefaultVariant } from "./algGroupConfig";
 import { isDetour } from "./detour";
 import { collapseIdenticalMoves } from "./moveReduction";
 
-/** The sets a step's case can be of: a 2x2's (logic/pocketSets) but TCLL's two, whose case no step begins from (below). */
-export const POCKET_STEP_SETS = POCKET_SETS.filter((s) => s.id !== "2x2-tcll-plus" && s.id !== "2x2-tcll-minus");
-export type PocketStepSet = PocketSet;
+/**
+ * The sets a step's case can be of: a 2x2's (logic/pocketSets) but those no step is named by — TCLL's two, whose
+ * case begins from a layer with a corner twisted, which is no first side to cubecore's steps; and LEG-1, whose
+ * cases are EG-1's positions: a position is one case, EG-1's, whichever algorithm it was done by.
+ */
+const NO_STEP = ["2x2-leg1", "2x2-tcll-plus", "2x2-tcll-minus"] as const;
+export type PocketStepSet = Exclude<PocketSet, (typeof NO_STEP)[number]>;
+export const POCKET_STEP_SETS = POCKET_SETS.filter((s): s is Extract<(typeof POCKET_SETS)[number], { id: PocketStepSet }> => !(NO_STEP as readonly string[]).includes(s.id));
 export { pocketSetLabel };
 
-/**
- * The sets a step's case is looked for in, in order. (TCLL is in none: its case begins from a layer with a corner
- * twisted, which is no first side to cubecore's steps — a solve by it has no step that ends there. LEG-1's cases
- * are EG-1's positions: a step is LEG-1's only where its turns are as many as that case's default algorithm has
- * and none of the EG-1 case's algorithms has as many — `caseOf`.)
- */
+/** The sets a step's case is looked for in, in order. */
 const SETS_OF: Record<Exclude<PocketStepId, "side">, readonly PocketStepSet[]> = {
   orient: ["2x2-ortega-oll"],
   permute: ["2x2-ortega-pbl"],
-  last: ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-leg1", "2x2-ortega-pbl"],
+  last: ["2x2-cll", "2x2-eg1", "2x2-eg2", "2x2-ortega-pbl"],
 };
 
 export const POCKET_STEP_LABEL: Record<PocketStepId, string> = { side: "First side", orient: "Top one colour", permute: "Corners home", last: "The rest" };
@@ -102,8 +102,6 @@ interface SetCase extends PocketStepCase {
   alg: Move[];
   /** Every algorithm of the case on the user's list, the default first. */
   algs: Move[][];
-  /** Each of those algorithms' turns, counted as `length` is. */
-  lengths: number[];
 }
 /** A set's cases with the algorithm that says what each is. */
 function casesOf(set: PocketStepSet): SetCase[] {
@@ -115,7 +113,7 @@ function casesOf(set: PocketStepSet): SetCase[] {
     try {
       const alg = parseAlg(strip(text));
       // As a cube reports it — the faces turned, whichever way it was held — so that it is counted as the solver's turns are.
-      const counted = (moves: readonly Move[]) => withoutEnds(toFaceTurns(moves).moves.map((m) => m.family), AXES[0]);
+      const turns = toFaceTurns(alg).moves.map((m) => m.family);
       const algs = [alg];
       for (const v of c.algList) {
         if (v === chosen || !v.alg.trim()) continue;
@@ -125,7 +123,7 @@ function casesOf(set: PocketStepSet): SetCase[] {
           // a note in an algorithm's place
         }
       }
-      out.push({ set, name: c.name, alg, algs, length: counted(alg), lengths: algs.map(counted) });
+      out.push({ set, name: c.name, alg, algs, length: withoutEnds(turns, AXES[0]) });
     } catch {
       // not an algorithm (a note in its place): no case to tell by it
     }
@@ -195,9 +193,6 @@ function topAxis(state: State, colours: readonly string[]): readonly string[] {
  * position with two sides whole): the one with the first side down is it,
  * then — both sides the first, for all the moves say — the one whose
  * algorithm has as many turns as were made, then the one of the first set.
- * (A set whose cases are another's positions — LEG-1, EG-1's — is not taken
- * for its turns where an algorithm of the other set's case has as many: a
- * solve by EG-1 keeps its name.)
  */
 function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: readonly string[], counted: readonly string[]): { case: PocketStepCase | null; own: number } {
   const { solved, orient } = indexNow();
@@ -209,13 +204,11 @@ function caseOf(state: State, step: Exclude<PocketStepId, "side">, colours: read
   }
   const sets = SETS_OF[step];
   let best: { c: SetCase; own: number; rank: number } | null = null;
-  const hits = (solved.get(pocketKey(state)) ?? []).filter((h) => sets.includes(h.c.set));
-  for (const h of hits) {
+  for (const h of solved.get(pocketKey(state)) ?? []) {
+    if (!sets.includes(h.c.set)) continue;
     const first = h.down !== null && colours.includes(h.down);
     const own = over(first ? [h.down!] : colours);
-    // (As many turns as an algorithm of an earlier set's case of this position: that set's, for all the turns say.)
-    const earlier = hits.some((g) => sets.indexOf(g.c.set) < sets.indexOf(h.c.set) && g.c.lengths.includes(own));
-    const rank = (first ? 0 : 1000) + (own === h.c.length && !earlier ? 0 : 100) + sets.indexOf(h.c.set);
+    const rank = (first ? 0 : 1000) + (own === h.c.length ? 0 : 100) + sets.indexOf(h.c.set);
     if (!best || rank < best.rank) best = { c: h.c, own, rank };
   }
   return best ? give(best.c, best.own) : { case: null, own: over(colours) };

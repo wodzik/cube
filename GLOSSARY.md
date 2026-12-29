@@ -71,7 +71,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   solved: two neighbouring corners swapped (EG-1), or two opposite (EG-2).
 - **LEG-1** — EG-1's cases with algorithms of their own: done with the
   layer's two corners that are right on the left, not at the back. A set
-  beside EG-1, of the same positions.
+  beside EG-1, of the same positions: in a solve's steps (below) such a
+  position is the EG-1 case, whichever algorithm it was done by.
 - **TCLL** — as CLL, with one corner of the bottom layer twisted where it
   sits: the algorithm turns it right with the top. Two sets, by the way it
   is twisted: **TCLL+** and **TCLL−** (43 cases each). Its first step is no
@@ -80,7 +81,7 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   moves with no method asked for: the **first side** (a face, or a whole
   layer), then **the rest** in one go — or **top one colour** and **corners
   home**. A step that begins from a position one of the 2x2's sets has an
-  algorithm for has that **case** (the rest: CLL, EG-1, EG-2, LEG-1; top one colour:
+  algorithm for has that **case** (the rest: CLL, EG-1, EG-2; top one colour:
   Ortega OLL; corners home: PBL). A last turn of the top is no step. A 3x3's
   are **stages**, of its method. _Avoid_: 2x2 stage.
 - **Ortega solve**, **One-look solve** — the two ways a 2x2 solve can have

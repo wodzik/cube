@@ -733,7 +733,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         : state.phase === "active"
           ? null
           : pocketSetup
-            ? `${cubeResultText ? `${cubeResultText} — next: do` : "Do"} the moves above without turning the cube over, then turn it so the ${pocketSetup && isTwistedLayerSet(group) ? "layer with the twisted corner" : "finished side"} is down`
+            ? `${cubeResultText ? `${cubeResultText} — next: do` : "Do"} the moves above without turning the cube over, then turn it so the ${isTwistedLayerSet(group) ? "layer with the twisted corner" : "finished side"} is down`
             : `${cubeResultText ? `${cubeResultText} — next: hold` : "Hold"} ${colourName(setupFrame.face.D)} down, ${colourName(setupFrame.face.F)} in front, and do the moves above`;
 
   const hintText = weakOn && !currentCase
