@@ -634,6 +634,23 @@ body {
   }
   .act-sequence-line::part(move) {
     flex-shrink: 0;
+    font-weight: 800;
+  }
+  /* One line that scrolls needs no row of its own for the buttons: they stand beside it, and the moves get the height. */
+  /* (Larger than elsewhere, unless the page sets a size of its own: Versus.) */
+  .act-sequence-line {
+    --cc-seq-size: var(--scramble-size, 2.125rem);
+  }
+  .scramble-reserved {
+    min-height: calc(var(--scramble-size, 2.125rem) * 1.2);
+  }
+  .scramble-layout:has(.act-sequence-line) {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .scramble-layout:has(.act-sequence-line) .control-button {
+    padding: 0.375rem;
   }
 }
 
