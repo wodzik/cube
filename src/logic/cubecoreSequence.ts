@@ -13,7 +13,7 @@
  * dozen moves).
  */
 
-import { FACES, FRAMES, type Frame, IDENTITY_FRAME, type SequenceProgress, SequenceTracker, type State, parseAlg, solvedState } from "@wodzik/cubecore/core";
+import { FACES, FRAMES, type Frame, IDENTITY_FRAME, type Move, type SequenceProgress, SequenceTracker, type State, formatAlg, formatMove, invert, parseAlg, simplify, solvedState } from "@wodzik/cubecore/core";
 import type { Orientation } from "../types/cube";
 
 export type { SequenceProgress };
@@ -61,6 +61,12 @@ export function targetAtFirstMove(target: SequenceTarget, size: number | undefin
 export interface TrackedProgress extends SequenceProgress {
   /** Went off the path at some point (even if fixed since). */
   hadErrors: boolean;
+  /**
+   * The slip: the turns that took the cube off the sequence since its last matching point (`undo`, the other way
+   * round), in the letters the sequence is written in there — for a picture that follows the written moves, where
+   * the cube's own R may by now be another layer (after a wide move or a rotation). Empty when on track.
+   */
+  slip: string[];
 }
 
 /** Progress through `notation` after `moves` (face turns as reported, e.g. "R", "U'"); null for an empty target. */
@@ -69,7 +75,31 @@ export function sequenceProgress(notation: string, target: SequenceTarget, moves
   const tracker = new SequenceTracker(notation, target.start, { frame: target.frame, pocket: target.pocket });
   let hadErrors = false;
   for (const m of moves) for (const move of parseAlg(m)) hadErrors = tracker.push(move).undo.length > 0 || hadErrors;
-  return { ...tracker.progress, hadErrors };
+  const progress = tracker.progress;
+  return { ...progress, hadErrors, slip: slipOf(progress, tracker.frames) };
+}
+
+function slipOf(progress: SequenceProgress, frames: readonly Frame[]): string[] {
+  if (!progress.undo.length) return [];
+  // (A smart 2x2's are worked out with it; any other's are re-lettered here, by how the cube is held at the first move not done.)
+  const next = progress.tokens.findIndex((t) => t !== "done");
+  // (Turns made after the last move are no slip of the sequence: the picture stays as it ended.)
+  if (next < 0) return [];
+  const held = frames[next];
+  const letter = (cube: Move["family"]) => (held && (Object.keys(held.face) as (keyof Frame["face"])[]).find((h) => held.face[h] === cube)) || cube;
+  const undo = progress.undoHeld ?? progress.undo.map((m) => ({ ...m, family: letter(m.family) }));
+  return invert(undo).map(formatMove);
+}
+
+/**
+ * What a picture that shows the slip `drawn` is to turn to show `slip` instead: only what differs, and no turn there
+ * and back (R drawn, R2 the slip: one more R).
+ */
+export function slipChange(drawn: readonly string[], slip: readonly string[]): string[] {
+  let same = 0;
+  while (same < drawn.length && same < slip.length && drawn[same] === slip[same]) same++;
+  const turns = simplify([...invert(parseAlg(drawn.slice(same).join(" "))), ...parseAlg(slip.slice(same).join(" "))]);
+  return turns.length ? formatAlg(turns).split(" ") : [];
 }
 
 /** Indices of the written moves fully done. */

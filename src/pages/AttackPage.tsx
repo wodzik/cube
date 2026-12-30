@@ -32,7 +32,7 @@ import { GripVertical, RotateCcw, ChevronRight, ChevronLeft, Video } from "lucid
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
 import { buildCaseSetupAlg, rotationsMade, stripLeadingRotations } from "../logic/moveParser";
-import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
+import { doneTokens, sequenceProgress, slipChange } from "../logic/cubecoreSequence";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import {
   getGroupMeta,
@@ -237,6 +237,8 @@ function AttackPageInner() {
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id]);
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
   const animatedTokenIndexRef = useRef(-1);
+  /** The slip drawn on the view now (TrackedProgress.slip). */
+  const slipDrawnRef = useRef<string[]>([]);
 
   // Arm the case at the head of the queue; record each completed case and
   // move the queue on (hooks/useCaseDrill holds moves made in between).
@@ -246,6 +248,7 @@ function AttackPageInner() {
     mirrorMoves: false,
     arm: () => {
       animatedTokenIndexRef.current = -1;
+      slipDrawnRef.current = [];
       return variant ? { alg: variant.alg, setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)) } : null;
     },
     onComplete: ({ timeMs, state: done }) => {
@@ -299,8 +302,11 @@ function AttackPageInner() {
       if (idx > maxIdx) maxIdx = idx;
     }
     animatedTokenIndexRef.current = maxIdx;
+    // A slip is drawn too, and its way back: the picture is where the cube is. (None is left when a move gets done.)
+    for (const turn of slipChange(slipDrawnRef.current, liveProgress.slip)) view.addMove(turn);
+    slipDrawnRef.current = liveProgress.slip;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveProgress?.done]);
+  }, [liveProgress?.done, liveProgress?.slip.join(" ")]);
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {

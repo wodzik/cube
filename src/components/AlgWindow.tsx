@@ -33,7 +33,7 @@ import { ConnectionPanel } from "./ConnectionPanel";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { TimerDisplay } from "./TimerDisplay";
 import { stripLeadingRotations, invertSequence, buildCaseSetupAlg, rotationsMade } from "../logic/moveParser";
-import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
+import { doneTokens, sequenceProgress, slipChange } from "../logic/cubecoreSequence";
 import { parseDecoratedAlg } from "../data/academy";
 import type { Frame, Mask } from "@wodzik/cubecore/core";
 import { cubeAlg, heldOrientation } from "../logic/heldAs";
@@ -263,6 +263,8 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
   const leading = tokens.length - stripLeadingRotations(tokens).length;
   /** The last of the algorithm's tokens drawn on the picture this go. */
   const drawnRef = useRef(-1);
+  /** The slip drawn on the picture now (TrackedProgress.slip). */
+  const slipDrawnRef = useRef<string[]>([]);
 
   // The page under the window keeps its own drill quiet meanwhile (services/tryWindow).
   useEffect(() => tryWindowOpened(), []);
@@ -282,6 +284,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
     mirrorMoves: false,
     arm: () => {
       drawnRef.current = -1;
+      slipDrawnRef.current = [];
       const setup = setupFor(puzzle, buildCaseSetupAlg(turns));
       return heldFrame ? { alg: turns, setup: cubeAlg(setup, heldFrame), orientation: heldOrientation(heldFrame) } : { alg: turns, setup };
     },
@@ -308,8 +311,12 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
       if (i > last) last = i;
     }
     drawnRef.current = last;
+    // A slip is drawn too, and its way back: the picture is where the cube is. (None is left when a move gets done.)
+    const slip = liveProgress?.slip ?? [];
+    for (const turn of slipChange(slipDrawnRef.current, slip)) cubeRef.current?.addMove(heldFrame ? cubeAlg(turn, heldFrame) : turn);
+    slipDrawnRef.current = slip;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveProgress?.done]);
+  }, [liveProgress?.done, liveProgress?.slip.join(" ")]);
 
   // The case from its start again: the turns held for the next go and the pending next go are dropped, the attempt under way is not counted.
   const startOver = () => {

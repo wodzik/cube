@@ -31,7 +31,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Box, Lightbulb, CheckCircle2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectTracking } from "../state/sessionSelectors";
-import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
+import { doneTokens, sequenceProgress, slipChange } from "../logic/cubecoreSequence";
 import { buildCaseSetupAlg, stripLeadingRotations, finalOrientationAfterAlg, identityOrientation, rotationsMade } from "../logic/moveParser";
 import type { Orientation } from "../types/cube";
 import { getDefaultVariant } from "../logic/algGroupConfig";
@@ -413,6 +413,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
   /** Highest completed-token index already animated onto the view this attempt. */
   const animatedTokenIndexRef = useRef(-1);
+  /** The slip drawn on the view now (TrackedProgress.slip). */
+  const slipDrawnRef = useRef<string[]>([]);
 
   // The drill (hooks/useCaseDrill): arm the case — its algorithm as the
   // target, the cube shown in the case's scrambled state — whenever the case
@@ -525,6 +527,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       }
       if (!variant) return null;
       animatedTokenIndexRef.current = -1;
+      slipDrawnRef.current = [];
       const known = currentCase?.name === armedNameRef.current || currentCase?.name === knownRef.current;
       shownAtRef.current = known ? null : performance.now();
       armedNameRef.current = currentCase?.name ?? null;
@@ -652,8 +655,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       if (idx > maxIdx) maxIdx = idx;
     }
     animatedTokenIndexRef.current = maxIdx;
+    // A slip is drawn too, and its way back: the picture is where the cube is. (None is left when a move gets done.)
+    for (const turn of slipChange(slipDrawnRef.current, liveProgress.slip)) view.addMove(turn);
+    slipDrawnRef.current = liveProgress.slip;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveProgress?.done]);
+  }, [liveProgress?.done, liveProgress?.slip.join(" ")]);
 
   const timerState = timerStateOf(state.phase);
 
