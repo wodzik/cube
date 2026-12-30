@@ -397,7 +397,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const displayConfig = resolveDisplayConfig(groupMeta, activeSubgroup?.displayConfig, currentCase?.displayConfigOverride);
 
   /** The algorithm's own tokens, exactly as written — fed to the view one at a time as each completes (see the animation effect below), never the raw decomposed hardware sub-moves. */
-  const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id]);
+  const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id, variant?.alg]);
   /**
    * How many tokens at the START of algTokens are pure whole-cube rotations
    * (a regrip instruction, e.g. a leading "y'") — these must never reach
@@ -462,7 +462,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const caseSetup = useCaseSetup({
     active: onCube,
     offConfig: TRAINING_CONFIG,
-    armKey: `${group}|${activeSubgroupId}|${currentCase?.name}|${variant?.id}|${drillRound}|${bottomColour}`,
+    armKey: `${group}|${activeSubgroupId}|${currentCase?.name}|${variant?.id}|${variant?.alg}|${drillRound}|${bottomColour}`,
     arm: () => {
       if (!currentCase || !setupList) return null;
       shownAtRef.current = currentCase.name === armedNameRef.current || currentCase.name === knownRef.current ? null : 0;
@@ -515,7 +515,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   const drill = useCaseDrill({
     view,
-    armKey: `${variant?.id}|${drillRound}|${onCube}`,
+    armKey: `${variant?.id}|${variant?.alg}|${drillRound}|${onCube}`,
     // The view is driven by completed tokens (the effect below), not raw moves.
     mirrorMoves: false,
     arm: () => {
@@ -928,6 +928,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         cubeMask={onCube ? setupMask : undefined}
         cubeOrientation={onCube ? setupFrame : undefined}
         // (Set up on the cube, it is held as the setup left it: nothing to turn before.)
+        arrowsHeld={onCube ? undefined : shownProgress?.held}
         cubeRegrip={onCube ? undefined : rotationsMade(algTokens, shownProgress ? donePrefix(shownProgress) - 1 : -1)}
         {...resolveStickeringProps(displayConfig.stickering)}
         hintFacelets={viewPrefs.backStickers ? "floating" : "none"}

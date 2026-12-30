@@ -45,6 +45,7 @@ import { setupFor } from "../logic/puzzle";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useCaseDrill } from "../hooks/useCaseDrill";
+import { useHeldArrowTarget } from "../hooks/useHeldArrowTarget";
 import { useCaseViewPrefs, type CaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { timerTime } from "../logic/timerState";
 import { timerRuns } from "../services/timing";
@@ -301,6 +302,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
   // (The rotations it begins with are not in the setup either: the case is pictured as after them.)
   // (Only of the algorithm shown: when it changes, the attempt held is still the last one's.)
   const shownProgress = liveProgress && state.targetNotation === turns ? liveProgress : null;
+  const arrowTarget = useHeldArrowTarget(() => cubeRef.current?.arrowTarget(), shownProgress?.held, heldFrame);
   const wantedTurns = shownProgress ? pictureTurns(shownProgress, tokens, leading) : [];
   useEffect(() => {
     if (!liveProgress) return;
@@ -375,7 +377,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
           tracking={selectTracking(state)}
           kind="alg"
           completeText="Done!"
-          arrowTarget={() => cubeRef.current?.arrowTarget()}
+          arrowTarget={arrowTarget}
         />
       </div>
       <div className="px-5 py-4 border-t border-white/[0.06] flex flex-col items-center gap-2">

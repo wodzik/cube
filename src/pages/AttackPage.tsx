@@ -234,7 +234,7 @@ function AttackPageInner() {
   // moves (as in Drill Algorithms — see TrainingPage): after a leading rotation,
   // or a slice or wide move, the cube reports other face letters than the
   // picture — set up without that rotation — is to turn.
-  const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id]);
+  const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id, variant?.alg]);
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
   /** The turns drawn on the view since the case was set up (pictureTurns). */
   const turnsDrawnRef = useRef<string[]>([]);
@@ -243,7 +243,7 @@ function AttackPageInner() {
   // move the queue on (hooks/useCaseDrill holds moves made in between).
   const drill = useCaseDrill({
     view,
-    armKey: `${variant?.id}|${restartToken}`,
+    armKey: `${variant?.id}|${variant?.alg}|${restartToken}`,
     mirrorMoves: false,
     arm: () => {
       turnsDrawnRef.current = [];
@@ -445,6 +445,7 @@ function AttackPageInner() {
     <TrainerPanel
       header={bar}
       moves={targetTokens}
+      arrowsHeld={shownProgress?.held}
       cubeRegrip={rotationsMade(algTokens, shownProgress ? donePrefix(shownProgress) - 1 : -1)}
       progress={progress}
       tracking={selectTracking(state)}

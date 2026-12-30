@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { solvedState } from "@wodzik/cubecore/core";
+import { parseAlg, solvedState, turnArrow } from "@wodzik/cubecore/core";
 import { applyMoves } from "@wodzik/cubecore/core";
-import { pictureTurns, sequenceProgress, sequenceTarget, pictureChange, targetAtFirstMove, targetFor } from "./cubecoreSequence";
+import { heldArrow, pictureTurns, sequenceProgress, sequenceTarget, pictureChange, targetAtFirstMove, targetFor } from "./cubecoreSequence";
 
 describe("a target as the cube that follows it reports", () => {
   it("a smart 2x2's: by its reported turns; any other's, or none: as written — the same target where it is so already", () => {
@@ -118,5 +118,29 @@ describe("pictureChange with written forms", () => {
     const shown = (moves: string[]) => pictureTurns(sequenceProgress(alg, sequenceTarget(), moves)!, alg.split(" "));
     expect(shown(["L"])).toEqual(["r"]);
     expect(shown(["L", "L'"])).toEqual([]);
+  });
+});
+
+describe("heldArrow: the cube's own arrow on a picture that follows the written moves", () => {
+  const cube = (move: string) => turnArrow(parseAlg(move)[0]);
+  const heldAfter = (alg: string, ...moves: string[]) => sequenceProgress(alg, sequenceTarget(), moves)!.held;
+  it("is the same arrow while the cube is held as it started", () => {
+    expect(heldArrow(cube("R"), heldAfter("R U R'"))).toEqual(cube("R"));
+  });
+  it("after the x an algorithm begins with, the cube's D is the holder's F and its F the holder's U", () => {
+    const held = heldAfter("x R' U R'");
+    expect(heldArrow(cube("D"), held)).toEqual(cube("F"));
+    expect(heldArrow(cube("F'"), held)).toEqual(cube("U'"));
+    expect(heldArrow(cube("R2"), held)).toEqual(cube("R2"));
+  });
+  it("after a wide move, and for the next move as cubecore gives it", () => {
+    // r done (the cube's L): the next written U is the cube's F, drawn on the picture's top.
+    const p = sequenceProgress("r U R'", sequenceTarget(), ["L"])!;
+    expect(heldArrow(turnArrow(parseAlg("U")[0], p.held), p.held)).toEqual(cube("U"));
+    expect(heldArrow(cube("F"), p.held)).toEqual(cube("U"));
+  });
+  it("in the algorithm window held another way, the picture's faces are the cube's own at the start", () => {
+    const start = sequenceProgress("R U", sequenceTarget(), [])!.held;
+    expect(heldArrow(cube("U"), start, start)).toEqual(cube("U"));
   });
 });

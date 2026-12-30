@@ -30,6 +30,7 @@ import { InspectionCountdown } from "./InspectionCountdown";
 import { StatsChart } from "./StatsChart";
 import type { TrackedProgress } from "../logic/cubecoreSequence";
 import type { Frame, Mask } from "@wodzik/cubecore/core";
+import { useHeldArrowTarget } from "../hooks/useHeldArrowTarget";
 import type { Skin } from "@wodzik/cubecore/render";
 import type { SequenceTracking } from "./MoveSequenceDisplay";
 
@@ -154,6 +155,8 @@ export interface TrainerPanelProps {
   followGyro?: boolean;
   /** The rotations the pictured algorithm begins with: turned by the gyroscope, the cube is shown as before them (CubeVisualisation). */
   cubeRegrip?: string;
+  /** The picture follows the written moves, not the cube's turns: how the cube is held now, for its turn arrows (useHeldArrowTarget). */
+  arrowsHeld?: Frame;
   /** Show translucent copies of the hidden faces' stickers (F2L back-sticker aid). */
   hintFacelets?: "none" | "floating";
   /** Distance of the floating hint stickers from the cube — see CubeVisualisation. */
@@ -268,6 +271,7 @@ export function TrainerPanel({
   dragInput = "auto",
   followGyro = true,
   cubeRegrip,
+  arrowsHeld,
   hintFacelets,
   hintFaceletsElevation,
   backView = "none",
@@ -291,6 +295,7 @@ export function TrainerPanel({
   phone,
   phoneLine,
 }: TrainerPanelProps) {
+  const arrowTarget = useHeldArrowTarget(() => cubeRef.current?.arrowTarget(), arrowsHeld);
   // A phone's running solve has the whole screen: the app's header and the page's bar are put away (style.css).
   const phoneSolving = phone?.phase === "solving";
   useEffect(() => {
@@ -321,7 +326,7 @@ export function TrainerPanel({
               progress={progress}
               tracking={tracking}
               kind={sequenceKind}
-              arrowTarget={noArrows ? undefined : () => cubeRef.current?.arrowTarget()}
+              arrowTarget={noArrows ? undefined : arrowTarget}
               decorations={sequenceDecorations}
               onRefresh={onRefresh}
               showRefresh={showRefresh}

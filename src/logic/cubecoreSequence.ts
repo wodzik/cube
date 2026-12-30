@@ -13,7 +13,7 @@
  * dozen moves).
  */
 
-import { FACES, FRAMES, type Frame, IDENTITY_FRAME, type Move, type SequenceProgress, SequenceTracker, type State, formatAlg, formatMove, invert, parseAlg, simplify, solvedState } from "@wodzik/cubecore/core";
+import { FACES, FRAMES, type Frame, IDENTITY_FRAME, type Move, type TurnArrow, type Vec3, apply, type SequenceProgress, SequenceTracker, type State, formatAlg, formatMove, invert, parseAlg, simplify, solvedState } from "@wodzik/cubecore/core";
 import type { Orientation } from "../types/cube";
 
 export type { SequenceProgress };
@@ -67,6 +67,8 @@ export interface TrackedProgress extends SequenceProgress {
    * the cube's own R may by now be another layer (after a wide move or a rotation). Empty when on track.
    */
   slip: string[];
+  /** How the cube is held where the sequence has got to (at its first move not done): the letters it is written in from there. */
+  held: Frame;
 }
 
 /** Progress through `notation` after `moves` (face turns as reported, e.g. "R", "U'"); null for an empty target. */
@@ -76,7 +78,27 @@ export function sequenceProgress(notation: string, target: SequenceTarget, moves
   let hadErrors = false;
   for (const m of moves) for (const move of parseAlg(m)) hadErrors = tracker.push(move).undo.length > 0 || hadErrors;
   const progress = tracker.progress;
-  return { ...progress, hadErrors, slip: slipOf(progress, tracker.frames) };
+  const next = progress.tokens.findIndex((t) => t !== "done");
+  const held = tracker.frames[next < 0 ? tracker.frames.length - 1 : next] ?? target.frame;
+  return { ...progress, hadErrors, slip: slipOf(progress, tracker.frames), held };
+}
+
+/**
+ * A turn arrow given for the cube's own faces (cubecore's), for a picture that follows the written moves: on the
+ * layer the holder turns, where the cube is held as `held`. `picture`: the frame the picture's own faces are in, if
+ * they aren't the holder's letters (the algorithm window, held another way).
+ */
+export function heldArrow(arrow: TurnArrow, held: Frame, picture: Frame = IDENTITY_FRAME): TurnArrow {
+  if (held === picture) return arrow;
+  const unit: [number, number, number] = [0, 0, 0];
+  unit[arrow.axis] = 1;
+  // (A frame's matrix takes the holder's directions to the cube's; back is its transpose.)
+  const m = held.matrix;
+  const inHold: Vec3 = [m[0][0] * unit[0] + m[1][0] * unit[1] + m[2][0] * unit[2], m[0][1] * unit[0] + m[1][1] * unit[1] + m[2][1] * unit[2], m[0][2] * unit[0] + m[1][2] * unit[1] + m[2][2] * unit[2]];
+  const v = apply(picture.matrix, inHold);
+  const axis = v.findIndex((c) => c !== 0) as TurnArrow["axis"];
+  const sign = v[axis];
+  return { axis, layers: arrow.layers.map((l) => l * sign), quarters: arrow.quarters * sign };
 }
 
 function slipOf(progress: SequenceProgress, frames: readonly Frame[]): string[] {
