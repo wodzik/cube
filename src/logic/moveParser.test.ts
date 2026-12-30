@@ -261,12 +261,22 @@ describe("computeStageSplits", () => {
 });
 
 describe("rotationsMade", () => {
-  it("the rotations an algorithm begins with, and those among the tokens done", () => {
+  it("the rotations an algorithm begins with, and those of the tokens drawn so far", () => {
     const tokens = "x R' U R' D2 R U' R' D2 R2 x'".split(" ");
     expect(rotationsMade(tokens)).toBe("x");
-    expect(rotationsMade(tokens, [0, 1, 2])).toBe("x");
-    expect(rotationsMade(tokens, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toBe("x x'");
-    expect(rotationsMade("y' y U R y R".split(" "), [4])).toBe("y' y y");
-    expect(rotationsMade("R U R' U'".split(" "), [0, 1])).toBe("");
+    expect(rotationsMade(tokens, 2)).toBe("x");
+    expect(rotationsMade(tokens, 10)).toBe("x x'");
+    expect(rotationsMade("y' y U R y R".split(" "), 4)).toBe("y' y y");
+    expect(rotationsMade("R U R' U'".split(" "), 1)).toBe("");
+  });
+
+  it("a wide or slice turn is a rotation of the core too (r = L + x)", () => {
+    const made = (alg: string) => rotationsMade(alg.split(" "), 99);
+    expect(made("R r U")).toBe("x");
+    expect(made("R r' l l' u d' f b2")).toBe("x' x' x y y z z2");
+    expect(made("R Rw2 Uw'")).toBe("x2 y'");
+    expect(made("R M M' M2 E S S'")).toBe("x' x x2 y' z z'");
+    // (Not drawn yet: not in the picture.)
+    expect(rotationsMade("R r U".split(" "), 0)).toBe("");
   });
 });

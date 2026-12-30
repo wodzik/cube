@@ -82,3 +82,19 @@ export function beforeRotations(rotations: string): Quaternion | null {
   // Undone: the conjugate.
   return any ? { x: -q.x, y: -q.y, z: -q.z, w: q.w } : null;
 }
+
+/**
+ * The picture's turn for a cube `held` (the gyroscope's reading: a turn of the
+ * cube in the room — the holder turning it by W makes it W·held), shown as
+ * before rotations (`before`, of beforeRotations) in a view that shows it as
+ * `base` when held square (null: white top, green front). The undoing goes on
+ * the cube's own side, re-read for that view: held square it shows
+ * before·base, the rotations made it shows base, and any tilt of the cube is a
+ * tilt of the picture about the same axis in the room — on the other side it
+ * would tilt about an axis turned by the undoing.
+ */
+export function heldBefore(held: Quaternion, before: Quaternion, base: Quaternion | null): Quaternion {
+  if (!base) return quaternionProduct(held, before);
+  const back = { x: -base.x, y: -base.y, z: -base.z, w: base.w };
+  return quaternionProduct(held, quaternionProduct(back, quaternionProduct(before, base)));
+}

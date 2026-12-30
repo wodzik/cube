@@ -184,17 +184,33 @@ export function stripLeadingRotations(moves: readonly string[]): string[] {
 }
 
 /**
- * The whole-cube rotations of an algorithm that its holder has made by now,
- * in order: the ones it begins with (a regrip before the first turn — the
- * case is pictured as after them, see buildCaseSetupAlg) and those among the
- * tokens `done`. For a picture turned by the gyroscope (CubeVisualisation's
- * `regrip`): the holder's own turning of the cube makes these, so the
- * picture, which has them in it already, is turned back by them.
+ * The whole-cube rotations of an algorithm that are in its picture by now, in
+ * order: the ones it begins with (a regrip before the first turn — the case
+ * is pictured as after them, see buildCaseSetupAlg) and those of the tokens
+ * drawn on it so far (up to index `drawn`: written rotations, and the
+ * rotation in a wide or slice turn). For a picture turned by the gyroscope
+ * (CubeVisualisation's `regrip`): the holder's own turning of the cube makes
+ * these, so the picture, which has them in it already, is turned back by
+ * them. By what was DRAWN, not what is done now: a turn undone leaves its
+ * token on the picture.
  */
-export function rotationsMade(tokens: readonly string[], done: Iterable<number> = []): string {
+export function rotationsMade(tokens: readonly string[], drawn = -1): string {
   const leading = tokens.length - stripLeadingRotations(tokens).length;
-  const made = new Set(done);
-  return tokens.filter((t, i) => (i < leading || made.has(i)) && parseMove(t)?.isRotation).join(" ");
+  return tokens.flatMap((t, i) => (i < leading ? [t] : i <= drawn ? coreRotation(t) : [])).join(" ");
+}
+
+/** The rotation a wide or slice turn is, with the turn of one layer the cube reports for it (r = L + x): which way the cube's core, the gyroscope in it, goes. */
+const CORE_TURNS: Record<string, [axis: string, way: 1 | -1]> = { R: ["x", 1], L: ["x", -1], U: ["y", 1], D: ["y", -1], F: ["z", 1], B: ["z", -1], M: ["x", -1], E: ["y", -1], S: ["z", 1] };
+
+/** How a token turns the cube's core: a rotation as written, a wide or slice turn as its rotation; a face turn not at all. */
+function coreRotation(token: string): string[] {
+  const m = parseMove(token);
+  if (!m) return [];
+  if (m.isRotation) return [m.raw];
+  const core = m.isWide || m.isSlice ? CORE_TURNS[m.base] : undefined;
+  if (!core) return [];
+  const quarters = (((core[1] * m.power) % 4) + 4) % 4;
+  return quarters === 0 ? [] : [core[0] + ["", "", "2", "'"][quarters]];
 }
 
 /**

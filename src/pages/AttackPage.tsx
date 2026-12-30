@@ -444,7 +444,7 @@ function AttackPageInner() {
     <TrainerPanel
       header={bar}
       moves={targetTokens}
-      cubeRegrip={rotationsMade(algTokens, liveProgress ? doneTokens(liveProgress) : [])}
+      cubeRegrip={rotationsMade(algTokens, Math.max(animatedTokenIndexRef.current, ...(liveProgress ? doneTokens(liveProgress) : [])))}
       progress={progress}
       tracking={selectTracking(state)}
       sequenceKind="alg"
@@ -704,6 +704,7 @@ function SortableQueueItem({
         statsSource="attack"
         isActive={isActive}
         onEdit={onEdit}
+        watch={false}
         left={
           <button
             {...attributes}

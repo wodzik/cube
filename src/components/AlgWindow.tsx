@@ -358,7 +358,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
           mask={cubeMask}
           orientation={heldFrame}
           followGyro
-          regrip={rotationsMade(tokens, done)}
+          regrip={rotationsMade(tokens, Math.max(drawnRef.current, ...done))}
           {...backProps(prefs)}
           setupAlg=""
           className="size-full"

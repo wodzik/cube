@@ -931,7 +931,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         cubeMask={onCube ? setupMask : undefined}
         cubeOrientation={onCube ? setupFrame : undefined}
         // (Set up on the cube, it is held as the setup left it: nothing to turn before.)
-        cubeRegrip={onCube ? undefined : rotationsMade(algTokens, liveProgress ? doneTokens(liveProgress) : [])}
+        cubeRegrip={onCube ? undefined : rotationsMade(algTokens, Math.max(animatedTokenIndexRef.current, ...(liveProgress ? doneTokens(liveProgress) : [])))}
         {...resolveStickeringProps(displayConfig.stickering)}
         hintFacelets={viewPrefs.backStickers ? "floating" : "none"}
         hintFaceletsElevation={viewPrefs.hintElevation}

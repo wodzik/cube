@@ -25,7 +25,7 @@ import type { ArrowTarget, CubePlayer } from "@wodzik/cubecore/element";
 import type { CubeRenderer, Skin } from "@wodzik/cubecore/render";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { type Frame, type Mask, type State, applyMoves, isSolved, solvedState } from "@wodzik/cubecore/core";
-import { type Quaternion, beforeRotations, frameQuaternion, quaternionProduct } from "../logic/frameView";
+import { type Quaternion, beforeRotations, frameQuaternion, heldBefore } from "../logic/frameView";
 import { IDENTITY } from "@wodzik/cubecore/bluetooth";
 import { calibrateAs, isCalibrated, setShownView } from "../services/gyroOrientation";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -180,12 +180,15 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     const beforeRef = useRef<Quaternion | null>(null);
     beforeRef.current = useMemo(() => (regrip ? beforeRotations(regrip) : null), [regrip]);
     const heldRef = useRef<Quaternion | null>(null);
+    // The view's own turn (held another way), which the undoing is re-read for.
+    const baseRef = useRef<Quaternion | null>(null);
+    baseRef.current = useMemo(() => (orientation ? frameQuaternion(orientation) : null), [orientation]);
     // Another algorithm: shown at once, not at the next reading (a cube lying still may send none).
     useEffect(() => {
       const q = heldRef.current;
       if (!gyroActive || !q) return;
       const before = beforeRef.current;
-      playerRef.current?.renderer?.setOrientation(before ? quaternionProduct(before, q) : q, tauMsRef.current);
+      playerRef.current?.renderer?.setOrientation(before ? heldBefore(q, before, baseRef.current) : q, tauMsRef.current);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [regrip]);
     useEffect(() => {
@@ -193,10 +196,13 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       const base = orientation ? frameQuaternion(orientation) : IDENTITY;
       if (!isCalibrated(session)) calibrateAs(session, base); // as held now = as shown
       const unshow = setShownView(base);
+      // A cube lying still may send no reading for a while: the one it last sent is shown at once.
+      heldRef.current = session.orientation;
+      if (heldRef.current && beforeRef.current) playerRef.current?.renderer?.setOrientation(heldBefore(heldRef.current, beforeRef.current, baseRef.current), tauMsRef.current);
       const off = session.on("orientation", (q) => {
         heldRef.current = q;
         const before = beforeRef.current;
-        playerRef.current?.renderer?.setOrientation(before ? quaternionProduct(before, q) : q, tauMsRef.current);
+        playerRef.current?.renderer?.setOrientation(before ? heldBefore(q, before, baseRef.current) : q, tauMsRef.current);
       });
       return () => {
         off();

@@ -31,12 +31,14 @@ export interface CaseListItemProps {
   /** Before the buttons (e.g. the used-algorithm badge). */
   badge?: React.ReactNode;
   onEdit?: () => void;
+  /** The picture (and a button) opens how the algorithm is done (default). false: the picture edits — for a row that can leave the list while the window is open (Attack's queue). */
+  watch?: boolean;
   /** Jump straight to practicing this case now (clicking the name, or the play button). */
   onSelect?: () => void;
   className?: string;
 }
 
-export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive, left, right, badge, onEdit, onSelect, className = "" }: CaseListItemProps) {
+export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive, left, right, badge, onEdit, watch = true, onSelect, className = "" }: CaseListItemProps) {
   const defV = getDefaultVariant(case_);
   const stats = defV ? computeVariantStatsForSource(defV.times, statsSource) : null;
   const displayConfig: DisplayConfig = { ...groupDisplayConfig, ...case_.displayConfigOverride };
@@ -56,10 +58,10 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
         // The picture opens how it's done (the case's editing is under the pencil).
         onClick={(e) => {
           e.stopPropagation();
-          if (defV) setShowPlayback(true);
+          if (defV && watch) setShowPlayback(true);
           else onEdit?.();
         }}
-        title={defV ? "Show how to perform this algorithm" : "Edit case"}
+        title={defV && watch ? "Show how to perform this algorithm" : "Edit case"}
       >
         <AlgCaseVisualisation
           alg={defV?.alg ?? ""}
@@ -94,7 +96,7 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
       </div>
 
       {badge}
-      {defV && (
+      {defV && watch && (
         <button
           onClick={(e) => {
             e.stopPropagation();

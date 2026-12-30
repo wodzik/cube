@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { type Quaternion, beforeRotations, quaternionProduct } from "./frameView";
+import { type Quaternion, beforeRotations, heldBefore, quaternionProduct } from "./frameView";
 
 const S = Math.SQRT1_2;
 const close = (a: Quaternion | null, b: Quaternion) => {
@@ -34,5 +34,31 @@ describe("beforeRotations", () => {
     close(xy, quaternionProduct(beforeRotations("x")!, beforeRotations("y")!));
     expect(beforeRotations("")).toBeNull();
     expect(beforeRotations("R U")).toBeNull();
+  });
+});
+
+describe("heldBefore", () => {
+  const ONE: Quaternion = { x: 0, y: 0, z: 0, w: 1 };
+  const about = (axis: "x" | "y" | "z", degrees: number): Quaternion => ({ ...{ x: 0, y: 0, z: 0 }, [axis]: Math.sin((degrees * Math.PI) / 360), w: Math.cos((degrees * Math.PI) / 360) }) as Quaternion;
+  const y = about("y", -90); // the holder's y, as a turn of the cube
+
+  it("held square: before the rotation; the rotation made: as drawn", () => {
+    close(heldBefore(ONE, beforeRotations("y")!, null), beforeRotations("y")!);
+    close(heldBefore(y, beforeRotations("y")!, null), ONE);
+  });
+
+  it("a tilt of the cube is the same tilt of the picture, before the rotation and after it", () => {
+    const tilt = about("x", 30);
+    close(heldBefore(quaternionProduct(tilt, y), beforeRotations("y")!, null), tilt);
+    close(heldBefore(tilt, beforeRotations("y")!, null), quaternionProduct(tilt, beforeRotations("y")!));
+  });
+
+  it("in a view held another way (white down): the same, about that view", () => {
+    const base = about("z", 180);
+    const before = beforeRotations("y")!;
+    close(heldBefore(base, before, base), quaternionProduct(before, base));
+    close(heldBefore(quaternionProduct(y, base), before, base), base);
+    const tilt = about("x", 30);
+    close(heldBefore(quaternionProduct(tilt, quaternionProduct(y, base)), before, base), quaternionProduct(tilt, base));
   });
 });
