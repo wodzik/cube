@@ -9,7 +9,9 @@
  * status badge, checkbox, …) without coupling this component to either use-case.
  */
 
-import { Pencil, Play } from "lucide-react";
+import { useState } from "react";
+import { Pencil, Play, Video } from "lucide-react";
+import { AlgWindow } from "./AlgWindow";
 import type { AlgorithmCase, AttemptSource, DisplayConfig } from "../types/algorithm";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
 import { getDefaultVariant } from "../logic/algGroupConfig";
@@ -38,6 +40,7 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
   const defV = getDefaultVariant(case_);
   const stats = defV ? computeVariantStatsForSource(defV.times, statsSource) : null;
   const displayConfig: DisplayConfig = { ...groupDisplayConfig, ...case_.displayConfigOverride };
+  const [showPlayback, setShowPlayback] = useState(false);
 
   return (
     <div
@@ -50,11 +53,13 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
 
       <div
         className="w-9 h-9 rounded-lg overflow-hidden bg-gray-800/60 shrink-0 cursor-pointer"
+        // The picture opens how it's done (the case's editing is under the pencil).
         onClick={(e) => {
           e.stopPropagation();
-          onEdit?.();
+          if (defV) setShowPlayback(true);
+          else onEdit?.();
         }}
-        title="Edit case"
+        title={defV ? "Show how to perform this algorithm" : "Edit case"}
       >
         <AlgCaseVisualisation
           alg={defV?.alg ?? ""}
@@ -89,6 +94,18 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
       </div>
 
       {badge}
+      {defV && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowPlayback(true);
+          }}
+          className="icon-hit hover-reveal shrink-0 text-gray-600 hover:text-white transition-colors"
+          title="Show how to perform this algorithm"
+        >
+          <Video size={12} />
+        </button>
+      )}
       {onSelect && (
         <button
           onClick={(e) => {
@@ -117,6 +134,17 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
       )}
 
       {right}
+
+      {showPlayback && defV && (
+        <AlgWindow
+          title={case_.name}
+          subtitle={defV.name}
+          alg={defV.alg}
+          camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
+          {...resolveStickeringProps(displayConfig.stickering)}
+          onClose={() => setShowPlayback(false)}
+        />
+      )}
     </div>
   );
 }

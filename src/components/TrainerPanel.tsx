@@ -152,6 +152,8 @@ export interface TrainerPanelProps {
   dragInput?: "auto" | "none";
   /** The cube turns as a connected smart cube is held (default); false: it stays as shown. */
   followGyro?: boolean;
+  /** The rotations the pictured algorithm begins with: turned by the gyroscope, the cube is shown as before them (CubeVisualisation). */
+  cubeRegrip?: string;
   /** Show translucent copies of the hidden faces' stickers (F2L back-sticker aid). */
   hintFacelets?: "none" | "floating";
   /** Distance of the floating hint stickers from the cube — see CubeVisualisation. */
@@ -265,6 +267,7 @@ export function TrainerPanel({
   controlPanel = "none",
   dragInput = "auto",
   followGyro = true,
+  cubeRegrip,
   hintFacelets,
   hintFaceletsElevation,
   backView = "none",
@@ -418,6 +421,7 @@ export function TrainerPanel({
                 mask={cubeMask}
                 orientation={cubeOrientation}
                 followGyro={followGyro}
+                regrip={cubeRegrip}
                 skin={cubeSkin}
                 background={background}
                 controlPanel={controlPanel}

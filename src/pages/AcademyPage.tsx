@@ -25,7 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, CircleHelp, Video, BookOpen } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
-import { buildCaseSetupAlg } from "../logic/moveParser";
+import { buildCaseSetupAlg, rotationsMade } from "../logic/moveParser";
 import { formatTimeMs } from "../logic/statistics";
 import { useSmartCube } from "../hooks/useSmartCube";
 import { useBackLayer } from "../hooks/useBackLayer";
@@ -535,6 +535,8 @@ function AcademyInner() {
       visualization="3D"
       cubeMask={stepMask}
       cubeOrientation={frame}
+      // (The cube's own turns are mirrored here, not the algorithm's tokens: only the rotations it begins with are in the picture.)
+      cubeRegrip={decorated ? rotationsMade(decorated.tokens) : undefined}
       hintFacelets={viewPrefs.backStickers ? "floating" : "none"}
       hintFaceletsElevation={viewPrefs.hintElevation}
       backView={viewPrefs.backView}

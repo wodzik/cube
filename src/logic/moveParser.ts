@@ -184,6 +184,20 @@ export function stripLeadingRotations(moves: readonly string[]): string[] {
 }
 
 /**
+ * The whole-cube rotations of an algorithm that its holder has made by now,
+ * in order: the ones it begins with (a regrip before the first turn — the
+ * case is pictured as after them, see buildCaseSetupAlg) and those among the
+ * tokens `done`. For a picture turned by the gyroscope (CubeVisualisation's
+ * `regrip`): the holder's own turning of the cube makes these, so the
+ * picture, which has them in it already, is turned back by them.
+ */
+export function rotationsMade(tokens: readonly string[], done: Iterable<number> = []): string {
+  const leading = tokens.length - stripLeadingRotations(tokens).length;
+  const made = new Set(done);
+  return tokens.filter((t, i) => (i < leading || made.has(i)) && parseMove(t)?.isRotation).join(" ");
+}
+
+/**
  * Build the display SETUP for an algorithm's own text: the case state
  * before the algorithm is applied, in the case's CANONICAL orientation.
  *

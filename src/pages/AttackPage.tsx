@@ -31,7 +31,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, RotateCcw, ChevronRight, ChevronLeft, Video } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
-import { buildCaseSetupAlg, stripLeadingRotations } from "../logic/moveParser";
+import { buildCaseSetupAlg, rotationsMade, stripLeadingRotations } from "../logic/moveParser";
 import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import {
@@ -444,6 +444,7 @@ function AttackPageInner() {
     <TrainerPanel
       header={bar}
       moves={targetTokens}
+      cubeRegrip={rotationsMade(algTokens, liveProgress ? doneTokens(liveProgress) : [])}
       progress={progress}
       tracking={selectTracking(state)}
       sequenceKind="alg"

@@ -9,6 +9,7 @@ import {
   decomposeMove,
   algToPhysicalMoves,
   computeStageSplits,
+  rotationsMade,
 } from "./moveParser";
 import { FACELETS, applyMoves, isSolved, solvedState } from "@wodzik/cubecore/core";
 
@@ -256,5 +257,16 @@ describe("computeStageSplits", () => {
     // Each stage sees only its own single "L" — must NOT merge into "L2" across the boundary.
     expect(splits[0].reducedMoves).toEqual(["L"]);
     expect(splits[1].reducedMoves).toEqual(["L"]);
+  });
+});
+
+describe("rotationsMade", () => {
+  it("the rotations an algorithm begins with, and those among the tokens done", () => {
+    const tokens = "x R' U R' D2 R U' R' D2 R2 x'".split(" ");
+    expect(rotationsMade(tokens)).toBe("x");
+    expect(rotationsMade(tokens, [0, 1, 2])).toBe("x");
+    expect(rotationsMade(tokens, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toBe("x x'");
+    expect(rotationsMade("y' y U R y R".split(" "), [4])).toBe("y' y y");
+    expect(rotationsMade("R U R' U'".split(" "), [0, 1])).toBe("");
   });
 });

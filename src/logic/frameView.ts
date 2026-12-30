@@ -43,3 +43,42 @@ export function heldMoves(moves: readonly Move[], frame: Frame): Move[] {
 }
 
 export const heldAlg = (moves: readonly Move[], frame: Frame): string => heldMoves(moves, frame).map(formatMove).join(" ");
+
+export type Quaternion = { x: number; y: number; z: number; w: number };
+
+/** `a` after `b` (Hamilton product). */
+export const quaternionProduct = (a: Quaternion, b: Quaternion): Quaternion => ({
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+});
+
+const AXIS = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } as const;
+
+/**
+ * Whole-cube rotations ("y'", "x2 y" — as the holder turns the cube: x with R,
+ * y with U, z with F) UNDONE, as a turn of the picture: the cube as it was
+ * held before them. For the cube drawn as it's held (the gyroscope): an
+ * algorithm's case is pictured as after the rotations it begins with, and the
+ * holder's own turning of the cube then makes them — so the picture starts
+ * from before. null: none of it is a rotation.
+ */
+export function beforeRotations(rotations: string): Quaternion | null {
+  let q: Quaternion = { x: 0, y: 0, z: 0, w: 1 };
+  let any = false;
+  for (const token of rotations.trim().split(/\s+/)) {
+    const m = /^([xyz])(2|'|2'|)$/.exec(token);
+    if (!m) continue;
+    any = true;
+    // With R / U / F, clockwise seen from that side: −90° about the axis out of it.
+    const quarter = m[2] === "'" ? 1 : m[2] === "" ? -1 : 2;
+    const half = (quarter * Math.PI) / 4;
+    const [x, y, z] = AXIS[m[1] as "x" | "y" | "z"];
+    const s = Math.sin(half);
+    // Each later rotation is about the holder's axes, the cube already turned: on the outside.
+    q = quaternionProduct({ x: x * s, y: y * s, z: z * s, w: Math.cos(half) }, q);
+  }
+  // Undone: the conjugate.
+  return any ? { x: -q.x, y: -q.y, z: -q.z, w: q.w } : null;
+}

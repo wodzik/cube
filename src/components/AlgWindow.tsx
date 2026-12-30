@@ -32,7 +32,8 @@ import { CubeOptions } from "./CubeOptions";
 import { ConnectionPanel } from "./ConnectionPanel";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { TimerDisplay } from "./TimerDisplay";
-import { stripLeadingRotations, invertSequence, buildCaseSetupAlg } from "../logic/moveParser";
+import { stripLeadingRotations, invertSequence, buildCaseSetupAlg, rotationsMade } from "../logic/moveParser";
+import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
 import { parseDecoratedAlg } from "../data/academy";
 import type { Frame, Mask } from "@wodzik/cubecore/core";
 import { cubeAlg, heldOrientation } from "../logic/heldAs";
@@ -83,7 +84,7 @@ interface AlgWindowProps extends CubeLook {
   startSetup?: string;
   /** The side it opens on (default "watch"). */
   tab?: AlgWindowTab;
-  /** The case's own view of the cube, for Try (default: Watch's). */
+  /** The case's own view of the cube, the same on both sides (default: from the front right, a little above). */
   camera?: { latitude: number; longitude: number };
   /** Above the modal it's opened from (default z-[60]). */
   layerClassName?: string;
@@ -165,7 +166,7 @@ export function AlgWindow({ title, subtitle, alg, startSetup, tab: firstTab = "w
               <TrySide alg={alg} camera={camera ?? CAMERA} prefs={prefs} attemptsMs={attemptsMs} onAttempt={(ms) => setAttemptsMs((a) => [...a, ms])} {...look} />
             </SessionProvider>
           ) : (
-            <WatchSide alg={alg} startSetup={startSetup} prefs={prefs} {...look} />
+            <WatchSide alg={alg} startSetup={startSetup} camera={camera ?? CAMERA} prefs={prefs} {...look} />
           )}
         </div>
       </div>
@@ -187,7 +188,7 @@ function CubeBox({ prefs, children }: { prefs: CaseViewPrefs; children: React.Re
 const backProps = (prefs: CaseViewPrefs) =>
   ({ hintFacelets: prefs.backStickers ? "floating" : "none", hintFaceletsElevation: prefs.hintElevation, backView: prefs.backView }) as const;
 
-function WatchSide({ alg, startSetup, prefs, stickering, stickeringMaskOrbits, cubeMask, heldFrame }: CubeLook & { alg: string; startSetup?: string; prefs: CaseViewPrefs }) {
+function WatchSide({ alg, startSetup, camera, prefs, stickering, stickeringMaskOrbits, cubeMask, heldFrame }: CubeLook & { alg: string; startSetup?: string; camera: { latitude: number; longitude: number }; prefs: CaseViewPrefs }) {
   // Both `plain` (what's actually ANIMATED forward) and `setup` (the
   // inverse it starts from) must derive from the SAME token set — dropping
   // the leading rotation from setup alone while still playing the FULL alg
@@ -223,8 +224,8 @@ function WatchSide({ alg, startSetup, prefs, stickering, stickeringMaskOrbits, c
           controlPanel="bottom-row"
           playbackArrows
           tempoScale={1}
-          cameraLatitude={CAMERA.latitude}
-          cameraLongitude={CAMERA.longitude}
+          cameraLatitude={camera.latitude}
+          cameraLongitude={camera.longitude}
           {...backProps(prefs)}
           className="size-full"
         />
@@ -258,6 +259,11 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
   // The turns alone: the parentheses of a trigger are for reading.
   const turns = useMemo(() => parseDecoratedAlg(alg).tokens.join(" "), [alg]);
 
+  const tokens = useMemo(() => turns.split(/\s+/).filter(Boolean), [turns]);
+  const leading = tokens.length - stripLeadingRotations(tokens).length;
+  /** The last of the algorithm's tokens drawn on the picture this go. */
+  const drawnRef = useRef(-1);
+
   // The page under the window keeps its own drill quiet meanwhile (services/tryWindow).
   useEffect(() => tryWindowOpened(), []);
 
@@ -271,7 +277,11 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
       addMove: (move) => cubeRef.current?.addMove(move),
     },
     armKey: `${turns}|${round}`,
+    // The picture follows the algorithm's own tokens as each is done (below), not the cube's turns: after a
+    // rotation the cube reports its turns by the faces' colours, which are other layers of the picture.
+    mirrorMoves: false,
     arm: () => {
+      drawnRef.current = -1;
       const setup = setupFor(puzzle, buildCaseSetupAlg(turns));
       return heldFrame ? { alg: turns, setup: cubeAlg(setup, heldFrame), orientation: heldOrientation(heldFrame) } : { alg: turns, setup };
     },
@@ -281,6 +291,25 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
   });
 
   const cube = useSmartCube({ onMove: drill.onMove });
+
+  // (From the move log, not selectCurrentProgress: that is null once the phase is "done", and the last token would never be drawn.)
+  const liveProgress = useMemo(
+    () => (state.target ? sequenceProgress(state.targetNotation, state.target, state.moveLog.map((m) => m.move)) : null),
+    [state.targetNotation, state.target, state.moveLog],
+  );
+  const done = liveProgress ? doneTokens(liveProgress) : [];
+  useEffect(() => {
+    let last = drawnRef.current;
+    for (const i of done) {
+      if (i <= drawnRef.current) continue;
+      // (The rotations it begins with are not in the setup either: the case is pictured as after them.)
+      // (Held another way, the picture's faces are the cube's own: the token is re-lettered for them, as Watch's are.)
+      if (i >= leading && tokens[i]) cubeRef.current?.addMove(heldFrame ? cubeAlg(tokens[i], heldFrame) : tokens[i]);
+      if (i > last) last = i;
+    }
+    drawnRef.current = last;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveProgress?.done]);
 
   // The case from its start again: the turns held for the next go and the pending next go are dropped, the attempt under way is not counted.
   const startOver = () => {
@@ -314,7 +343,6 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
         ? "Nice — resetting for another go…"
         : null;
 
-  const tokens = turns.split(/\s+/).filter(Boolean);
   const bestMs = attemptsMs.length > 0 ? Math.min(...attemptsMs) : null;
 
   return (
@@ -330,6 +358,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
           mask={cubeMask}
           orientation={heldFrame}
           followGyro
+          regrip={rotationsMade(tokens, done)}
           {...backProps(prefs)}
           setupAlg=""
           className="size-full"

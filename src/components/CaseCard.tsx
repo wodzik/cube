@@ -115,7 +115,16 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
         </div>
       </div>
 
-      <div className="px-2 py-1 flex items-center justify-center cursor-pointer" onClick={handleEditClick} title="Edit variants">
+      {/* The picture opens how it's done (its variants are under the pencil). */}
+      <div
+        className="px-2 py-1 flex items-center justify-center cursor-pointer"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (defaultVariant) setShowPlayback(true);
+          else onEdit();
+        }}
+        title={defaultVariant ? "Show how to perform this algorithm" : "Edit variants"}
+      >
         <div className="w-full aspect-square">
           <AlgCaseVisualisation
             alg={cleanAlg}

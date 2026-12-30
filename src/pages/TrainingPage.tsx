@@ -32,7 +32,7 @@ import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Box, Lightbulb, Che
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectTracking } from "../state/sessionSelectors";
 import { doneTokens, sequenceProgress } from "../logic/cubecoreSequence";
-import { buildCaseSetupAlg, stripLeadingRotations, finalOrientationAfterAlg, identityOrientation } from "../logic/moveParser";
+import { buildCaseSetupAlg, stripLeadingRotations, finalOrientationAfterAlg, identityOrientation, rotationsMade } from "../logic/moveParser";
 import type { Orientation } from "../types/cube";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { attemptsForSource } from "../logic/statistics";
@@ -592,7 +592,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   useEffect(() => {
     if (caseWindow || !missedMovesRef.current) return;
     missedMovesRef.current = false;
-    if (onCube && currentCase) resetAttempt();
+    // (Not set up on the cube: the case from its start too — an attempt that was running under the window isn't one to time.)
+    if (currentCase) resetAttempt();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caseWindow]);
 
@@ -929,6 +930,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         visualization={onCube ? "3D" : displayConfig.cubeVisualization}
         cubeMask={onCube ? setupMask : undefined}
         cubeOrientation={onCube ? setupFrame : undefined}
+        // (Set up on the cube, it is held as the setup left it: nothing to turn before.)
+        cubeRegrip={onCube ? undefined : rotationsMade(algTokens, liveProgress ? doneTokens(liveProgress) : [])}
         {...resolveStickeringProps(displayConfig.stickering)}
         hintFacelets={viewPrefs.backStickers ? "floating" : "none"}
         hintFaceletsElevation={viewPrefs.hintElevation}

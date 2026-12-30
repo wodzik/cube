@@ -17,7 +17,7 @@
  *   const solved = await ref.current?.isSolved();
  */
 
-import { useEffect, useRef, useImperativeHandle, forwardRef } from "react";
+import { useEffect, useMemo, useRef, useImperativeHandle, forwardRef } from "react";
 import "@wodzik/cubecore/element"; // registers <cube-player>
 import { usePuzzle } from "../hooks/usePuzzle";
 import { cubeSizeOf } from "../logic/puzzle";
@@ -25,7 +25,7 @@ import type { ArrowTarget, CubePlayer } from "@wodzik/cubecore/element";
 import type { CubeRenderer, Skin } from "@wodzik/cubecore/render";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { type Frame, type Mask, type State, applyMoves, isSolved, solvedState } from "@wodzik/cubecore/core";
-import { frameQuaternion } from "../logic/frameView";
+import { type Quaternion, beforeRotations, frameQuaternion, quaternionProduct } from "../logic/frameView";
 import { IDENTITY } from "@wodzik/cubecore/bluetooth";
 import { calibrateAs, isCalibrated, setShownView } from "../services/gyroOrientation";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -69,6 +69,8 @@ export interface CubeVisualisationProps {
   orientation?: Frame | null;
   /** The live cube: turn it with the connected smart cube's gyroscope when that's on (useGyro); "always": whatever the setting (Debug). */
   followGyro?: boolean | "always";
+  /** The rotations the pictured algorithm begins with ("y'"): turned by the gyroscope, the cube is shown as held BEFORE them — the holder's own turning of the cube makes them (drawn as after them, as without a gyroscope, it would turn twice). */
+  regrip?: string;
   /** Playback ("Show me how"): an arrow for the move being played / due next, with or without a smart cube. */
   playbackArrows?: boolean;
   /** A skin of the page's own (e.g. with letters) instead of the app's look. */
@@ -120,6 +122,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
   (
     {
       followGyro = false,
+      regrip,
       playbackArrows = false,
       alg = "",
       setupAlg,
@@ -173,12 +176,28 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     const tauMsRef = useRef(gyroSmoothingMs(smoothing));
     tauMsRef.current = gyroSmoothingMs(smoothing);
     const gyroActive = !!followGyro && (gyro || followGyro === "always") && supported && !!session;
+    // The picture's turn for the algorithm's first rotations (read on each reading, as the smoothing is), and how the cube was last held.
+    const beforeRef = useRef<Quaternion | null>(null);
+    beforeRef.current = useMemo(() => (regrip ? beforeRotations(regrip) : null), [regrip]);
+    const heldRef = useRef<Quaternion | null>(null);
+    // Another algorithm: shown at once, not at the next reading (a cube lying still may send none).
+    useEffect(() => {
+      const q = heldRef.current;
+      if (!gyroActive || !q) return;
+      const before = beforeRef.current;
+      playerRef.current?.renderer?.setOrientation(before ? quaternionProduct(before, q) : q, tauMsRef.current);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [regrip]);
     useEffect(() => {
       if (!gyroActive || !session) return;
       const base = orientation ? frameQuaternion(orientation) : IDENTITY;
       if (!isCalibrated(session)) calibrateAs(session, base); // as held now = as shown
       const unshow = setShownView(base);
-      const off = session.on("orientation", (q) => playerRef.current?.renderer?.setOrientation(q, tauMsRef.current));
+      const off = session.on("orientation", (q) => {
+        heldRef.current = q;
+        const before = beforeRef.current;
+        playerRef.current?.renderer?.setOrientation(before ? quaternionProduct(before, q) : q, tauMsRef.current);
+      });
       return () => {
         off();
         unshow();
