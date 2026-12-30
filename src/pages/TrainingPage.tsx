@@ -31,7 +31,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Box, Lightbulb, CheckCircle2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectTracking } from "../state/sessionSelectors";
-import { doneTokens, sequenceProgress, slipChange } from "../logic/cubecoreSequence";
+import { donePrefix, doneTokens, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { buildCaseSetupAlg, stripLeadingRotations, finalOrientationAfterAlg, identityOrientation, rotationsMade } from "../logic/moveParser";
 import type { Orientation } from "../types/cube";
 import { getDefaultVariant } from "../logic/algGroupConfig";
@@ -411,10 +411,10 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
    * against the FULL (unstripped) target.
    */
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
-  /** Highest completed-token index already animated onto the view this attempt. */
+  /** The last of the written moves drawn on the view this attempt (done in order from the first). */
   const animatedTokenIndexRef = useRef(-1);
-  /** The slip drawn on the view now (TrackedProgress.slip). */
-  const slipDrawnRef = useRef<string[]>([]);
+  /** The turns drawn on the view since the case was set up (pictureTurns). */
+  const turnsDrawnRef = useRef<string[]>([]);
 
   // The drill (hooks/useCaseDrill): arm the case — its algorithm as the
   // target, the cube shown in the case's scrambled state — whenever the case
@@ -527,7 +527,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       }
       if (!variant) return null;
       animatedTokenIndexRef.current = -1;
-      slipDrawnRef.current = [];
+      turnsDrawnRef.current = [];
       const known = currentCase?.name === armedNameRef.current || currentCase?.name === knownRef.current;
       shownAtRef.current = known ? null : performance.now();
       armedNameRef.current = currentCase?.name ?? null;
@@ -643,23 +643,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     () => (state.target ? sequenceProgress(state.targetNotation, state.target, state.moveLog.map((m) => m.move)) : null),
     [state.targetNotation, state.target, state.moveLog]
   );
+  // The picture is where the cube is: the written moves done so far, then a slip — and each taken back when it is undone.
+  const wantedTurns = liveProgress ? pictureTurns(liveProgress, algTokens, leadingRotationCount) : [];
   useEffect(() => {
     if (!liveProgress || onCube) return; // on the cube the view mirrors its moves
-    let maxIdx = animatedTokenIndexRef.current;
-    for (const idx of doneTokens(liveProgress)) {
-      if (idx <= animatedTokenIndexRef.current) continue;
-      if (idx >= leadingRotationCount) {
-        const token = algTokens[idx];
-        if (token) view.addMove(token);
-      }
-      if (idx > maxIdx) maxIdx = idx;
-    }
-    animatedTokenIndexRef.current = maxIdx;
-    // A slip is drawn too, and its way back: the picture is where the cube is. (None is left when a move gets done.)
-    for (const turn of slipChange(slipDrawnRef.current, liveProgress.slip)) view.addMove(turn);
-    slipDrawnRef.current = liveProgress.slip;
+    for (const turn of pictureChange(turnsDrawnRef.current, wantedTurns)) view.addMove(turn);
+    turnsDrawnRef.current = wantedTurns;
+    animatedTokenIndexRef.current = donePrefix(liveProgress) - 1;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveProgress?.done, liveProgress?.slip.join(" ")]);
+  }, [wantedTurns.join(" ")]);
 
   const timerState = timerStateOf(state.phase);
 

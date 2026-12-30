@@ -33,7 +33,7 @@ import { ConnectionPanel } from "./ConnectionPanel";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { TimerDisplay } from "./TimerDisplay";
 import { stripLeadingRotations, invertSequence, buildCaseSetupAlg, rotationsMade } from "../logic/moveParser";
-import { doneTokens, sequenceProgress, slipChange } from "../logic/cubecoreSequence";
+import { donePrefix, doneTokens, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { parseDecoratedAlg } from "../data/academy";
 import type { Frame, Mask } from "@wodzik/cubecore/core";
 import { cubeAlg, heldOrientation } from "../logic/heldAs";
@@ -263,8 +263,8 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
   const leading = tokens.length - stripLeadingRotations(tokens).length;
   /** The last of the algorithm's tokens drawn on the picture this go. */
   const drawnRef = useRef(-1);
-  /** The slip drawn on the picture now (TrackedProgress.slip). */
-  const slipDrawnRef = useRef<string[]>([]);
+  /** The turns drawn on the picture since the case was set up (pictureTurns). */
+  const turnsDrawnRef = useRef<string[]>([]);
 
   // The page under the window keeps its own drill quiet meanwhile (services/tryWindow).
   useEffect(() => tryWindowOpened(), []);
@@ -284,7 +284,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
     mirrorMoves: false,
     arm: () => {
       drawnRef.current = -1;
-      slipDrawnRef.current = [];
+      turnsDrawnRef.current = [];
       const setup = setupFor(puzzle, buildCaseSetupAlg(turns));
       return heldFrame ? { alg: turns, setup: cubeAlg(setup, heldFrame), orientation: heldOrientation(heldFrame) } : { alg: turns, setup };
     },
@@ -301,22 +301,17 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
     [state.targetNotation, state.target, state.moveLog],
   );
   const done = liveProgress ? doneTokens(liveProgress) : [];
+  // The picture is where the cube is: the written moves done so far, then a slip — and each taken back when it is undone.
+  // (The rotations it begins with are not in the setup either: the case is pictured as after them.)
+  const wantedTurns = liveProgress ? pictureTurns(liveProgress, tokens, leading) : [];
   useEffect(() => {
-    let last = drawnRef.current;
-    for (const i of done) {
-      if (i <= drawnRef.current) continue;
-      // (The rotations it begins with are not in the setup either: the case is pictured as after them.)
-      // (Held another way, the picture's faces are the cube's own: the token is re-lettered for them, as Watch's are.)
-      if (i >= leading && tokens[i]) cubeRef.current?.addMove(heldFrame ? cubeAlg(tokens[i], heldFrame) : tokens[i]);
-      if (i > last) last = i;
-    }
-    drawnRef.current = last;
-    // A slip is drawn too, and its way back: the picture is where the cube is. (None is left when a move gets done.)
-    const slip = liveProgress?.slip ?? [];
-    for (const turn of slipChange(slipDrawnRef.current, slip)) cubeRef.current?.addMove(heldFrame ? cubeAlg(turn, heldFrame) : turn);
-    slipDrawnRef.current = slip;
+    if (!liveProgress) return;
+    // (Held another way, the picture's faces are the cube's own: a turn is re-lettered for them, as Watch's are.)
+    for (const turn of pictureChange(turnsDrawnRef.current, wantedTurns)) cubeRef.current?.addMove(heldFrame ? cubeAlg(turn, heldFrame) : turn);
+    turnsDrawnRef.current = wantedTurns;
+    drawnRef.current = donePrefix(liveProgress) - 1;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveProgress?.done, liveProgress?.slip.join(" ")]);
+  }, [wantedTurns.join(" ")]);
 
   // The case from its start again: the turns held for the next go and the pending next go are dropped, the attempt under way is not counted.
   const startOver = () => {

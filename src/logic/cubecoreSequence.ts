@@ -86,19 +86,35 @@ function slipOf(progress: SequenceProgress, frames: readonly Frame[]): string[] 
   // (Turns made after the last move are no slip of the sequence: the picture stays as it ended.)
   if (next < 0) return [];
   const held = frames[next];
-  const letter = (cube: Move["family"]) => (held && (Object.keys(held.face) as (keyof Frame["face"])[]).find((h) => held.face[h] === cube)) || cube;
+  const letter = (cube: Move["family"]) => (Object.keys(held.face) as (keyof Frame["face"])[]).find((h) => held.face[h] === cube) ?? cube;
   const undo = progress.undoHeld ?? progress.undo.map((m) => ({ ...m, family: letter(m.family) }));
   return invert(undo).map(formatMove);
 }
 
+/** How many written moves are done in order from the first: up to the first one not done. */
+export function donePrefix(p: SequenceProgress): number {
+  const next = p.tokens.findIndex((t) => t !== "done");
+  return next < 0 ? p.tokens.length : next;
+}
+
 /**
- * What a picture that shows the slip `drawn` is to turn to show `slip` instead: only what differs, and no turn there
- * and back (R drawn, R2 the slip: one more R).
+ * The turns a picture that follows the written moves shows: the written moves (`tokens`, as the sequence is split by
+ * spaces) done in order, from `from` on (the rotations a sequence begins with are not drawn: its picture is set up
+ * past them), then the slip. So it is where the cube is: a wrong turn is seen, and so is a done move taken back.
  */
-export function slipChange(drawn: readonly string[], slip: readonly string[]): string[] {
+export function pictureTurns(p: TrackedProgress, tokens: readonly string[], from = 0): string[] {
+  const written = tokens.slice(from, Math.max(from, donePrefix(p))).map((t) => t.replace(/[()[\]]/g, ""));
+  return [...written.filter(Boolean), ...p.slip];
+}
+
+/**
+ * What a picture that shows the turns `drawn` is to turn to show `wanted` instead: what differs taken back, then the
+ * new ones — and no turn there and back (R drawn, R2 wanted: one more R).
+ */
+export function pictureChange(drawn: readonly string[], wanted: readonly string[]): string[] {
   let same = 0;
-  while (same < drawn.length && same < slip.length && drawn[same] === slip[same]) same++;
-  const turns = simplify([...invert(parseAlg(drawn.slice(same).join(" "))), ...parseAlg(slip.slice(same).join(" "))]);
+  while (same < drawn.length && same < wanted.length && drawn[same] === wanted[same]) same++;
+  const turns = simplify([...invert(parseAlg(drawn.slice(same).join(" "))), ...parseAlg(wanted.slice(same).join(" "))]);
   return turns.length ? formatAlg(turns).split(" ") : [];
 }
 

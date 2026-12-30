@@ -32,7 +32,7 @@ import { GripVertical, RotateCcw, ChevronRight, ChevronLeft, Video } from "lucid
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
 import { buildCaseSetupAlg, rotationsMade, stripLeadingRotations } from "../logic/moveParser";
-import { doneTokens, sequenceProgress, slipChange } from "../logic/cubecoreSequence";
+import { donePrefix, doneTokens, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import {
   getGroupMeta,
@@ -237,8 +237,8 @@ function AttackPageInner() {
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id]);
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
   const animatedTokenIndexRef = useRef(-1);
-  /** The slip drawn on the view now (TrackedProgress.slip). */
-  const slipDrawnRef = useRef<string[]>([]);
+  /** The turns drawn on the view since the case was set up (pictureTurns). */
+  const turnsDrawnRef = useRef<string[]>([]);
 
   // Arm the case at the head of the queue; record each completed case and
   // move the queue on (hooks/useCaseDrill holds moves made in between).
@@ -248,7 +248,7 @@ function AttackPageInner() {
     mirrorMoves: false,
     arm: () => {
       animatedTokenIndexRef.current = -1;
-      slipDrawnRef.current = [];
+      turnsDrawnRef.current = [];
       return variant ? { alg: variant.alg, setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)) } : null;
     },
     onComplete: ({ timeMs, state: done }) => {
@@ -293,20 +293,15 @@ function AttackPageInner() {
     () => (state.target ? sequenceProgress(state.targetNotation, state.target, state.moveLog.map((m) => m.move)) : null),
     [state.targetNotation, state.target, state.moveLog]
   );
+  // The picture is where the cube is: the written moves done so far, then a slip — and each taken back when it is undone.
+  const wantedTurns = liveProgress ? pictureTurns(liveProgress, algTokens, leadingRotationCount) : [];
   useEffect(() => {
     if (!liveProgress) return;
-    let maxIdx = animatedTokenIndexRef.current;
-    for (const idx of doneTokens(liveProgress)) {
-      if (idx <= animatedTokenIndexRef.current) continue;
-      if (idx >= leadingRotationCount && algTokens[idx]) view.addMove(algTokens[idx]);
-      if (idx > maxIdx) maxIdx = idx;
-    }
-    animatedTokenIndexRef.current = maxIdx;
-    // A slip is drawn too, and its way back: the picture is where the cube is. (None is left when a move gets done.)
-    for (const turn of slipChange(slipDrawnRef.current, liveProgress.slip)) view.addMove(turn);
-    slipDrawnRef.current = liveProgress.slip;
+    for (const turn of pictureChange(turnsDrawnRef.current, wantedTurns)) view.addMove(turn);
+    turnsDrawnRef.current = wantedTurns;
+    animatedTokenIndexRef.current = donePrefix(liveProgress) - 1;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveProgress?.done, liveProgress?.slip.join(" ")]);
+  }, [wantedTurns.join(" ")]);
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {

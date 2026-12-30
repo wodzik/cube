@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { solvedState } from "@wodzik/cubecore/core";
 import { applyMoves } from "@wodzik/cubecore/core";
-import { sequenceProgress, sequenceTarget, slipChange, targetAtFirstMove, targetFor } from "./cubecoreSequence";
+import { pictureTurns, sequenceProgress, sequenceTarget, pictureChange, targetAtFirstMove, targetFor } from "./cubecoreSequence";
 
 describe("a target as the cube that follows it reports", () => {
   it("a smart 2x2's: by its reported turns; any other's, or none: as written — the same target where it is so already", () => {
@@ -67,14 +67,41 @@ describe("the slip, for a picture that follows the written moves", () => {
   });
 });
 
-describe("slipChange", () => {
+describe("pictureChange", () => {
   it("turns only what differs", () => {
-    expect(slipChange([], ["F"])).toEqual(["F"]);
-    expect(slipChange(["F"], [])).toEqual(["F'"]);
-    expect(slipChange(["F"], ["F", "D'"])).toEqual(["D'"]);
-    expect(slipChange(["F", "D'"], ["F"])).toEqual(["D"]);
-    expect(slipChange(["R"], ["R2"])).toEqual(["R"]);
-    expect(slipChange(["F", "D"], ["L"])).toEqual(["D'", "F'", "L"]);
-    expect(slipChange(["F"], ["F"])).toEqual([]);
+    expect(pictureChange([], ["F"])).toEqual(["F"]);
+    expect(pictureChange(["F"], [])).toEqual(["F'"]);
+    expect(pictureChange(["F"], ["F", "D'"])).toEqual(["D'"]);
+    expect(pictureChange(["F", "D'"], ["F"])).toEqual(["D"]);
+    expect(pictureChange(["R"], ["R2"])).toEqual(["R"]);
+    expect(pictureChange(["F", "D"], ["L"])).toEqual(["D'", "F'", "L"]);
+    expect(pictureChange(["F"], ["F"])).toEqual([]);
+  });
+});
+
+describe("pictureTurns: what a picture following the written moves shows", () => {
+  const shown = (alg: string, moves: string[], from = 0) => pictureTurns(sequenceProgress(alg, sequenceTarget(), moves)!, alg.split(" "), from);
+  it("is the moves done in order, then the slip", () => {
+    expect(shown("R U R' U'", ["R"])).toEqual(["R"]);
+    expect(shown("R U R' U'", ["R", "F"])).toEqual(["R", "F"]);
+    expect(shown("R U R' U'", ["R", "F", "F'", "U"])).toEqual(["R", "U"]);
+    expect(shown("(R U) R'", ["R", "U"])).toEqual(["R", "U"]);
+  });
+  it("leaves out the rotations it begins with, and a move done before an earlier one", () => {
+    // (After y the holder's R is the cube's B.)
+    expect(shown("y R U", ["B"], 1)).toEqual(["R"]);
+    expect(shown("y R U", ["B", "B'"], 1)).toEqual([]);
+    expect(shown("R2 L2 U", ["L", "L"])).toEqual([]);
+    expect(shown("R2 L2 U", ["L", "L", "R", "R"])).toEqual(["R2", "L2"]);
+  });
+  it("a slip undone together with the next move: the picture ends on the path", () => {
+    let drawn: string[] = [];
+    const picture: string[] = [];
+    for (const moves of [["R"], ["R", "F"], ["R", "F", "F'", "U"]]) {
+      const wanted = shown("R U R' U'", moves);
+      picture.push(...pictureChange(drawn, wanted));
+      drawn = wanted;
+    }
+    expect(picture).toEqual(["R", "F", "F'", "U"]);
   });
 });
