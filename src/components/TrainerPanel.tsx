@@ -476,7 +476,7 @@ export function TrainerPanel({
             <CubeOptions prefs={viewPrefs} edges={edgeView} />
             {caseOnScreen && <PocketHold />}
           </div>
-          {edgeView?.view === "orientation" && <EdgeViewLegend />}
+          {edgeView?.view === "orientation" && <EdgeViewLegend note={edgeView.note} />}
         </div>
       }
       stats={

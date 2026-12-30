@@ -431,8 +431,12 @@ function ensureBuiltInExtras(groups: AlgGroupMeta[]): AlgGroupMeta[] {
   const eo4aIdx = next.findIndex((g) => g.id === "eo4a");
   if (eo4aIdx >= 0) {
     const stickering = next[eo4aIdx].displayConfig.stickering;
-    const edges = stickering.kind === "mask" ? stickering.rawOverride?.orbits.EDGES?.pieces : undefined;
-    if (edges && [0, 1, 2, 3, 4, 6].every((i) => edges[i]?.facelets.every((f) => f === "oriented"))) {
+    const orbits = stickering.kind === "mask" ? stickering.rawOverride?.orbits : undefined;
+    const is = (orbit: string, of: (i: number) => string) => !!orbits?.[orbit]?.pieces.every((p, i) => p?.facelets.every((f) => f === of(i)));
+    // (Exactly the old default — any mask of the user's own, even one differing in a centre, is kept.)
+    const atOldDefault =
+      is("EDGES", (i) => ([0, 1, 2, 3, 4, 6].includes(i) ? "oriented" : "dim")) && is("CORNERS", () => "dim") && is("CENTERS", (i) => (i === 1 || i === 3 ? "dim" : "ignored"));
+    if (atOldDefault) {
       const seed = BUILT_IN_SEED.find((s) => s.id === "eo4a");
       if (seed) {
         next = [...next];

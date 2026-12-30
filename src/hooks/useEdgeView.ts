@@ -3,7 +3,7 @@
  * exercise shows its own: the Roux ones the edges' own colours, the ZZ ones their orientation.
  */
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { EdgeView } from "../logic/edgeView";
 
 export const EDGE_VIEW_KEY = "nact_edge_view";
@@ -27,6 +27,8 @@ const subscribe = (cb: () => void) => {
 export interface EdgeViewChoice {
   view: EdgeView;
   set: (view: EdgeView) => void;
+  /** What else the legend of "By orientation" must say here. */
+  note?: string;
 }
 
 /** `own`: the exercise's view while none is chosen; undefined: it has no edges to show either way (null back). */
@@ -40,5 +42,5 @@ export function useEdgeView(own: EdgeView | undefined): EdgeViewChoice | null {
     }
     window.dispatchEvent(new Event(EVENT));
   }, []);
-  return own ? { view: chosen ?? own, set } : null;
+  return useMemo(() => (own ? { view: chosen ?? own, set } : null), [own, chosen, set]);
 }

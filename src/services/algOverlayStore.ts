@@ -379,6 +379,25 @@ export function buildBuiltInOverlay(cases: AlgorithmCase[], base: AlgorithmCase[
   return ov;
 }
 
+/**
+ * EO4A's cases each used to carry a picture of their own (the six last edges as oriented or not, right for the first
+ * algorithm only), and editing a case stored a copy of it as yours. The set now draws every case from the algorithm
+ * drilled, so those copies go — a picture whose six edges show anything else is one you made, and stays.
+ */
+const EO4A_KEY = "alg_group_eo4a";
+function dropOldEo4aPictures(ov: BuiltInOverlay): boolean {
+  let dropped = false;
+  for (const [name, display] of Object.entries(ov.display ?? {})) {
+    const stickering = display.stickering;
+    const edges = stickering?.kind === "mask" ? stickering.rawOverride?.orbits.EDGES?.pieces : undefined;
+    if (!edges || ![0, 1, 2, 3, 4, 6].every((i) => edges[i]?.facelets.every((f) => f === "oriented" || f === "mystery"))) continue;
+    delete ov.display![name];
+    dropped = true;
+  }
+  if (dropped && !Object.keys(ov.display!).length) delete ov.display;
+  return dropped;
+}
+
 function loadBuiltIn(key: string, base: AlgorithmCase[]): AlgorithmCase[] {
   let raw = readBuiltIn(key);
   if (raw && (raw as BuiltInOverlay).v !== 2) {
@@ -387,5 +406,6 @@ function loadBuiltIn(key: string, base: AlgorithmCase[]): AlgorithmCase[] {
     writeOverlayWithQuotaFallback(key, overlay as unknown as CasesOverlay);
     raw = overlay;
   }
+  if (key === EO4A_KEY && raw && dropOldEo4aPictures(raw as BuiltInOverlay)) writeOverlayWithQuotaFallback(key, raw as unknown as CasesOverlay);
   return applyBuiltIn(base, (raw as BuiltInOverlay | null) ?? { v: 2 });
 }

@@ -24,7 +24,7 @@
  * you hold it. Scrambles stay physical moves (white up, green front).
  */
 
-import { blocksHomeFrame, edgeViewMask } from "../logic/edgeView";
+import { blocksHomeFrame, edgeViewMask, lseEdges } from "../logic/edgeView";
 import { useEdgeView } from "../hooks/useEdgeView";
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
@@ -666,10 +666,19 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const shown = current ?? null;
   const shownDef = shown?.def ?? def;
   const frame = shown?.frame ?? frameForBottom(bottom);
-  const edgeView = useEdgeView(shownDef.edges?.view);
+  const edgeChoice = useEdgeView(shownDef.edges?.view);
+  const edgeView = useMemo(() => edgeChoice && { ...edgeChoice, note: shownDef.edges?.kind === "zz" ? "the stage's own edges keep their colours" : undefined }, [edgeChoice, shownDef]);
   // The cube as the case has it now — once the case is on it (on the screen, or scrambled to): until then it is being scrambled, held as scrambles are.
   const caseOn = !!shown && (shown.virtual || state.phase === "ready" || state.phase === "active" || state.phase === "done");
-  const shownState = useMemo(() => (shown && caseOn ? nowState(shown) : null), [shown, caseOn, nowState]);
+  const cubeState = useMemo(() => (shown && caseOn ? nowState(shown) : null), [shown, caseOn, nowState]);
+  // With the blocks at the sides the picture waits for them: an M reaches us as two face turns, and between the two
+  // (or after a stray turn) the blocks aren't built — the cube is then shown as it last was with them.
+  const settledRef = useRef<{ of: Attempt; state: State } | null>(null);
+  const shownState = useMemo(() => {
+    if (!shown || !cubeState || !shownDef.blocksAtSides) return cubeState;
+    if (lseEdges(cubeState, frame)) settledRef.current = { of: shown, state: cubeState };
+    return settledRef.current?.of === shown ? settledRef.current.state : cubeState;
+  }, [shown, cubeState, shownDef, frame]);
   const heldFrame = useMemo(() => (shownDef.blocksAtSides && shownState ? blocksHomeFrame(shownState, frame) : frame), [shownDef, shownState, frame]);
   const mask = useMemo(() => {
     const base = buildMask(shownDef.mask(shown?.variant ?? variant, shown?.slots ?? settings.slots), frame);

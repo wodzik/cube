@@ -32,7 +32,7 @@ const EDGE_VIEWS: { id: EdgeView; label: string; title: string }[] = [
 ];
 
 /** What the colours of "By orientation" say, under the cube while it is on. */
-export function EdgeViewLegend() {
+export function EdgeViewLegend({ note }: { note?: string }) {
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-gray-400">
       <span className="flex items-center gap-1.5">
@@ -45,6 +45,7 @@ export function EdgeViewLegend() {
         </span>
         own colours — not oriented
       </span>
+      {note && <span>({note})</span>}
     </p>
   );
 }

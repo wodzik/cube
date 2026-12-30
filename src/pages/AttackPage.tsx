@@ -239,9 +239,10 @@ function AttackPageInner() {
   // picture — set up without that rotation — is to turn.
   // An edge-orientation set (EO4A): its edges by their orientation instead, when chosen under the cube — worked out for the algorithm drilled.
   const setEdges = edgesOfSet(group);
-  const edgeView = useEdgeView(setEdges?.view);
+  const orbits = resolveStickeringProps(displayConfig.stickering).stickeringMaskOrbits;
+  // (A named stickering has no mask to redraw: no choice then.)
+  const edgeView = useEdgeView(orbits ? setEdges?.view : undefined);
   const orientationMask = useMemo(() => {
-    const orbits = resolveStickeringProps(displayConfig.stickering).stickeringMaskOrbits;
     return setEdges && edgeView?.view === "orientation" && variant && orbits ? orientationMaskOf(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind) : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setEdges, edgeView?.view, variant?.alg, JSON.stringify(displayConfig.stickering)]);

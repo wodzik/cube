@@ -275,6 +275,7 @@ describe("EO4A masks", () => {
     const seed = getGroupMeta("eo4a")!;
     const old = structuredClone(seed.displayConfig.stickering) as Raw & { kind: "mask" };
     old.rawOverride.orbits.EDGES.pieces.forEach((p, i) => [0, 1, 2, 3, 4, 6].includes(i) && (p!.facelets = ["oriented", "oriented"]));
+    old.rawOverride.orbits.CENTERS.pieces.forEach((p, i) => (p!.facelets = p!.facelets.map(() => (i === 1 || i === 3 ? "dim" : "ignored"))));
     const stored = JSON.parse(localStorage.getItem("nact_alg_groups")!) as { id: string; displayConfig: { stickering: unknown } }[];
     stored.find((g) => g.id === "eo4a")!.displayConfig.stickering = old;
     localStorage.setItem("nact_alg_groups", JSON.stringify(stored));
@@ -284,6 +285,24 @@ describe("EO4A masks", () => {
     stored.find((g) => g.id === "eo4a")!.displayConfig.stickering = own;
     localStorage.setItem("nact_alg_groups", JSON.stringify(stored));
     expect(states(getGroupMeta("eo4a")!.displayConfig.stickering, "EDGES")[0]).toBe("regular/regular");
+  });
+});
+
+describe("EO4A pictures kept from before", () => {
+  const oldPicture = (first: string) => ({
+    cameraLatitude: 20,
+    stickering: { kind: "mask", pieceGroups: [], rawOverride: { orbits: { EDGES: { pieces: Array.from({ length: 12 }, (_, i) => ({ facelets: [0, 1, 2, 3, 4, 6].includes(i) ? [i ? "mystery" : first, i ? "mystery" : first] : ["dim", "dim"] })) } } } },
+  });
+
+  beforeEach(() => localStorage.clear());
+
+  it("a stored copy of a case's old picture is dropped; one the user drew is kept", () => {
+    const [a, b] = loadAlgGroup("eo4a").map((c) => c.name);
+    localStorage.setItem("alg_group_eo4a", JSON.stringify({ v: 2, display: { [a]: oldPicture("oriented"), [b]: oldPicture("regular") } }));
+    const cases = loadAlgGroup("eo4a");
+    expect(cases.find((c) => c.name === a)!.displayConfigOverride).toBeUndefined();
+    expect(cases.find((c) => c.name === b)!.displayConfigOverride).toBeDefined();
+    expect(Object.keys(JSON.parse(localStorage.getItem("alg_group_eo4a")!).display)).toEqual([b]);
   });
 });
 

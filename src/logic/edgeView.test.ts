@@ -32,16 +32,18 @@ describe("lseEdges", () => {
   it("M U M' misorients four", () => {
     expect(bad("M U M'")).toBe(4);
     expect(bad("M' U M")).toBe(4);
-    expect(bad("M' U M' U M")).toBe(bad("M' U M' U M"));
   });
   it("every EO4A algorithm starts with misoriented edges and ends with none", () => {
     for (const c of eo4a as { name: string; algList: { alg: string }[] }[])
       for (const { alg } of c.algList) {
         const start = lseEdges(before(alg), IDENTITY_FRAME);
         expect(start, `${c.name}: ${alg}`).not.toBeNull();
-        expect(start!.filter((e) => !e.oriented).length % 2, `${c.name}: ${alg}`).toBe(0);
-        expect(lseEdges(solvedState(), IDENTITY_FRAME)!.every((e) => e.oriented)).toBe(true);
+        const count = start!.filter((e) => !e.oriented).length;
+        expect([2, 4, 6], `${c.name}: ${alg}`).toContain(count);
+        // Every algorithm of a case starts from the same number of them.
+        expect(count, `${c.name}: ${alg}`).toBe(lseEdges(before(c.algList[0].alg), IDENTITY_FRAME)!.filter((e) => !e.oriented).length);
       }
+    expect(lseEdges(solvedState(), IDENTITY_FRAME)!.every((e) => e.oriented)).toBe(true);
   });
   it("names the U/D-colour sticker and UL / UR's own pieces", () => {
     const edges = lseEdges(after("M' U M"), IDENTITY_FRAME)!;
