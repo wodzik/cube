@@ -19,7 +19,7 @@ import { useTurningHand } from "../hooks/useTurningHand";
 import { useCostWeights } from "../hooks/useCostWeights";
 import { isAlgorithmSet } from "../logic/algorithmTurns";
 import { useStageUsedAlgorithm } from "../hooks/useUsedAlgorithms";
-import { stageCubeColors } from "./cubeColors";
+import { stageFill } from "./cubeColors";
 import { stageGroupShades, stageGroupLabel } from "./stageGroups";
 import { stepName } from "./stageDescriptions";
 import { UsedAlgorithmOffer } from "./UsedAlgorithm";
@@ -28,9 +28,7 @@ const seconds = (ms: number) => (ms / 1000).toFixed(2);
 
 /** The step's colour on the timing bar: the cross's face, a slot's two side faces, the last layer… */
 export function stepColor(timing: StageTiming, timings: readonly StageTiming[]): string {
-  const cube = stageCubeColors(timing, timings);
-  if (!cube) return stageGroupShades(stageGroupLabel(timing.stage))[0];
-  return cube.length > 1 ? `linear-gradient(135deg, ${cube[0]} 0 50%, ${cube[1]} 50% 100%)` : cube[0];
+  return stageFill(timing, timings, 135, 3) ?? stageGroupShades(stageGroupLabel(timing.stage))[0];
 }
 
 /** A cube rotation (gyroscope) among the moves: bold yellow on a tint, so it stands out. */

@@ -3,7 +3,7 @@ import { computeStageBoundaries, startStateOf } from "./methodTracker";
 import { cfopStageDetector } from "./cfopStages";
 import { lblStageDetector } from "./lblStages";
 import { rouxStageDetector } from "./rouxStages";
-import { stageCubeColors, FACE_COLORS } from "../../components/cubeColors";
+import { stageCubeColors, stageFill, stageFlatColor, FACE_COLORS } from "../../components/cubeColors";
 import { computeStageTimings } from "./stageTiming";
 
 /** Mirrors cubeColors.ts's private darken() so tests can assert the exact darkened hex without exporting an internal. */
@@ -40,17 +40,24 @@ describe("stage details name the cross face and each slot's side faces", () => {
     expect(new Set([1, 2, 3, 4].map((n) => detail[`second-layer-${n}`]))).toEqual(new Set(["FR", "FL", "BR", "BL"]));
   });
 
-  it("stageCubeColors: cross face color, two colors per slot, last layer in the opposite face's color, PLL its own accent (not a shade of OLL's color)", () => {
+  it("stageCubeColors: cross face color, two colors per slot, last layer in the opposite face's color, PLL that color striped with a darker shade of it", () => {
     const boundaries = computeStageBoundaries(cfopStageDetector, [], startStateOf(""));
     const timings = computeStageTimings(cfopStageDetector.stages, boundaries, []);
     const byStage = Object.fromEntries(timings.map((t) => [t.stage, t]));
     expect(stageCubeColors(byStage.cross, timings)).toEqual([FACE_COLORS.D]);
     expect(stageCubeColors(byStage["f2l-1"], timings)).toEqual([FACE_COLORS.F, FACE_COLORS.R]);
     expect(stageCubeColors(byStage.oll, timings)).toEqual([FACE_COLORS.U]);
-    // PLL must NOT be a shade of OLL's (last-layer) color — that's the "2x
-    // yellow" bug this fixed. It's a fixed accent, independent of the cross.
+    // PLL is not OLL's color whole, nor a darker one whole (that read as "2x
+    // yellow"): the layer's color in 45° stripes with a darker shade — and
+    // that shade alone where only a flat color can be given.
     const pllColor = stageCubeColors(byStage.pll, timings)!;
-    expect(pllColor).not.toEqual([FACE_COLORS.U]);
+    expect(pllColor[0]).toBe(FACE_COLORS.U);
+    expect(pllColor[1]).not.toBe(FACE_COLORS.U);
+    expect(stageFill(byStage.pll, timings)).toBe(`repeating-linear-gradient(45deg, ${pllColor[0]} 0 6px, ${pllColor[1]} 6px 12px)`);
+    expect(stageFlatColor(byStage.pll, timings)).toBe(pllColor[1]);
+    expect(stageFill(byStage.oll, timings)).toBe(FACE_COLORS.U);
+    expect(stageFill(byStage["f2l-1"], timings)).toBe(`linear-gradient(180deg, ${FACE_COLORS.F} 0 50%, ${FACE_COLORS.R} 50% 100%)`);
+    expect(stageFlatColor(byStage["f2l-1"], timings)).toBe(FACE_COLORS.F);
     // No details (e.g. a record from before they existed) -> no cube colors.
     expect(stageCubeColors({ ...byStage["f2l-1"], detail: undefined }, timings)).toBeNull();
     expect(stageCubeColors(byStage.cross, timings.map((t) => ({ ...t, detail: undefined })))).toBeNull();

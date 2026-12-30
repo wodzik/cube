@@ -21,7 +21,7 @@ import type { HandTimes } from "../logic/handTimes";
 import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import { groupStageTimings, stageGroupShades, stageSlotLabel } from "./stageGroups";
 import { stageDescription } from "./stageDescriptions";
-import { stageCubeColors } from "./cubeColors";
+import { stageCubeColors, stageFill } from "./cubeColors";
 
 interface SolveTimingBarProps {
   timings: StageTiming[];
@@ -139,12 +139,8 @@ export function SolveTimingBar({ timings, hands, large = false }: SolveTimingBar
                   // stage was about (see cubeColors.ts); a two-face slot is
                   // its two sticker colors stacked. Otherwise the fixed
                   // per-group palette.
-                  const cube = stageCubeColors(t, timings);
-                  const fill = cube
-                    ? cube.length > 1
-                      ? `linear-gradient(180deg, ${cube[0]} 0 50%, ${cube[1]} 50% 100%)`
-                      : cube[0]
-                    : slotColor;
+                  const cube = stageFill(t, timings);
+                  const fill = cube ?? slotColor;
                   return (
                     <div
                       key={t.stage}

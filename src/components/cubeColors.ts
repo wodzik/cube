@@ -14,9 +14,11 @@
  * same 2-letter shape for cmll's remaining wall pair, a bare floor letter
  * for lse); records from before those details existed get no cube colors
  * and fall back to the fixed group palette in stageGroups.ts. PLL is the
- * one exception: it's a permutation, not a piece color, and darkening the
- * last-layer color for it read as "2x yellow" next to OLL — so it gets a
- * fixed accent hue instead, distinct from every real face color.
+ * last layer's color too — it is still that layer — but striped with a
+ * darker shade of it at 45° (`stageFill`): darkening it whole read as "2x
+ * yellow" next to OLL, and a hue of its own (it was violet) as a color no
+ * cube has, out of place on a bar that otherwise says which faces a step
+ * was about.
  */
 
 import type { StageTiming } from "../logic/stageDetection/stageTiming";
@@ -32,8 +34,8 @@ export const FACE_COLORS: Record<Face, string> = {
   L: "#ff8000",
 };
 
-/** PLL's dedicated color — not a real sticker color, chosen to read clearly against any last-layer face color. */
-const PLL_ACCENT = "#a855f7";
+/** How dark PLL's stripes are against the last layer's color. */
+const PLL_STRIPE = 0.72;
 
 const FACES = new Set<string>(["U", "D", "F", "B", "L", "R"]);
 
@@ -82,7 +84,31 @@ export function stageCubeColors(timing: StageTiming, timings: readonly StageTimi
   }
   const last = FACE_COLORS[OPPOSITE_FACE[cross]];
   if (stage.startsWith("oll")) return [last];
-  if (stage.startsWith("pll")) return [PLL_ACCENT];
+  // (The layer's color and its stripes' — see stageFill; one flat color where stripes can't be drawn is the second.)
+  if (stage.startsWith("pll")) return [last, darken(last, PLL_STRIPE)];
   if (stage === "auf") return [darken(last, 0.58)];
   return null;
+}
+
+/** Is the stage painted in stripes (PLL), not as its colors side by side? */
+const striped = (timing: StageTiming) => timing.stage.startsWith("pll");
+
+/**
+ * A stage's segment as a CSS background: its one color, a slot's two side
+ * by side (`halves`: the angle they are split at — stacked on the bar,
+ * diagonal on a dot), PLL's stripes (`stripe` px wide). null: no face
+ * details (the group palette is used).
+ */
+export function stageFill(timing: StageTiming, timings: readonly StageTiming[], halves = 180, stripe = 6): string | null {
+  const cube = stageCubeColors(timing, timings);
+  if (!cube) return null;
+  if (cube.length === 1) return cube[0]!;
+  if (striped(timing)) return `repeating-linear-gradient(45deg, ${cube[0]} 0 ${stripe}px, ${cube[1]} ${stripe}px ${stripe * 2}px)`;
+  return `linear-gradient(${halves}deg, ${cube[0]} 0 50%, ${cube[1]} 50% 100%)`;
+}
+
+/** A stage's one flat color, where only one can be given (the replay's bar): PLL's is its stripes' darker shade, to tell it from OLL. */
+export function stageFlatColor(timing: StageTiming, timings: readonly StageTiming[]): string | null {
+  const cube = stageCubeColors(timing, timings);
+  return cube ? (striped(timing) ? cube[1]! : cube[0]!) : null;
 }

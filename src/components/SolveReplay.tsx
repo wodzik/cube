@@ -28,7 +28,7 @@ import type { SolveRecord } from "../types/solve";
 import type { StageTiming } from "../logic/stageDetection/stageTiming";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { groupStageTimings, stageGroupShades, stageSlotLabel } from "./stageGroups";
-import { stageCubeColors } from "./cubeColors";
+import { stageFlatColor } from "./cubeColors";
 import { useMoveReading } from "../hooks/useMoveReading";
 import { type CurrentItem, type DisplayItem, heldTokens, plainTokens, playbackItems, slicedTokens } from "../logic/solveRotations";
 
@@ -56,7 +56,7 @@ export function stageSegmentsFor(timings: readonly StageTiming[], record: SolveR
     group.timings
       .filter((t) => t.totalMs > 0)
       .forEach((t, i) => {
-        const cube = stageCubeColors(t, timings);
+        const cube = stageFlatColor(t, timings);
         const slot = stageSlotLabel(t.stage);
         segments.push({
           start: at,
@@ -66,7 +66,7 @@ export function stageSegmentsFor(timings: readonly StageTiming[], record: SolveR
           detail: group.timings.length > 1 ? (slot ?? t.stage) : undefined,
           id: t.stage,
           moves: t.moveCount,
-          color: cube?.[0] ?? (i % 2 === 0 ? base : alt),
+          color: cube ?? (i % 2 === 0 ? base : alt),
         });
         at += t.totalMs;
       });
