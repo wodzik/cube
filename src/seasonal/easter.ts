@@ -121,8 +121,10 @@ export function easter(): Scene {
   /** Since the willow was clicked (s): it shakes for a moment. */
   let shaken = 9;
   let willowHeight = 240;
-  let hop = [sprite(hopper(0), 64), sprite(hopper(1), 64)];
-  let duck = [sprite(duckling(0), 34), sprite(duckling(1), 34)];
+  const hop = [sprite(hopper(0), 64), sprite(hopper(1), 64)];
+  const duck = [sprite(duckling(0), 34), sprite(duckling(1), 34)];
+  /** The window's width the meadow was planted for. */
+  let plantedFor: { w: number; small: boolean } = { w: -1, small: false };
 
   const ground = (s: Stage) => s.h - turf * 0.55;
   // In the corner the willow isn't in — beside a list that has that corner (a phone has no room to choose), and
@@ -218,7 +220,7 @@ export function easter(): Scene {
     const spin = e.jumped < 0.8 && !s.still ? (e.jumped / 0.8) * Math.PI * 2 : 0;
     const [w, h] = [e.size, e.size * 1.3];
     c.save();
-    c.globalAlpha = s.ground * (e.laid ? Math.min(1, e.laid * 3, (LAID_FOR - e.laid) / 2) : 1);
+    c.globalAlpha = s.ground * (e.laid ? Math.max(0, Math.min(1, e.laid * 3, (LAID_FOR - e.laid) / 2)) : 1);
     c.translate(e.x, ground(s) - h * 0.32 - up);
     c.rotate(e.tilt + spin);
     eggPath(c, w, h);
@@ -509,15 +511,15 @@ export function easter(): Scene {
 
   return {
     resize(s) {
-      const first = !stage;
-      const wider = stage ? Math.abs(stage.w - s.w) > 1 || stage.small !== s.small : true;
       stage = s;
       rabbit = sprite(bunny, Math.round(Math.min(s.small ? 66 : 112, s.h * 0.15)));
-      hop = [sprite(hopper(0), 64), sprite(hopper(1), 64)];
-      duck = [sprite(duckling(0), 34), sprite(duckling(1), 34)];
       willowHeight = Math.round(Math.min(s.small ? 150 : 250, s.h * 0.34));
       // (A window made only taller or shorter keeps its meadow: the phone's address bar comes and goes.)
-      if (first || wider) plant(s);
+      // (The stage is one object, changed in place: what was planted for is kept here.)
+      if (Math.abs(plantedFor.w - s.w) > 1 || plantedFor.small !== s.small) {
+        plantedFor = { w: s.w, small: s.small };
+        plant(s);
+      }
       const count = s.small ? 2 : Math.min(5, Math.max(3, Math.round(s.w / 420)));
       butterflies = Array.from({ length: count }, (_, i) => (butterflies[i] && butterflies[i].x < s.w ? butterflies[i] : butterfly(s)));
     },

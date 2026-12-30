@@ -25,7 +25,7 @@ const EASTER_TO = 1;
 export function seasonOn(date: Date): Season | null {
   const month = date.getMonth();
   const day = date.getDate();
-  if (month >= 2 && month <= 4) {
+  if (month === 2 || month === 3) {
     const [m, d] = easterSunday(date.getFullYear());
     // (Whole days between the two, by the calendar: noon to noon, so a change of the clocks can't shift one.)
     const days = Math.round((new Date(date.getFullYear(), month, day, 12).getTime() - new Date(date.getFullYear(), m, d, 12).getTime()) / 86_400_000);
