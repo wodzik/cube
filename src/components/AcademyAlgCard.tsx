@@ -109,6 +109,7 @@ export function AcademyAlgCard({ alg, cubeMask, frame, visualization = "experime
           title={alg.name}
           subtitle={alg.description}
           alg={alg.alg}
+          camera={{ latitude: 35, longitude: academyCameraLongitude(alg) }}
           cubeMask={cubeMask}
           heldFrame={frame}
           onClose={() => setShowPlayback(false)}

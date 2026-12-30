@@ -458,6 +458,7 @@ function AcademyInner() {
         title={alg.name}
         subtitle={step.title}
         alg={alg.alg}
+        camera={{ latitude: 35, longitude: academyCameraLongitude(alg) }}
         cubeMask={stepMask}
         heldFrame={frame}
         onClose={() => setShowPlayback(false)}

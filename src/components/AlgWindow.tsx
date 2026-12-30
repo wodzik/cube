@@ -106,9 +106,21 @@ export function AlgWindow({ title, subtitle, alg, startSetup, tab: firstTab = "w
   // On the modal stack (page keys pause, Escape closes it when on top), focus kept in its card.
   const cardRef = useRef<HTMLDivElement>(null);
   useModalLayer(onClose, cardRef);
+  const pressedOutside = useRef(false);
 
   return (
-    <div className={`fixed inset-0 ${layerClassName} flex items-center justify-center bg-black/80 p-4`} onClick={onClose}>
+    <div
+      className={`fixed inset-0 ${layerClassName} flex items-center justify-center bg-black/80 p-4`}
+      // A click beside the card closes Watch. Not Try, whose attempts would go with it; and only a click that began there —
+      // not a drag of the cube let go outside the card, nor the click that closed the cube's options.
+      onPointerDown={(e) => {
+        pressedOutside.current = e.target === e.currentTarget && !optionsOpen(cardRef.current);
+      }}
+      onClick={(e) => {
+        if (tab === "watch" && pressedOutside.current && e.target === e.currentTarget) onClose();
+        pressedOutside.current = false;
+      }}
+    >
       <div
         ref={cardRef}
         tabIndex={-1}
@@ -160,6 +172,9 @@ export function AlgWindow({ title, subtitle, alg, startSetup, tab: firstTab = "w
     </div>
   );
 }
+
+/** Are the cube's options (a Popover in the card, a dialog of its own) open? */
+const optionsOpen = (card: HTMLElement | null): boolean => !!card?.querySelector('[role="dialog"]');
 
 /** The cube's place, the same on both sides: a square, or two of them for the cube with its back beside it. Capped on short viewports, where the card must fit the visible area. */
 function CubeBox({ prefs, children }: { prefs: CaseViewPrefs; children: React.ReactNode }) {
@@ -272,11 +287,13 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
     drill.clear();
     setRound((r) => r + 1);
   };
+  const cubeRowRef = useRef<HTMLDivElement>(null);
   const startOverRef = useRef(startOver);
   startOverRef.current = startOver;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "r" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key.toLowerCase() !== "r" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (optionsOpen(cubeRowRef.current)) return; // the keys are the options' meanwhile
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       startOverRef.current();
@@ -318,7 +335,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
           className="size-full"
         />
       </CubeBox>
-      <div className="flex flex-wrap items-center justify-center gap-2 px-5 py-2 border-t border-white/[0.06]">
+      <div ref={cubeRowRef} className="flex flex-wrap items-center justify-center gap-2 px-5 py-2 border-t border-white/[0.06]">
         <ConnectionPanel cube={cube} onConnectCube={cube.connect} onDisconnectCube={cube.disconnect} />
         <CubeOptions prefs={prefs} flat={false} inWindow />
       </div>
