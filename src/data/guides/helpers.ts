@@ -5,7 +5,7 @@ import type { GuideCase, GuideDemo } from "./types";
 
 /**
  * A solving-guide case whose demo scene is "z2 + inverse of alg" unless a
- * hand-built `setup` is given. "Try on your cube" (VariantTest) always presets the
+ * hand-built `setup` is given. "Try on your cube" (AlgWindow) always presets the
  * physical cube to the inverse of the alg, so it's only offered for the
  * default scenes — a hand-built scene would show the popup a different
  * situation than the card.

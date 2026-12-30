@@ -38,7 +38,8 @@ import { PageBar } from "../components/PageBar";
 import { Pills, Tabs } from "../components/Tabs";
 import { ACADEMY_SECTIONS } from "../data/academySections";
 import { AcademyAlgCard } from "../components/AcademyAlgCard";
-import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
+import { AlgWindow } from "../components/AlgWindow";
+import { tryWindowIsOpen } from "../services/tryWindow";
 import { GuidesIndex } from "../components/GuidesIndex";
 import { Tour, type TourNote } from "../components/Tour";
 import { AcademyPathBar } from "../components/AcademyPathBar";
@@ -332,13 +333,13 @@ function AcademyInner() {
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
-      // A guide's "Try on your cube" popup (VariantTest) has its own useSmartCube
+      // An algorithm's window on "Try" (a guide's "Try on your cube", the drill's own "watch") has its own useSmartCube
       // listener — every move goes to every listener (see useSmartCube's
       // doc comment), so this drill must stay quiet while a guide is
       // showing or its hidden-underneath session would also advance/
       // complete from moves meant for the popup (same reason TrainingPage
       // suppresses its onMove while CaseEdit is open).
-      if (academyView !== "drill" || tourAt !== null) return; // (nor under the tour: an attempt nobody saw)
+      if (academyView !== "drill" || tourAt !== null || tryWindowIsOpen()) return; // (nor under the tour: an attempt nobody saw)
       drill.onMove(move, timestamp);
     },
   });
@@ -453,7 +454,7 @@ function AcademyInner() {
     <>
     {tour}
     {showPlayback && alg && (
-      <AlgPlaybackModal
+      <AlgWindow
         title={alg.name}
         subtitle={step.title}
         alg={alg.alg}

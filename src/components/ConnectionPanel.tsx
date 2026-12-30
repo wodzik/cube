@@ -1,6 +1,6 @@
 /**
  * The smart cube's button in a window that covers the app's header
- * (VariantTest). On the pages themselves it's in the header: DeviceButtons.
+ * (AlgWindow). On the pages themselves it's in the header: DeviceButtons.
  */
 
 import { Bluetooth, BluetoothConnected, BatteryFull, BatteryMedium, BatteryLow } from "lucide-react";

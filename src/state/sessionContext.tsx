@@ -1,7 +1,7 @@
 /**
  * React Context + Provider for the unified session reducer.
  * Used identically by SolvePage, TrainingPage, AttackPage (and Academy,
- * VariantTest) — only `config` (specifically `config.mode`) differs per
+ * AlgWindow) — only `config` (specifically `config.mode`) differs per
  * consumer.
  */
 

@@ -24,18 +24,18 @@ const BACK_MODES: { id: BackMode; label: string; title: string }[] = [
 
 const RESET_GYRO_TITLE = "Hold the cube as it's shown (white top, green front — or the page's colour down), then press: that's the starting point";
 
-export function CubeOptions({ prefs }: { prefs?: CaseViewPrefs }) {
+export function CubeOptions({ prefs, flat = true, live = true, inWindow = false }: { prefs?: CaseViewPrefs; /** Under a cube in a window, not on the page: its options are that window's top layer (Popover). */ inWindow?: boolean; /** Offer the flat view (a place without room for it: false). */ flat?: boolean; /** Offer what is the smart cube's — arrows, gyroscope, "Mark as solved" (a played picture, not the cube in hand: false). */ live?: boolean }) {
   const conn = useSmartCubeConnection();
   const { arrows, toggleArrows } = useTurnArrows();
   const { gyro, supported: hasGyro, toggleGyro, resetGyro } = useGyro();
   const [marked, setMarked] = useState(false);
-  const cube = conn?.session ? conn : null;
+  const cube = live && conn?.session ? conn : null;
   if (!prefs && !cube) return null;
   return (
     <>
       <Popover
         label="Cube options"
-        onPage
+        onPage={!inWindow}
         trigger={
           <>
             <SlidersHorizontal size={13} /> Cube options
@@ -65,7 +65,7 @@ export function CubeOptions({ prefs }: { prefs?: CaseViewPrefs }) {
                       />
                     </label>
                   )}
-                <SwitchRow label="Flat view" hint="The whole cube unfolded, by the 3D one" on={prefs.flatView} onToggle={prefs.toggleFlatView} />
+                {flat && <SwitchRow label="Flat view" hint="The whole cube unfolded, by the 3D one" on={prefs.flatView} onToggle={prefs.toggleFlatView} />}
               </>
             )}
             {cube && (

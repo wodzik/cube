@@ -23,8 +23,7 @@ import { useModalLayer } from "../hooks/useModalLayer";
 import { X, Star, Trash2, Plus, Check, ChevronLeft, ChevronRight, RotateCcw, ExternalLink, Play, Video, ChevronDown, Eye, EyeOff, GraduationCap } from "lucide-react";
 import type { AlgorithmCase, AlgorithmVariant, AlgGroup, DisplayConfig } from "../types/algorithm";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
-import { AlgPlaybackModal } from "./AlgPlaybackModal";
-import { VariantTest } from "./VariantTest";
+import { AlgWindow, type AlgWindowTab } from "./AlgWindow";
 import { DisplayConfigFields } from "./DisplayConfigFields";
 import { formatTime } from "../logic/statistics";
 import { algCost, byCost } from "../logic/algCost";
@@ -87,17 +86,15 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
   const [overrideEnabled, setOverrideEnabled] = useState(Boolean(case_.displayConfigOverride));
   const [overrideDraft, setOverrideDraft] = useState<DisplayConfig>(() => ({ ...groupDisplayConfig, ...case_.displayConfigOverride }));
   const resolvedConfig: DisplayConfig = overrideEnabled ? overrideDraft : groupDisplayConfig;
-  // "Try before you set as default" — opens the VariantTest popup (stacked
-  // above this modal) for the picked variant's CURRENT draft algorithm,
-  // including unsaved edits.
-  const [testingVariant, setTestingVariant] = useState<AlgorithmVariant | null>(null);
-  // "Show me how" — animated playback popup for the picked variant.
-  const [playbackVariant, setPlaybackVariant] = useState<AlgorithmVariant | null>(null);
+  // The picked variant's window (AlgWindow, stacked above this modal), opened on
+  // "Watch" (show me how) or "Try" (before you set it as default) — for its
+  // CURRENT draft algorithm, including unsaved edits.
+  const [algWindow, setAlgWindow] = useState<{ variant: AlgorithmVariant; tab: AlgWindowTab } | null>(null);
 
   useEffect(() => {
     if (!onPrev && !onNext) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (testingVariant || playbackVariant) return;
+      if (algWindow) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       if (e.key === "ArrowLeft" && onPrev) {
@@ -110,7 +107,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onPrev, onNext, testingVariant, playbackVariant]);
+  }, [onPrev, onNext, algWindow]);
 
   // Escape closes the innermost open thing first: a sub-modal is on the modal
   // stack above this one (it gets the Escape); an in-progress inline edit/add
@@ -295,8 +292,8 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
                 onEditBufChange={(patch) => setEditBuf((b) => ({ ...b, ...patch }))}
                 onClearTimes={() => clearTimes(v.id)}
                 onDelete={() => deleteVariant(v.id)}
-                onTest={() => setTestingVariant(v)}
-                onPlayback={() => setPlaybackVariant(v)}
+                onTest={() => setAlgWindow({ variant: v, tab: "try" })}
+                onPlayback={() => setAlgWindow({ variant: v, tab: "watch" })}
               />
             ))}
 
@@ -418,23 +415,15 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
         </div>
       </div>
 
-      {testingVariant && (
-        <VariantTest
-          caseName={case_.name}
-          variantName={testingVariant.name}
-          alg={testingVariant.alg.replace(/[()]/g, "")}
-          displayConfig={resolvedConfig}
-          onClose={() => setTestingVariant(null)}
-        />
-      )}
-
-      {playbackVariant && (
-        <AlgPlaybackModal
+      {algWindow && (
+        <AlgWindow
           title={case_.name}
-          subtitle={playbackVariant.name}
-          alg={playbackVariant.alg}
+          subtitle={algWindow.variant.name}
+          alg={algWindow.variant.alg}
+          tab={algWindow.tab}
+          camera={{ latitude: resolvedConfig.cameraLatitude, longitude: resolvedConfig.cameraLongitude }}
           {...resolveStickeringProps(resolvedConfig.stickering)}
-          onClose={() => setPlaybackVariant(null)}
+          onClose={() => setAlgWindow(null)}
         />
       )}
     </div>

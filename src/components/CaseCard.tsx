@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Minus, Bookmark, CheckCircle2, Pencil, Play, Video } from "lucide-react";
 import type { AlgorithmCase, AttemptSource, DisplayConfig, LearningStatus } from "../types/algorithm";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
-import { AlgPlaybackModal } from "./AlgPlaybackModal";
+import { AlgWindow } from "./AlgWindow";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { resolveStickeringProps } from "../services/algGroupRegistry";
 import { formatTime, computeVariantStatsForSource } from "../logic/statistics";
@@ -156,10 +156,11 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
       </div>
 
       {showPlayback && defaultVariant && (
-        <AlgPlaybackModal
+        <AlgWindow
           title={case_.name}
           subtitle={defaultVariant.name}
           alg={defaultVariant.alg}
+          camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
           {...resolveStickeringProps(displayConfig.stickering)}
           onClose={() => setShowPlayback(false)}
         />

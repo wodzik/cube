@@ -201,7 +201,7 @@ export function stripLeadingRotations(moves: readonly string[]): string[] {
  * DO NOT extend this to also strip a matching TRAILING rotation for a
  * nicer canonical picture (tried once — see buildCanonicalDisplaySetupAlg
  * below for why that needs a genuinely separate function): every caller
- * here (TrainingPage, AcademyPage, AttackPage, VariantTest) tracks live
+ * here (TrainingPage, AcademyPage, AttackPage, AlgWindow) tracks live
  * smart-cube moves against exactly `stripLeadingRotations(fullAlg)` and
  * relies on `setup ∘ that-exact-sequence = solved`. Silently changing what
  * this returns for a matched-rotation-pair alg breaks that cancellation —

@@ -36,7 +36,7 @@ export interface GuideDemo {
   repeat?: number;
   /** Caption under the cube. */
   label?: string;
-  /** Show a "Try on your cube" button opening the physical-cube practice popup (VariantTest) for `alg`. */
+  /** Show a "Try on your cube" button opening the physical-cube practice popup (AlgWindow on "Try") for `alg`. */
   tryOnCube?: boolean;
 }
 

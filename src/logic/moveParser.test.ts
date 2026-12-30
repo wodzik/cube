@@ -125,7 +125,7 @@ describe("stripLeadingRotations / buildCaseSetupAlg", () => {
       expect(isSolved(applyMoves(state, alg))).toBe(true);
     });
 
-    it("REGRESSION: buildCaseSetupAlg (the LIVE-TRACKING function — TrainingPage/AcademyPage/AttackPage/VariantTest) must stay on its ORIGINAL leading-strip-only behavior for this exact alg — those callers track physical moves against stripLeadingRotations(fullAlg) and rely on setup∘that = solved; the canonical (whole-invert) setup above does NOT cancel against that shorter, leading-rotation-dropped sequence, so it would break live solving if buildCaseSetupAlg ever used it", async () => {
+    it("REGRESSION: buildCaseSetupAlg (the LIVE-TRACKING function — TrainingPage/AcademyPage/AttackPage/AlgWindow) must stay on its ORIGINAL leading-strip-only behavior for this exact alg — those callers track physical moves against stripLeadingRotations(fullAlg) and rely on setup∘that = solved; the canonical (whole-invert) setup above does NOT cancel against that shorter, leading-rotation-dropped sequence, so it would break live solving if buildCaseSetupAlg ever used it", async () => {
       const trackingSetup = buildCaseSetupAlg(alg);
       expect(trackingSetup).not.toEqual(buildCanonicalDisplaySetupAlg(alg));
       expect(trackingSetup).toEqual(invertSequence(stripLeadingRotations(alg.split(" "))).join(" "));
@@ -137,7 +137,7 @@ describe("stripLeadingRotations / buildCaseSetupAlg", () => {
 
   it("REGRESSION: setup + the tokens actually PLAYED (leading rotation dropped from both) must cancel to solved — playing the FULL alg (rotation still attached) on top of the stripped setup left the cube visibly scrambled", async () => {
     // Advanced F2L 3's own "y' U2 (R' F R F') (R' U' R)" variant, as
-    // reported live: AlgPlaybackModal built `setup` via buildCaseSetupAlg
+    // reported live: AlgWindow built `setup` via buildCaseSetupAlg
     // (rotation stripped) but still played the FULL token list (rotation
     // included) forward — the two must be built from the exact same
     // (rotation-free) token set to cancel out.

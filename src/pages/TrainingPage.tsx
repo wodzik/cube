@@ -61,7 +61,8 @@ import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
 import { algorithmMark, alsoWrittenAs, isAlgorithmSet } from "../logic/algorithmTurns";
 import { writeDefaultAs } from "../services/usedAlgorithms";
 import { CaseAddModal } from "../components/CaseAddModal";
-import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
+import { AlgWindow } from "../components/AlgWindow";
+import { tryWindowIsOpen, useTryWindowOpen } from "../services/tryWindow";
 import { GroupBar } from "../components/GroupBar";
 import { ActionRow, SwitchRow } from "../components/OptionRows";
 import { SubgroupGrid } from "../components/SubgroupGrid";
@@ -144,7 +145,9 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const [openUsed, setOpenUsed] = useState<string | null>(null);
   const [editingCase, setEditingCase] = useState<AlgorithmCase | null>(null);
   /** A case's window is over the drill. */
-  const caseWindow = editingCase !== null || openUsed !== null;
+  // (Or an algorithm's window on "Try", wherever on the page it was opened: services/tryWindow.)
+  const tryWindow = useTryWindowOpen();
+  const caseWindow = editingCase !== null || openUsed !== null || tryWindow;
   const [jumpToCaseName, setJumpToCaseName] = useState<string | null>(null);
   /** "Show me how" playback for the CURRENT drill case — no need to open the edit modal. */
   const [showPlayback, setShowPlayback] = useState(false);
@@ -572,11 +575,12 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
-      // While a case's window is open, moves belong to IT (the editor's VariantTest
-      // popup runs its own listener/session) — feeding them into the drill
+      // While a case's window is open, moves belong to IT (an algorithm's window on
+      // "Try" runs its own listener/session) — feeding them into the drill
       // underneath would advance/record the background case unnoticed.
-      if (caseWindow || !currentCase) {
-        if (caseWindow) missedMovesRef.current = true;
+      // (tryWindowIsOpen: the window may have opened since this page last drew.)
+      if (caseWindow || tryWindowIsOpen() || !currentCase) {
+        if (caseWindow || tryWindowIsOpen()) missedMovesRef.current = true;
         return;
       }
       if (onCube) caseSetup.onMove(move, timestamp);
@@ -1034,10 +1038,11 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       <WeakFinishedNotice last={weakOn ? weak.last : null} />
 
       {showPlayback && currentCase && variant && (
-        <AlgPlaybackModal
+        <AlgWindow
           title={currentCase.name}
           subtitle={variant.name}
           alg={variant.alg}
+          camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
           {...resolveStickeringProps(displayConfig.stickering)}
           onClose={() => setShowPlayback(false)}
         />

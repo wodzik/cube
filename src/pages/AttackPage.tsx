@@ -54,7 +54,8 @@ import { TrainerPanel } from "../components/TrainerPanel";
 import { CompactRecentList } from "../components/CompactRecentList";
 import { CaseListItem } from "../components/CaseListItem";
 import { CaseEdit } from "../components/CaseEdit";
-import { AlgPlaybackModal } from "../components/AlgPlaybackModal";
+import { AlgWindow } from "../components/AlgWindow";
+import { tryWindowIsOpen } from "../services/tryWindow";
 import { GroupBar } from "../components/GroupBar";
 import { SubgroupCard } from "../components/SubgroupCard";
 import type { SessionConfig } from "../types/session";
@@ -303,10 +304,11 @@ function AttackPageInner() {
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
-      // While the edit modal is open, moves belong to IT (its VariantTest
-      // popup runs its own listener/session) — feeding them into the attack
-      // underneath would advance it (or even start the session timer) unnoticed.
-      if (editingCase) return;
+      // While the edit modal is open, or an algorithm's window is on "Try"
+      // (it runs its own listener/session: services/tryWindow), moves belong to
+      // IT — feeding them into the attack underneath would advance it (or even
+      // start the session timer) unnoticed.
+      if (editingCase || tryWindowIsOpen()) return;
       if (sessionStartTime === null) setSessionStartTime(timestamp);
       drill.onMove(move, timestamp);
     },
@@ -633,10 +635,11 @@ function AttackPageInner() {
     />
 
     {showPlayback && currentCase && variant && (
-      <AlgPlaybackModal
+      <AlgWindow
         title={currentCase.name}
         subtitle={variant.name}
         alg={variant.alg}
+        camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
         {...resolveStickeringProps(displayConfig.stickering)}
         onClose={() => setShowPlayback(false)}
       />

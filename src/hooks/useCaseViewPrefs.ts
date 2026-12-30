@@ -2,7 +2,7 @@
  * Back-stickers / flat-view preferences for the big training cube views.
  *
  * Remembered PER PAGE (each page passes its `scope`: "solve", "practice",
- * "attack", "academy", "trainer") — toggling on one page never changes
+ * "attack", "academy", "trainer"; "window" is an algorithm's popup, AlgWindow) — toggling on one page never changes
  * another; each view stays the way it was left. Within a page there are
  * still two buckets:
  *   - "f2l"   — F2L contexts, where seeing the hidden faces matters most.
@@ -19,7 +19,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Pref = "backStickers" | "flatView";
 type Bucket = "f2l" | "other";
-export const CASE_VIEW_SCOPES = ["solve", "practice", "attack", "academy", "trainer"] as const;
+export const CASE_VIEW_SCOPES = ["solve", "practice", "attack", "academy", "trainer", "window"] as const;
 export type CaseViewScope = (typeof CASE_VIEW_SCOPES)[number];
 
 const KEY_STEMS: Record<Pref, string> = {

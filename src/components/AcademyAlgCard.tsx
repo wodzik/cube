@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { Play, Video } from "lucide-react";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
-import { AlgPlaybackModal } from "./AlgPlaybackModal";
+import { AlgWindow } from "./AlgWindow";
 import { academyCameraLongitude, parseDecoratedAlg, type AcademyAlg } from "../data/academy";
 import type { Frame, Mask } from "@wodzik/cubecore/core";
 import { cubeAlg } from "../logic/heldAs";
@@ -105,7 +105,7 @@ export function AcademyAlgCard({ alg, cubeMask, frame, visualization = "experime
       </div>
 
       {showPlayback && (
-        <AlgPlaybackModal
+        <AlgWindow
           title={alg.name}
           subtitle={alg.description}
           alg={alg.alg}

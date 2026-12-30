@@ -15,7 +15,7 @@ import { sharedPictures } from "@wodzik/cubecore/render";
 import { Hand, Play } from "lucide-react";
 import { CubeVisualisation, type CubeVisualisationRef } from "./CubeVisualisation";
 import { LoopingCubeDemo } from "./LoopingCubeDemo";
-import { VariantTest } from "./VariantTest";
+import { AlgWindow } from "./AlgWindow";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { useInView } from "../hooks/useInView";
 import { usePageTheme } from "../hooks/usePageTheme";
@@ -27,16 +27,6 @@ import { useSkinAssets } from "../services/skinAssets";
 import { guideMask } from "../logic/guideMasks";
 import type { GuideDemo } from "../data/guides";
 import type { StickeringMaskOrbits } from "../types/cube";
-import type { DisplayConfig } from "../types/algorithm";
-
-/** VariantTest only reads stickering/camera from this — the visualization fields are filler to satisfy the type. */
-const TRY_DISPLAY_CONFIG: DisplayConfig = {
-  stickering: { kind: "named", value: "full" },
-  cardVisualization: "3D",
-  cubeVisualization: "3D",
-  cameraLatitude: 20,
-  cameraLongitude: 20,
-};
 
 interface GuideCubeDemoProps {
   demo: GuideDemo;
@@ -80,11 +70,13 @@ export function GuideCubeDemo({ demo, tryTitle, className = "" }: GuideCubeDemoP
         <Hand size={13} /> Try on your cube
       </button>
       {showTry && (
-        <VariantTest
-          caseName={tryTitle ?? demo.label ?? demo.alg}
-          variantName={demo.alg}
+        <AlgWindow
+          title={tryTitle ?? demo.label ?? demo.alg}
+          subtitle={demo.setup?.startsWith("z2") ? "White down, green in front" : undefined}
           alg={demo.alg}
-          displayConfig={{ ...TRY_DISPLAY_CONFIG, cameraLongitude }}
+          tab="try"
+          camera={{ latitude: 20, longitude: cameraLongitude }}
+          stickering="full"
           heldFrame={demo.setup?.startsWith("z2") ? WHITE_DOWN : undefined}
           cubeMask={cubeMask}
           onClose={() => setShowTry(false)}

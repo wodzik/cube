@@ -55,7 +55,7 @@ import { stepName } from "./stageDescriptions";
 import { SLOT_SUBGROUP, type StageCase, caseLocation, caseTitle, crossCaseOf, isRealCase, solveCases } from "../logic/solveCases";
 import { type StepSolution, rotationTo } from "../logic/stepTags";
 import { useStepVerdicts } from "../hooks/useStepVerdicts";
-import { AlgPlaybackModal } from "./AlgPlaybackModal";
+import { AlgWindow } from "./AlgWindow";
 import { applyMoves, formatAlg, solvedState } from "@wodzik/cubecore/core";
 import { solvePocket } from "@wodzik/cubecore/solve";
 import { PocketSolveSteps } from "./PocketSolveSteps";
@@ -613,7 +613,7 @@ function CubeSolveAnalysis({
         )}
 
         {shown && (
-          <AlgPlaybackModal
+          <AlgWindow
             title={`${shown.stage}: ${shown.solution.length} moves`}
             subtitle="From the cube as it was at this step"
             alg={formatAlg(shown.solution.moves)}
