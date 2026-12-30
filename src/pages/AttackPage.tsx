@@ -32,7 +32,7 @@ import { GripVertical, RotateCcw, ChevronRight, ChevronLeft, Video } from "lucid
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
 import { buildCaseSetupAlg, rotationsMade, stripLeadingRotations } from "../logic/moveParser";
-import { donePrefix, doneTokens, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
+import { donePrefix, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import {
   getGroupMeta,
@@ -236,7 +236,6 @@ function AttackPageInner() {
   // picture — set up without that rotation — is to turn.
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id]);
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
-  const animatedTokenIndexRef = useRef(-1);
   /** The turns drawn on the view since the case was set up (pictureTurns). */
   const turnsDrawnRef = useRef<string[]>([]);
 
@@ -247,7 +246,6 @@ function AttackPageInner() {
     armKey: `${variant?.id}|${restartToken}`,
     mirrorMoves: false,
     arm: () => {
-      animatedTokenIndexRef.current = -1;
       turnsDrawnRef.current = [];
       return variant ? { alg: variant.alg, setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)) } : null;
     },
@@ -294,14 +292,16 @@ function AttackPageInner() {
     [state.targetNotation, state.target, state.moveLog]
   );
   // The picture is where the cube is: the written moves done so far, then a slip — and each taken back when it is undone.
-  const wantedTurns = liveProgress ? pictureTurns(liveProgress, algTokens, leadingRotationCount) : [];
+  // (Only of the algorithm on the screen: at a change of case the attempt held is still the last one's.)
+  const shownProgress = liveProgress && state.targetNotation === variant?.alg ? liveProgress : null;
+  const wantedTurns = shownProgress ? pictureTurns(shownProgress, algTokens, leadingRotationCount) : [];
   useEffect(() => {
     if (!liveProgress) return;
     for (const turn of pictureChange(turnsDrawnRef.current, wantedTurns)) view.addMove(turn);
     turnsDrawnRef.current = wantedTurns;
-    animatedTokenIndexRef.current = donePrefix(liveProgress) - 1;
+    // (And once after each new target: the picture was set up anew, whatever was wanted before.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedTurns.join(" ")]);
+  }, [wantedTurns.join(" "), state.target]);
 
   const cube = useSmartCube({
     onMove: (move, timestamp) => {
@@ -445,7 +445,7 @@ function AttackPageInner() {
     <TrainerPanel
       header={bar}
       moves={targetTokens}
-      cubeRegrip={rotationsMade(algTokens, Math.max(animatedTokenIndexRef.current, ...(liveProgress ? doneTokens(liveProgress) : [])))}
+      cubeRegrip={rotationsMade(algTokens, shownProgress ? donePrefix(shownProgress) - 1 : -1)}
       progress={progress}
       tracking={selectTracking(state)}
       sequenceKind="alg"

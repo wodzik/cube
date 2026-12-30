@@ -105,3 +105,18 @@ describe("pictureTurns: what a picture following the written moves shows", () =>
     expect(picture).toEqual(["R", "F", "F'", "U"]);
   });
 });
+
+describe("pictureChange with written forms", () => {
+  it("takes back a wide move, a rotation and the long spellings", () => {
+    expect(pictureChange(["r"], [])).toEqual(["r'"]);
+    expect(pictureChange(["R", "y"], ["R"])).toEqual(["y'"]);
+    expect(pictureChange(["M2"], [])).toEqual(["M2"]);
+    for (const turn of ["R3", "R2'", "Rw"]) expect(pictureChange([turn], []).length).toBe(1);
+  });
+  it("a done wide move taken back leaves the picture's turns without it", () => {
+    const alg = "r U R";
+    const shown = (moves: string[]) => pictureTurns(sequenceProgress(alg, sequenceTarget(), moves)!, alg.split(" "));
+    expect(shown(["L"])).toEqual(["r"]);
+    expect(shown(["L", "L'"])).toEqual([]);
+  });
+});

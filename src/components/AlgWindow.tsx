@@ -33,7 +33,7 @@ import { ConnectionPanel } from "./ConnectionPanel";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { TimerDisplay } from "./TimerDisplay";
 import { stripLeadingRotations, invertSequence, buildCaseSetupAlg, rotationsMade } from "../logic/moveParser";
-import { donePrefix, doneTokens, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
+import { donePrefix, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { parseDecoratedAlg } from "../data/academy";
 import type { Frame, Mask } from "@wodzik/cubecore/core";
 import { cubeAlg, heldOrientation } from "../logic/heldAs";
@@ -261,8 +261,6 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
 
   const tokens = useMemo(() => turns.split(/\s+/).filter(Boolean), [turns]);
   const leading = tokens.length - stripLeadingRotations(tokens).length;
-  /** The last of the algorithm's tokens drawn on the picture this go. */
-  const drawnRef = useRef(-1);
   /** The turns drawn on the picture since the case was set up (pictureTurns). */
   const turnsDrawnRef = useRef<string[]>([]);
 
@@ -283,7 +281,6 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
     // rotation the cube reports its turns by the faces' colours, which are other layers of the picture.
     mirrorMoves: false,
     arm: () => {
-      drawnRef.current = -1;
       turnsDrawnRef.current = [];
       const setup = setupFor(puzzle, buildCaseSetupAlg(turns));
       return heldFrame ? { alg: turns, setup: cubeAlg(setup, heldFrame), orientation: heldOrientation(heldFrame) } : { alg: turns, setup };
@@ -300,18 +297,19 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
     () => (state.target ? sequenceProgress(state.targetNotation, state.target, state.moveLog.map((m) => m.move)) : null),
     [state.targetNotation, state.target, state.moveLog],
   );
-  const done = liveProgress ? doneTokens(liveProgress) : [];
   // The picture is where the cube is: the written moves done so far, then a slip — and each taken back when it is undone.
   // (The rotations it begins with are not in the setup either: the case is pictured as after them.)
-  const wantedTurns = liveProgress ? pictureTurns(liveProgress, tokens, leading) : [];
+  // (Only of the algorithm shown: when it changes, the attempt held is still the last one's.)
+  const shownProgress = liveProgress && state.targetNotation === turns ? liveProgress : null;
+  const wantedTurns = shownProgress ? pictureTurns(shownProgress, tokens, leading) : [];
   useEffect(() => {
     if (!liveProgress) return;
     // (Held another way, the picture's faces are the cube's own: a turn is re-lettered for them, as Watch's are.)
     for (const turn of pictureChange(turnsDrawnRef.current, wantedTurns)) cubeRef.current?.addMove(heldFrame ? cubeAlg(turn, heldFrame) : turn);
     turnsDrawnRef.current = wantedTurns;
-    drawnRef.current = donePrefix(liveProgress) - 1;
+    // (And once after each new target: the picture was set up anew, whatever was wanted before.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedTurns.join(" ")]);
+  }, [wantedTurns.join(" "), state.target]);
 
   // The case from its start again: the turns held for the next go and the pending next go are dropped, the attempt under way is not counted.
   const startOver = () => {
@@ -360,7 +358,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
           mask={cubeMask}
           orientation={heldFrame}
           followGyro
-          regrip={rotationsMade(tokens, Math.max(drawnRef.current, ...done))}
+          regrip={rotationsMade(tokens, shownProgress ? donePrefix(shownProgress) - 1 : -1)}
           {...backProps(prefs)}
           setupAlg=""
           className="size-full"

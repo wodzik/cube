@@ -31,7 +31,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Box, Lightbulb, CheckCircle2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectTracking } from "../state/sessionSelectors";
-import { donePrefix, doneTokens, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
+import { donePrefix, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { buildCaseSetupAlg, stripLeadingRotations, finalOrientationAfterAlg, identityOrientation, rotationsMade } from "../logic/moveParser";
 import type { Orientation } from "../types/cube";
 import { getDefaultVariant } from "../logic/algGroupConfig";
@@ -411,8 +411,6 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
    * against the FULL (unstripped) target.
    */
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
-  /** The last of the written moves drawn on the view this attempt (done in order from the first). */
-  const animatedTokenIndexRef = useRef(-1);
   /** The turns drawn on the view since the case was set up (pictureTurns). */
   const turnsDrawnRef = useRef<string[]>([]);
 
@@ -526,7 +524,6 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         return null; // set up by useCaseSetup
       }
       if (!variant) return null;
-      animatedTokenIndexRef.current = -1;
       turnsDrawnRef.current = [];
       const known = currentCase?.name === armedNameRef.current || currentCase?.name === knownRef.current;
       shownAtRef.current = known ? null : performance.now();
@@ -644,14 +641,16 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     [state.targetNotation, state.target, state.moveLog]
   );
   // The picture is where the cube is: the written moves done so far, then a slip — and each taken back when it is undone.
-  const wantedTurns = liveProgress ? pictureTurns(liveProgress, algTokens, leadingRotationCount) : [];
+  // (Only of the algorithm on the screen: at a change of case the attempt held is still the last one's.)
+  const shownProgress = liveProgress && state.targetNotation === variant?.alg ? liveProgress : null;
+  const wantedTurns = shownProgress ? pictureTurns(shownProgress, algTokens, leadingRotationCount) : [];
   useEffect(() => {
     if (!liveProgress || onCube) return; // on the cube the view mirrors its moves
     for (const turn of pictureChange(turnsDrawnRef.current, wantedTurns)) view.addMove(turn);
     turnsDrawnRef.current = wantedTurns;
-    animatedTokenIndexRef.current = donePrefix(liveProgress) - 1;
+    // (And once after each new target: the picture was set up anew, whatever was wanted before.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedTurns.join(" ")]);
+  }, [wantedTurns.join(" "), state.target]);
 
   const timerState = timerStateOf(state.phase);
 
@@ -929,7 +928,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         cubeMask={onCube ? setupMask : undefined}
         cubeOrientation={onCube ? setupFrame : undefined}
         // (Set up on the cube, it is held as the setup left it: nothing to turn before.)
-        cubeRegrip={onCube ? undefined : rotationsMade(algTokens, Math.max(animatedTokenIndexRef.current, ...(liveProgress ? doneTokens(liveProgress) : [])))}
+        cubeRegrip={onCube ? undefined : rotationsMade(algTokens, shownProgress ? donePrefix(shownProgress) - 1 : -1)}
         {...resolveStickeringProps(displayConfig.stickering)}
         hintFacelets={viewPrefs.backStickers ? "floating" : "none"}
         hintFaceletsElevation={viewPrefs.hintElevation}
