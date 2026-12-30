@@ -1,5 +1,5 @@
 /**
- * The seasonal look in the header: a hat on the logo's cube (SeasonalHat), and
+ * The seasonal look in the header: a hat on the logo's cube (SeasonalHat; at Easter a rabbit's ears), and
  * at Christmas a string of lights along the header's lower edge. The lights
  * change twice a second at most, and stand still while a timer runs.
  */
@@ -15,6 +15,17 @@ export function SeasonalHat({ season }: { season: Season }) {
       <path d="M29 9C32 13 32 17 31 24H26C28 17 28 12 24 7Z" fill="#a81b1b" />
       <circle cx="37" cy="20" r="3" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="0.5" />
       <rect x="4" y="21.5" width="30" height="6" rx="3" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="0.5" />
+    </svg>
+  ) : season === "easter" ? (
+    <svg viewBox="0 0 40 34" className="absolute -top-2.5 left-2 w-8 pointer-events-none" aria-hidden="true">
+      <g transform="rotate(-14 13 30)">
+        <ellipse cx="13" cy="15" rx="5.5" ry="15" fill="#f5efe6" stroke="#bfb29f" strokeWidth="0.8" />
+        <ellipse cx="13" cy="16" rx="2.6" ry="11" fill="#f4a8b8" />
+      </g>
+      <g transform="rotate(16 27 30)">
+        <ellipse cx="27" cy="15" rx="5.5" ry="15" fill="#f5efe6" stroke="#bfb29f" strokeWidth="0.8" />
+        <ellipse cx="27" cy="16" rx="2.6" ry="11" fill="#f4a8b8" />
+      </g>
     </svg>
   ) : (
     <svg viewBox="0 0 30 34" className="absolute -top-1 left-3 w-6 pointer-events-none" aria-hidden="true">

@@ -734,12 +734,13 @@ function AppearanceSection({ theme }: { theme: UseThemeReturn }) {
       />
       <SettingsRow
         title="Seasonal look"
-        description="Auto: Christmas from 6 December, New Year from the 29th to 1 January. Or keep one on all year."
+        description="Auto: Christmas from 6 December, New Year from the 29th to 1 January, Easter from Palm Sunday to Easter Monday. Or keep one on all year."
         action={
           <select className={selectClass} value={season} onChange={(e) => setSeason(e.target.value as SeasonPreference)} aria-label="Seasonal look">
             <option value="auto">Auto</option>
             <option value="christmas">Christmas</option>
             <option value="newyear">New Year</option>
+            <option value="easter">Easter</option>
             <option value="off">Off</option>
           </select>
         }
