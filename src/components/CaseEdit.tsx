@@ -524,7 +524,19 @@ function VariantRow({
             <Star size={14} fill={variant.isDefault ? "currentColor" : "none"} />
           </button>
 
-          <div className="flex-1 min-w-0">
+          {/* The algorithm itself opens how it's done (the row's buttons keep their own actions). */}
+          <div
+            className="flex-1 min-w-0 cursor-pointer"
+            role="button"
+            tabIndex={0}
+            title="Show how to perform this algorithm"
+            onClick={onPlayback}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              onPlayback();
+            }}
+          >
             <div className="flex items-center gap-2">
               <span className="text-sm text-white font-medium truncate">{variant.name}</span>
               {mine && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wider text-sky-300/80">yours</span>}
@@ -534,6 +546,7 @@ function VariantRow({
                   href={variant.youtubeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
                   className="text-gray-600 hover:text-red-400 transition-colors shrink-0"
                   title="Watch on YouTube"
                 >
