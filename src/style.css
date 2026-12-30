@@ -627,13 +627,16 @@ body {
     mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
   }
   .act-sequence-line[data-more-left]::part(moves) {
-    --fade-l: 2.5em;
+    --fade-l: 1.5em;
   }
   .act-sequence-line[data-more-right]::part(moves) {
-    --fade-r: 2.5em;
+    --fade-r: 1.5em;
   }
   .act-sequence-line::part(move) {
     flex-shrink: 0;
+    font-weight: 800;
+  }
+  .act-sequence-line::part(undo-move) {
     font-weight: 800;
   }
   /* One line that scrolls needs no row of its own for the buttons: they stand beside it, and the moves get the height. */
@@ -644,12 +647,13 @@ body {
   .scramble-reserved {
     min-height: calc(var(--scramble-size, 2.125rem) * 1.2);
   }
-  .scramble-layout:has(.act-sequence-line) {
+  /* (A class from the page, not the element's own: the row is there before the first scramble is.) */
+  .scramble-layout-line {
     flex-direction: row;
     align-items: center;
     gap: 0.25rem;
   }
-  .scramble-layout:has(.act-sequence-line) .control-button {
+  .scramble-layout-line .control-button {
     padding: 0.375rem;
   }
 }

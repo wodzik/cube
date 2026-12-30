@@ -152,7 +152,7 @@ export function MoveSequenceDisplay({
           <span className="text-sm font-medium text-gray-400">{loadingText}</span>
         </div>
       )}
-      <div className={`scramble-layout ${dimStaleMoves ? "opacity-30 blur-[1px] pointer-events-none select-none" : ""}`}>
+      <div className={`scramble-layout ${kind === "scramble" ? "scramble-layout-line" : ""} ${dimStaleMoves ? "opacity-30 blur-[1px] pointer-events-none select-none" : ""}`}>
         <div className={`scramble-display ${reserve ? "scramble-reserved" : ""}`} style={reserve && rowHeight ? { minHeight: rowHeight } : undefined}>
           {tooManyErrors && (
             <div className="scramble-error-overlay">
