@@ -24,6 +24,9 @@
  * cube, and the attempt ends when the step is done on it.
  */
 
+import { edgesOfSet, orientationMaskOf } from "../logic/edgeView";
+import { useEdgeView } from "../hooks/useEdgeView";
+import { orbitMaskToCubecore } from "../logic/cubecoreMask";
 import { isAngleSet, isLastSlotSet, isTwistedLayerSet, pocketSetSource } from "../logic/pocketSets";
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId } from "../services/cubeRegistry";
@@ -395,6 +398,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     currentCase && variantOverride?.caseName === currentCase.name ? currentCase.algList.find((v) => v.id === variantOverride.variantId) : undefined;
   const variant = currentCase ? (overridden ?? getDefaultVariant(currentCase)) : undefined;
   const displayConfig = resolveDisplayConfig(groupMeta, activeSubgroup?.displayConfig, currentCase?.displayConfigOverride);
+
+  // An edge-orientation set (EO4A): its edges by their orientation instead, when chosen under the cube — worked out for the algorithm drilled.
+  const setEdges = edgesOfSet(group);
+  const edgeView = useEdgeView(setEdges?.view);
+  const orientationMask = useMemo(() => {
+    const orbits = resolveStickeringProps(displayConfig.stickering).stickeringMaskOrbits;
+    return setEdges && edgeView?.view === "orientation" && variant && orbits ? orientationMaskOf(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind) : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setEdges, edgeView?.view, variant?.alg, JSON.stringify(displayConfig.stickering)]);
 
   /** The algorithm's own tokens, exactly as written — fed to the view one at a time as each completes (see the animation effect below), never the raw decomposed hardware sub-moves. */
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id, variant?.alg]);
@@ -925,7 +937,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         caseOnScreen={!onCube && !trackingEnabled}
         cubeRef={cubeRef}
         visualization={onCube ? "3D" : displayConfig.cubeVisualization}
-        cubeMask={onCube ? setupMask : undefined}
+        cubeMask={onCube ? setupMask : orientationMask}
+        edgeView={onCube ? null : edgeView}
         cubeOrientation={onCube ? setupFrame : undefined}
         // (Set up on the cube, it is held as the setup left it: nothing to turn before.)
         arrowsHeld={onCube ? undefined : shownProgress?.held}

@@ -19,7 +19,8 @@ import { timerRuns } from "../services/timing";
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef } from "react";
 import { TrainLayout, type PhoneView, type TrainLayoutMode } from "./TrainLayout";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
-import { CubeOptions } from "./CubeOptions";
+import { CubeOptions, EdgeViewLegend } from "./CubeOptions";
+import type { EdgeViewChoice } from "../hooks/useEdgeView";
 import { PocketHold } from "./PocketHold";
 import type { CaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { CubeVisualisation, type CubeVisualisationRef, type VisualizationMode } from "./CubeVisualisation";
@@ -157,6 +158,8 @@ export interface TrainerPanelProps {
   cubeRegrip?: string;
   /** The picture follows the written moves, not the cube's turns: how the cube is held now, for its turn arrows (useHeldArrowTarget). */
   arrowsHeld?: Frame;
+  /** An edge-orientation exercise: how its edges are drawn, chosen in the cube's options (the page draws them so, in `cubeMask`). */
+  edgeView?: EdgeViewChoice | null;
   /** Show translucent copies of the hidden faces' stickers (F2L back-sticker aid). */
   hintFacelets?: "none" | "floating";
   /** Distance of the floating hint stickers from the cube — see CubeVisualisation. */
@@ -272,6 +275,7 @@ export function TrainerPanel({
   followGyro = true,
   cubeRegrip,
   arrowsHeld,
+  edgeView,
   hintFacelets,
   hintFaceletsElevation,
   backView = "none",
@@ -469,9 +473,10 @@ export function TrainerPanel({
             )}
           </div>
           <div className="tp-cube-options flex flex-wrap items-center justify-center gap-2">
-            <CubeOptions prefs={viewPrefs} />
+            <CubeOptions prefs={viewPrefs} edges={edgeView} />
             {caseOnScreen && <PocketHold />}
           </div>
+          {edgeView?.view === "orientation" && <EdgeViewLegend />}
         </div>
       }
       stats={

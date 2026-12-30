@@ -6,6 +6,8 @@
  * also a button of its own while the gyro is on: it's needed mid-session.
  */
 
+import type { EdgeView } from "../logic/edgeView";
+import type { EdgeViewChoice } from "../hooks/useEdgeView";
 import { useState } from "react";
 import { CheckCheck, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -24,13 +26,36 @@ const BACK_MODES: { id: BackMode; label: string; title: string }[] = [
 
 const RESET_GYRO_TITLE = "Hold the cube as it's shown (white top, green front — or the page's colour down), then press: that's the starting point";
 
-export function CubeOptions({ prefs, flat = true, live = true, inWindow = false }: { prefs?: CaseViewPrefs; /** Under a cube in a window, not on the page: its options are that window's top layer (Popover). */ inWindow?: boolean; /** Offer the flat view (a place without room for it: false). */ flat?: boolean; /** Offer what is the smart cube's — arrows, gyroscope, "Mark as solved" (a played picture, not the cube in hand: false). */ live?: boolean }) {
+const EDGE_VIEWS: { id: EdgeView; label: string; title: string }[] = [
+  { id: "colours", label: "Own colours", title: "The edges as they are on the cube" },
+  { id: "orientation", label: "By orientation", title: "Each edge by whether it is oriented: one colour for those that are, its own colours for those that aren't" },
+];
+
+/** What the colours of "By orientation" say, under the cube while it is on. */
+export function EdgeViewLegend() {
+  return (
+    <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-gray-400">
+      <span className="flex items-center gap-1.5">
+        <span className="size-3 rounded-[3px]" style={{ background: "#39c7d4" }} aria-hidden="true" /> oriented
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="flex gap-px" aria-hidden="true">
+          <span className="w-1.5 h-3 rounded-l-[3px] bg-zinc-100" />
+          <span className="w-1.5 h-3 rounded-r-[3px] bg-green-500" />
+        </span>
+        own colours — not oriented
+      </span>
+    </p>
+  );
+}
+
+export function CubeOptions({ prefs, edges, flat = true, live = true, inWindow = false }: { prefs?: CaseViewPrefs; /** An edge-orientation exercise: how its edges are drawn. */ edges?: EdgeViewChoice | null; /** Under a cube in a window, not on the page: its options are that window's top layer (Popover). */ inWindow?: boolean; /** Offer the flat view (a place without room for it: false). */ flat?: boolean; /** Offer what is the smart cube's — arrows, gyroscope, "Mark as solved" (a played picture, not the cube in hand: false). */ live?: boolean }) {
   const conn = useSmartCubeConnection();
   const { arrows, toggleArrows } = useTurnArrows();
   const { gyro, supported: hasGyro, toggleGyro, resetGyro } = useGyro();
   const [marked, setMarked] = useState(false);
   const cube = live && conn?.session ? conn : null;
-  if (!prefs && !cube) return null;
+  if (!prefs && !cube && !edges) return null;
   return (
     <>
       <Popover
@@ -46,6 +71,7 @@ export function CubeOptions({ prefs, flat = true, live = true, inWindow = false 
       >
         {() => (
           <>
+            {edges && <ChoiceRow label="Edges" items={EDGE_VIEWS} value={edges.view} onChange={edges.set} />}
             {prefs && (
               <>
                 <ChoiceRow label="Back of the cube" items={BACK_MODES} value={prefs.backMode} onChange={prefs.setBackMode} />

@@ -24,6 +24,8 @@
  * you hold it. Scrambles stay physical moves (white up, green front).
  */
 
+import { blocksHomeFrame, edgeViewMask } from "../logic/edgeView";
+import { useEdgeView } from "../hooks/useEdgeView";
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -664,11 +666,18 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const shown = current ?? null;
   const shownDef = shown?.def ?? def;
   const frame = shown?.frame ?? frameForBottom(bottom);
-  const mask = useMemo(
-    () => buildMask(shownDef.mask(shown?.variant ?? variant, shown?.slots ?? settings.slots), frame),
-    [shownDef, shown?.variant, shown?.slots, variant, settings.slots, frame]
-  );
-  const isRouxView = shownDef.family === "roux";
+  const edgeView = useEdgeView(shownDef.edges?.view);
+  // The cube as the case has it now — once the case is on it (on the screen, or scrambled to): until then it is being scrambled, held as scrambles are.
+  const caseOn = !!shown && (shown.virtual || state.phase === "ready" || state.phase === "active" || state.phase === "done");
+  const shownState = useMemo(() => (shown && caseOn ? nowState(shown) : null), [shown, caseOn, nowState]);
+  const heldFrame = useMemo(() => (shownDef.blocksAtSides && shownState ? blocksHomeFrame(shownState, frame) : frame), [shownDef, shownState, frame]);
+  const mask = useMemo(() => {
+    const base = buildMask(shownDef.mask(shown?.variant ?? variant, shown?.slots ?? settings.slots), frame);
+    const edges = shownDef.edges;
+    return edges && edgeView ? edgeViewMask(base, shownState ?? shown?.caseState ?? solvedState(), frame, edges.kind, edgeView.view, edges.sides) : base;
+  }, [shownDef, shown, variant, settings.slots, frame, edgeView?.view, shownState]);
+  // Roux's blocks are built looking at the cube from below; its last six edges are solved looking at the top.
+  const isRouxView = shownDef.family === "roux" && !shownDef.blocksAtSides;
   const families = familiesOf(puzzle);
 
   const time = timerTime(state.startTime, state.endTime, state.phase === "active");
@@ -875,7 +884,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       cubeRef={cubeRef}
       visualization="3D"
       cubeMask={mask}
-      cubeOrientation={shownDef.pocket ? null : frame}
+      cubeOrientation={shownDef.pocket ? null : heldFrame}
+      edgeView={edgeView}
       hintFacelets={backStickers ? "floating" : "none"}
       hintFaceletsElevation={viewPrefs.hintElevation}
       backView={viewPrefs.backView}

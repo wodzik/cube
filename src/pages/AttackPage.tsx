@@ -9,6 +9,9 @@
  * populates the tracker and where the result is persisted).
  */
 
+import { edgesOfSet, orientationMaskOf } from "../logic/edgeView";
+import { useEdgeView } from "../hooks/useEdgeView";
+import { orbitMaskToCubecore } from "../logic/cubecoreMask";
 import { activeCubeId } from "../services/cubeRegistry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -234,6 +237,14 @@ function AttackPageInner() {
   // moves (as in Drill Algorithms — see TrainingPage): after a leading rotation,
   // or a slice or wide move, the cube reports other face letters than the
   // picture — set up without that rotation — is to turn.
+  // An edge-orientation set (EO4A): its edges by their orientation instead, when chosen under the cube — worked out for the algorithm drilled.
+  const setEdges = edgesOfSet(group);
+  const edgeView = useEdgeView(setEdges?.view);
+  const orientationMask = useMemo(() => {
+    const orbits = resolveStickeringProps(displayConfig.stickering).stickeringMaskOrbits;
+    return setEdges && edgeView?.view === "orientation" && variant && orbits ? orientationMaskOf(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind) : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setEdges, edgeView?.view, variant?.alg, JSON.stringify(displayConfig.stickering)]);
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id, variant?.alg]);
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
   /** The turns drawn on the view since the case was set up (pictureTurns). */
@@ -496,6 +507,8 @@ function AttackPageInner() {
       cubeRef={cubeRef}
       visualization="3D"
       {...resolveStickeringProps(displayConfig.stickering)}
+      cubeMask={orientationMask}
+      edgeView={edgeView}
       hintFacelets={viewPrefs.backStickers ? "floating" : "none"}
       hintFaceletsElevation={viewPrefs.hintElevation}
       backView={viewPrefs.backView}

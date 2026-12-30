@@ -12,6 +12,7 @@
  * back (hints, solutions) is re-lettered for the cube as held.
  */
 
+import type { EdgeKind, EdgeView } from "./edgeView";
 import {
   type AnyStageDef,
   FACELETS,
@@ -81,6 +82,10 @@ export interface TrainerDef {
    * shown as it is, not held by a frame; the frame only carries the colour.
    */
   pocket?: PocketGoal;
+  /** An edge-orientation step: which orientation, the edge view it shows until one is chosen, and (EOLR) UL / UR's own pieces in both colours. */
+  edges?: { kind: EdgeKind; view: EdgeView; sides?: boolean };
+  /** A step with both Roux blocks built: the cube is shown held with them at the sides, wherever the M slice has left the centres. */
+  blocksAtSides?: boolean;
 }
 
 /** 2x2 steps: in the chosen colour, or in whichever comes first. */
@@ -249,10 +254,10 @@ export const TRAINERS: readonly TrainerDef[] = [
     mask: () => ROUX_MASKS.cmll,
     stm: true,
   },
-  { id: "eolr", family: "roux", label: "EOLR", goal: "Orient the edges and prepare UL / UR!", levels: { min: 3, max: 10, default: 6 }, stage: () => ROUX_TRAINERS.eolr(), mask: () => ROUX_MASKS.eo, stm: true },
-  { id: "lse", family: "roux", label: "LSE", goal: "Solve the last six edges (M / U)!", levels: { min: 3, max: 12, default: 8 }, stage: () => ROUX_TRAINERS.lse(), mask: () => ROUX_MASKS.lse, stm: true },
-  { id: "eoline", family: "zz", label: "EOLine", goal: "Orient every edge and place DF + DB!", levels: { min: 2, max: 9, default: 5 }, stage: () => ZZ_TRAINERS.eoline(), mask: () => eoMask(ZZ_TRAINERS.eoline()) },
-  { id: "eocross", family: "zz", label: "EOCross", goal: "Solve the cross with every edge oriented!", levels: { min: 3, max: 10, default: 6 }, stage: () => ZZ_TRAINERS.eocross(), mask: () => eoMask(ZZ_TRAINERS.eocross()) },
+  { id: "eolr", family: "roux", label: "EOLR", goal: "Orient the edges and prepare UL / UR!", levels: { min: 3, max: 10, default: 6 }, stage: () => ROUX_TRAINERS.eolr(), mask: () => cornersSolved(ROUX_MASKS.eo), stm: true, edges: { kind: "lse", view: "colours", sides: true }, blocksAtSides: true },
+  { id: "lse", family: "roux", label: "LSE", goal: "Solve the last six edges (M / U)!", levels: { min: 3, max: 12, default: 8 }, stage: () => ROUX_TRAINERS.lse(), mask: () => cornersSolved(ROUX_MASKS.lse), stm: true, blocksAtSides: true },
+  { id: "eoline", family: "zz", label: "EOLine", goal: "Orient every edge and place DF + DB!", levels: { min: 2, max: 9, default: 5 }, stage: () => ZZ_TRAINERS.eoline(), mask: () => eoMask(ZZ_TRAINERS.eoline()), edges: { kind: "zz", view: "orientation" } },
+  { id: "eocross", family: "zz", label: "EOCross", goal: "Solve the cross with every edge oriented!", levels: { min: 3, max: 10, default: 6 }, stage: () => ZZ_TRAINERS.eocross(), mask: () => eoMask(ZZ_TRAINERS.eocross()), edges: { kind: "zz", view: "orientation" } },
   {
     id: "zz-block",
     family: "zz",
@@ -265,7 +270,12 @@ export const TRAINERS: readonly TrainerDef[] = [
   },
 ];
 
-/** EO stages: the stage's pieces in colour, the other edges as orientation material. */
+/** The last six edges: the U corners are solved by then, and shown as they are (dimmed, a white one reads as grey). */
+function cornersSolved(rule: MaskRule): MaskRule {
+  return (f, c) => (c.kind === "corner" && c.pos[1] === 1 ? "regular" : rule(f, c));
+}
+
+/** EO stages: the stage's pieces in colour, the other edges as orientation material (drawn by the edge view: logic/edgeView). */
 function eoMask(def: AnyStageDef): MaskRule {
   const base = stageMaskRule(def);
   return (f, c) => {

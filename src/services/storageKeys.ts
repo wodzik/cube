@@ -111,6 +111,7 @@ const KEYS: readonly KeyDecl[] = [
   { key: "nact_phone_solve_summary", backup: true },
   { key: "nact_chart_range", backup: true },
   { key: "nact_replay_gyro", backup: true },
+  { key: "nact_edge_view", backup: true },
   // Per page and bucket (`…_solve_f2l`), and the older shared forms (`…_f2l`, the bare stem).
   { key: "nact_view_back_stickers", backup: true },
   { key: "nact_view_back_stickers_", prefix: true, backup: true },

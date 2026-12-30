@@ -425,6 +425,23 @@ function ensureBuiltInExtras(groups: AlgGroupMeta[]): AlgGroupMeta[] {
     }
   }
 
+  // One-time fix-up: EO4A drew its six edges in the "oriented" colour (and each bundled case its own good and bad
+  // ones, right for its first algorithm only); it now shows their U/D-colour stickers. Only a group still at that
+  // default is upgraded.
+  const eo4aIdx = next.findIndex((g) => g.id === "eo4a");
+  if (eo4aIdx >= 0) {
+    const stickering = next[eo4aIdx].displayConfig.stickering;
+    const edges = stickering.kind === "mask" ? stickering.rawOverride?.orbits.EDGES?.pieces : undefined;
+    if (edges && [0, 1, 2, 3, 4, 6].every((i) => edges[i]?.facelets.every((f) => f === "oriented"))) {
+      const seed = BUILT_IN_SEED.find((s) => s.id === "eo4a");
+      if (seed) {
+        next = [...next];
+        next[eo4aIdx] = { ...next[eo4aIdx], displayConfig: { ...next[eo4aIdx].displayConfig, stickering: seed.displayConfig.stickering } };
+        changed = true;
+      }
+    }
+  }
+
   if (changed) writeRegistry(next);
   return next;
 }
@@ -479,13 +496,10 @@ const BUILT_IN_SEED: { id: string; name: string; displayConfig: DisplayConfig; c
   { id: "edges-of-the-last-layer", name: "Edges of the Last Layer", category: "Other", availableInAttack: false, displayConfig: { stickering: { kind: "named", value: "PLL" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
   // Corners Last Slot (ZZ-CT/last-slot corner cases) — orientation only matters, OLL-style stickering.
   { id: "corners-last-slot", name: "Corners Last Slot", category: "Other", availableInAttack: false, displayConfig: { stickering: { kind: "named", value: "OLL" }, cardVisualization: "experimental-2D-LL", cubeVisualization: "3D", cameraLatitude: 20, cameraLongitude: 20 } },
-  // EO4A (Roux L6E edge orientation — see LSE_EDGES in rouxTargets.ts: UF UR
-  // UB UL DF DB, the 6 edges left after F2L blocks + CMLL). Every bundled
-  // case carries its OWN precomputed displayConfigOverride (see
-  // src/algs/eo4a.json) showing that exact case's actual good/bad edges —
-  // this group-level mask is just the fallback for a hand-added case
-  // without one: all 6 LSE edges shown oriented (no info), blocks/corners
-  // dimmed, U/F/B/D centres hidden (the M turns move them).
+  // EO4A: of the six last edges only the U/D-colour sticker is shown — where the white and yellow are is the
+  // case, whichever algorithm solves it (the other sticker is grey) — with the U and D centres, the axis they are
+  // read against. Blocks and corners dimmed, the F/B centres hidden. The practice pages can draw the edges by
+  // their orientation instead (logic/edgeView).
   {
     id: "eo4a",
     name: "EO4A",
@@ -499,12 +513,14 @@ const BUILT_IN_SEED: { id: string; name: string; displayConfig: DisplayConfig; c
           orbits: {
             EDGES: {
               pieces: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => ({
-                facelets: [0, 1, 2, 3, 4, 6].includes(i) ? ["oriented", "oriented"] : ["dim", "dim"],
+                facelets: [0, 1, 2, 3, 4, 6].includes(i) ? ["regular", "ignored"] : ["dim", "dim"],
               })),
             },
             CORNERS: { pieces: Array.from({ length: 8 }, () => ({ facelets: ["dim", "dim", "dim"] })) },
-            // U/F/B/D centres (0/2/4/5) are irrelevant here — the M turns in EO algs move them — so they're hidden; L/R (1/3) belong to the blocks and stay dimmed.
-            CENTERS: { pieces: Array.from({ length: 6 }, (_, i) => ({ facelets: [1, 3].includes(i) ? ["dim", "dim", "dim", "dim"] : ["ignored", "ignored", "ignored", "ignored"] })) },
+            // Centres U L F R B D: U and D in colour, L and R (the blocks') dimmed, F and B hidden.
+            CENTERS: {
+              pieces: (["regular", "dim", "ignored", "dim", "ignored", "regular"] as const).map((state) => ({ facelets: [state, state, state, state] })),
+            },
           },
         },
       },

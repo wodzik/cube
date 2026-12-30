@@ -254,18 +254,36 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
 });
 
 describe("EO4A masks", () => {
-  // CENTERS orbit order: U, L, F, R, B, D. The M turns in the EO algs move the U/F/B/D centres, so they're irrelevant and hidden; L/R belong to the blocks.
-  const hiddenCenters = (stickering: unknown) =>
-    (stickering as { rawOverride: StickeringMaskOrbits }).rawOverride.orbits.CENTERS.pieces.map((p) => p!.facelets.every((f) => f === "ignored"));
+  type Raw = { rawOverride: StickeringMaskOrbits };
+  const states = (stickering: unknown, orbit: string) => (stickering as Raw).rawOverride.orbits[orbit].pieces.map((p) => p!.facelets.join("/"));
 
-  it("every bundled case hides the U/F/B/D centres and keeps L/R", () => {
+  it("the bundled cases carry no mask of their own: the group's shows the U/D-colour stickers, whichever algorithm", () => {
     const cases = loadAlgGroup("eo4a");
     expect(cases.length).toBeGreaterThan(0);
-    for (const c of cases) expect(`${c.name}: ${hiddenCenters(c.displayConfigOverride?.stickering)}`).toBe(`${c.name}: true,false,true,false,true,true`);
+    for (const c of cases) expect(c.displayConfigOverride).toBeUndefined();
   });
 
-  it("the group-level fallback mask (hand-added cases) does the same", () => {
-    expect(hiddenCenters(getGroupMeta("eo4a")!.displayConfig.stickering)).toEqual([true, false, true, false, true, true]);
+  it("the group's mask: the U/D-colour sticker of the six last edges, the U and D centres, F and B hidden", () => {
+    const stickering = getGroupMeta("eo4a")!.displayConfig.stickering;
+    // EDGES: UF UR UB UL DF DR DB DL FR FL BR BL.
+    expect(states(stickering, "EDGES")).toEqual(["regular/ignored", "regular/ignored", "regular/ignored", "regular/ignored", "regular/ignored", "dim/dim", "regular/ignored", "dim/dim", "dim/dim", "dim/dim", "dim/dim", "dim/dim"]);
+    // CENTERS: U L F R B D.
+    expect(states(stickering, "CENTERS").map((s) => s.split("/")[0])).toEqual(["regular", "dim", "ignored", "dim", "ignored", "regular"]);
+  });
+
+  it("a registry stored with the old all-oriented mask is brought to the new one; a mask of the user's own is kept", () => {
+    const seed = getGroupMeta("eo4a")!;
+    const old = structuredClone(seed.displayConfig.stickering) as Raw & { kind: "mask" };
+    old.rawOverride.orbits.EDGES.pieces.forEach((p, i) => [0, 1, 2, 3, 4, 6].includes(i) && (p!.facelets = ["oriented", "oriented"]));
+    const stored = JSON.parse(localStorage.getItem("nact_alg_groups")!) as { id: string; displayConfig: { stickering: unknown } }[];
+    stored.find((g) => g.id === "eo4a")!.displayConfig.stickering = old;
+    localStorage.setItem("nact_alg_groups", JSON.stringify(stored));
+    expect(states(getGroupMeta("eo4a")!.displayConfig.stickering, "EDGES")[0]).toBe("regular/ignored");
+    const own = structuredClone(old);
+    own.rawOverride.orbits.EDGES.pieces[0]!.facelets = ["regular", "regular"];
+    stored.find((g) => g.id === "eo4a")!.displayConfig.stickering = own;
+    localStorage.setItem("nact_alg_groups", JSON.stringify(stored));
+    expect(states(getGroupMeta("eo4a")!.displayConfig.stickering, "EDGES")[0]).toBe("regular/regular");
   });
 });
 
