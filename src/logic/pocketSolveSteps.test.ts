@@ -241,7 +241,7 @@ describe("the steps of a 2x2 solve", () => {
           }
       expect(algs).toBeGreaterThan(1800);
       expect(read.own / algs).toBeGreaterThan(0.94);
-      expect(read.another / algs).toBeLessThan(0.03);
+      expect(read.another / algs).toBeLessThan(0.025);
       expect(read.sides / algs).toBeLessThan(0.04);
     }, 30_000);
 
@@ -253,7 +253,7 @@ describe("the steps of a 2x2 solve", () => {
     it("its case is among the cases of Stats, its first side among the first sides", () => {
       const stats = collectPocketCaseStats([solveOf([FIRST, strip(getDefaultVariant(ls)!.alg)]), solveOf([FIRST, strip(getDefaultVariant(ls)!.alg)])]);
       expect(stats.cases.get(pocketCaseKey({ set: "2x2-ls1", name: ls.name }))).toMatchObject({ count: 2, set: "2x2-ls1" });
-      expect(stats.side).toMatchObject({ count: 2, layers: 0 });
+      expect(stats.side).toMatchObject({ count: 2, layers: 0, whole: 0 });
     });
   });
 

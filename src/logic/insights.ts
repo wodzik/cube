@@ -12,6 +12,7 @@ import type { StageTiming } from "./stageDetection/stageTiming";
 import { handTimes } from "./handTimes";
 import { solveStagesOf } from "./solveStages";
 import { solveEndedAt } from "../services/solveStore";
+import { isShortLayerSet } from "./pocketSets";
 import { type PocketStepSet, pocketSetLabel, pocketSolveSteps } from "./pocketSolveSteps";
 import { type Puzzle, puzzleOf } from "./puzzle";
 
@@ -323,13 +324,13 @@ export function adviceFor(solves: readonly InsightSolve[], split: AverageSplit, 
   }
   if (!worst) return null;
   const { average } = worst;
-  // The rest is practised in the set its cases were of; one look's first side by what that set starts from (EG: a face).
+  // The rest is practised in the set its cases were of; one look's first side by what that set starts from (EG: a face; TCLL and LS: a layer but for a corner — the layer's trainer is the nearest there is).
   const rest = method === "One look" ? pocketRestSet(solves) : null;
   const stage: SplitStage = !rest
     ? average.stage
     : average.stage.id === "last"
       ? { ...average.stage, train: { weakest: rest }, trainLabel: pocketSetLabel(rest) }
-      : { ...average.stage, train: { trainer: rest === "2x2-cll" ? "2x2-layer" : "2x2-face" } };
+      : { ...average.stage, train: { trainer: rest === "2x2-cll" || isShortLayerSet(rest) ? "2x2-layer" : "2x2-face" } };
   return {
     stage,
     meanMs: average.totalMs,

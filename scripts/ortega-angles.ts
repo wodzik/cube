@@ -8,7 +8,11 @@
  * of the top first among them, where turning to the usual algorithm is the
  * cheapest there is), the shortest ways and those a turn longer are all found, and
  * the four that cost the least to execute (logic/algCost, every turn counted, right hand) are
- * kept, each unlike the others; the cheapest in R U F alone is one of them.
+ * kept (`kept`, below): the same turns of the cube held another way are one,
+ * the standard set's own turns and one written in R U F alone are among
+ * them, and all but the first are written in R U F where they can be.
+ * A PBL with the top whole and the bottom to do (the standard cases turned
+ * over) is a case too: "Adj down", "Opp down".
  *
  *   bun scripts/ortega-angles.ts          writes src/algs/2x2/ortega-{oll,pbl}-angles.json
  *
@@ -123,7 +127,10 @@ function kept(all: string[], known: readonly string[]): { name: string; alg: str
     while (place > 0 && only(out[place]!, place)) place--;
     if (place > 0) out[place] = algs;
   }
-  return out.map((algs, i) => ({ name: `Alg ${i + 1}`, alg: shown(algs, i), isDefault: i === 0 }));
+  // After the first, by what they cost as they are written.
+  const costOf = (alg: string) => ranked.find((r) => r.alg === alg)!.cost;
+  const written = [shown(out[0]!, 0), ...out.slice(1).map((algs) => shown(algs, 1)).sort((a, b) => costOf(a) - costOf(b))];
+  return written.map((alg, i) => ({ name: `Alg ${i + 1}`, alg, isDefault: i === 0 }));
 }
 
 // ─── OLL: the top one colour over a side of one colour ───
@@ -238,7 +245,10 @@ function pblCases(): RawCase[] {
     return out;
   }
   const out: RawCase[] = [];
-  for (const c of standard("ortega-pbl")) {
+  // (With the standard cases that have the bottom whole, turned over: the top whole and the bottom to do — met as often, and no standard case.)
+  const over = (alg: string) => alg.replace(/[RLUD]/g, (c) => ({ R: "L", L: "R", U: "D", D: "U" })[c]!);
+  const cases = standard("ortega-pbl").flatMap((c) => (c.name === "Adj" || c.name === "Opp" ? [c, { name: `${c.name} down`, alg: over(c.alg), algs: c.algs.map(over) }] : [c]));
+  for (const c of cases) {
     // A case as it is seen: where each layer's bar is. How the layers' colours then meet (four ways) is not looked at: an algorithm of the case does all four.
     const seen = new Map<string, State[]>();
     for (const top of ["", "U", "U2", "U'"])

@@ -589,6 +589,8 @@ export interface PocketSideStats {
   count: number;
   /** How many of them were a whole layer. */
   layers: number;
+  /** How many were a side of one colour — a layer or a face: what a layer is one of (not a layer twisted or a corner short, a line's start). */
+  whole: number;
   meanMs: number;
   meanMoves: number;
   /** Turns over the fewest there were, on average. */
@@ -639,6 +641,7 @@ export function collectPocketCaseStats(solves: readonly SolveRecord[]): { cases:
   const side: PocketSideStats = {
     count: sides.length,
     layers: sides.filter((s) => s.made === "layer").length,
+    whole: sides.filter((s) => s.made === "layer" || s.made === "face").length,
     meanMs: avg(sides.map((s) => s.totalMs)),
     meanMoves: avg(sides.map((s) => s.moves)),
     meanOver: avg(sides.filter((s) => s.shortest !== undefined).map((s) => Math.max(0, s.moves - s.shortest!))),

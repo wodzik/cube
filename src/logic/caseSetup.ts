@@ -380,7 +380,9 @@ function followsCleanly(alg: string, start: State, frame: Frame, moves: readonly
 function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly number[], made: readonly string[]): { index: number; auf: number; start: State } | null {
   if (made.length > LONGEST) return null;
   const moves = topFirst(made, setup.frame);
-  const most = leadingAuf(moves, setup.frame);
+  // (Ortega by angle: an algorithm as written and no other — with a turn of the top before it, it would be another side's.)
+  const asWritten = isPocketList(setup.list) && isAngleSet(setup.list.set);
+  const most = asWritten ? 0 : leadingAuf(moves, setup.frame);
   const turned = moves.map((m) => parseAlg(m));
   const starts = [setup.caseState];
   for (let i = 0; i < most; i++) starts.push(applyMoves(starts[i], moves[i]));
@@ -389,14 +391,14 @@ function cleanMatch(setup: CaseSetup, algs: readonly string[], order: readonly n
     for (const hold of holdsFor(setup)) {
       const bare = withoutFirstTop(algs[index], hold, pocket);
       const written: [string, Frame][] = [[algs[index], hold]];
-      if (bare) written.push([bare, IDENTITY_FRAME]);
+      if (bare && !asWritten) written.push([bare, IDENTITY_FRAME]);
       for (const [alg, frame] of written)
         for (let auf = most; auf >= 0; auf--) {
           if (!solves(setup, alg, frame, starts[auf])) continue;
           if (followsCleanly(alg, starts[auf], frame, turned.slice(auf).flat(), pocket)) return { index, auf: Math.min(auf, leadingAuf(made, setup.frame)), start: starts[auf] };
         }
       // A 2x2 held with another side up: its top's turns come as that side's, or as U with the cube then read another way — the AUF is followed with the algorithm, as one.
-      if (!pocket || hold.face.U === "U") continue;
+      if (!pocket || asWritten || hold.face.U === "U") continue;
       for (const turn of AUFS) {
         if (!turn) continue;
         const whole = aufThen(turn, algs[index]!);

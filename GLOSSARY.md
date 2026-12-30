@@ -86,7 +86,8 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   where it goes by its algorithm.
 - **Ortega by angle** — Ortega's OLL and PBL cases as they are met: a case
   is a standard case seen from one side (an OLL from each side it looks
-  another from; a PBL by where its layers' bars are), and its algorithms
+  another from; a PBL by where its layers' bars are — the top whole and
+  the bottom to do among them, **Adj down** and **Opp down**), and its algorithms
   begin from exactly there — no turn of the whole cube, every face turned,
   a first turn of the top their own and costed. Two sets, found by search
   and ranked by execution cost; the standard set's cheapest way from that

@@ -300,7 +300,7 @@ export default function InsightsPage() {
               )}
               {side && side.count > 0 && (
                 <span title="The first side: turns over the fewest there were from the scramble, on average; how often it was a whole layer (else a face, its sides not agreeing).">
-                  First side: +{side.meanOver.toFixed(1)} turns over the fewest · a layer {percent(side.layers / side.count)}
+                  First side: +{side.meanOver.toFixed(1)} turns over the fewest {side.whole > 0 && <> · a layer {percent(side.layers / side.whole)}</>}
                 </span>
               )}
               {hands && (

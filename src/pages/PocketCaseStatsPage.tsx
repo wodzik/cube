@@ -81,7 +81,7 @@ export default function PocketCaseStatsPage() {
                   </div>
                   <div title="How often the first side was a whole layer (else a face, its sides not agreeing)">
                     <dt className="text-xs text-gray-400">A whole layer</dt>
-                    <dd className="mt-0.5 text-lg font-mono tabular-nums text-gray-100">{Math.round((side.layers / side.count) * 100)}%</dd>
+                    <dd className="mt-0.5 text-lg font-mono tabular-nums text-gray-100">{side.whole > 0 ? `${Math.round((side.layers / side.whole) * 100)}%` : "—"}</dd>
                   </div>
                 </dl>
               )}
