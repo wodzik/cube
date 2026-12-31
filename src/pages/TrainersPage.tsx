@@ -27,6 +27,7 @@
 import { blocksHomeFrame, edgeViewMask, lseEdges } from "../logic/edgeView";
 import { CaseHold, type HeldAs, uprightHold } from "../logic/caseHold";
 import { calibrateAs, isCalibrated, onCalibrated } from "../services/gyroOrientation";
+import { useGyro } from "../hooks/useGyro";
 import { useEdgeView } from "../hooks/useEdgeView";
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
@@ -296,6 +297,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   // The gyroscope, before a case's first turn: how the cube is really held (turned between two cases, say). By a
   // reading from a moment ago — an M turns the cube's core, with the gyroscope in it, before its turns are reported.
   const session = cube.session;
+  const { gyro } = useGyro();
   const readingsRef = useRef<{ at: number; q: Quaternion }[]>([]);
   useEffect(() => {
     readingsRef.current = [];
@@ -317,7 +319,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   );
   seenHoldRef.current = () => {
     const hold = holdRef.current;
-    if (!hold || !session || !isCalibrated(session)) return;
+    // (Turned off: "Reset gyro" then knows no view to go by, and its readings aren't trusted.)
+    if (!hold || !gyro || !session || !isCalibrated(session)) return;
     const before = performance.now() - BEFORE_TURN_MS;
     const reading = readingsRef.current.filter((r) => r.at <= before).at(-1);
     // (Not one from before the last turn: that may have been an M.)
@@ -807,7 +810,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                   <ActionRow
                     icon={<RotateCcw size={14} />}
                     label="My cube is held straight again"
-                    title="Its centres are back at home: the next case starts from there"
+                    title="Hold it blocks down, its centres at home, then press: the next case starts from there, and the gyroscope with it"
                     onClick={() => {
                       holdRef.current = null;
                       if (session && isCalibrated(session)) calibrateAs(session, frameQuaternion(frame));
