@@ -95,11 +95,11 @@ const MISORIENTED = (MISORIENTED_DRAWN ? "misoriented" : "regular") as MaskState
  *    it says nothing of the orientation);
  *  - "orientation": an oriented edge in the mask's "oriented" colour, a misoriented one in its "misoriented".
  * With `sides` UL's and UR's own pieces are whole and in their colours in both (EOLR places them).
- * In their own colours only edges that `base` doesn't already show in colour are touched with "zz".
+ * With "zz" only edges that `base` doesn't already show in colour are touched: the stage's own stay whole.
  */
 export function edgeViewMask(base: Mask, state: State, frame: Frame, kind: EdgeKind, view: EdgeView, sides = false, whole = false): Mask {
-  // (By orientation every edge has one of the two colours — the stage's own too: half of them in their colours would be read as a third kind.)
-  const edges = kind === "lse" ? lseEdges(state, frame) : zzEdges(state, frame).filter((e) => view === "orientation" || base[e.stickers[0]] !== code("regular"));
+  // (The ZZ stage's own edges — the line's, the cross's — are placed by colour: `base` shows them whole, and so they stay in either view.)
+  const edges = kind === "lse" ? lseEdges(state, frame) : zzEdges(state, frame).filter((e) => base[e.stickers[0]] !== code("regular"));
   if (!edges) return base;
   const mask = new Uint8Array(base);
   for (const e of edges) {

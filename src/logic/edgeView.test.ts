@@ -82,6 +82,19 @@ describe("blocksHomeFrame", () => {
 describe("edgeViewMask", () => {
   const base = buildMask(ROUX_MASKS.eo);
   const states = (m: Uint8Array, stickers: number[]) => stickers.map((f) => MASK_STATES[m[f]]);
+  it("zz: the stage's own edges (the cross's) stay whole and in their colours in either view; the other eight take the view's", () => {
+    const cross = buildMask((_f, c) => (c.kind === "edge" && c.pos[1] === -1 ? "regular" : c.kind === "edge" ? "oriented" : "ignored"));
+    const state = after("F R U");
+    for (const view of ["colours", "orientation"] as const) {
+      const m = edgeViewMask(cross, state, IDENTITY_FRAME, "zz", view);
+      const edges = zzEdges(state, IDENTITY_FRAME);
+      const own = edges.filter((e) => cross[e.stickers[0]] === MASK_STATES.indexOf("regular"));
+      expect(own.length).toBe(4);
+      for (const e of own) expect(states(m, e.stickers)).toEqual(["regular", "regular"]);
+      for (const e of edges.filter((x) => !own.includes(x)))
+        expect(states(m, e.stickers) as string[]).toEqual(view === "colours" ? ["regular", "regular"] : e.oriented ? ["oriented", "oriented"] : [bad, bad]);
+    }
+  });
   it("colours: only the U/D-colour sticker of the six, both of UL / UR's with sides", () => {
     const state = after("M' U M");
     const edges = lseEdges(state, IDENTITY_FRAME)!;
