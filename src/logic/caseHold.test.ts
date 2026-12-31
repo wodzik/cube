@@ -53,8 +53,13 @@ describe("CaseHold", () => {
     expect(hold.seen(frame)).toBe(false);
     expect(hold.seen(other)).toBe(true);
     expect(hold.start.cube).toBe(other);
+    expect(hold.start.followed).toBe(frame);
+    // Calibrated anew: by its turns again.
+    expect(hold.unseen()).toBe(true);
+    expect(hold.start.cube).toBe(frame);
+    expect(hold.unseen()).toBe(false);
     hold.turn("R");
-    expect(hold.seen(frame)).toBe(false);
+    expect(hold.seen(other)).toBe(false);
   });
 });
 

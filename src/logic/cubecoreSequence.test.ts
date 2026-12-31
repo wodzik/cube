@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { parseAlg, solvedState, turnArrow } from "@wodzik/cubecore/core";
 import { applyMoves, formatMove } from "@wodzik/cubecore/core";
-import { heldArrow, pictureRotations, pictureTurns, sequenceProgress, sequenceTarget, pictureChange, targetAtFirstMove, targetFor } from "./cubecoreSequence";
+import { heldArrow, leftHeld, pictureRotations, pictureTurns, sequenceProgress, sequenceTarget, pictureChange, targetAtFirstMove, targetFor } from "./cubecoreSequence";
+
+import { finalOrientationAfterAlg, identityOrientation } from "./moveParser";
 
 describe("a target as the cube that follows it reports", () => {
   it("a smart 2x2's: by its reported turns; any other's, or none: as written — the same target where it is so already", () => {
@@ -166,5 +168,21 @@ describe("a slip in a sequence with slices", () => {
     const p = at("U", "L", "R'", "D");
     expect(p.undoHeld.map((m) => m.family)).not.toEqual(["D"]);
     expect(p.slip).toHaveLength(1);
+  });
+});
+
+describe("leftHeld: how an attempt given up leaves the cube held", () => {
+  const start = identityOrientation();
+  const left = (alg: string, ...moves: string[]) => leftHeld(alg.split(" "), sequenceProgress(alg, sequenceTarget(), moves)!, start);
+  it("a rotation counts once a move after it is done, not before", () => {
+    expect(left("y' R U R'", "D")).toEqual(start);
+    expect(left("R y U R'", "R")).toEqual(start);
+    expect(left("R y U R'", "R", "U")).toEqual(finalOrientationAfterAlg("y"));
+  });
+  it("with the slices and wide moves done, and the slip's", () => {
+    expect(left("U M' U2", "U", "L", "R'")).toEqual(finalOrientationAfterAlg("M'"));
+    expect(left("U M' U2", "U", "L'", "R")).toEqual(finalOrientationAfterAlg("M"));
+    expect(left("r U R'", "L")).toEqual(finalOrientationAfterAlg("r"));
+    expect(left("U M' U2")).toEqual(start);
   });
 });

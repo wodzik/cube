@@ -195,6 +195,9 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     const cubeHold = heldAs?.cube;
     const pictureHold = heldAs?.picture;
     const asPictured = useMemo(() => (cubeHold && pictureHold && cubeHold !== pictureHold ? heldAsPictured({ cube: cubeHold, picture: pictureHold }) : null), [cubeHold, pictureHold]);
+    // ("Reset gyro" and a first view: held as shown, by the cube's own turns — not by what the gyroscope, maybe off, said.)
+    const followed = heldAs?.followed ?? cubeHold;
+    const asFollowed = useMemo(() => (followed && pictureHold && followed !== pictureHold ? heldAsPictured({ cube: followed, picture: pictureHold }) : null), [followed, pictureHold]);
     const asPicturedRef = useRef(asPictured);
     asPicturedRef.current = asPictured;
     /** The picture as the cube was last held; null: not turned by the gyroscope. */
@@ -212,7 +215,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     useEffect(() => {
       if (!gyroActive || !session) return;
       const shown = orientation ? frameQuaternion(orientation) : IDENTITY;
-      const base = asPictured ? quaternionProduct(shown, { x: -asPictured.x, y: -asPictured.y, z: -asPictured.z, w: asPictured.w }) : shown;
+      const base = asFollowed ? quaternionProduct(shown, { x: -asFollowed.x, y: -asFollowed.y, z: -asFollowed.z, w: asFollowed.w }) : shown;
       if (!isCalibrated(session)) calibrateAs(session, base); // as held now = as shown
       const unshow = setShownView(base);
       // A cube lying still may send no reading for a while: the one it last sent is shown at once.
@@ -227,9 +230,13 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
         off();
         unshow();
         heldRef.current = null;
-        playerRef.current?.renderer?.setOrientation(orientation ? frameQuaternion(orientation) : null);
       };
-    }, [gyroActive, session, orientation, asPictured]);
+    }, [gyroActive, session, orientation, asPictured, asFollowed]);
+    // Turned off, or the cube gone: as the page shows it.
+    useEffect(() => {
+      if (!gyroActive) playerRef.current?.renderer?.setOrientation(orientation ? frameQuaternion(orientation) : null);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [gyroActive]);
 
     // The puzzle the app is on: a 2x2 is the same state, its corners drawn alone.
     const cubeSize = cubeSizeOf(usePuzzle());

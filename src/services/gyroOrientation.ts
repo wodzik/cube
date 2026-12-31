@@ -17,6 +17,12 @@ import { DEFAULT_AXES_SPEC, GripRecorder, IDENTITY, IDENTITY_GRIP, type Quat, ty
 import type { OrientationSample } from "@wodzik/cubecore/timeline";
 
 const calibrated = new WeakSet<SmartCubeSession>();
+const calibrations = new EventTarget();
+/** Told of every calibration on purpose (a first view, "Reset gyro"): readings from before are of another reference. Returns the undo. */
+export function onCalibrated(tell: () => void): () => void {
+  calibrations.addEventListener("calibrated", tell);
+  return () => calibrations.removeEventListener("calibrated", tell);
+}
 const recorders = new WeakMap<SmartCubeSession, GripRecorder>();
 
 /** The session's grips (followed from the first call on — call it on connecting). */
@@ -58,6 +64,7 @@ export function calibrateAs(session: SmartCubeSession, shown: Quat = IDENTITY): 
   session.calibrate(shown);
   calibrated.add(session);
   recorders.get(session)?.reset();
+  calibrations.dispatchEvent(new Event("calibrated"));
 }
 
 /** Calibrated on purpose on this connection (else the first reading counts as held white top, green front). */

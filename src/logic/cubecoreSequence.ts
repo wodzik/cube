@@ -15,7 +15,7 @@
 
 import { FACES, FRAMES, type Frame, IDENTITY_FRAME, type TurnArrow, type Vec3, apply, type SequenceProgress, SequenceTracker, type State, formatAlg, formatMove, invert, parseAlg, simplify, solvedState } from "@wodzik/cubecore/core";
 import type { Orientation } from "../types/cube";
-import { rotationsMade, stripLeadingRotations } from "./moveParser";
+import { finalOrientationAfterAlg, rotationsMade, stripLeadingRotations } from "./moveParser";
 
 export type { SequenceProgress };
 
@@ -115,6 +115,17 @@ export function donePrefix(p: SequenceProgress): number {
 export function pictureTurns(p: TrackedProgress, tokens: readonly string[], from = 0): string[] {
   const written = tokens.slice(from, Math.max(from, donePrefix(p))).map((t) => t.replace(/[()[\]]/g, ""));
   return [...written.filter(Boolean), ...p.slip];
+}
+
+/**
+ * How an attempt given up now leaves the cube held (`from`: how it was at its start): by the moves done and the slip's
+ * slices. A rotation written after the last move done may not have been made: it counts with the next one.
+ */
+export function leftHeld(tokens: readonly string[], p: TrackedProgress, from: Orientation): Orientation {
+  const done = tokens.slice(0, donePrefix(p)).map((t) => t.replace(/[()[\]]/g, "")).filter(Boolean);
+  // (With a slice in the slip, the slip is lettered from after that rotation.)
+  if (!p.slip.some((t) => /^[MES]/.test(t))) while (done.length && stripLeadingRotations(done.slice(-1)).length === 0) done.pop();
+  return finalOrientationAfterAlg([...done, ...p.slip].join(" "), from);
 }
 
 /** The whole-cube rotations in that picture (moveParser's rotationsMade), the slip's slices with them: for the gyroscope. */

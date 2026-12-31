@@ -34,7 +34,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Box, Lightbulb, CheckCircle2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectTracking } from "../state/sessionSelectors";
-import { orientationToFrame, pictureRotations, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
+import { leftHeld, orientationToFrame, pictureRotations, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { buildCaseSetupAlg, stripLeadingRotations, finalOrientationAfterAlg, identityOrientation } from "../logic/moveParser";
 import type { Orientation } from "../types/cube";
 import { getDefaultVariant } from "../logic/algGroupConfig";
@@ -668,9 +668,10 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // The picture is where the cube is: the written moves done so far, then a slip — and each taken back when it is undone.
   // (Only of the algorithm on the screen: at a change of case the attempt held is still the last one's.)
   const shownProgress = liveProgress && state.targetNotation === variant?.alg ? liveProgress : null;
-  const underWay = !onCube && state.phase === "active" && shownProgress && !shownProgress.complete ? shownProgress.held : null;
+  const underWay = !onCube && state.phase === "active" && shownProgress && !shownProgress.complete ? shownProgress : null;
   useEffect(() => {
-    if (underWay) leftHeldRef.current = { ...underWay.face };
+    if (underWay && state.target) leftHeldRef.current = leftHeld(algTokens, underWay, { ...state.target.frame.face });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [underWay]);
   // The case is always pictured from its own start, blocks down: the cube in the hands may have its centres turned by the algorithms before (of the attempt on the screen: as it was at its start).
   const cubeHeldFrom = shownProgress && state.target ? state.target.frame : trackingEnabled ? orientationToFrame(accumulatedOrientation) : IDENTITY_FRAME;

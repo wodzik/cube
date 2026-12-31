@@ -31,6 +31,8 @@ export interface HeldAs {
   cube: Frame;
   /** … where the picture is held as this. */
   picture: Frame;
+  /** The cube's hold as its turns alone give it, where the gyroscope said another (`cube`): what "Reset gyro" goes by. */
+  followed?: Frame;
 }
 
 export class CaseHold {
@@ -70,8 +72,15 @@ export class CaseHold {
   /** The gyroscope says how the cube is held; only before the case's first turn. Whether that is another way. */
   seen(cube: Frame | null): boolean {
     if (!cube || this.turned || cube === this.held.cube) return false;
-    this.held = { ...this.held, cube };
+    this.held = { ...this.held, cube, followed: this.held.followed ?? this.held.cube };
     return true;
+  }
+
+  /** What the gyroscope said doesn't count (it was calibrated anew). Whether that is another hold. */
+  unseen(): boolean {
+    const { cube, picture, followed = cube } = this.held;
+    this.held = { cube: followed, picture };
+    return followed !== cube;
   }
 
   /** A turn the cube reports (by its centres), as the case's own. */

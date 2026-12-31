@@ -25,9 +25,8 @@
  */
 
 import { blocksHomeFrame, edgeViewMask, lseEdges } from "../logic/edgeView";
-import type { Quaternion } from "../logic/frameView";
 import { CaseHold, type HeldAs, uprightHold } from "../logic/caseHold";
-import { isCalibrated } from "../services/gyroOrientation";
+import { calibrateAs, isCalibrated, onCalibrated } from "../services/gyroOrientation";
 import { useEdgeView } from "../hooks/useEdgeView";
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
@@ -74,7 +73,7 @@ import {
   llCase,
   trainerById,
 } from "../logic/trainerCatalog";
-import { heldAlg } from "../logic/frameView";
+import { type Quaternion, frameQuaternion, heldAlg } from "../logic/frameView";
 import { type F2LSolutions, f2lSolutions, type HintLine, type PairsToSolve, hintLine, keepTables, pairsOf, isDone, nextTurn } from "../logic/pairSolutions";
 import { pairSolver } from "../services/pairSolver";
 import { PairSolutions } from "../components/PairSolutions";
@@ -274,12 +273,14 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   // A case on the screen with its blocks at the sides: held blocks down, as the cube in the hands is, whatever the centres of either (logic/caseHold).
   const holdRef = useRef<CaseHold | null>(null);
   const [heldAs, setHeldAs] = useState<HeldAs | null>(null);
+  const turnedAtRef = useRef(0);
   const seenHoldRef = useRef<() => void>(() => undefined);
 
   const handleMove = useCallback(
     (reported: string, timestamp: number) => {
       moveCounterRef.current++;
       seenHoldRef.current();
+      turnedAtRef.current = performance.now();
       const move = holdRef.current?.turn(reported) ?? reported;
       submitCubeMove(move, timestamp);
       // Case mode: the view shows the CASE — fiddling between attempts must not distort it.
@@ -306,12 +307,21 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       while (kept.length > 1 && kept[1].at <= at - BEFORE_TURN_MS) kept.shift();
     });
   }, [session]);
+  useEffect(
+    () =>
+      onCalibrated(() => {
+        readingsRef.current = [];
+        if (holdRef.current?.unseen()) setHeldAs(holdRef.current.start);
+      }),
+    [],
+  );
   seenHoldRef.current = () => {
     const hold = holdRef.current;
     if (!hold || !session || !isCalibrated(session)) return;
     const before = performance.now() - BEFORE_TURN_MS;
     const reading = readingsRef.current.filter((r) => r.at <= before).at(-1);
-    if (reading && hold.seen(uprightHold(reading.q, hold.frame))) setHeldAs(hold.start);
+    // (Not one from before the last turn: that may have been an M.)
+    if (reading && reading.at > turnedAtRef.current + BEFORE_TURN_MS / 2 && hold.seen(uprightHold(reading.q, hold.frame))) setHeldAs(hold.start);
   };
   useEffect(() => {
     if (!current?.virtual || !current.def.blocksAtSides) return;
@@ -800,6 +810,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
                     title="Its centres are back at home: the next case starts from there"
                     onClick={() => {
                       holdRef.current = null;
+                      if (session && isCalibrated(session)) calibrateAs(session, frameQuaternion(frame));
                       regenerate();
                     }}
                   />
