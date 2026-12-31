@@ -456,6 +456,36 @@ function ensureBuiltInExtras(groups: AlgGroupMeta[]): AlgGroupMeta[] {
   return next;
 }
 
+/** How a last-six-edges set (Roux) is shown; `sidesWhole`: UL and UR's own edges in both their colours. */
+function lastSixEdgesDisplay(sidesWhole: boolean): DisplayConfig {
+  return {
+    stickering: {
+      kind: "mask",
+      pieceGroups: [],
+      rawOverride: {
+        orbits: {
+          // Edges UF UR UB UL DF DR DB DL, then the middle layer's.
+          EDGES: {
+            pieces: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => ({
+              facelets: sidesWhole && (i === 1 || i === 3) ? ["regular", "regular"] : [0, 1, 2, 3, 4, 6].includes(i) ? ["regular", "ignored"] : ["dim", "dim"],
+            })),
+          },
+          // Corners URF UBR ULB UFL, then D's: the top ones are solved and shown as they are (dimmed, a white one reads as grey).
+          CORNERS: { pieces: Array.from({ length: 8 }, (_, i) => ({ facelets: i < 4 ? ["regular", "regular", "regular"] : ["dim", "dim", "dim"] })) },
+          // Centres U L F R B D: U and D in colour, L and R (the blocks') dimmed, F and B hidden.
+          CENTERS: {
+            pieces: (["regular", "dim", "ignored", "dim", "ignored", "regular"] as const).map((state) => ({ facelets: [state, state, state, state] })),
+          },
+        },
+      },
+    },
+    cardVisualization: "3D",
+    cubeVisualization: "3D",
+    cameraLatitude: 20,
+    cameraLongitude: 20,
+  };
+}
+
 /** The built-in groups that shipped with the app, and their original hardcoded display config (was algGroupConfig.ts). Cards get the compact 2D-last-layer grid for OLL/PLL; the cube preview always defaults to 3D. F2L's 4 slots and ZBLL/Advanced F2L are added separately (see ensureBuiltInExtras) since they need subgroups. */
 /** A Blind letter set's view: only its kind of piece in colour (the swap's side effects on the other kind aren't the point). */
 function bldDisplay(kind: "edges" | "corners"): DisplayConfig {
@@ -510,37 +540,9 @@ const BUILT_IN_SEED: { id: string; name: string; displayConfig: DisplayConfig; c
   // case, whichever algorithm solves it (the other sticker is grey) — with the U and D centres, the axis they are
   // read against. Blocks and corners dimmed, the F/B centres hidden. The practice pages can draw the edges by
   // their orientation instead (logic/edgeView).
-  {
-    id: "eo4a",
-    name: "EO4A",
-    category: "Roux",
-    availableInAttack: false,
-    displayConfig: {
-      stickering: {
-        kind: "mask",
-        pieceGroups: [],
-        rawOverride: {
-          orbits: {
-            EDGES: {
-              pieces: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => ({
-                facelets: [0, 1, 2, 3, 4, 6].includes(i) ? ["regular", "ignored"] : ["dim", "dim"],
-              })),
-            },
-            // Corners URF UBR ULB UFL, then D's: the top ones are solved and shown as they are (dimmed, a white one reads as grey).
-            CORNERS: { pieces: Array.from({ length: 8 }, (_, i) => ({ facelets: i < 4 ? ["regular", "regular", "regular"] : ["dim", "dim", "dim"] })) },
-            // Centres U L F R B D: U and D in colour, L and R (the blocks') dimmed, F and B hidden.
-            CENTERS: {
-              pieces: (["regular", "dim", "ignored", "dim", "ignored", "regular"] as const).map((state) => ({ facelets: [state, state, state, state] })),
-            },
-          },
-        },
-      },
-      cardVisualization: "3D",
-      cubeVisualization: "3D",
-      cameraLatitude: 20,
-      cameraLongitude: 20,
-    },
-  },
+  { id: "eo4a", name: "EO4A", category: "Roux", availableInAttack: false, displayConfig: lastSixEdgesDisplay(false) },
+  // EOLR: the same, with UL and UR's own edges — the two it also places — whole.
+  { id: "eolr", name: "EOLR", category: "Roux", availableInAttack: false, displayConfig: lastSixEdgesDisplay(true) },
   // CMLL (Roux) only cares about the 4 top corners; edges are irrelevant
   // until L6E. Show the top corners plus both already-built Roux blocks
   // (left/right: 2 D-corners + D-edge + 2 middle-layer edges each, per
@@ -696,6 +698,7 @@ const BUILT_IN_ORDER = [
   "pll",
   "cmll",
   "eo4a",
+  "eolr",
   "winter-variation",
   "summer-variation",
   "second-block-last-slot",

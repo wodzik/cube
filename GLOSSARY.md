@@ -200,6 +200,9 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
 - **Subgroup** — a folder inside a group (a ZBLL pattern, an F2L slot).
 - **Case** — a named position to recognise and solve; belongs to a group or
   subgroup.
+- **Case setup** — the position a case is, as moves from a solved cube, for a
+  step that doesn't end on a solved cube (EOLR ends with UL and UR's edges on
+  the bottom); without one, a case is the position its algorithm undoes.
 - **Case list** — the cases of a group, or of one of its subgroups; the same
   operations either way (`services/caseList.ts`).
 - **Variant** — one algorithm for a case, as it's written, with a stable id,

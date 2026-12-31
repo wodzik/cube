@@ -63,6 +63,7 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
       >
         <AlgCaseVisualisation
           alg={defV?.alg ?? ""}
+          setup={case_.setup}
           visualization={displayConfig.cardVisualization}
           cameraLatitude={displayConfig.cameraLatitude}
           cameraLongitude={displayConfig.cameraLongitude}
@@ -140,6 +141,7 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
           title={case_.name}
           subtitle={defV.name}
           alg={defV.alg}
+          caseSetup={case_.setup}
           camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
           {...resolveStickeringProps(displayConfig.stickering)}
           onClose={() => setShowPlayback(false)}

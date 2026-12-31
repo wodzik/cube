@@ -243,9 +243,9 @@ function AttackPageInner() {
   // (A named stickering has no mask to redraw: no choice then.)
   const edgeView = useEdgeView(orbits ? setEdges?.view : undefined, setEdges?.kind);
   const orientationMask = useMemo(() => {
-    return setEdges && edgeView && variant && orbits ? setCaseMask(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind, edgeView.view, !!edgeView.whole) : undefined;
+    return setEdges && edgeView && variant && orbits ? setCaseMask(orbitMaskToCubecore(orbits), currentCase?.setup ?? null, variant.alg, setEdges, edgeView.view, !!edgeView.whole) : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setEdges, edgeView?.view, edgeView?.whole, variant?.alg, JSON.stringify(displayConfig.stickering)]);
+  }, [setEdges, edgeView?.view, edgeView?.whole, variant?.alg, currentCase?.setup, JSON.stringify(displayConfig.stickering)]);
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id, variant?.alg]);
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
   /** The turns drawn on the view since the case was set up (pictureTurns). */
@@ -259,7 +259,7 @@ function AttackPageInner() {
     mirrorMoves: false,
     arm: () => {
       turnsDrawnRef.current = [];
-      return variant ? { alg: variant.alg, setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)) } : null;
+      return variant ? { alg: variant.alg, setup: currentCase?.setup ?? setupFor(puzzle, buildCaseSetupAlg(variant.alg)) } : null;
     },
     onComplete: ({ timeMs, state: done }) => {
       if (!currentCase || !variant) return;
@@ -656,6 +656,7 @@ function AttackPageInner() {
         title={currentCase.name}
         subtitle={variant.name}
         alg={variant.alg}
+        caseSetup={currentCase.setup}
         camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
         {...resolveStickeringProps(displayConfig.stickering)}
         onClose={() => setShowPlayback(false)}

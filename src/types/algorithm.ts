@@ -171,6 +171,8 @@ export interface AlgorithmCase {
   category: string;
   subcategory?: string;
   algList: AlgorithmVariant[];
+  /** The case itself, as moves from a solved cube — for a step whose algorithms don't end on a solved cube (EOLR). Otherwise the case is what its algorithm undoes. */
+  setup?: string;
   /** Whether this case is marked/selected for a training session (persisted). */
   selected?: boolean;
   /** "Advanced" per-case override of the group's (or subgroup's) display config — e.g. masking specific slots on one F2L Adv case. */

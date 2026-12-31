@@ -119,6 +119,7 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
         <div className="w-full aspect-square">
           <AlgCaseVisualisation
             alg={cleanAlg}
+            setup={case_.setup}
             visualization={displayConfig.cardVisualization}
             cameraLatitude={displayConfig.cameraLatitude}
             cameraLongitude={displayConfig.cameraLongitude}
@@ -160,6 +161,7 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
           title={case_.name}
           subtitle={defaultVariant.name}
           alg={defaultVariant.alg}
+          caseSetup={case_.setup}
           camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
           {...resolveStickeringProps(displayConfig.stickering)}
           onClose={() => setShowPlayback(false)}

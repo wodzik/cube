@@ -263,6 +263,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
             <div className="w-36 h-36 rounded-xl overflow-hidden bg-gray-950/50">
               <AlgCaseVisualisation
                 alg={cleanPreviewAlg}
+                setup={case_.setup}
                 visualization={resolvedConfig.cubeVisualization}
                 cameraLatitude={resolvedConfig.cameraLatitude}
                 cameraLongitude={resolvedConfig.cameraLongitude}
@@ -420,6 +421,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
           title={case_.name}
           subtitle={algWindow.variant.name}
           alg={algWindow.variant.alg}
+          caseSetup={case_.setup}
           tab={algWindow.tab}
           camera={{ latitude: resolvedConfig.cameraLatitude, longitude: resolvedConfig.cameraLongitude }}
           {...resolveStickeringProps(resolvedConfig.stickering)}

@@ -74,6 +74,8 @@ interface CubeLook {
   cubeMask?: Mask;
   /** How the cube is held — `alg` is written for that grip, and its turns are followed in it. */
   heldFrame?: Frame;
+  /** The case itself, as moves from solved, when its algorithm doesn't end on a solved cube (AlgorithmCase.setup). */
+  caseSetup?: string;
 }
 
 interface AlgWindowProps extends CubeLook {
@@ -189,7 +191,7 @@ function CubeBox({ prefs, children }: { prefs: CaseViewPrefs; children: React.Re
 const backProps = (prefs: CaseViewPrefs) =>
   ({ hintFacelets: prefs.backStickers ? "floating" : "none", hintFaceletsElevation: prefs.hintElevation, backView: prefs.backView }) as const;
 
-function WatchSide({ alg, startSetup, camera, prefs, stickering, stickeringMaskOrbits, cubeMask, heldFrame }: CubeLook & { alg: string; startSetup?: string; camera: { latitude: number; longitude: number }; prefs: CaseViewPrefs }) {
+function WatchSide({ alg, startSetup, camera, prefs, stickering, stickeringMaskOrbits, cubeMask, heldFrame, caseSetup }: CubeLook & { alg: string; startSetup?: string; camera: { latitude: number; longitude: number }; prefs: CaseViewPrefs }) {
   // Both `plain` (what's actually ANIMATED forward) and `setup` (the
   // inverse it starts from) must derive from the SAME token set — dropping
   // the leading rotation from setup alone while still playing the FULL alg
@@ -202,13 +204,14 @@ function WatchSide({ alg, startSetup, camera, prefs, stickering, stickeringMaskO
   const { plain, setup } = useMemo(() => {
     const { tokens } = parseDecoratedAlg(alg);
     if (startSetup !== undefined) return { plain: tokens.join(" "), setup: startSetup };
+    if (caseSetup !== undefined && !heldFrame) return { plain: tokens.join(" "), setup: caseSetup };
     const own = stripLeadingRotations(tokens);
     const displayTokens = heldFrame ? cubeAlg(own.join(" "), heldFrame).split(" ") : own;
     return {
       plain: displayTokens.join(" "),
       setup: displayTokens.length === 0 ? "" : invertSequence(displayTokens).join(" "),
     };
-  }, [alg, startSetup, heldFrame]);
+  }, [alg, startSetup, caseSetup, heldFrame]);
 
   return (
     <>
@@ -252,7 +255,7 @@ interface TrySideProps extends CubeLook {
   onAttempt: (ms: number) => void;
 }
 
-function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, stickeringMaskOrbits, cubeMask, heldFrame }: TrySideProps) {
+function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, stickeringMaskOrbits, cubeMask, heldFrame, caseSetup }: TrySideProps) {
   const puzzle = usePuzzle();
   const { state } = useSession();
   const cubeRef = useRef<CubeVisualisationRef>(null);
@@ -277,13 +280,13 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
       setSetupAlgorithm: (setup, a = "") => cubeRef.current?.setSetupAlgorithm(setup, a),
       addMove: (move) => cubeRef.current?.addMove(move),
     },
-    armKey: `${turns}|${round}`,
+    armKey: `${turns}|${caseSetup ?? ""}|${round}`,
     // The picture follows the algorithm's own tokens as each is done (below), not the cube's turns: after a
     // rotation the cube reports its turns by the faces' colours, which are other layers of the picture.
     mirrorMoves: false,
     arm: () => {
       turnsDrawnRef.current = [];
-      const setup = setupFor(puzzle, buildCaseSetupAlg(turns));
+      const setup = caseSetup ?? setupFor(puzzle, buildCaseSetupAlg(turns));
       return heldFrame ? { alg: turns, setup: cubeAlg(setup, heldFrame), orientation: heldOrientation(heldFrame) } : { alg: turns, setup };
     },
     onComplete: ({ timeMs }) => onAttempt(timeMs),

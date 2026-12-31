@@ -112,6 +112,7 @@ function CasePicture({ kind, kase }: { kind: CaseKind; kase?: AlgorithmCase }) {
     <div className="size-12 shrink-0">
       <AlgCaseVisualisation
         alg={alg}
+        setup={kase?.setup}
         visualization={display.cardVisualization}
         cameraLatitude={display.cameraLatitude}
         cameraLongitude={display.cameraLongitude}

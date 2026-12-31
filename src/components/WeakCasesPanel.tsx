@@ -69,6 +69,7 @@ export function WeakCasesList({
                 <span className="size-9 shrink-0">
                   <AlgCaseVisualisation
                     alg={getDefaultVariant(c)?.alg ?? ""}
+                    setup={c.setup}
                     visualization={display.cardVisualization}
                     cameraLatitude={display.cameraLatitude}
                     cameraLongitude={display.cameraLongitude}

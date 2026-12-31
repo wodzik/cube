@@ -44,6 +44,8 @@ const pageTheme = () => (document.documentElement.getAttribute("data-theme") ===
 interface AlgCaseVisualisationProps {
   /** The solution algorithm — the visualisation shows the state BEFORE this is applied. */
   alg: string;
+  /** The case itself, as moves from solved, when its algorithm doesn't end on a solved cube (AlgorithmCase.setup). */
+  setup?: string;
   stickering?: string;
   /** Piece-level mask (overrides `stickering`) — see CubeVisualisation. */
   stickeringMaskOrbits?: import("../types/cube").StickeringMaskOrbits;
@@ -59,6 +61,7 @@ interface AlgCaseVisualisationProps {
 
 export function AlgCaseVisualisation({
   alg,
+  setup,
   stickering = "full",
   stickeringMaskOrbits,
   cubeMask,
@@ -71,7 +74,7 @@ export function AlgCaseVisualisation({
   const cubeRef = useRef<CubeVisualisationRef>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const puzzle = usePuzzle();
-  const inverseAlg = useMemo(() => (puzzle === "2x2" ? pocketPictureSetup(alg) : buildCanonicalDisplaySetupAlg(alg)), [alg, puzzle]);
+  const inverseAlg = useMemo(() => setup ?? (puzzle === "2x2" ? pocketPictureSetup(alg) : buildCanonicalDisplaySetupAlg(alg)), [alg, setup, puzzle]);
 
   const [visible, setVisible] = useState(false);
 

@@ -152,6 +152,7 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
             <div className="w-full aspect-square rounded-xl overflow-hidden bg-gray-950/50">
               <AlgCaseVisualisation
                 alg={pictureAlg}
+                setup={kase?.setup}
                 visualization={display.cardVisualization}
                 cameraLatitude={display.cameraLatitude}
                 cameraLongitude={display.cameraLongitude}

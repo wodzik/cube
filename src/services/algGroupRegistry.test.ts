@@ -68,7 +68,7 @@ describe("algGroupRegistry — subgroup case storage (ZBLL/F2L/Advanced F2L/VLS 
     for (const sg of zbll.subgroups!) expect(sg.cases).toEqual([]);
     // Sanity: the whole registry blob stays small — nowhere near what 472
     // fully-hydrated cases would cost if they were embedded.
-    expect(JSON.stringify(raw).length).toBeLessThan(20_000);
+    expect(JSON.stringify(raw).length).toBeLessThan(30_000);
   });
 
   it("getGroupMeta() hydrates that ONE group's subgroups with real bundled cases", () => {

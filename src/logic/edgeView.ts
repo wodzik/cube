@@ -116,18 +116,24 @@ export function edgeViewMask(base: Mask, state: State, frame: Frame, kind: EdgeK
   return mask;
 }
 
-/** Algorithm sets that are edge-orientation exercises: which orientation, and the edge view each shows until one is chosen. */
-const SET_EDGES: Record<string, { kind: EdgeKind; view: EdgeView }> = { eo4a: { kind: "lse", view: "colours" } };
-export const edgesOfSet = (groupId: string): { kind: EdgeKind; view: EdgeView } | undefined => SET_EDGES[groupId];
+/** An algorithm set that is an edge-orientation exercise: which orientation, the edge view it shows until one is chosen, and whether UL and UR's own pieces are placed too (shown whole). */
+export interface SetEdges {
+  kind: EdgeKind;
+  view: EdgeView;
+  sides?: boolean;
+}
+const SET_EDGES: Record<string, SetEdges> = { eo4a: { kind: "lse", view: "colours" }, eolr: { kind: "lse", view: "colours", sides: true } };
+export const edgesOfSet = (groupId: string): SetEdges | undefined => SET_EDGES[groupId];
 
 /**
- * The mask of a set's case in an edge view, for the algorithm that solves it: the set's own mask with the edges as
- * they are where the algorithm starts — so each algorithm of a case shows its own good and bad ones. Undefined when
- * the algorithm can't be read.
+ * The mask of a set's case in an edge view: the set's own mask with the edges as they are where the case starts —
+ * the case's own setup, or what the algorithm undoes (so each algorithm of such a case shows its own good and bad
+ * ones). Undefined when it can't be read.
  */
-export function setCaseMask(base: Mask, alg: string, kind: EdgeKind, view: EdgeView, whole: boolean): Mask | undefined {
+export function setCaseMask(base: Mask, setup: string | null, alg: string, edges: SetEdges, view: EdgeView, whole: boolean): Mask | undefined {
   try {
-    return edgeViewMask(base, applyMoves(solvedState(), invert(parseAlg(alg))), IDENTITY_FRAME, kind, view, false, whole);
+    const start = applyMoves(solvedState(), setup != null ? parseAlg(setup) : invert(parseAlg(alg)));
+    return edgeViewMask(base, start, IDENTITY_FRAME, edges.kind, view, !!edges.sides, whole);
   } catch {
     return undefined;
   }

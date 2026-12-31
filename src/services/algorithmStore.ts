@@ -31,6 +31,7 @@ import antiPllJson from "../algs/anti-pll.json";
 import edgesOfTheLastLayerJson from "../algs/edges-of-the-last-layer.json";
 import cornersLastSlotJson from "../algs/corners-last-slot.json";
 import eo4aJson from "../algs/eo4a.json";
+import eolrJson from "../algs/eolr.json";
 import ortegaOllJson from "../algs/2x2/ortega-oll.json";
 import ortegaPblJson from "../algs/2x2/ortega-pbl.json";
 import ortegaOllAnglesJson from "../algs/2x2/ortega-oll-angles.json";
@@ -70,6 +71,8 @@ export interface RawCase {
   category: string;
   subcategory?: string;
   algList: RawVariant[];
+  /** See AlgorithmCase.setup. */
+  setup?: string;
   /** Bundled equivalent of AlgorithmCase's "Advanced" per-case override — e.g. EO4A's precomputed per-case good/bad edge mask. */
   displayConfigOverride?: Partial<DisplayConfig>;
 }
@@ -121,6 +124,7 @@ function hydrateCase(raw: RawCase, caseIdx: number, group: AlgGroup, builtIn = f
     category: raw.category,
     subcategory: raw.subcategory,
     algList,
+    ...(raw.setup ? { setup: raw.setup } : {}),
     displayConfigOverride: raw.displayConfigOverride,
     ...(builtIn ? { builtIn: true } : {}),
   };
@@ -143,6 +147,7 @@ const JSON_SOURCES: Record<AlgGroup, unknown> = {
   "edges-of-the-last-layer": edgesOfTheLastLayerJson,
   "corners-last-slot": cornersLastSlotJson,
   eo4a: eo4aJson,
+  eolr: eolrJson,
   "2x2-ortega-oll": ortegaOllJson,
   "2x2-ortega-pbl": ortegaPblJson,
   "2x2-ortega-oll-angles": ortegaOllAnglesJson,

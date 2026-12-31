@@ -405,9 +405,9 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // (A named stickering has no mask to redraw: no choice then.)
   const edgeView = useEdgeView(orbits ? setEdges?.view : undefined, setEdges?.kind);
   const orientationMask = useMemo(() => {
-    return setEdges && edgeView && variant && orbits ? setCaseMask(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind, edgeView.view, !!edgeView.whole) : undefined;
+    return setEdges && edgeView && variant && orbits ? setCaseMask(orbitMaskToCubecore(orbits), currentCase?.setup ?? null, variant.alg, setEdges, edgeView.view, !!edgeView.whole) : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setEdges, edgeView?.view, edgeView?.whole, variant?.alg, JSON.stringify(displayConfig.stickering)]);
+  }, [setEdges, edgeView?.view, edgeView?.whole, variant?.alg, currentCase?.setup, JSON.stringify(displayConfig.stickering)]);
 
   /** The algorithm's own tokens, exactly as written — fed to the view one at a time as each completes (see the animation effect below), never the raw decomposed hardware sub-moves. */
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id, variant?.alg]);
@@ -545,7 +545,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       return {
         alg: variant.alg,
         orientation: trackingEnabled ? accumulatedOrientation : undefined,
-        setup: setupFor(puzzle, buildCaseSetupAlg(variant.alg)),
+        setup: currentCase?.setup ?? setupFor(puzzle, buildCaseSetupAlg(variant.alg)),
       };
     },
     onComplete: ({ state: done }) => {
@@ -1057,6 +1057,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           title={currentCase.name}
           subtitle={variant.name}
           alg={variant.alg}
+          caseSetup={currentCase.setup}
           camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
           {...resolveStickeringProps(displayConfig.stickering)}
           onClose={() => setShowPlayback(false)}

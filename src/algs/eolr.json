@@ -1,0 +1,852 @@
+[
+  {
+    "name": "Arrow (UF DF)",
+    "category": "Arrow",
+    "setup": "M' U M2 U' M'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "Arrow (UR DB)",
+    "category": "Arrow",
+    "setup": "U M2 M' U' M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "Arrow (UL DB)",
+    "category": "Arrow",
+    "setup": "U' M2 M' U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "Arrow (UF UR)",
+    "category": "Arrow",
+    "setup": "M' U M2 U' M' U' M' U2 M U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M' U2 M U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "Arrow (UF UL)",
+    "category": "Arrow",
+    "setup": "M' U' M2 U M' U M' U2 M U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M' U2 M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "Arrow (DF DB)",
+    "category": "Arrow",
+    "setup": "M' U M2 M' U M U M' U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M U' M' U' M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U M U M' U M",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UF UR)",
+    "category": "1 / 1",
+    "setup": "U M2 U2 M' U' M' U' M U' M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U M' U M U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UF UL)",
+    "category": "1 / 1",
+    "setup": "U' M2 U2 M' U M' U M U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M' U' M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UF DF)",
+    "category": "1 / 1",
+    "setup": "U M2 U2 M U' M' U' M U' M'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M U M' U M U M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' M' U M' U2 M U M",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "M U' M' U' M U' M'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U M' U' M' U2 M U' M",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UF UB)",
+    "category": "1 / 1",
+    "setup": "M' U M2 U' M' U' M U2 M U2 M U M'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M U' M' U2 M' U2 M' U M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M U M' U2 M' U2 M' U' M",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UR UB)",
+    "category": "1 / 1",
+    "setup": "M' U M2 U M U M U M'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M U' M' U' M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UB UL)",
+    "category": "1 / 1",
+    "setup": "M' U' M2 U' M U' M U' M'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M U M' U M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UR UL)",
+    "category": "1 / 1",
+    "setup": "U M2 U2 M U' M' U2 M U' M U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M' U M' U2 M U M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U M' U' M' U2 M U' M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UR DF)",
+    "category": "1 / 1",
+    "setup": "M' U M2 U M U M U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M' U' M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UL DF)",
+    "category": "1 / 1",
+    "setup": "M' U' M2 U' M U' M U' M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U M' U M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UR DB)",
+    "category": "1 / 1",
+    "setup": "U M2 U2 M' U' M' U' M U' M'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M U M' U M U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UL DB)",
+    "category": "1 / 1",
+    "setup": "U' M2 U2 M' U M' U M U M'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M U' M' U' M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UB DF)",
+    "category": "1 / 1",
+    "setup": "M' U M2 U M U' M U' M' U' M' U2 M U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M' U2 M U M U M' U M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' M' U2 M U' M U' M' U' M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (UB DB)",
+    "category": "1 / 1",
+    "setup": "M' U M2 U M U2 M U' M U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M' U M' U2 M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U M' U' M' U2 M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "1 / 1 (DF DB)",
+    "category": "1 / 1",
+    "setup": "M' U M2 U' M' U' M U2 M U2 M U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M' U2 M' U2 M' U M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M' U M' U2 M' U2 M' U' M",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UF UL)",
+    "category": "2 Adj / 2",
+    "setup": "U M2 M' U' M' U' M' U2 M U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M' U2 M U M U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UF UR) mirror",
+    "category": "2 Adj / 2",
+    "setup": "U' M2 M' U M' U M' U2 M U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M' U2 M U' M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UF UR)",
+    "category": "2 Adj / 2",
+    "setup": "M' U M2 U' M U' M U2 M' U2 M' U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M U2 M U2 M' U M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UF UB)",
+    "category": "2 Adj / 2",
+    "setup": "U M2 U M' U M U M U M U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M' U' M' U' M' U' M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 M U M U M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UF UB) mirror",
+    "category": "2 Adj / 2",
+    "setup": "U' M2 U' M' U' M U' M U' M U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M' U M' U M' U M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U2 M U' M U' M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UB UL)",
+    "category": "2 Adj / 2",
+    "setup": "M' U M2 U' M U' M2 U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M2 U M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UF DF)",
+    "category": "2 Adj / 2",
+    "setup": "U M2 M' U' M' U' M2 U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M2 U M U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UF DF) mirror",
+    "category": "2 Adj / 2",
+    "setup": "U' M2 M' U M' U M2 U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M2 U' M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UL DF)",
+    "category": "2 Adj / 2",
+    "setup": "M' U M2 M U' M U2 M U2",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 M' U2 M' U M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (UR DF) mirror",
+    "category": "2 Adj / 2",
+    "setup": "M' U' M2 M U M U2 M U2",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 M' U2 M' U' M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 2 (DF DB)",
+    "category": "2 Adj / 2",
+    "setup": "U M2 U M U M U M U M U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M' U' M' U' M' U' M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M' U M' U M' U M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UF UL)",
+    "category": "2 Adj / 0",
+    "setup": "M' U M2 U M' U2 M U M U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M' U' M' U2 M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UF UR) mirror",
+    "category": "2 Adj / 0",
+    "setup": "M' U' M2 U' M' U2 M U' M U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M' U M' U2 M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UF UR)",
+    "category": "2 Adj / 0",
+    "setup": "M' U M2 U2 M' U M' U M U M U2 M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U2 M' U' M' U' M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UF UB)",
+    "category": "2 Adj / 0",
+    "setup": "U M2 U2 M' U M' U2 M U' M' U' M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U M U M' U2 M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UF UB) mirror",
+    "category": "2 Adj / 0",
+    "setup": "U' M2 U2 M' U' M' U2 M U M' U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M U' M' U2 M U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UB UL)",
+    "category": "2 Adj / 0",
+    "setup": "M' U M2 U2 M' U M U M' U' M U M U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M' U' M' U M U' M' U' M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M U' M' U' M U M' U M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UF DF)",
+    "category": "2 Adj / 0",
+    "setup": "U M2 U' M U M' U2 M U' M' U2",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 M U M' U2 M U' M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UF DF) mirror",
+    "category": "2 Adj / 0",
+    "setup": "U' M2 U M U' M' U2 M U M' U2",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U2 M U' M' U2 M U M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UL DF)",
+    "category": "2 Adj / 0",
+    "setup": "U M2 U' M' U' M U2 M U' M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U M' U2 M' U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (UR DF) mirror",
+    "category": "2 Adj / 0",
+    "setup": "U' M2 U M' U M U2 M U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M' U2 M' U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Adj / 0 (DF DB)",
+    "category": "2 Adj / 0",
+    "setup": "U M2 U M U M U2 M U' M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U M' U2 M' U' M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 2 (UF UR)",
+    "category": "2 Opp / 2",
+    "setup": "U M2 M' U' M' U2 M U2 M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U2 M' U2 M U M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 2 (UF UL)",
+    "category": "2 Opp / 2",
+    "setup": "U' M2 M' U M' U2 M U2 M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U2 M' U2 M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 2 (UR UL)",
+    "category": "2 Opp / 2",
+    "setup": "U M2 U2 M' U2 M U2 M U M2",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M2 U' M' U2 M' U2 M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M2 U M' U2 M' U2 M",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 2 (UF DF)",
+    "category": "2 Opp / 2",
+    "setup": "U M2 U' M U' M U2 M U2 M U M2",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M2 U' M' U2 M' U2 M' U M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M2 U M' U2 M' U2 M' U' M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 2 (DF DB)",
+    "category": "2 Opp / 2",
+    "setup": "M' U M2 U' M U2 M U2 M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U2 M' U2 M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 2 (UR DF)",
+    "category": "2 Opp / 2",
+    "setup": "M' U M2 U' M U M U2 M' U' M' U2 M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U2 M U M U2 M' U' M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 0 (UF UR)",
+    "category": "2 Opp / 0",
+    "setup": "U M2 M U' M U' M' U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M U M' U M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 0 (UF UL)",
+    "category": "2 Opp / 0",
+    "setup": "U' M2 M U M U M' U' M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U M U' M' U' M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 0 (UF UB)",
+    "category": "2 Opp / 0",
+    "setup": "U M2 U2 M U M U' M' U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M U M' U' M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M' U M U' M' U M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 0 (UF DF)",
+    "category": "2 Opp / 0",
+    "setup": "U M2 U2 M U M' U M U' M'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M U M' U' M U' M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M U' M' U M U M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 0 (UR DF)",
+    "category": "2 Opp / 0",
+    "setup": "M' U M2 U' M' U M' U' M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U M U' M",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 0 (UR UL)",
+    "category": "2 Opp / 0",
+    "setup": "U M2 U2 M U M' U2 M U M U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M' U' M' U2 M U' M'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M' U M' U M' U2 M U M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "2 Opp / 0 (DF DB)",
+    "category": "2 Opp / 0",
+    "setup": "U M2 U' r U R' U' M U R U' R'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "R U R' U' M' U R U' r'",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U S R' F R S' R' F' R",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "L' U' L U M' U' L' U l",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "U' S' L F' L' S L F L'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 5",
+        "alg": "U M' U2 M U M U M' U' M'",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "0 / 2 (UF UR)",
+    "category": "0 / 2",
+    "setup": "M' U M2 U' M U' M U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M' U M'",
+        "isDefault": true
+      }
+    ]
+  },
+  {
+    "name": "0 / 2 (UR UL)",
+    "category": "0 / 2",
+    "setup": "U M2 U2 M' U M U2 M' U M' U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M U' M U2 M' U' M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M' U M U M U2 M' U M",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "0 / 2 (UF DF)",
+    "category": "0 / 2",
+    "setup": "U M2 U M' U' M' U' M U M U'",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U M' U' M' U M U M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U' M' U M' U' M U' M",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "All 6 (UF DF)",
+    "category": "All 6",
+    "setup": "M' U M2 U' M' U2 M U M' U M U' M' U",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "U' M U M' U' M U' M' U2 M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "U M U' M' U M U M' U2 M",
+        "isDefault": false
+      }
+    ]
+  },
+  {
+    "name": "All 6 (DF DB)",
+    "category": "All 6",
+    "setup": "U M2 U M' U M U2 M U M' U M U M",
+    "algList": [
+      {
+        "name": "Alg 1",
+        "alg": "M' U' M' U' M U' M' U2 M' U' M",
+        "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M' U M' U M U M' U2 M' U M",
+        "isDefault": false
+      }
+    ]
+  }
+]
