@@ -146,16 +146,25 @@ export function newYear(now: () => Date = () => new Date()): Scene & { end: () =
     const left = Math.max(0, Math.ceil((new Date(d.getFullYear() + 1, 0, 1).getTime() - d.getTime()) / 1000));
     const two = (n: number) => String(n).padStart(2, "0");
     c.globalAlpha = s.ground * 0.9;
-    c.textAlign = "left";
+    // Beside the bottle, at the bottom right: the bottom left is under the list of solves.
+    c.textAlign = "right";
     c.textBaseline = "alphabetic";
-    const x = s.small ? 16 : 28;
-    const y = s.h - (s.small ? 96 : 138);
-    c.fillStyle = s.light ? "#525252" : "#a3a3a3";
-    c.font = "600 12px Inter, system-ui, sans-serif";
-    c.fillText(`${d.getFullYear() + 1} in`, x, y - 26);
+    const x = bottleAt(s).x - (s.small ? 6 : 14);
+    const y = s.h - (s.small ? 14 : 22);
+    const size = s.small ? 24 : 34;
+    const time = `${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`;
+    c.font = `700 ${size}px 'JetBrains Mono', ui-monospace, monospace`;
+    // A plate under it: the skyline's lit windows are behind.
+    const wide = c.measureText(time).width;
+    c.fillStyle = s.light ? "rgba(255,255,255,.82)" : "rgba(10,10,10,.78)";
+    c.beginPath();
+    c.roundRect(x - wide - 10, y - size - 22, wide + 20, size + 32, 10);
+    c.fill();
     c.fillStyle = s.light ? "#b45309" : "#facc15";
-    c.font = "700 24px 'JetBrains Mono', ui-monospace, monospace";
-    c.fillText(`${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`, x, y);
+    c.fillText(time, x, y);
+    c.fillStyle = s.light ? "#525252" : "#a3a3a3";
+    c.font = `600 ${s.small ? 12 : 14}px Inter, system-ui, sans-serif`;
+    c.fillText(`${d.getFullYear() + 1} in`, x, y - size - 2);
     c.globalAlpha = 1;
   };
 
