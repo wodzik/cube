@@ -14,6 +14,7 @@
  *   stats   slot  → StatsChart
  */
 
+import type { HeldAs } from "../logic/caseHold";
 import type { TimerState, TimerTime } from "../logic/timerState";
 import { timerRuns } from "../services/timing";
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef } from "react";
@@ -157,6 +158,8 @@ export interface TrainerPanelProps {
   followGyro?: boolean;
   /** The rotations the pictured algorithm begins with: turned by the gyroscope, the cube is shown as before them (CubeVisualisation). */
   cubeRegrip?: string;
+  /** How the cube in the hands is held where the pictured one is held another way by its centres (CubeVisualisation). */
+  cubeHeldAs?: HeldAs | null;
   /** The picture follows the written moves, not the cube's turns: how the cube is held now, for its turn arrows (useHeldArrowTarget). */
   arrowsHeld?: Frame;
   /** An edge-orientation exercise: how its edges are drawn, chosen in the cube's options (the page draws them so, in `cubeMask`). */
@@ -275,6 +278,7 @@ export function TrainerPanel({
   dragInput = "auto",
   followGyro = true,
   cubeRegrip,
+  cubeHeldAs,
   arrowsHeld,
   edgeView,
   hintFacelets,
@@ -433,6 +437,7 @@ export function TrainerPanel({
                 orientation={cubeOrientation}
                 followGyro={followGyro}
                 regrip={cubeRegrip}
+                heldAs={cubeHeldAs}
                 skin={cubeSkin}
                 maskColors={edgeColors}
                 background={background}

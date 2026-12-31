@@ -374,6 +374,14 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   edges a step places — EOLR's UL and UR, the EO line's, the EO cross's —
   are always whole and in their colours). Chosen
   under the cube; each exercise has its own until then (`logic/edgeView.ts`).
+- **Case hold** — how the cube in the hands is held while a case is on the
+  screen only: blocks down, as the case is pictured, though the M slices of the
+  cases before have left its centres turned. A turn is the case's layer in the
+  same place, and a gyroscope's picture starts blocks down too. Followed from
+  case to case (Steps: EOLR, LSE in Recognize; Algorithms: _Centers_) until
+  "My cube is held straight again". _Avoid_: cube orientation, resync.
+- **Slip's way back** — the turns that undo a slip, as the holder makes them: in
+  the letters of the hold, and with the algorithm's slices (R' L as its M).
 - **Seasonal look** — Christmas, New Year or Easter decorations behind the page,
   by the date (Easter: Palm Sunday to Easter Monday, the Western date) or kept
   on in Settings (`logic/season.ts`, `seasonal/`). Not a theme: the theme is

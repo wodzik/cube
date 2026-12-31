@@ -34,8 +34,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, RotateCcw, ChevronRight, ChevronLeft, Video } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectTracking } from "../state/sessionSelectors";
-import { buildCaseSetupAlg, rotationsMade, stripLeadingRotations } from "../logic/moveParser";
-import { donePrefix, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
+import { buildCaseSetupAlg, stripLeadingRotations } from "../logic/moveParser";
+import { pictureRotations, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import {
   getGroupMeta,
@@ -458,7 +458,7 @@ function AttackPageInner() {
       header={bar}
       moves={targetTokens}
       arrowsHeld={shownProgress?.held}
-      cubeRegrip={rotationsMade(algTokens, shownProgress ? donePrefix(shownProgress) - 1 : -1)}
+      cubeRegrip={pictureRotations(algTokens, shownProgress)}
       progress={progress}
       tracking={selectTracking(state)}
       sequenceKind="alg"

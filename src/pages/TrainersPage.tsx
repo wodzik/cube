@@ -25,11 +25,14 @@
  */
 
 import { blocksHomeFrame, edgeViewMask, lseEdges } from "../logic/edgeView";
+import type { Quaternion } from "../logic/frameView";
+import { CaseHold, type HeldAs, uprightHold } from "../logic/caseHold";
+import { isCalibrated } from "../services/gyroOrientation";
 import { useEdgeView } from "../hooks/useEdgeView";
 import { timerStateOf, timerTime } from "../logic/timerState";
 import { activeCubeId, cubeLabel } from "../services/cubeRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, EyeOff, Lightbulb, Repeat2, Trash2, TrendingUp, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, Lightbulb, Repeat2, RotateCcw, Trash2, TrendingUp, RefreshCw } from "lucide-react";
 import {
   type Frame,
   type Move,
@@ -91,7 +94,7 @@ import { useCaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { useCubeViewRefs } from "../hooks/useCubeViewRefs";
 import { TrainerPanel } from "../components/TrainerPanel";
 import { BottomColourRow } from "../components/BottomColourRow";
-import { PageOptions, SwitchRow } from "../components/OptionRows";
+import { ActionRow, PageOptions, SwitchRow } from "../components/OptionRows";
 import { PageBar } from "../components/PageBar";
 import { PillCaption, Pills, Tabs, pillClass } from "../components/Tabs";
 import { SolveControls } from "../components/SolveControls";
@@ -106,6 +109,8 @@ const STORAGE_KEY = "nact_trainers";
 /** The 2x2 has its own trainers, so its own choice of one. */
 const STORAGE_KEY_2X2 = "nact_trainers_2x2";
 const storageKeyOf = (puzzle: Puzzle) => (puzzle === "2x2" ? STORAGE_KEY_2X2 : STORAGE_KEY);
+/** A gyroscope reading at least this old is from before the turn being reported. */
+const BEFORE_TURN_MS = 350;
 const LADDER_STORAGE_KEY = "nact_trainer_ladder";
 const OPTIMAL_SOLUTIONS_SHOWN = 8;
 
@@ -266,9 +271,16 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
 
   // ─── moves ───
 
+  // A case on the screen with its blocks at the sides: held blocks down, as the cube in the hands is, whatever the centres of either (logic/caseHold).
+  const holdRef = useRef<CaseHold | null>(null);
+  const [heldAs, setHeldAs] = useState<HeldAs | null>(null);
+  const seenHoldRef = useRef<() => void>(() => undefined);
+
   const handleMove = useCallback(
-    (move: string, timestamp: number) => {
+    (reported: string, timestamp: number) => {
       moveCounterRef.current++;
+      seenHoldRef.current();
+      const move = holdRef.current?.turn(reported) ?? reported;
       submitCubeMove(move, timestamp);
       // Case mode: the view shows the CASE — fiddling between attempts must not distort it.
       if (currentRef.current?.virtual && (phaseRef.current === "done" || phaseRef.current === "idle")) return;
@@ -279,6 +291,33 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const cube = useSmartCube({ onMove: handleMove });
   const sessionRef = useRef(cube.session);
   sessionRef.current = cube.session;
+
+  // The gyroscope, before a case's first turn: how the cube is really held (turned between two cases, say). By a
+  // reading from a moment ago — an M turns the cube's core, with the gyroscope in it, before its turns are reported.
+  const session = cube.session;
+  const readingsRef = useRef<{ at: number; q: Quaternion }[]>([]);
+  useEffect(() => {
+    readingsRef.current = [];
+    if (!session) return;
+    return session.on("orientation", (q) => {
+      const at = performance.now();
+      const kept = readingsRef.current;
+      kept.push({ at, q });
+      while (kept.length > 1 && kept[1].at <= at - BEFORE_TURN_MS) kept.shift();
+    });
+  }, [session]);
+  seenHoldRef.current = () => {
+    const hold = holdRef.current;
+    if (!hold || !session || !isCalibrated(session)) return;
+    const before = performance.now() - BEFORE_TURN_MS;
+    const reading = readingsRef.current.filter((r) => r.at <= before).at(-1);
+    if (reading && hold.seen(uprightHold(reading.q, hold.frame))) setHeldAs(hold.start);
+  };
+  useEffect(() => {
+    if (!current?.virtual || !current.def.blocksAtSides) return;
+    const settled = setTimeout(() => seenHoldRef.current(), 2 * BEFORE_TURN_MS);
+    return () => clearTimeout(settled);
+  }, [current]);
 
   // ─── generating a case ───
 
@@ -313,6 +352,9 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
         // The scramble is only good from the state it was made for: the cube moved meanwhile → again.
         if (!virtual && moveCounterRef.current !== movesAtStart) continue;
         if (!virtual && sessionRef.current && !statesEqual(sessionRef.current.state, from)) continue;
+        if (!virtual || !d.blocksAtSides) holdRef.current = null;
+        else if (holdRef.current?.frame !== frame) holdRef.current = new CaseHold(frame);
+        setHeldAs(holdRef.current?.begin(attempt.caseState) ?? null);
         setCurrent(attempt);
         setHint(null);
         setRevealed(null);
@@ -751,6 +793,17 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
               <PageOptions>
                 <BottomColourRow label={def.pocket ? "Colour" : family === "roux" ? "Block's bottom colour" : "Colour down"} value={bottom} onChange={changeBottom} />
                 <SwitchRow label="Hide the cube while turning" hint="From your first turn to the step done — the case is planned, then turned unseen; a tap shows it" on={settings.hideCube} onToggle={() => setSettings({ hideCube: !settings.hideCube })} />
+                {def.blocksAtSides && settings.virtual && (
+                  <ActionRow
+                    icon={<RotateCcw size={14} />}
+                    label="My cube is held straight again"
+                    title="Its centres are back at home: the next case starts from there"
+                    onClick={() => {
+                      holdRef.current = null;
+                      regenerate();
+                    }}
+                  />
+                )}
                 {def.levels && (
                   <SwitchRow
                     label="Ladder"
@@ -892,6 +945,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
       cubeRef={cubeRef}
       visualization="3D"
       cubeMask={mask}
+      cubeHeldAs={heldAs}
       cubeOrientation={shownDef.pocket ? null : heldFrame}
       edgeView={edgeView}
       hintFacelets={backStickers ? "floating" : "none"}

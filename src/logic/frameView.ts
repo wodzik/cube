@@ -54,6 +54,16 @@ export const quaternionProduct = (a: Quaternion, b: Quaternion): Quaternion => (
   z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
 });
 
+/**
+ * What turns a reading of the cube held as `cube` into one of a cube held as `picture` (on its right): for a picture
+ * of another cube than the one in the hands, its centres elsewhere — a case shown blocks down while an M slice left
+ * the cube's own centres turned.
+ */
+export function heldAsPictured({ cube, picture }: { cube: Frame; picture: Frame }): Quaternion {
+  const c = frameQuaternion(cube);
+  return quaternionProduct({ x: -c.x, y: -c.y, z: -c.z, w: c.w }, frameQuaternion(picture));
+}
+
 const AXIS = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } as const;
 
 /**

@@ -25,7 +25,8 @@ import type { ArrowTarget, CubePlayer } from "@wodzik/cubecore/element";
 import type { CubeRenderer, Skin } from "@wodzik/cubecore/render";
 import { useCubeLook } from "../hooks/useCubeLook";
 import { type Frame, type Mask, type State, applyMoves, isSolved, solvedState } from "@wodzik/cubecore/core";
-import { type Quaternion, beforeRotations, frameQuaternion, heldBefore } from "../logic/frameView";
+import { type Quaternion, beforeRotations, frameQuaternion, heldAsPictured, heldBefore, quaternionProduct } from "../logic/frameView";
+import type { HeldAs } from "../logic/caseHold";
 import { IDENTITY } from "@wodzik/cubecore/bluetooth";
 import { calibrateAs, isCalibrated, setShownView } from "../services/gyroOrientation";
 import { useSmartCubeConnection } from "../hooks/useSmartCube";
@@ -71,6 +72,8 @@ export interface CubeVisualisationProps {
   followGyro?: boolean | "always";
   /** The rotations the pictured algorithm begins with ("y'"): turned by the gyroscope, the cube is shown as held BEFORE them — the holder's own turning of the cube makes them (drawn as after them, as without a gyroscope, it would turn twice). */
   regrip?: string;
+  /** For the gyroscope: the cube in the hands and the one pictured are held the same way, with their centres elsewhere (after M slices, a case is pictured blocks down). Null: held alike. */
+  heldAs?: HeldAs | null;
   /** Playback ("Show me how"): an arrow for the move being played / due next, with or without a smart cube. */
   playbackArrows?: boolean;
   /** A skin of the page's own (e.g. with letters) instead of the app's look. */
@@ -125,6 +128,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     {
       followGyro = false,
       regrip,
+      heldAs = null,
       playbackArrows = false,
       alg = "",
       setupAlg,
@@ -166,7 +170,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     };
     const applyCamera = (p: CubePlayer) => {
       p.renderer?.setCamera({ latitude: cameraLatitude, longitude: cameraLongitude });
-      p.renderer?.setOrientation(orientation ? frameQuaternion(orientation) : null);
+      p.renderer?.setOrientation(gyroTurn() ?? (orientation ? frameQuaternion(orientation) : null));
       p.frame = orientation ?? null; // the 2D views draw it as held
     };
 
@@ -187,33 +191,45 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
     // The view's own turn (held another way), which the undoing is re-read for.
     const baseRef = useRef<Quaternion | null>(null);
     baseRef.current = useMemo(() => (orientation ? frameQuaternion(orientation) : null), [orientation]);
+    // The readings of the cube in the hands, as the pictured one's would be.
+    const cubeHold = heldAs?.cube;
+    const pictureHold = heldAs?.picture;
+    const asPictured = useMemo(() => (cubeHold && pictureHold && cubeHold !== pictureHold ? heldAsPictured({ cube: cubeHold, picture: pictureHold }) : null), [cubeHold, pictureHold]);
+    const asPicturedRef = useRef(asPictured);
+    asPicturedRef.current = asPictured;
+    /** The picture as the cube was last held; null: not turned by the gyroscope. */
+    const gyroTurn = (): Quaternion | null => {
+      if (!heldRef.current) return null;
+      const q = asPicturedRef.current ? quaternionProduct(heldRef.current, asPicturedRef.current) : heldRef.current;
+      return beforeRef.current ? heldBefore(q, beforeRef.current, baseRef.current) : q;
+    };
     // Another algorithm: shown at once, not at the next reading (a cube lying still may send none).
     useEffect(() => {
-      const q = heldRef.current;
-      if (!gyroActive || !q) return;
-      const before = beforeRef.current;
-      playerRef.current?.renderer?.setOrientation(before ? heldBefore(q, before, baseRef.current) : q, tauMsRef.current);
+      const q = gyroTurn();
+      if (gyroActive && q) playerRef.current?.renderer?.setOrientation(q, tauMsRef.current);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [regrip]);
     useEffect(() => {
       if (!gyroActive || !session) return;
-      const base = orientation ? frameQuaternion(orientation) : IDENTITY;
+      const shown = orientation ? frameQuaternion(orientation) : IDENTITY;
+      const base = asPictured ? quaternionProduct(shown, { x: -asPictured.x, y: -asPictured.y, z: -asPictured.z, w: asPictured.w }) : shown;
       if (!isCalibrated(session)) calibrateAs(session, base); // as held now = as shown
       const unshow = setShownView(base);
       // A cube lying still may send no reading for a while: the one it last sent is shown at once.
       heldRef.current = session.orientation;
-      if (heldRef.current && beforeRef.current) playerRef.current?.renderer?.setOrientation(heldBefore(heldRef.current, beforeRef.current, baseRef.current), tauMsRef.current);
+      const now = gyroTurn();
+      if (now) playerRef.current?.renderer?.setOrientation(now, tauMsRef.current);
       const off = session.on("orientation", (q) => {
         heldRef.current = q;
-        const before = beforeRef.current;
-        playerRef.current?.renderer?.setOrientation(before ? heldBefore(q, before, baseRef.current) : q, tauMsRef.current);
+        playerRef.current?.renderer?.setOrientation(gyroTurn(), tauMsRef.current);
       });
       return () => {
         off();
         unshow();
+        heldRef.current = null;
         playerRef.current?.renderer?.setOrientation(orientation ? frameQuaternion(orientation) : null);
       };
-    }, [gyroActive, session, orientation]);
+    }, [gyroActive, session, orientation, asPictured]);
 
     // The puzzle the app is on: a 2x2 is the same state, its corners drawn alone.
     const cubeSize = cubeSizeOf(usePuzzle());

@@ -13,8 +13,9 @@
  * dozen moves).
  */
 
-import { FACES, FRAMES, type Frame, IDENTITY_FRAME, type Move, type TurnArrow, type Vec3, apply, type SequenceProgress, SequenceTracker, type State, formatAlg, formatMove, invert, parseAlg, simplify, solvedState } from "@wodzik/cubecore/core";
+import { FACES, FRAMES, type Frame, IDENTITY_FRAME, type TurnArrow, type Vec3, apply, type SequenceProgress, SequenceTracker, type State, formatAlg, formatMove, invert, parseAlg, simplify, solvedState } from "@wodzik/cubecore/core";
 import type { Orientation } from "../types/cube";
+import { rotationsMade, stripLeadingRotations } from "./moveParser";
 
 export type { SequenceProgress };
 
@@ -64,11 +65,10 @@ export interface TrackedProgress extends SequenceProgress {
   /**
    * The slip: the turns that took the cube off the sequence since its last matching point (`undo`, the other way
    * round), in the letters the sequence is written in there — for a picture that follows the written moves, where
-   * the cube's own R may by now be another layer (after a wide move or a rotation). Empty when on track.
+   * the cube's own R may by now be another layer (after a wide move or a rotation), and with its slices (R' L as
+   * its M). Empty when on track.
    */
   slip: string[];
-  /** How the cube is held where the sequence has got to (at its first move not done): the letters it is written in from there. */
-  held: Frame;
 }
 
 /** Progress through `notation` after `moves` (face turns as reported, e.g. "R", "U'"); null for an empty target. */
@@ -78,9 +78,9 @@ export function sequenceProgress(notation: string, target: SequenceTarget, moves
   let hadErrors = false;
   for (const m of moves) for (const move of parseAlg(m)) hadErrors = tracker.push(move).undo.length > 0 || hadErrors;
   const progress = tracker.progress;
-  const next = progress.tokens.findIndex((t) => t !== "done");
-  const held = tracker.frames[next < 0 ? tracker.frames.length - 1 : next] ?? target.frame;
-  return { ...progress, hadErrors, slip: slipOf(progress, tracker.frames), held };
+  // (Turns made after the last move are no slip of the sequence: the picture stays as it ended.)
+  const slip = progress.tokens.every((t) => t === "done") ? [] : invert(progress.undoHeld).map(formatMove);
+  return { ...progress, hadErrors, slip };
 }
 
 /**
@@ -101,18 +101,6 @@ export function heldArrow(arrow: TurnArrow, held: Frame, picture: Frame = IDENTI
   return { axis, layers: arrow.layers.map((l) => l * sign), quarters: arrow.quarters * sign };
 }
 
-function slipOf(progress: SequenceProgress, frames: readonly Frame[]): string[] {
-  if (!progress.undo.length) return [];
-  // (A smart 2x2's are worked out with it; any other's are re-lettered here, by how the cube is held at the first move not done.)
-  const next = progress.tokens.findIndex((t) => t !== "done");
-  // (Turns made after the last move are no slip of the sequence: the picture stays as it ended.)
-  if (next < 0) return [];
-  const held = frames[next];
-  const letter = (cube: Move["family"]) => (Object.keys(held.face) as (keyof Frame["face"])[]).find((h) => held.face[h] === cube) ?? cube;
-  const undo = progress.undoHeld ?? progress.undo.map((m) => ({ ...m, family: letter(m.family) }));
-  return invert(undo).map(formatMove);
-}
-
 /** How many written moves are done in order from the first: up to the first one not done. */
 export function donePrefix(p: SequenceProgress): number {
   const next = p.tokens.findIndex((t) => t !== "done");
@@ -127,6 +115,14 @@ export function donePrefix(p: SequenceProgress): number {
 export function pictureTurns(p: TrackedProgress, tokens: readonly string[], from = 0): string[] {
   const written = tokens.slice(from, Math.max(from, donePrefix(p))).map((t) => t.replace(/[()[\]]/g, ""));
   return [...written.filter(Boolean), ...p.slip];
+}
+
+/** The whole-cube rotations in that picture (moveParser's rotationsMade), the slip's slices with them: for the gyroscope. */
+export function pictureRotations(tokens: readonly string[], p: TrackedProgress | null): string {
+  if (!p) return rotationsMade(tokens);
+  const leading = tokens.length - stripLeadingRotations(tokens).length;
+  const drawn = [...tokens.slice(0, Math.max(leading, donePrefix(p))), ...p.slip];
+  return rotationsMade(drawn, drawn.length - 1);
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { parseAlg, solvedState, turnArrow } from "@wodzik/cubecore/core";
-import { applyMoves } from "@wodzik/cubecore/core";
-import { heldArrow, pictureTurns, sequenceProgress, sequenceTarget, pictureChange, targetAtFirstMove, targetFor } from "./cubecoreSequence";
+import { applyMoves, formatMove } from "@wodzik/cubecore/core";
+import { heldArrow, pictureRotations, pictureTurns, sequenceProgress, sequenceTarget, pictureChange, targetAtFirstMove, targetFor } from "./cubecoreSequence";
 
 describe("a target as the cube that follows it reports", () => {
   it("a smart 2x2's: by its reported turns; any other's, or none: as written — the same target where it is so already", () => {
@@ -142,5 +142,29 @@ describe("heldArrow: the cube's own arrow on a picture that follows the written 
   it("in the algorithm window held another way, the picture's faces are the cube's own at the start", () => {
     const start = sequenceProgress("R U", sequenceTarget(), [])!.held;
     expect(heldArrow(cube("U"), start, start)).toEqual(cube("U"));
+  });
+});
+
+describe("a slip in a sequence with slices", () => {
+  const alg = "U M' U2";
+  const tokens = alg.split(" ");
+  // The cube's U, then an M in place of the M' (R' L to the cube: its core goes with the slice).
+  const at = (...moves: string[]) => sequenceProgress(alg, sequenceTarget(), moves)!;
+  it("is drawn as the slice, taken back as the slice, and turns the core", () => {
+    const p = at("U", "L'", "R");
+    expect(p.slip).toEqual(["M"]);
+    expect(p.undoHeld.map(formatMove)).toEqual(["M'"]);
+    expect(pictureTurns(p, tokens)).toEqual(["U", "M"]);
+    expect(pictureRotations(tokens, p)).toBe("x'");
+  });
+  it("the core's turns are those of the moves drawn, from the rotations it begins with on", () => {
+    expect(pictureRotations(["y", ...tokens], null)).toBe("y");
+    expect(pictureRotations(tokens, at("U"))).toBe("");
+    expect(pictureRotations(tokens, at("U", "L", "R'"))).toBe("x");
+  });
+  it("after an M' the way back is in the letters of the hold: the U turned too far is a U, not the cube's F or B", () => {
+    const p = at("U", "L", "R'", "D");
+    expect(p.undoHeld.map((m) => m.family)).not.toEqual(["D"]);
+    expect(p.slip).toHaveLength(1);
   });
 });

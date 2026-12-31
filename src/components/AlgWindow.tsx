@@ -32,8 +32,8 @@ import { CubeOptions } from "./CubeOptions";
 import { ConnectionPanel } from "./ConnectionPanel";
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { TimerDisplay } from "./TimerDisplay";
-import { stripLeadingRotations, invertSequence, buildCaseSetupAlg, rotationsMade } from "../logic/moveParser";
-import { donePrefix, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
+import { stripLeadingRotations, invertSequence, buildCaseSetupAlg } from "../logic/moveParser";
+import { pictureRotations, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
 import { parseDecoratedAlg } from "../data/academy";
 import type { Frame, Mask } from "@wodzik/cubecore/core";
 import { cubeAlg, heldOrientation } from "../logic/heldAs";
@@ -363,7 +363,7 @@ function TrySide({ alg, camera, prefs, attemptsMs, onAttempt, stickering, sticke
           mask={cubeMask}
           orientation={heldFrame}
           followGyro
-          regrip={rotationsMade(tokens, shownProgress ? donePrefix(shownProgress) - 1 : -1)}
+          regrip={pictureRotations(tokens, shownProgress)}
           {...backProps(prefs)}
           setupAlg=""
           className="size-full"

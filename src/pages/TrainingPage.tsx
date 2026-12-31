@@ -34,8 +34,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, ChevronLeft, ListChecks, RotateCcw, Compass, Box, Lightbulb, CheckCircle2 } from "lucide-react";
 import { SessionProvider, useSession } from "../state/sessionContext";
 import { selectCurrentProgress, selectMoveCount, selectTracking } from "../state/sessionSelectors";
-import { donePrefix, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
-import { buildCaseSetupAlg, stripLeadingRotations, finalOrientationAfterAlg, identityOrientation, rotationsMade } from "../logic/moveParser";
+import { orientationToFrame, pictureRotations, pictureChange, pictureTurns, sequenceProgress } from "../logic/cubecoreSequence";
+import { buildCaseSetupAlg, stripLeadingRotations, finalOrientationAfterAlg, identityOrientation } from "../logic/moveParser";
 import type { Orientation } from "../types/cube";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { attemptsForSource } from "../logic/statistics";
@@ -188,17 +188,26 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const accumulatedOrientationRef = useRef(accumulatedOrientation);
   accumulatedOrientationRef.current = accumulatedOrientation;
 
+  // How an attempt under way has left the cube held: given up in the middle (Reset, another case), the next one starts from there.
+  const leftHeldRef = useRef<Orientation | null>(null);
+  const holdOn = (orientation: Orientation) => {
+    leftHeldRef.current = null;
+    accumulatedOrientationRef.current = orientation;
+    setAccumulatedOrientation(orientation);
+  };
+  const heldStraight = () => holdOn(identityOrientation());
+
   const toggleTracking = () => {
     const next = !trackingEnabled;
     setTrackingEnabled(next);
     localStorage.setItem(trackingStorageKey(group), String(next));
-    setAccumulatedOrientation(identityOrientation());
+    heldStraight();
     rearm(); // redisplay the current case immediately under the new setting
   };
 
   /** Declare the physical cube's orientation canonical again (Resync). */
   const resyncOrientation = () => {
-    setAccumulatedOrientation(identityOrientation());
+    heldStraight();
     rearm(); // force the current case's setup to redisplay without the (now-cleared) rotation
   };
 
@@ -247,8 +256,10 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
     const openFolder = meta?.hasSubgroups ? meta.subgroups?.find((s) => s.id === activeSubgroupId) : undefined;
     setCases(openFolder ? getSubgroupCases(group, openFolder.id) : meta?.hasSubgroups ? [] : loadAlgGroup(group));
     setCaseIdx(0);
-    setTrackingEnabled(loadTrackingEnabled(group, meta?.category === "Roux"));
-    setAccumulatedOrientation(identityOrientation());
+    const tracked = loadTrackingEnabled(group, meta?.category === "Roux");
+    // (Followed on from group to group: choosing another one turns no cube.)
+    if (!tracked || !trackingEnabledRef.current) heldStraight();
+    setTrackingEnabled(tracked);
     // A manual navigation — moves buffered toward the auto-advanced case
     // don't belong to the group the user just switched to.
     drill.clear();
@@ -497,7 +508,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   }, [onCube, state.phase]);
   // Held as told there, whatever the last algorithm on the screen left.
   useEffect(() => {
-    if (onCube) setAccumulatedOrientation(identityOrientation());
+    if (onCube) heldStraight();
   }, [onCube]);
   const ways = useMemo(() => (onCube && caseSetup.setup && variant ? waysToDo(caseSetup.setup, variant.alg) : []), [onCube, caseSetup.setup, variant?.alg]);
 
@@ -537,6 +548,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         return null; // set up by useCaseSetup
       }
       if (!variant) return null;
+      if (trackingEnabledRef.current && leftHeldRef.current) holdOn(leftHeldRef.current);
+      leftHeldRef.current = null;
       turnsDrawnRef.current = [];
       const known = currentCase?.name === armedNameRef.current || currentCase?.name === knownRef.current;
       shownAtRef.current = known ? null : performance.now();
@@ -544,7 +557,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       knownRef.current = null;
       return {
         alg: variant.alg,
-        orientation: trackingEnabled ? accumulatedOrientation : undefined,
+        orientation: trackingEnabledRef.current ? accumulatedOrientationRef.current : undefined,
         setup: currentCase?.setup ?? setupFor(puzzle, buildCaseSetupAlg(variant.alg)),
       };
     },
@@ -565,8 +578,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
       // raw moveLog (wrong-move detours cancel with their corrections, so a
       // completed attempt's net effect is always variant.alg's).
       if (trackingEnabledRef.current) {
-        accumulatedOrientationRef.current = finalOrientationAfterAlg(variant.alg, accumulatedOrientationRef.current);
-        setAccumulatedOrientation(accumulatedOrientationRef.current);
+        holdOn(finalOrientationAfterAlg(variant.alg, accumulatedOrientationRef.current));
       }
     },
     // Short, not zero: the final move's animation finishes before the view
@@ -656,6 +668,13 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   // The picture is where the cube is: the written moves done so far, then a slip — and each taken back when it is undone.
   // (Only of the algorithm on the screen: at a change of case the attempt held is still the last one's.)
   const shownProgress = liveProgress && state.targetNotation === variant?.alg ? liveProgress : null;
+  const underWay = !onCube && state.phase === "active" && shownProgress && !shownProgress.complete ? shownProgress.held : null;
+  useEffect(() => {
+    if (underWay) leftHeldRef.current = { ...underWay.face };
+  }, [underWay]);
+  // The case is always pictured from its own start, blocks down: the cube in the hands may have its centres turned by the algorithms before (of the attempt on the screen: as it was at its start).
+  const cubeHeldFrom = shownProgress && state.target ? state.target.frame : trackingEnabled ? orientationToFrame(accumulatedOrientation) : IDENTITY_FRAME;
+  const cubeHeldAs = useMemo(() => ({ cube: cubeHeldFrom, picture: IDENTITY_FRAME }), [cubeHeldFrom]);
   const wantedTurns = shownProgress ? pictureTurns(shownProgress, algTokens, leadingRotationCount) : [];
   useEffect(() => {
     if (!liveProgress || onCube) return; // on the cube the view mirrors its moves
@@ -943,7 +962,8 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
         cubeOrientation={onCube ? setupFrame : undefined}
         // (Set up on the cube, it is held as the setup left it: nothing to turn before.)
         arrowsHeld={onCube ? undefined : shownProgress?.held}
-        cubeRegrip={onCube ? undefined : rotationsMade(algTokens, shownProgress ? donePrefix(shownProgress) - 1 : -1)}
+        cubeHeldAs={onCube ? null : cubeHeldAs}
+        cubeRegrip={onCube ? undefined : pictureRotations(algTokens, shownProgress)}
         {...resolveStickeringProps(displayConfig.stickering)}
         hintFacelets={viewPrefs.backStickers ? "floating" : "none"}
         hintFaceletsElevation={viewPrefs.hintElevation}
