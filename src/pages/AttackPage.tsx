@@ -9,7 +9,7 @@
  * populates the tracker and where the result is persisted).
  */
 
-import { edgesOfSet, orientationMaskOf } from "../logic/edgeView";
+import { edgesOfSet, setCaseMask } from "../logic/edgeView";
 import { useEdgeView } from "../hooks/useEdgeView";
 import { orbitMaskToCubecore } from "../logic/cubecoreMask";
 import { activeCubeId } from "../services/cubeRegistry";
@@ -237,15 +237,15 @@ function AttackPageInner() {
   // moves (as in Drill Algorithms — see TrainingPage): after a leading rotation,
   // or a slice or wide move, the cube reports other face letters than the
   // picture — set up without that rotation — is to turn.
-  // An edge-orientation set (EO4A): its edges by their orientation instead, when chosen under the cube — worked out for the algorithm drilled.
+  // An edge-orientation set (EO4A): its edges as the edge view chosen under the cube has them — worked out for the algorithm drilled.
   const setEdges = edgesOfSet(group);
   const orbits = resolveStickeringProps(displayConfig.stickering).stickeringMaskOrbits;
   // (A named stickering has no mask to redraw: no choice then.)
-  const edgeView = useEdgeView(orbits ? setEdges?.view : undefined);
+  const edgeView = useEdgeView(orbits ? setEdges?.view : undefined, setEdges?.kind);
   const orientationMask = useMemo(() => {
-    return setEdges && edgeView?.view === "orientation" && variant && orbits ? orientationMaskOf(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind) : undefined;
+    return setEdges && edgeView && variant && orbits ? setCaseMask(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind, edgeView.view, !!edgeView.whole) : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setEdges, edgeView?.view, variant?.alg, JSON.stringify(displayConfig.stickering)]);
+  }, [setEdges, edgeView?.view, edgeView?.whole, variant?.alg, JSON.stringify(displayConfig.stickering)]);
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id, variant?.alg]);
   const leadingRotationCount = useMemo(() => algTokens.length - stripLeadingRotations(algTokens).length, [algTokens]);
   /** The turns drawn on the view since the case was set up (pictureTurns). */

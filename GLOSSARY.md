@@ -365,10 +365,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   top one colour, corners home — each done on the user's own cube: the app
   looks at what a smart 2x2 has become, however it is held (ADR 15).
 - **Edge view** — how an edge-orientation exercise (EO4A, EOLR, EOLine,
-  EOCross) draws its edges: in their _own colours_ (of the last six edges only
-  the U/D-colour sticker), or _by orientation_ — one colour for an oriented
-  edge, its own for a misoriented one. Chosen under the cube; each exercise
-  has its own until then (`logic/edgeView.ts`).
+  EOCross) draws its edges: in their _own colours_ (of the last six edges
+  only the U/D-colour sticker, or both), or _by orientation_ — green for an
+  oriented edge, red for a misoriented one, never a mix of the two. Chosen
+  under the cube; each exercise has its own until then (`logic/edgeView.ts`).
 - **Seasonal look** — Christmas, New Year or Easter decorations behind the page,
   by the date (Easter: Palm Sunday to Easter Monday, the Western date) or kept
   on in Settings (`logic/season.ts`, `seasonal/`). Not a theme: the theme is

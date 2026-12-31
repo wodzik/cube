@@ -21,6 +21,7 @@ import { TrainLayout, type PhoneView, type TrainLayoutMode } from "./TrainLayout
 import { MoveSequenceDisplay } from "./MoveSequenceDisplay";
 import { CubeOptions, EdgeViewLegend } from "./CubeOptions";
 import type { EdgeViewChoice } from "../hooks/useEdgeView";
+import { EDGE_MASK_COLOURS } from "../logic/edgeView";
 import { PocketHold } from "./PocketHold";
 import type { CaseViewPrefs } from "../hooks/useCaseViewPrefs";
 import { CubeVisualisation, type CubeVisualisationRef, type VisualizationMode } from "./CubeVisualisation";
@@ -299,6 +300,7 @@ export function TrainerPanel({
   phone,
   phoneLine,
 }: TrainerPanelProps) {
+  const edgeColors = edgeView?.view === "orientation" ? EDGE_MASK_COLOURS : undefined;
   const arrowTarget = useHeldArrowTarget(() => cubeRef.current?.arrowTarget(), arrowsHeld);
   // A phone's running solve has the whole screen: the app's header and the page's bar are put away (style.css).
   const phoneSolving = phone?.phase === "solving";
@@ -432,6 +434,7 @@ export function TrainerPanel({
                 followGyro={followGyro}
                 regrip={cubeRegrip}
                 skin={cubeSkin}
+                maskColors={edgeColors}
                 background={background}
                 controlPanel={controlPanel}
                 dragInput={dragInput}
@@ -460,6 +463,7 @@ export function TrainerPanel({
                   stickering={stickering}
                   stickeringMaskOrbits={stickeringMaskOrbits}
                   mask={cubeMask}
+                  maskColors={edgeColors}
                   orientation={cubeOrientation}
                   background="none"
                   controlPanel="none"
@@ -476,7 +480,7 @@ export function TrainerPanel({
             <CubeOptions prefs={viewPrefs} edges={edgeView} />
             {caseOnScreen && <PocketHold />}
           </div>
-          {edgeView?.view === "orientation" && <EdgeViewLegend note={edgeView.note} />}
+          {edgeView?.view === "orientation" && <EdgeViewLegend />}
         </div>
       }
       stats={

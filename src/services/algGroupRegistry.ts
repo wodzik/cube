@@ -433,11 +433,15 @@ function ensureBuiltInExtras(groups: AlgGroupMeta[]): AlgGroupMeta[] {
     const stickering = next[eo4aIdx].displayConfig.stickering;
     const orbits = stickering.kind === "mask" ? stickering.rawOverride?.orbits : undefined;
     const is = (orbit: string, of: (i: number) => string[]) => !!orbits?.[orbit]?.pieces.every((p, i) => p?.facelets?.every((f) => of(i).includes(f)));
-    // (One of the two old defaults — the first had every centre dimmed, the second hid U/F/B/D's. A mask of the user's own is kept.)
+    // (One of the old defaults — the first had every centre dimmed, the second hid U/F/B/D's, the third showed the
+    // edges' U/D-colour stickers with every corner dimmed. A mask of the user's own is kept.)
+    const lse = (i: number) => [0, 1, 2, 3, 4, 6].includes(i);
+    const third =
+      !!orbits?.EDGES?.pieces.every((p, i) => (lse(i) ? p?.facelets?.join() === "regular,ignored" : p?.facelets?.every((f) => f === "dim"))) &&
+      is("CENTERS", (i) => [i === 0 || i === 5 ? "regular" : i === 1 || i === 3 ? "dim" : "ignored"]);
     const atOldDefault =
-      is("EDGES", (i) => [[0, 1, 2, 3, 4, 6].includes(i) ? "oriented" : "dim"]) &&
       is("CORNERS", () => ["dim"]) &&
-      (is("CENTERS", () => ["dim"]) || is("CENTERS", (i) => [i === 1 || i === 3 ? "dim" : "ignored"]));
+      (third || (is("EDGES", (i) => [lse(i) ? "oriented" : "dim"]) && (is("CENTERS", () => ["dim"]) || is("CENTERS", (i) => [i === 1 || i === 3 ? "dim" : "ignored"]))));
     if (atOldDefault) {
       const seed = BUILT_IN_SEED.find((s) => s.id === "eo4a");
       if (seed) {
@@ -522,7 +526,8 @@ const BUILT_IN_SEED: { id: string; name: string; displayConfig: DisplayConfig; c
                 facelets: [0, 1, 2, 3, 4, 6].includes(i) ? ["regular", "ignored"] : ["dim", "dim"],
               })),
             },
-            CORNERS: { pieces: Array.from({ length: 8 }, () => ({ facelets: ["dim", "dim", "dim"] })) },
+            // Corners URF UBR ULB UFL, then D's: the top ones are solved and shown as they are (dimmed, a white one reads as grey).
+            CORNERS: { pieces: Array.from({ length: 8 }, (_, i) => ({ facelets: i < 4 ? ["regular", "regular", "regular"] : ["dim", "dim", "dim"] })) },
             // Centres U L F R B D: U and D in colour, L and R (the blocks') dimmed, F and B hidden.
             CENTERS: {
               pieces: (["regular", "dim", "ignored", "dim", "ignored", "regular"] as const).map((state) => ({ facelets: [state, state, state, state] })),

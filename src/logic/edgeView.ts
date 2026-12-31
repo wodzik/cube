@@ -79,23 +79,32 @@ export function zzEdges(state: State, frame: Frame): SeenEdge[] {
   return EDGE_FACELETS.map(([a, b]) => ({ stickers: [frame.map[s[a]], frame.map[s[b]]], reference: 0, oriented: REFERENCE.has(s[a]), side: false }));
 }
 
+/** The two colours of "By orientation", on every skin (hooks/useCubeLook): lighter than the cube's own green and red. */
+export const EDGE_ORIENTED = "#4ade80";
+export const EDGE_MISORIENTED = "#fb5a72";
+export const EDGE_MASK_COLOURS = { oriented: EDGE_ORIENTED, misoriented: EDGE_MISORIENTED };
+
 const code = (s: MaskState) => MASK_STATES.indexOf(s);
+/** A misoriented edge has a colour of its own from cubecore 0.2.12; before it, it is shown in its own colours. */
+export const MISORIENTED_DRAWN = (MASK_STATES as readonly string[]).includes("misoriented");
+const MISORIENTED = (MISORIENTED_DRAWN ? "misoriented" : "regular") as MaskState;
 
 /**
  * `base` with the edges of an edge-orientation exercise drawn as `view` asks, for the cube as it is now:
- *  - "colours": own colours — of the six last edges only the U/D-colour sticker (the other is grey: it says nothing
- *    of the orientation), but both of UL / UR's with `sides` (EOLR places them);
- *  - "orientation": an oriented edge in the mask's one "oriented" colour, a misoriented one in its own colours.
- * Only edges that `base` doesn't already show in colour are touched with "zz" (the stage's own are placed by colour).
+ *  - "colours": own colours — of the six last edges only the U/D-colour sticker unless `whole` (the other is grey:
+ *    it says nothing of the orientation), but both of UL / UR's with `sides` (EOLR places them);
+ *  - "orientation": an oriented edge in the mask's "oriented" colour, a misoriented one in its "misoriented".
+ * In their own colours only edges that `base` doesn't already show in colour are touched with "zz".
  */
-export function edgeViewMask(base: Mask, state: State, frame: Frame, kind: EdgeKind, view: EdgeView, sides = false): Mask {
-  const edges = kind === "lse" ? lseEdges(state, frame) : zzEdges(state, frame).filter((e) => base[e.stickers[0]] !== code("regular"));
+export function edgeViewMask(base: Mask, state: State, frame: Frame, kind: EdgeKind, view: EdgeView, sides = false, whole = false): Mask {
+  // (By orientation every edge has one of the two colours — the stage's own too: half of them in their colours would be read as a third kind.)
+  const edges = kind === "lse" ? lseEdges(state, frame) : zzEdges(state, frame).filter((e) => view === "orientation" || base[e.stickers[0]] !== code("regular"));
   if (!edges) return base;
   const mask = new Uint8Array(base);
   for (const e of edges) {
     const both = (s: MaskState) => e.stickers.forEach((f) => (mask[f] = code(s)));
-    if (view === "orientation") both(e.oriented ? "oriented" : "regular");
-    else if (kind === "zz" || (sides && e.side)) both("regular");
+    if (view === "orientation") both(e.oriented ? "oriented" : MISORIENTED);
+    else if (kind === "zz" || whole || (sides && e.side)) both("regular");
     else {
       mask[e.stickers[e.reference]] = code("regular");
       mask[e.stickers[1 - e.reference]] = code("ignored");
@@ -109,13 +118,13 @@ const SET_EDGES: Record<string, { kind: EdgeKind; view: EdgeView }> = { eo4a: { 
 export const edgesOfSet = (groupId: string): { kind: EdgeKind; view: EdgeView } | undefined => SET_EDGES[groupId];
 
 /**
- * The mask of a set's case drawn by orientation, for the algorithm that solves it: the set's own mask with the edges
- * as they are where the algorithm starts — so each algorithm of a case shows its own good and bad ones. Undefined
- * when the algorithm can't be read.
+ * The mask of a set's case in an edge view, for the algorithm that solves it: the set's own mask with the edges as
+ * they are where the algorithm starts — so each algorithm of a case shows its own good and bad ones. Undefined when
+ * the algorithm can't be read.
  */
-export function orientationMaskOf(base: Mask, alg: string, kind: EdgeKind): Mask | undefined {
+export function setCaseMask(base: Mask, alg: string, kind: EdgeKind, view: EdgeView, whole: boolean): Mask | undefined {
   try {
-    return edgeViewMask(base, applyMoves(solvedState(), invert(parseAlg(alg))), IDENTITY_FRAME, kind, "orientation");
+    return edgeViewMask(base, applyMoves(solvedState(), invert(parseAlg(alg))), IDENTITY_FRAME, kind, view, false, whole);
   } catch {
     return undefined;
   }

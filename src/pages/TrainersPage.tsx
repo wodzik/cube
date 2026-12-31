@@ -666,8 +666,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const shown = current ?? null;
   const shownDef = shown?.def ?? def;
   const frame = shown?.frame ?? frameForBottom(bottom);
-  const edgeChoice = useEdgeView(shownDef.edges?.view);
-  const edgeView = useMemo(() => edgeChoice && { ...edgeChoice, note: shownDef.edges?.kind === "zz" ? "the stage's own edges keep their colours" : undefined }, [edgeChoice, shownDef]);
+  const edgeChoice = useEdgeView(shownDef.edges?.view, shownDef.edges?.kind);
+  const edgeView = edgeChoice;
   // The cube as the case has it now — once the case is on it (on the screen, or scrambled to): until then it is being scrambled, held as scrambles are.
   const caseOn = !!shown && (shown.virtual || state.phase === "ready" || state.phase === "active" || state.phase === "done");
   const cubeState = useMemo(() => (shown && caseOn ? nowState(shown) : null), [shown, caseOn, nowState]);
@@ -683,8 +683,8 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const mask = useMemo(() => {
     const base = buildMask(shownDef.mask(shown?.variant ?? variant, shown?.slots ?? settings.slots), frame);
     const edges = shownDef.edges;
-    return edges && edgeView ? edgeViewMask(base, shownState ?? shown?.caseState ?? solvedState(), frame, edges.kind, edgeView.view, edges.sides) : base;
-  }, [shownDef, shown, variant, settings.slots, frame, edgeView?.view, shownState]);
+    return edges && edgeView ? edgeViewMask(base, shownState ?? shown?.caseState ?? solvedState(), frame, edges.kind, edgeView.view, edges.sides, edgeView.whole) : base;
+  }, [shownDef, shown, variant, settings.slots, frame, edgeView?.view, edgeView?.whole, shownState]);
   // Roux's blocks are built looking at the cube from below; its last six edges are solved looking at the top.
   const isRouxView = shownDef.family === "roux" && !shownDef.blocksAtSides;
   const families = familiesOf(puzzle);

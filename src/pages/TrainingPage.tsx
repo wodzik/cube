@@ -24,7 +24,7 @@
  * cube, and the attempt ends when the step is done on it.
  */
 
-import { edgesOfSet, orientationMaskOf } from "../logic/edgeView";
+import { edgesOfSet, setCaseMask } from "../logic/edgeView";
 import { useEdgeView } from "../hooks/useEdgeView";
 import { orbitMaskToCubecore } from "../logic/cubecoreMask";
 import { isAngleSet, isLastSlotSet, isTwistedLayerSet, pocketSetSource } from "../logic/pocketSets";
@@ -399,15 +399,15 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
   const variant = currentCase ? (overridden ?? getDefaultVariant(currentCase)) : undefined;
   const displayConfig = resolveDisplayConfig(groupMeta, activeSubgroup?.displayConfig, currentCase?.displayConfigOverride);
 
-  // An edge-orientation set (EO4A): its edges by their orientation instead, when chosen under the cube — worked out for the algorithm drilled.
+  // An edge-orientation set (EO4A): its edges as the edge view chosen under the cube has them — worked out for the algorithm drilled.
   const setEdges = edgesOfSet(group);
   const orbits = resolveStickeringProps(displayConfig.stickering).stickeringMaskOrbits;
   // (A named stickering has no mask to redraw: no choice then.)
-  const edgeView = useEdgeView(orbits ? setEdges?.view : undefined);
+  const edgeView = useEdgeView(orbits ? setEdges?.view : undefined, setEdges?.kind);
   const orientationMask = useMemo(() => {
-    return setEdges && edgeView?.view === "orientation" && variant && orbits ? orientationMaskOf(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind) : undefined;
+    return setEdges && edgeView && variant && orbits ? setCaseMask(orbitMaskToCubecore(orbits), variant.alg, setEdges.kind, edgeView.view, !!edgeView.whole) : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setEdges, edgeView?.view, variant?.alg, JSON.stringify(displayConfig.stickering)]);
+  }, [setEdges, edgeView?.view, edgeView?.whole, variant?.alg, JSON.stringify(displayConfig.stickering)]);
 
   /** The algorithm's own tokens, exactly as written — fed to the view one at a time as each completes (see the animation effect below), never the raw decomposed hardware sub-moves. */
   const algTokens = useMemo(() => (variant ? variant.alg.trim().split(/\s+/).filter(Boolean) : []), [variant?.id, variant?.alg]);

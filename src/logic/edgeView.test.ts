@@ -86,6 +86,8 @@ describe("edgeViewMask", () => {
     for (const e of edges) expect(states(plain, e.stickers)).toEqual(e.reference === 0 ? ["regular", "ignored"] : ["ignored", "regular"]);
     const withSides = edgeViewMask(base, state, IDENTITY_FRAME, "lse", "colours", true);
     for (const e of edges.filter((x) => x.side)) expect(states(withSides, e.stickers)).toEqual(["regular", "regular"]);
+    const whole = edgeViewMask(base, state, IDENTITY_FRAME, "lse", "colours", false, true);
+    for (const e of edges) expect(states(whole, e.stickers)).toEqual(["regular", "regular"]);
   });
   it("orientation: oriented edges in the one colour, misoriented in their own", () => {
     const state = after("M' U M");

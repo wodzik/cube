@@ -75,6 +75,8 @@ export interface CubeVisualisationProps {
   playbackArrows?: boolean;
   /** A skin of the page's own (e.g. with letters) instead of the app's look. */
   skin?: Skin | null;
+  /** Colours of masked stickers in place of the skin's (an edge view's green and red). A constant: a new object sets the skin again. */
+  maskColors?: Partial<Skin["mask"]>;
   background?: "none" | "checkered-transparent";
   controlPanel?: "none" | "bottom-row";
   dragInput?: "auto" | "none";
@@ -137,6 +139,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       mask,
       orientation,
       skin: skinOverride,
+      maskColors,
       controlPanel = "none",
       cameraLatitude = 20,
       cameraLongitude = 20,
@@ -152,7 +155,8 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
 
     // The skin: the app's chosen look (settings / the connected cube), with floating back stickers when asked.
     const skinFor = (): Skin => {
-      const base = skinOverride ?? lookSkin;
+      const look = skinOverride ?? lookSkin;
+      const base = maskColors ? { ...look, mask: { ...look.mask, ...maskColors } } : look;
       return { ...base, hints: { ...base.hints, enabled: hintFacelets === "floating", distance: hintFaceletsElevation ?? base.hints.distance } };
     };
     // The page's light / dark theme (data-theme on <html>) → the skin's page adjustments.
@@ -302,7 +306,7 @@ export const CubeVisualisation = forwardRef<CubeVisualisationRef, CubeVisualisat
       if (skinSetRef.current) skinSetRef.current = false;
       else if (playerRef.current) playerRef.current.skin = skinFor();
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hintFacelets, hintFaceletsElevation, lookSkin, skinOverride]);
+    }, [hintFacelets, hintFaceletsElevation, lookSkin, skinOverride, maskColors]);
     useEffect(() => {
       playerRef.current?.setAttribute("back-view", backView);
     }, [backView]);

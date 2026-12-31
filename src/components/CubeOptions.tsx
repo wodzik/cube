@@ -6,7 +6,7 @@
  * also a button of its own while the gyro is on: it's needed mid-session.
  */
 
-import type { EdgeView } from "../logic/edgeView";
+import { EDGE_MISORIENTED, EDGE_ORIENTED, MISORIENTED_DRAWN, type EdgeView } from "../logic/edgeView";
 import type { EdgeViewChoice } from "../hooks/useEdgeView";
 import { useState } from "react";
 import { CheckCheck, RotateCcw, SlidersHorizontal } from "lucide-react";
@@ -28,24 +28,26 @@ const RESET_GYRO_TITLE = "Hold the cube as it's shown (white top, green front �
 
 const EDGE_VIEWS: { id: EdgeView; label: string; title: string }[] = [
   { id: "colours", label: "Own colours", title: "The edges as they are on the cube" },
-  { id: "orientation", label: "By orientation", title: "Each edge by whether it is oriented: one colour for those that are, its own colours for those that aren't" },
+  { id: "orientation", label: "By orientation", title: "Each edge by whether it is oriented: green for those that are, red for those that aren't" },
 ];
 
 /** What the colours of "By orientation" say, under the cube while it is on. */
-export function EdgeViewLegend({ note }: { note?: string }) {
+export function EdgeViewLegend() {
+  const swatch = (color: string) => <span className="size-3 rounded-[3px]" style={{ background: color }} aria-hidden="true" />;
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-gray-400">
+      <span className="flex items-center gap-1.5">{swatch(EDGE_ORIENTED)} oriented</span>
       <span className="flex items-center gap-1.5">
-        <span className="size-3 rounded-[3px]" style={{ background: "#39c7d4" }} aria-hidden="true" /> oriented
+        {MISORIENTED_DRAWN ? (
+          swatch(EDGE_MISORIENTED)
+        ) : (
+          <span className="flex gap-px" aria-hidden="true">
+            <span className="w-1.5 h-3 rounded-l-[3px] bg-zinc-100" />
+            <span className="w-1.5 h-3 rounded-r-[3px] bg-green-500" />
+          </span>
+        )}
+        {MISORIENTED_DRAWN ? "not oriented" : "own colours — not oriented"}
       </span>
-      <span className="flex items-center gap-1.5">
-        <span className="flex gap-px" aria-hidden="true">
-          <span className="w-1.5 h-3 rounded-l-[3px] bg-zinc-100" />
-          <span className="w-1.5 h-3 rounded-r-[3px] bg-green-500" />
-        </span>
-        own colours — not oriented
-      </span>
-      {note && <span>({note})</span>}
     </p>
   );
 }
@@ -73,6 +75,9 @@ export function CubeOptions({ prefs, edges, flat = true, live = true, inWindow =
         {() => (
           <>
             {edges && <ChoiceRow label="Edges" items={EDGE_VIEWS} value={edges.view} onChange={edges.set} />}
+            {edges?.setWhole && edges.view === "colours" && (
+              <SwitchRow label="Only white and yellow" hint="The edges' other stickers are grey: they say nothing of the orientation" on={!edges.whole} onToggle={() => edges.setWhole!(!edges.whole)} />
+            )}
             {prefs && (
               <>
                 <ChoiceRow label="Back of the cube" items={BACK_MODES} value={prefs.backMode} onChange={prefs.setBackMode} />

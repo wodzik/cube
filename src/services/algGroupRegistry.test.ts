@@ -269,6 +269,8 @@ describe("EO4A masks", () => {
     expect(states(stickering, "EDGES")).toEqual(["regular/ignored", "regular/ignored", "regular/ignored", "regular/ignored", "regular/ignored", "dim/dim", "regular/ignored", "dim/dim", "dim/dim", "dim/dim", "dim/dim", "dim/dim"]);
     // CENTERS: U L F R B D.
     expect(states(stickering, "CENTERS").map((s) => s.split("/")[0])).toEqual(["regular", "dim", "ignored", "dim", "ignored", "regular"]);
+    // CORNERS: U's four, then D's.
+    expect(states(stickering, "CORNERS").map((s) => s.split("/")[0])).toEqual(["regular", "regular", "regular", "regular", "dim", "dim", "dim", "dim"]);
   });
 
   it("a registry stored with the old all-oriented mask is brought to the new one; a mask of the user's own is kept", () => {
@@ -276,6 +278,7 @@ describe("EO4A masks", () => {
     const old = structuredClone(seed.displayConfig.stickering) as Raw & { kind: "mask" };
     old.rawOverride.orbits.EDGES.pieces.forEach((p, i) => [0, 1, 2, 3, 4, 6].includes(i) && (p!.facelets = ["oriented", "oriented"]));
     old.rawOverride.orbits.CENTERS.pieces.forEach((p, i) => (p!.facelets = p!.facelets.map(() => (i === 1 || i === 3 ? "dim" : "ignored"))));
+    old.rawOverride.orbits.CORNERS.pieces.forEach((p) => (p!.facelets = ["dim", "dim", "dim"]));
     const stored = JSON.parse(localStorage.getItem("nact_alg_groups")!) as { id: string; displayConfig: { stickering: unknown } }[];
     stored.find((g) => g.id === "eo4a")!.displayConfig.stickering = old;
     localStorage.setItem("nact_alg_groups", JSON.stringify(stored));
@@ -286,6 +289,12 @@ describe("EO4A masks", () => {
     stored.find((g) => g.id === "eo4a")!.displayConfig.stickering = first;
     localStorage.setItem("nact_alg_groups", JSON.stringify(stored));
     expect(states(getGroupMeta("eo4a")!.displayConfig.stickering, "EDGES")[0]).toBe("regular/ignored");
+    // The third: today's, with every corner dimmed.
+    const third = structuredClone(seed.displayConfig.stickering) as Raw & { kind: "mask" };
+    third.rawOverride.orbits.CORNERS.pieces.forEach((p) => (p!.facelets = ["dim", "dim", "dim"]));
+    stored.find((g) => g.id === "eo4a")!.displayConfig.stickering = third;
+    localStorage.setItem("nact_alg_groups", JSON.stringify(stored));
+    expect(states(getGroupMeta("eo4a")!.displayConfig.stickering, "CORNERS")[0]).toBe("regular/regular/regular");
     const own = structuredClone(old);
     own.rawOverride.orbits.EDGES.pieces[0]!.facelets = ["regular", "regular"];
     stored.find((g) => g.id === "eo4a")!.displayConfig.stickering = own;
