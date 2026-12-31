@@ -666,8 +666,7 @@ function TrainersInner({ request }: { request: TrainerRequest | null }) {
   const shown = current ?? null;
   const shownDef = shown?.def ?? def;
   const frame = shown?.frame ?? frameForBottom(bottom);
-  const edgeChoice = useEdgeView(shownDef.edges?.view, shownDef.edges?.kind);
-  const edgeView = edgeChoice;
+  const edgeView = useEdgeView(shownDef.edges?.view, shownDef.edges?.kind);
   // The cube as the case has it now — once the case is on it (on the screen, or scrambled to): until then it is being scrambled, held as scrambles are.
   const caseOn = !!shown && (shown.virtual || state.phase === "ready" || state.phase === "active" || state.phase === "done");
   const cubeState = useMemo(() => (shown && caseOn ? nowState(shown) : null), [shown, caseOn, nowState]);

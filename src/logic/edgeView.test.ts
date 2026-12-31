@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { EDGE_FACELETS, FRAMES, IDENTITY_FRAME, MASK_STATES, applyMoves, buildMask, invert, parseAlg, solvedState, unreframe, view } from "@wodzik/cubecore/core";
 import { ROUX_MASKS } from "@wodzik/cubecore/roux";
-import { blocksHomeFrame, edgeViewMask, lseEdges, zzEdges } from "./edgeView";
+import { MISORIENTED_DRAWN, blocksHomeFrame, edgeViewMask, lseEdges, zzEdges } from "./edgeView";
+
+/** How a misoriented edge is drawn: in its own state from cubecore 0.2.12. */
+const bad: string = MISORIENTED_DRAWN ? "misoriented" : "regular";
 import { frameForBottom } from "./trainerCatalog";
 import eo4a from "../algs/eo4a.json";
 
@@ -86,13 +89,15 @@ describe("edgeViewMask", () => {
     for (const e of edges) expect(states(plain, e.stickers)).toEqual(e.reference === 0 ? ["regular", "ignored"] : ["ignored", "regular"]);
     const withSides = edgeViewMask(base, state, IDENTITY_FRAME, "lse", "colours", true);
     for (const e of edges.filter((x) => x.side)) expect(states(withSides, e.stickers)).toEqual(["regular", "regular"]);
+    const sidesByOrientation = edgeViewMask(base, state, IDENTITY_FRAME, "lse", "orientation", true);
+    for (const e of edges) expect(states(sidesByOrientation, e.stickers) as string[]).toEqual(e.side ? ["regular", "regular"] : e.oriented ? ["oriented", "oriented"] : [bad, bad]);
     const whole = edgeViewMask(base, state, IDENTITY_FRAME, "lse", "colours", false, true);
     for (const e of edges) expect(states(whole, e.stickers)).toEqual(["regular", "regular"]);
   });
   it("orientation: oriented edges in the one colour, misoriented in their own", () => {
     const state = after("M' U M");
     const m = edgeViewMask(base, state, IDENTITY_FRAME, "lse", "orientation");
-    for (const e of lseEdges(state, IDENTITY_FRAME)!) expect(states(m, e.stickers)).toEqual(e.oriented ? ["oriented", "oriented"] : ["regular", "regular"]);
+    for (const e of lseEdges(state, IDENTITY_FRAME)!) expect(states(m, e.stickers) as string[]).toEqual(e.oriented ? ["oriented", "oriented"] : [bad, bad]);
   });
   it("leaves the mask alone without the blocks", () => {
     expect(edgeViewMask(base, after("R"), IDENTITY_FRAME, "lse", "orientation")).toBe(base);

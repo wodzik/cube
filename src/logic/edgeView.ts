@@ -92,8 +92,9 @@ const MISORIENTED = (MISORIENTED_DRAWN ? "misoriented" : "regular") as MaskState
 /**
  * `base` with the edges of an edge-orientation exercise drawn as `view` asks, for the cube as it is now:
  *  - "colours": own colours — of the six last edges only the U/D-colour sticker unless `whole` (the other is grey:
- *    it says nothing of the orientation), but both of UL / UR's with `sides` (EOLR places them);
+ *    it says nothing of the orientation);
  *  - "orientation": an oriented edge in the mask's "oriented" colour, a misoriented one in its "misoriented".
+ * With `sides` UL's and UR's own pieces are whole and in their colours in both (EOLR places them).
  * In their own colours only edges that `base` doesn't already show in colour are touched with "zz".
  */
 export function edgeViewMask(base: Mask, state: State, frame: Frame, kind: EdgeKind, view: EdgeView, sides = false, whole = false): Mask {
@@ -103,8 +104,10 @@ export function edgeViewMask(base: Mask, state: State, frame: Frame, kind: EdgeK
   const mask = new Uint8Array(base);
   for (const e of edges) {
     const both = (s: MaskState) => e.stickers.forEach((f) => (mask[f] = code(s)));
-    if (view === "orientation") both(e.oriented ? "oriented" : MISORIENTED);
-    else if (kind === "zz" || whole || (sides && e.side)) both("regular");
+    // (EOLR orients the edges while it places UL and UR: those two are looked for by colour, whatever the view.)
+    if (sides && e.side) both("regular");
+    else if (view === "orientation") both(e.oriented ? "oriented" : MISORIENTED);
+    else if (kind === "zz" || whole) both("regular");
     else {
       mask[e.stickers[e.reference]] = code("regular");
       mask[e.stickers[1 - e.reference]] = code("ignored");
