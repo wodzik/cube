@@ -27,6 +27,9 @@ import { AlgWindow, type AlgWindowTab } from "./AlgWindow";
 import { DisplayConfigFields } from "./DisplayConfigFields";
 import { formatTime } from "../logic/statistics";
 import { algCost, byCost } from "../logic/algCost";
+import { MY_ALGS, OTHER_ALGS, isMyAlg, splitMyAlgs } from "../logic/myAlgs";
+import { noteTried, triedAlgs } from "../services/triedAlgs";
+import { ListHeading } from "./ListHeading";
 import { CostMark } from "./CostMark";
 import { costRuleOf } from "../services/algCostRule";
 import { useTurningHand } from "../hooks/useTurningHand";
@@ -137,6 +140,13 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
     return at < 0 ? Infinity : at;
   };
   const listed = variants.map((v, i) => ({ v, i })).sort((a, b) => place(a.v) - place(b.v) || a.i - b.i).map((x) => x.v);
+  // My algs on top, a line, the rest of the set — by what was mine when the editor opened, for the same reason.
+  const [mineIds] = useState(() => {
+    const tried = triedAlgs(group, case_.name);
+    return variants.filter((v) => isMyAlg(case_, v, tried)).map((v) => v.id);
+  });
+  const [defaultId] = useState(defaultVariant?.id);
+  const parts = splitMyAlgs(listed, (v) => mineIds.includes(v.id) || (mineIds.length > 0 && !order.includes(v.id)), (v) => v.id === defaultId);
   const previewAlg = editingId === defaultVariant?.id ? (editBuf.alg ?? defaultVariant.alg) : (defaultVariant?.alg ?? "");
   const cleanPreviewAlg = previewAlg.replace(/[()]/g, "").replace(/\s+/g, " ").trim();
 
@@ -204,6 +214,29 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
   function handleSave() {
     onSave({ ...case_, algList: variants, displayConfigOverride: overrideEnabled ? overrideDraft : undefined });
   }
+
+  const variantRow = (v: AlgorithmVariant) => (
+    <VariantRow
+      key={v.id}
+      variant={v}
+      cost={algCost(v.alg, costRule, hand)}
+      isEditing={editingId === v.id}
+      editBuf={editBuf}
+      isConfirmClear={confirmClearId === v.id}
+      isConfirmDelete={confirmDeleteId === v.id}
+      canDelete={variants.length > 1}
+      mine={!!case_.builtIn && !v.builtIn}
+      onSetDefault={() => setDefault(v.id)}
+      onStartEdit={() => startEdit(v)}
+      onCommitEdit={commitEdit}
+      onCancelEdit={cancelEdit}
+      onEditBufChange={(patch) => setEditBuf((b) => ({ ...b, ...patch }))}
+      onClearTimes={() => clearTimes(v.id)}
+      onDelete={() => deleteVariant(v.id)}
+      onTest={() => setAlgWindow({ variant: v, tab: "try" })}
+      onPlayback={() => setAlgWindow({ variant: v, tab: "watch" })}
+    />
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
@@ -275,28 +308,16 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            {listed.map((v) => (
-              <VariantRow
-                key={v.id}
-                variant={v}
-                cost={algCost(v.alg, costRule, hand)}
-                isEditing={editingId === v.id}
-                editBuf={editBuf}
-                isConfirmClear={confirmClearId === v.id}
-                isConfirmDelete={confirmDeleteId === v.id}
-                canDelete={variants.length > 1}
-                mine={!!case_.builtIn && !v.builtIn}
-                onSetDefault={() => setDefault(v.id)}
-                onStartEdit={() => startEdit(v)}
-                onCommitEdit={commitEdit}
-                onCancelEdit={cancelEdit}
-                onEditBufChange={(patch) => setEditBuf((b) => ({ ...b, ...patch }))}
-                onClearTimes={() => clearTimes(v.id)}
-                onDelete={() => deleteVariant(v.id)}
-                onTest={() => setAlgWindow({ variant: v, tab: "try" })}
-                onPlayback={() => setAlgWindow({ variant: v, tab: "watch" })}
-              />
-            ))}
+            {parts ? (
+              <>
+                <ListHeading>{MY_ALGS}</ListHeading>
+                {parts.mine.map(variantRow)}
+                <ListHeading line>{OTHER_ALGS}</ListHeading>
+                {parts.others.map(variantRow)}
+              </>
+            ) : (
+              listed.map(variantRow)
+            )}
 
             {showAddForm ? (
               <div className="border border-white/10 rounded-xl p-3 space-y-2">
@@ -423,6 +444,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
           alg={algWindow.variant.alg}
           caseSetup={case_.setup}
           tab={algWindow.tab}
+          onTried={() => noteTried(group, case_.name, algWindow.variant.alg)}
           camera={{ latitude: resolvedConfig.cameraLatitude, longitude: resolvedConfig.cameraLongitude }}
           {...resolveStickeringProps(resolvedConfig.stickering)}
           onClose={() => setAlgWindow(null)}

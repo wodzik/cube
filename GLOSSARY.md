@@ -210,6 +210,10 @@ Polish UI terms live in `src/i18n/pl.ts` (branch `i18n-pl`).
   every variant with the same turns).
 - **Default algorithm** — the variant a case is drilled and shown with; the
   user's choice, else the set's.
+- **My algs** — of a case's algorithms, the ones the user has drilled, tried in
+  the algorithm's window or added (in the case's window from Analyze: or done in
+  solves), with the default: on top of the list, a line apart from the _Other
+  algs_. _Avoid_: tested, favourites.
 - **Turns** — what an algorithm does to the cube's faces, turn by turn, however
   it's written or held and with any AUF. Variants with the same turns are one
   algorithm, **also written as** each other. F2L: as the cube is held; one that

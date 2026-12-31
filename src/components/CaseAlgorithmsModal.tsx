@@ -23,6 +23,9 @@ import { alsoWrittenAs, isAlgorithmSet, writtenAs } from "../logic/algorithmTurn
 import { useUsedAlgorithms } from "../hooks/useUsedAlgorithms";
 import { f2lPlaces, writeDefaultAs } from "../services/usedAlgorithms";
 import { AlsoWrittenAs, UsedAlgorithmOffer } from "./UsedAlgorithm";
+import { MY_ALGS, OTHER_ALGS, isMyAlg, splitMyAlgs } from "../logic/myAlgs";
+import { triedAlgs } from "../services/triedAlgs";
+import { ListHeading } from "./ListHeading";
 import { CostMark } from "./CostMark";
 import { algCost } from "../logic/algCost";
 import { costRuleOf } from "../services/algCostRule";
@@ -119,7 +122,11 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
     return all.filter((r) => !under.has(r.variant.id));
   }, [kase, variants, kind]);
   const useOf = (r: (typeof rows)[number]) => solveUse(indexOf(r.variant.id)) ?? r.folded.map((id) => solveUse(indexOf(id))).find((u) => u) ?? null;
-  const listed = rows.filter((r) => showAll || r.count > 0 || r.variant.isDefault || useOf(r) !== null);
+  const tried = useMemo(() => triedAlgs(location.group, name), [location.group, name]);
+  // (Attempts in Time Attack count too; so does one an algorithm folded under this one has.)
+  const mine = (r: (typeof rows)[number]) => !!kase && (useOf(r) !== null || [r.variant, ...r.folded.map((id) => kase.algList[indexOf(id)])].some((v) => isMyAlg(kase, v, tried)));
+  const listed = rows.filter((r) => showAll || r.variant.isDefault || mine(r));
+  const parts = splitMyAlgs(listed, mine, (r) => r.variant.isDefault);
   const ownWay = solveUse(null);
   const hidden = rows.length - listed.length;
 
@@ -133,6 +140,58 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
     onClose();
     openDrill({ group: location.group, subgroup: location.subgroup, caseName: name, variantId });
   };
+
+  const algRow = (r: (typeof rows)[number]) => (
+    <div key={r.variant.id} className="flex items-center gap-3 px-2.5 py-2 rounded-lg bg-white/[0.03]">
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-gray-300 truncate">{r.variant.name}</span>
+          {r.variant.isDefault && <span className="text-[9px] uppercase tracking-wider text-gray-500">default</span>}
+          {(() => {
+            const cost = algCost(r.variant.alg, costRule, hand);
+            return cost !== null ? <CostMark cost={cost} /> : null;
+          })()}
+          {variants?.fastest === r.variant.id && (
+            <span title="Fastest single" className="text-amber-300">
+              <Zap size={13} fill="currentColor" />
+            </span>
+          )}
+          {variants?.mostConsistent === r.variant.id && (
+            <span title="Best average (ao12, else ao5) — the most consistent" className="text-sky-300">
+              <Trophy size={13} />
+            </span>
+          )}
+        </div>
+        <p className="text-[11px] font-mono text-gray-100 break-words">{r.variant.alg}</p>
+        {(() => {
+          const u = useOf(r);
+          return u ? (
+            <p className="text-[10px] text-emerald-300/80 mt-0.5" title={isAlgorithmSet(kind) ? "Recognised in your solves turn by turn (the AUF and slips aside)" : "Recognised in your solves by what the moves did (setups and slips aside)"}>
+              in your solves: {u.count}× · execution {fmtMs(u.mean)} s
+            </p>
+          ) : null;
+        })()}
+        <AlsoWrittenAs
+          className="mt-1"
+          variants={r.twins}
+          onPick={(v) => {
+            writeDefaultAs(location.group, location.subgroup, name, v.id);
+            chosen(true);
+          }}
+        />
+      </div>
+      <div className="shrink-0 grid grid-cols-5 gap-3 text-right text-[11px] font-mono tabular-nums">
+        <Stat label="Tries" value={String(r.count)} />
+        <Stat label="Best" value={fmtSec(r.best)} />
+        <Stat label="Mean" value={fmtSec(r.mean)} />
+        <Stat label="ao5" value={fmtSec(r.ao5)} />
+        <Stat label="ao12" value={fmtSec(r.ao12)} />
+      </div>
+      <button onClick={() => drill(r.variant.id)} className="btn-secondary text-[11px] py-1 shrink-0" title="Drill this algorithm">
+        <Dumbbell size={12} /> Drill
+      </button>
+    </div>
+  );
 
   return (
     <OverlayModal
@@ -207,60 +266,19 @@ export function CaseAlgorithmsModal({ kind, name, subgroup, onClose, solveStats,
             ) : (
               <div className="flex flex-col gap-1">
                 {used && isAlgorithmSet(kind) && <UsedAlgorithmOffer list={{ set: kind, subgroup: location.subgroup }} caseName={name} used={used} onAnswer={chosen} />}
-                {listed.map((r) => (
-                  <div key={r.variant.id} className="flex items-center gap-3 px-2.5 py-2 rounded-lg bg-white/[0.03]">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-gray-300 truncate">{r.variant.name}</span>
-                        {r.variant.isDefault && <span className="text-[9px] uppercase tracking-wider text-gray-500">default</span>}
-                        {(() => {
-                          const cost = algCost(r.variant.alg, costRule, hand);
-                          return cost !== null ? <CostMark cost={cost} /> : null;
-                        })()}
-                        {variants.fastest === r.variant.id && (
-                          <span title="Fastest single" className="text-amber-300">
-                            <Zap size={13} fill="currentColor" />
-                          </span>
-                        )}
-                        {variants.mostConsistent === r.variant.id && (
-                          <span title="Best average (ao12, else ao5) — the most consistent" className="text-sky-300">
-                            <Trophy size={13} />
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] font-mono text-gray-100 break-words">{r.variant.alg}</p>
-                      {(() => {
-                        const u = useOf(r);
-                        return u ? (
-                          <p className="text-[10px] text-emerald-300/80 mt-0.5" title={isAlgorithmSet(kind) ? "Recognised in your solves turn by turn (the AUF and slips aside)" : "Recognised in your solves by what the moves did (setups and slips aside)"}>
-                            in your solves: {u.count}× · execution {fmtMs(u.mean)} s
-                          </p>
-                        ) : null;
-                      })()}
-                      <AlsoWrittenAs
-                        className="mt-1"
-                        variants={r.twins}
-                        onPick={(v) => {
-                          writeDefaultAs(location.group, location.subgroup, name, v.id);
-                          chosen(true);
-                        }}
-                      />
-                    </div>
-                    <div className="shrink-0 grid grid-cols-5 gap-3 text-right text-[11px] font-mono tabular-nums">
-                      <Stat label="Tries" value={String(r.count)} />
-                      <Stat label="Best" value={fmtSec(r.best)} />
-                      <Stat label="Mean" value={fmtSec(r.mean)} />
-                      <Stat label="ao5" value={fmtSec(r.ao5)} />
-                      <Stat label="ao12" value={fmtSec(r.ao12)} />
-                    </div>
-                    <button onClick={() => drill(r.variant.id)} className="btn-secondary text-[11px] py-1 shrink-0" title="Drill this algorithm">
-                      <Dumbbell size={12} /> Drill
-                    </button>
-                  </div>
-                ))}
-                {(hidden > 0 || showAll) && rows.some((r) => r.count === 0 && !r.variant.isDefault) && (
+                {parts ? (
+                  <>
+                    <ListHeading>{MY_ALGS}</ListHeading>
+                    {parts.mine.map(algRow)}
+                    <ListHeading line>{OTHER_ALGS}</ListHeading>
+                    {parts.others.map(algRow)}
+                  </>
+                ) : (
+                  listed.map(algRow)
+                )}
+                {(hidden > 0 || showAll) && rows.some((r) => !mine(r) && !r.variant.isDefault) && (
                   <button onClick={() => setShowAll((v) => !v)} className="text-[11px] text-gray-400 hover:text-gray-200 self-start px-2.5 py-1">
-                    {showAll ? "Only the ones you've drilled" : `Show all ${rows.length} algorithms (${hidden} not drilled yet)`}
+                    {showAll ? "Only my algs" : `Show all ${rows.length} algorithms (${hidden} not tried yet)`}
                   </button>
                 )}
                 {ownWay && (

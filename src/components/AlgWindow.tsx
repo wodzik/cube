@@ -91,6 +91,8 @@ interface AlgWindowProps extends CubeLook {
   camera?: { latitude: number; longitude: number };
   /** Above the modal it's opened from (default z-[60]). */
   layerClassName?: string;
+  /** An attempt on Try got done. */
+  onTried?: () => void;
   onClose: () => void;
 }
 
@@ -99,7 +101,7 @@ const TABS: { id: AlgWindowTab; label: string; icon: typeof Eye; title: string }
   { id: "try", label: "Try", icon: Hand, title: "Do it on your smart cube — not saved to its stats" },
 ];
 
-export function AlgWindow({ title, subtitle, alg, startSetup, tab: firstTab = "watch", camera, layerClassName = "z-[60]", onClose, ...look }: AlgWindowProps) {
+export function AlgWindow({ title, subtitle, alg, startSetup, tab: firstTab = "watch", camera, layerClassName = "z-[60]", onTried, onClose, ...look }: AlgWindowProps) {
   const tryable = startSetup === undefined;
   const [tab, setTab] = useState<AlgWindowTab>(tryable ? firstTab : "watch");
   // Kept here, over both sides: a look at Watch between attempts doesn't lose them.
@@ -166,7 +168,10 @@ export function AlgWindow({ title, subtitle, alg, startSetup, tab: firstTab = "w
         <div className="flex-1 min-h-0 overflow-y-auto">
           {tab === "try" ? (
             <SessionProvider config={TRY_CONFIG}>
-              <TrySide alg={alg} camera={camera ?? CAMERA} prefs={prefs} attemptsMs={attemptsMs} onAttempt={(ms) => setAttemptsMs((a) => [...a, ms])} {...look} />
+              <TrySide alg={alg} camera={camera ?? CAMERA} prefs={prefs} attemptsMs={attemptsMs} onAttempt={(ms) => {
+                setAttemptsMs((a) => [...a, ms]);
+                onTried?.();
+              }} {...look} />
             </SessionProvider>
           ) : (
             <WatchSide alg={alg} startSetup={startSetup} camera={camera ?? CAMERA} prefs={prefs} {...look} />
