@@ -146,7 +146,7 @@ export function CaseEdit({ case_, group, groupDisplayConfig, onSave, onClose, on
     return variants.filter((v) => isMyAlg(case_, v, tried)).map((v) => v.id);
   });
   const [defaultId] = useState(defaultVariant?.id);
-  const parts = splitMyAlgs(listed, (v) => mineIds.includes(v.id) || (mineIds.length > 0 && !order.includes(v.id)), (v) => v.id === defaultId);
+  const parts = splitMyAlgs(listed, (v) => mineIds.includes(v.id) || (!!case_.builtIn && mineIds.length > 0 && !order.includes(v.id)), (v) => v.id === defaultId);
   const previewAlg = editingId === defaultVariant?.id ? (editBuf.alg ?? defaultVariant.alg) : (defaultVariant?.alg ?? "");
   const cleanPreviewAlg = previewAlg.replace(/[()]/g, "").replace(/\s+/g, " ").trim();
 

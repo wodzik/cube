@@ -12,7 +12,8 @@
 import { useState } from "react";
 import { Pencil, Play, Video } from "lucide-react";
 import { AlgWindow } from "./AlgWindow";
-import type { AlgorithmCase, AttemptSource, DisplayConfig } from "../types/algorithm";
+import { noteTried } from "../services/triedAlgs";
+import type { AlgGroup, AlgorithmCase, AttemptSource, DisplayConfig } from "../types/algorithm";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { resolveStickeringProps } from "../services/algGroupRegistry";
@@ -20,6 +21,7 @@ import { formatTime, computeVariantStatsForSource } from "../logic/statistics";
 
 export interface CaseListItemProps {
   case_: AlgorithmCase;
+  group: AlgGroup;
   /** The group's (or subgroup's) resolved display config — merged here with the case's own Advanced override, if any. */
   groupDisplayConfig: DisplayConfig;
   /** Training and Attack track stats separately — which one's PB/Avg/Ao5 to show. */
@@ -38,7 +40,7 @@ export interface CaseListItemProps {
   className?: string;
 }
 
-export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive, left, right, badge, onEdit, watch = true, onSelect, className = "" }: CaseListItemProps) {
+export function CaseListItem({ case_, group, groupDisplayConfig, statsSource, isActive, left, right, badge, onEdit, watch = true, onSelect, className = "" }: CaseListItemProps) {
   const defV = getDefaultVariant(case_);
   const stats = defV ? computeVariantStatsForSource(defV.times, statsSource) : null;
   const displayConfig: DisplayConfig = { ...groupDisplayConfig, ...case_.displayConfigOverride };
@@ -142,6 +144,7 @@ export function CaseListItem({ case_, groupDisplayConfig, statsSource, isActive,
           subtitle={defV.name}
           alg={defV.alg}
           caseSetup={case_.setup}
+          onTried={() => noteTried(group, case_.name, defV.alg)}
           camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
           {...resolveStickeringProps(displayConfig.stickering)}
           onClose={() => setShowPlayback(false)}

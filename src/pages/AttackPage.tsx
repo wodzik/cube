@@ -58,6 +58,7 @@ import { CompactRecentList } from "../components/CompactRecentList";
 import { CaseListItem } from "../components/CaseListItem";
 import { CaseEdit } from "../components/CaseEdit";
 import { AlgWindow } from "../components/AlgWindow";
+import { noteTried } from "../services/triedAlgs";
 import { tryWindowIsOpen } from "../services/tryWindow";
 import { GroupBar } from "../components/GroupBar";
 import { SubgroupCard } from "../components/SubgroupCard";
@@ -628,6 +629,7 @@ function AttackPageInner() {
                       key={name}
                       id={name}
                       case_={c}
+                      group={group}
                       groupDisplayConfig={displayConfig}
                       isActive={i === 0}
                       onEdit={() => setEditingCase(c)}
@@ -657,6 +659,7 @@ function AttackPageInner() {
         subtitle={variant.name}
         alg={variant.alg}
         caseSetup={currentCase.setup}
+        onTried={() => noteTried(group, currentCase.name, variant.alg)}
         camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
         {...resolveStickeringProps(displayConfig.stickering)}
         onClose={() => setShowPlayback(false)}
@@ -696,12 +699,14 @@ function AttackPageInner() {
 function SortableQueueItem({
   id,
   case_,
+  group,
   groupDisplayConfig,
   isActive,
   onEdit,
 }: {
   id: string;
   case_: AlgorithmCase;
+  group: AlgGroup;
   groupDisplayConfig: DisplayConfig;
   isActive: boolean;
   onEdit?: () => void;
@@ -717,6 +722,7 @@ function SortableQueueItem({
     <div ref={setNodeRef} style={style}>
       <CaseListItem
         case_={case_}
+        group={group}
         groupDisplayConfig={groupDisplayConfig}
         statsSource="attack"
         isActive={isActive}

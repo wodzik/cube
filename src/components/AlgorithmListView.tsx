@@ -330,6 +330,7 @@ export function AlgorithmListView({
               <CaseCard
                 key={c.name}
                 case_={c}
+                group={group}
                 groupDisplayConfig={groupDisplayConfig}
                 statsSource="training"
                 onStatusChange={(status) => {
@@ -353,6 +354,7 @@ export function AlgorithmListView({
               <CaseListItem
                 key={c.name}
                 case_={c}
+                group={group}
                 groupDisplayConfig={groupDisplayConfig}
                 statsSource="training"
                 onEdit={() => onEdit(c)}

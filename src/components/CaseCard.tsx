@@ -7,9 +7,10 @@
 
 import { useState } from "react";
 import { Minus, Bookmark, CheckCircle2, Pencil, Play, Video } from "lucide-react";
-import type { AlgorithmCase, AttemptSource, DisplayConfig, LearningStatus } from "../types/algorithm";
+import type { AlgGroup, AlgorithmCase, AttemptSource, DisplayConfig, LearningStatus } from "../types/algorithm";
 import { AlgCaseVisualisation } from "./AlgCaseVisualisation";
 import { AlgWindow } from "./AlgWindow";
+import { noteTried } from "../services/triedAlgs";
 import { getDefaultVariant } from "../logic/algGroupConfig";
 import { resolveStickeringProps } from "../services/algGroupRegistry";
 import { formatTime, computeVariantStatsForSource } from "../logic/statistics";
@@ -29,6 +30,7 @@ const STATUS_META: Record<LearningStatus, StatusMeta> = {
 
 export interface CaseCardProps {
   case_: AlgorithmCase;
+  group: AlgGroup;
   /** The group's (or subgroup's) resolved display config — merged here with the case's own Advanced override, if any. */
   groupDisplayConfig: DisplayConfig;
   /** Training and Attack track stats separately — which one's PB/Avg/Ao5 to show. */
@@ -42,7 +44,7 @@ export interface CaseCardProps {
   badge?: React.ReactNode;
 }
 
-export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChange, onSelectedChange, onEdit, onSelect, badge }: CaseCardProps) {
+export function CaseCard({ case_, group, groupDisplayConfig, statsSource, onStatusChange, onSelectedChange, onEdit, onSelect, badge }: CaseCardProps) {
   const defaultVariant = getDefaultVariant(case_);
   const cleanAlg = defaultVariant?.alg.replace(/[()]/g, "").replace(/\s+/g, " ").trim() ?? "";
   const stats = defaultVariant ? computeVariantStatsForSource(defaultVariant.times, statsSource) : null;
@@ -162,6 +164,7 @@ export function CaseCard({ case_, groupDisplayConfig, statsSource, onStatusChang
           subtitle={defaultVariant.name}
           alg={defaultVariant.alg}
           caseSetup={case_.setup}
+          onTried={() => noteTried(group, case_.name, defaultVariant.alg)}
           camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
           {...resolveStickeringProps(displayConfig.stickering)}
           onClose={() => setShowPlayback(false)}

@@ -65,6 +65,7 @@ import { algorithmMark, alsoWrittenAs, isAlgorithmSet } from "../logic/algorithm
 import { writeDefaultAs } from "../services/usedAlgorithms";
 import { CaseAddModal } from "../components/CaseAddModal";
 import { AlgWindow } from "../components/AlgWindow";
+import { noteTried } from "../services/triedAlgs";
 import { tryWindowIsOpen, useTryWindowOpen } from "../services/tryWindow";
 import { GroupBar } from "../components/GroupBar";
 import { ActionRow, SwitchRow } from "../components/OptionRows";
@@ -1079,6 +1080,7 @@ function TrainingPageInner({ request }: { request: DrillRequest | null }) {
           subtitle={variant.name}
           alg={variant.alg}
           caseSetup={currentCase.setup}
+          onTried={() => noteTried(group, currentCase.name, variant.alg)}
           camera={{ latitude: displayConfig.cameraLatitude, longitude: displayConfig.cameraLongitude }}
           {...resolveStickeringProps(displayConfig.stickering)}
           onClose={() => setShowPlayback(false)}
