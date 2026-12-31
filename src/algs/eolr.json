@@ -334,6 +334,11 @@
         "name": "Alg 2",
         "alg": "U2 M U M U M'",
         "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "M' U M' U M",
+        "isDefault": false
       }
     ]
   },
@@ -351,6 +356,11 @@
         "name": "Alg 2",
         "alg": "U2 M U' M U' M'",
         "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "M' U' M' U' M",
+        "isDefault": false
       }
     ]
   },
@@ -363,6 +373,11 @@
         "name": "Alg 1",
         "alg": "U' M2 U M'",
         "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M2 U' M",
+        "isDefault": false
       }
     ]
   },
@@ -375,6 +390,11 @@
         "name": "Alg 1",
         "alg": "U' M2 U M U M",
         "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M2 U' M' U' M",
+        "isDefault": false
       }
     ]
   },
@@ -387,6 +407,11 @@
         "name": "Alg 1",
         "alg": "U M2 U' M U' M",
         "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M2 U M' U M",
+        "isDefault": false
       }
     ]
   },
@@ -517,6 +542,11 @@
         "name": "Alg 1",
         "alg": "U2 M U M' U2 M U' M'",
         "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M2 U M U M U M",
+        "isDefault": false
       }
     ]
   },
@@ -529,6 +559,11 @@
         "name": "Alg 1",
         "alg": "U2 M U' M' U2 M U M'",
         "isDefault": true
+      },
+      {
+        "name": "Alg 2",
+        "alg": "M2 U' M U' M U' M",
+        "isDefault": false
       }
     ]
   },
@@ -622,6 +657,16 @@
       {
         "name": "Alg 2",
         "alg": "M2 U M' U2 M' U2 M' U' M'",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "M' U2 M' U2 M U' M U' M' U2 M",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 4",
+        "alg": "M' U2 M' U2 M U M U M' U2 M",
         "isDefault": false
       }
     ]
@@ -811,6 +856,11 @@
       {
         "name": "Alg 2",
         "alg": "U' M' U M' U' M U' M",
+        "isDefault": false
+      },
+      {
+        "name": "Alg 3",
+        "alg": "M U M U' M' U' M",
         "isDefault": false
       }
     ]
